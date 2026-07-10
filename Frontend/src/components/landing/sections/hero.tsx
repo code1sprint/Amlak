@@ -1,0 +1,302 @@
+"use client";
+
+import * as React from "react";
+import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
+import { Search, Sparkles, Star, MapPin, Building2 } from "lucide-react";
+
+import { CTAButton, Eyebrow } from "@/components/landing/ui/blocks";
+import { Reveal, Counter } from "@/components/landing/motion/primitives";
+import { AuroraBackground, GridBackdrop, NoiseOverlay } from "@/components/landing/effects/ambient";
+import { MiniPropertyCard } from "@/components/landing/mockup/property-card";
+import { HERO_STATS, HERO_FLOATING, POPULAR_SEARCHES, SEARCH_TABS } from "@/components/landing/data/content";
+
+const AVATAR_COLORS = [
+  "var(--chart-blue)",
+  "var(--chart-violet)",
+  "var(--chart-emerald)",
+  "var(--chart-amber)",
+];
+
+/** Radial glow that softly follows the cursor across the hero stage. */
+function CursorGlow() {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const x = useMotionValue(50);
+  const y = useMotionValue(50);
+  const sx = useSpring(x, { stiffness: 120, damping: 20 });
+  const sy = useSpring(y, { stiffness: 120, damping: 20 });
+  const background = useTransform(
+    [sx, sy],
+    ([vx, vy]) =>
+      `radial-gradient(380px circle at ${vx}% ${vy}%, color-mix(in oklab, var(--chart-blue) 12%, transparent), transparent 70%)`,
+  );
+
+  React.useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      const r = ref.current?.getBoundingClientRect();
+      if (!r) return;
+      x.set(((e.clientX - r.left) / r.width) * 100);
+      y.set(((e.clientY - r.top) / r.height) * 100);
+    };
+    window.addEventListener("mousemove", onMove, { passive: true });
+    return () => window.removeEventListener("mousemove", onMove);
+  }, [x, y]);
+
+  return (
+    <motion.div
+      ref={ref}
+      aria-hidden
+      style={{ background }}
+      className="pointer-events-none absolute inset-0 z-[1] hidden md:block"
+    />
+  );
+}
+
+/** Compact hero search bar with Buy/Rent tabs. */
+function HeroSearch() {
+  const [tab, setTab] = React.useState<(typeof SEARCH_TABS)[number]["id"]>("buy");
+  return (
+    <div className="relative z-10 mx-auto mt-9 w-full max-w-3xl">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.7, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
+        className="overflow-hidden rounded-2xl border border-border/60 bg-card/80 shadow-xl shadow-black/5 backdrop-blur-xl"
+      >
+        {/* tabs */}
+        <div className="flex items-center gap-1 border-b border-border/60 px-3 pt-3">
+          {SEARCH_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className="relative rounded-t-lg px-4 py-2 text-sm font-medium transition-colors"
+              style={{ color: tab === t.id ? "var(--foreground)" : "var(--muted-foreground)" }}
+            >
+              {tab === t.id ? (
+                <motion.span
+                  layoutId="hero-search-tab"
+                  className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-primary"
+                />
+              ) : null}
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {/* fields */}
+        <form
+          onSubmit={(e) => e.preventDefault()}
+          className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center"
+        >
+          <label className="flex flex-1 items-center gap-2 rounded-xl bg-muted/50 px-3 py-2.5">
+            <MapPin className="size-4 shrink-0 text-muted-foreground" />
+            <input
+              type="text"
+              placeholder="شهر یا محله موردنظر…"
+              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            />
+          </label>
+          <label className="flex flex-1 items-center gap-2 rounded-xl bg-muted/50 px-3 py-2.5">
+            <Building2 className="size-4 shrink-0 text-muted-foreground" />
+            <input
+              type="text"
+              placeholder="نوع ملک (آپارتمان، ویلا…)"
+              className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            />
+          </label>
+          <a
+            href="#featured"
+            className="group inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:shadow-md"
+          >
+            <Search className="size-4 transition-transform group-hover:scale-110" />
+            جستجو
+          </a>
+        </form>
+      </motion.div>
+
+      {/* popular searches */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.6, delay: 0.6 }}
+        className="mt-3 flex flex-wrap items-center justify-center gap-2"
+      >
+        <span className="text-xs text-muted-foreground">پرجستجو:</span>
+        {POPULAR_SEARCHES.map((s) => (
+          <a
+            key={s}
+            href="#featured"
+            className="rounded-full border border-border/60 bg-card/50 px-2.5 py-1 text-xs text-muted-foreground backdrop-blur-sm transition-colors hover:border-foreground/20 hover:text-foreground"
+          >
+            {s}
+          </a>
+        ))}
+      </motion.div>
+    </div>
+  );
+}
+
+export function HeroSection() {
+  return (
+    <section id="hero" className="relative overflow-hidden pt-32 pb-16 sm:pt-36 lg:pt-40">
+      <AuroraBackground variant="hero" />
+      <GridBackdrop />
+      <NoiseOverlay />
+      <CursorGlow />
+
+      <div className="relative z-10 mx-auto max-w-6xl px-4">
+        {/* Headline cluster */}
+        <div className="mx-auto max-w-4xl text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+            className="flex justify-center"
+          >
+            <Eyebrow accent="var(--chart-violet)">
+              <Sparkles className="size-3" />
+              پلتفرم هوشمند خرید، فروش و اجاره املاک
+            </Eyebrow>
+          </motion.div>
+
+          <motion.h1
+            initial={{ opacity: 0, y: 24, filter: "blur(10px)" }}
+            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            transition={{ duration: 0.8, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-6 text-balance text-4xl font-extrabold leading-[1.12] tracking-tight text-foreground sm:text-5xl md:text-6xl lg:text-7xl"
+          >
+            خانهٔ رویایی‌تان،
+            <br />
+            <span className="text-gradient-accent [--accent:var(--chart-blue)]">اینجا پیدا می‌شود</span>
+          </motion.h1>
+
+          <motion.p
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="mx-auto mt-6 max-w-2xl text-pretty text-base leading-8 text-muted-foreground sm:text-lg"
+          >
+            هزاران ملک تأییدشده، نقشهٔ تعاملی و مشاوران حرفه‌ای؛ املک تجربه‌ای شفاف، سریع
+            و امن از اولین جستجو تا تحویل کلید را برایتان رقم می‌زند.
+          </motion.p>
+
+          {/* search */}
+          <HeroSearch />
+
+          {/* CTA + trust */}
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row"
+          >
+            <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-5">
+              <div className="flex -space-x-2 rtl:space-x-reverse">
+                {AVATAR_COLORS.map((c, i) => (
+                  <span
+                    key={i}
+                    className="flex size-8 items-center justify-center rounded-full border-2 border-background text-[10px] font-bold text-white"
+                    style={{ background: c }}
+                  >
+                    {["ا", "م", "ل", "ک"][i]}
+                  </span>
+                ))}
+              </div>
+              <div className="flex flex-col items-center sm:items-start">
+                <div className="flex items-center gap-0.5">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star key={i} className="size-3.5 fill-amber-400 text-amber-400" />
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">مورد اعتماد بیش از ۱۲٬۵۰۰ مشتری</p>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* Stage: cinematic image + floating cards */}
+        <Reveal y={60} duration={1} delay={0.3} className="relative mt-14 sm:mt-16" amount={0.05}>
+          <div className="relative mx-auto max-w-5xl [perspective:2200px]">
+            <motion.div
+              initial={{ rotateX: 14, scale: 0.96 }}
+              animate={{ rotateX: 6, scale: 1 }}
+              transition={{ duration: 1.1, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
+              style={{ transformStyle: "preserve-3d" }}
+              className="relative"
+            >
+              {/* glow behind */}
+              <div
+                aria-hidden
+                className="absolute -inset-6 -z-10 rounded-[2rem] opacity-50 blur-3xl"
+                style={{
+                  background:
+                    "radial-gradient(60% 60% at 50% 0%, color-mix(in oklab, var(--chart-blue) 26%, transparent), transparent 70%)",
+                }}
+              />
+
+              {/* cinematic image */}
+              <div className="relative aspect-[16/9] overflow-hidden rounded-[1.5rem] border border-border/60 shadow-2xl shadow-black/20">
+                <img
+                  src="https://picsum.photos/seed/amlak-hero-skyline/1600/900"
+                  alt=" نمای پانوراما از شهر"
+                  className="size-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20" />
+
+                {/* live badge */}
+                <div className="absolute right-4 top-4 flex items-center gap-2 rounded-full bg-background/85 px-3 py-1.5 text-xs font-medium text-foreground backdrop-blur-md">
+                  <span className="relative flex size-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                  </span>
+                  به‌روزرسانی لحظه‌ای املاک
+                </div>
+
+                {/* primary CTA on image */}
+                <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 p-6 text-center sm:flex-row sm:justify-between sm:p-8">
+                  <div className="text-white">
+                    <p className="text-lg font-bold sm:text-xl">ملک دلخواهتان را پیدا نکردید؟</p>
+                    <p className="text-xs text-white/80 sm:text-sm">مشاوران املک رایگان شما را همراهی می‌کنند.</p>
+                  </div>
+                  <CTAButton href="#cta" size="lg">مشاوره رایگان</CTAButton>
+                </div>
+              </div>
+
+              {/* floating mini property cards */}
+              <motion.div
+                initial={{ opacity: 0, x: 30, y: -10 }}
+                animate={{ opacity: 1, x: 0, y: 0 }}
+                transition={{ duration: 0.9, delay: 1, ease: [0.16, 1, 0.3, 1] }}
+                className="absolute -right-3 top-10 z-20 hidden animate-landing-float sm:block lg:-right-12"
+              >
+                <MiniPropertyCard property={HERO_FLOATING[0]} />
+              </motion.div>
+              <motion.div
+                initial={{ opacity: 0, x: -30, y: 10 }}
+                animate={{ opacity: 1, x: 0, y: 0 }}
+                transition={{ duration: 0.9, delay: 1.2, ease: [0.16, 1, 0.3, 1] }}
+                className="absolute -left-3 bottom-16 z-20 hidden animate-landing-float-slow sm:block lg:-left-14"
+              >
+                <MiniPropertyCard property={HERO_FLOATING[1]} />
+              </motion.div>
+            </motion.div>
+          </div>
+        </Reveal>
+
+        {/* animated statistics strip */}
+        <Reveal y={30} delay={0.2} className="mt-12">
+          <div className="grid grid-cols-2 gap-3 rounded-2xl border border-border/60 bg-card/60 p-4 backdrop-blur-md sm:gap-4 lg:grid-cols-4">
+            {HERO_STATS.map((s) => (
+              <div key={s.label} className="flex flex-col items-center gap-1 px-2 py-2 text-center">
+                <span className="flex items-center gap-1.5 font-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+                  <span className="size-1.5 rounded-full" style={{ background: s.color }} aria-hidden />
+                  <Counter value={s.value} />
+                </span>
+                <span className="text-xs text-muted-foreground">{s.label}</span>
+              </div>
+            ))}
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}

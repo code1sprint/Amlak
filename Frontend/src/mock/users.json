@@ -1,0 +1,79 @@
+[
+  {
+    "id": "u-001",
+    "name": "سهراب کیانی",
+    "email": "sohrab.kiani@amlak.ir",
+    "phone": "09121110001",
+    "role": "SUPER_ADMIN",
+    "avatar": "https://i.pravatar.cc/150?img=12",
+    "department": "مدیریت",
+    "isActive": true,
+    "createdAt": "2025-01-05T08:00:00.000Z"
+  },
+  {
+    "id": "u-002",
+    "name": "نگار محمدی",
+    "email": "negar.mohammadi@amlak.ir",
+    "phone": "09121110002",
+    "role": "MANAGER",
+    "avatar": "https://i.pravatar.cc/150?img=5",
+    "department": "فروش",
+    "isActive": true,
+    "createdAt": "2025-01-12T08:00:00.000Z"
+  },
+  {
+    "id": "u-003",
+    "name": "آرش رضایی",
+    "email": "arash.rezaei@amlak.ir",
+    "phone": "09121110003",
+    "role": "CONSULTANT",
+    "avatar": "https://i.pravatar.cc/150?img=15",
+    "department": "فروش - شمال",
+    "isActive": true,
+    "createdAt": "2025-02-01T08:00:00.000Z"
+  },
+  {
+    "id": "u-004",
+    "name": "مهسا کریمی",
+    "email": "mahsa.karimi@amlak.ir",
+    "phone": "09121110004",
+    "role": "CONSULTANT",
+    "avatar": "https://i.pravatar.cc/150?img=9",
+    "department": "اجاره",
+    "isActive": true,
+    "createdAt": "2025-02-15T08:00:00.000Z"
+  },
+  {
+    "id": "u-005",
+    "name": "بهراد طاهری",
+    "email": "bahrad.taheri@amlak.ir",
+    "phone": "09121110005",
+    "role": "CONSULTANT",
+    "avatar": "https://i.pravatar.cc/150?img=33",
+    "department": "فروش - غرب",
+    "isActive": true,
+    "createdAt": "2025-03-01T08:00:00.000Z"
+  },
+  {
+    "id": "u-006",
+    "name": "سمانه احمدی",
+    "email": "samanah.ahmadi@amlak.ir",
+    "phone": "09121110006",
+    "role": "CONSULTANT",
+    "avatar": "https://i.pravatar.cc/150?img=20",
+    "department": "سرمایه‌گذاری",
+    "isActive": true,
+    "createdAt": "2025-03-20T08:00:00.000Z"
+  },
+  {
+    "id": "u-007",
+    "name": "رضا مرادی",
+    "email": "reza.moradi@amlak.ir",
+    "phone": "09121110007",
+    "role": "ASSISTANT",
+    "avatar": "https://i.pravatar.cc/150?img=51",
+    "department": "پشتیبانی",
+    "isActive": true,
+    "createdAt": "2025-04-10T08:00:00.000Z"
+  }
+]

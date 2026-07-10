@@ -1,0 +1,722 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "maplibre-gl/dist/maplibre-gl.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-vazirmatn), ui-monospace, monospace;
+  --font-heading: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* ---------------------------------------------------------------------------
+   * Card / popup typographic size scale (8px-aligned design-system tokens).
+   * Pair these with the semantic weight utilities (.text-display / .text-label /
+   * .font-heading) — they only define SIZE, not weight. Produces utilities:
+   *   text-card-caption | text-card-meta | text-card-title |
+   *   text-card-currency | text-card-price
+   * ------------------------------------------------------------------------- */
+  --text-card-caption: 0.75rem;            /* 12px — status badges            */
+  --text-card-caption--line-height: 1rem;  /* 16px                            */
+  --text-card-meta: 0.875rem;              /* 14px — id, location, specs, CTA */
+  --text-card-meta--line-height: 1.25rem;  /* 20px                            */
+  --text-card-title: 1.125rem;             /* 18px — property name            */
+  --text-card-title--line-height: 1.625rem;/* 26px                            */
+  --text-card-currency: 1.25rem;           /* 20px — currency unit label      */
+  --text-card-currency--line-height: 1.75rem; /* 28px                         */
+  --text-card-price: 2.25rem;              /* 36px — primary price figure     */
+  --text-card-price--line-height: 2.5rem;  /* 40px                            */
+}
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  /* shadcn/ui default chart palette (ordered) */
+  --chart-1: oklch(0.62 0.19 260);   /* blue   */
+  --chart-2: oklch(0.606 0.25 292);  /* violet */
+  --chart-3: oklch(0.696 0.17 162);  /* emerald */
+  --chart-4: oklch(0.769 0.188 70);  /* amber  */
+  --chart-5: oklch(0.645 0.246 16);  /* rose   */
+
+  /* Semantic chart color tokens — single source of truth.
+     Each domain concept maps to one calm, accessible hue. */
+  --chart-blue: oklch(0.62 0.19 260);
+  --chart-violet: oklch(0.606 0.25 292);
+  --chart-emerald: oklch(0.696 0.17 162);
+  --chart-amber: oklch(0.769 0.188 70);
+  --chart-rose: oklch(0.645 0.246 16);
+  --chart-cyan: oklch(0.715 0.143 215);
+  --chart-indigo: oklch(0.585 0.22 277);
+  --chart-slate: oklch(0.554 0.023 257);
+
+  /* Domain aliases (business meaning → hue). */
+  --chart-revenue: var(--chart-blue);
+  --chart-customers: var(--chart-violet);
+  --chart-sales: var(--chart-emerald);
+  --chart-rent: var(--chart-amber);
+  --chart-sold: var(--chart-rose);
+  --chart-inactive: var(--chart-slate);
+
+  --radius: 0.625rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  /* shadcn/ui default chart palette (ordered) — slightly brighter in dark mode. */
+  --chart-1: oklch(0.68 0.17 260);
+  --chart-2: oklch(0.66 0.22 292);
+  --chart-3: oklch(0.74 0.15 162);
+  --chart-4: oklch(0.8 0.17 70);
+  --chart-5: oklch(0.68 0.22 16);
+
+  /* Semantic chart color tokens */
+  --chart-blue: oklch(0.68 0.17 260);
+  --chart-violet: oklch(0.66 0.22 292);
+  --chart-emerald: oklch(0.74 0.15 162);
+  --chart-amber: oklch(0.8 0.17 70);
+  --chart-rose: oklch(0.68 0.22 16);
+  --chart-cyan: oklch(0.76 0.13 215);
+  --chart-indigo: oklch(0.64 0.2 277);
+  --chart-slate: oklch(0.704 0.02 257);
+
+  --chart-revenue: var(--chart-blue);
+  --chart-customers: var(--chart-violet);
+  --chart-sales: var(--chart-emerald);
+  --chart-rent: var(--chart-amber);
+  --chart-sold: var(--chart-rose);
+  --chart-inactive: var(--chart-slate);
+
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  /*
+   * Recharts / Tremor charts — Y-axis label spacing.
+   * Reserve a small visual gap between Y-axis tick labels and the plot area
+   * so wide Persian-locale numbers (e.g. "۱٬۲۳۴") never overlap the grid.
+   * Recharts renders tick labels as <text class="recharts-text"> right-aligned;
+   * a negative dx nudges them toward the card edge, away from the bars/lines.
+   */
+  .recharts-yAxis .recharts-cartesian-axis-tick-value {
+    transform: translateX(-4px);
+  }
+
+  * {
+    @apply border-border outline-ring/50;
+    /* Hide scrollbars while preserving scroll. */
+    scrollbar-width: none;            /* Firefox */
+    -ms-overflow-style: none;         /* IE / Edge legacy */
+  }
+  *::-webkit-scrollbar {
+    display: none;                    /* Chromium / Safari */
+  }
+  html {
+    @apply font-sans;
+    font-family: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+    /* Better Persian rendering: joins, numerals & optical alignment. */
+    font-feature-settings: "ss01", "ss02", "ss03", "ss05", "cv01", "cv02";
+    font-variant-numeric: lining-nums proportional-nums;
+    font-weight: 400;
+  }
+  body {
+    @apply bg-background text-foreground;
+    font-family: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 400;
+    line-height: 1.6;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  /* Headings — Vazirmatn Bold for a clear, scannable hierarchy. */
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+  h1 { font-weight: 800; }
+  h2 { font-weight: 700; }
+  h3 { font-weight: 600; }
+  /* Form labels — Medium for legibility & emphasis. */
+  label {
+    font-weight: 500;
+  }
+  /* Strong/bold defaults. */
+  strong, b {
+    font-weight: 600;
+  }
+  /* Small print / captions stay regular. */
+  small {
+    font-weight: 400;
+  }
+}
+
+/* ============================================================================
+ * Typography utilities — semantic weight scale (Vazirmatn)
+ *   • font-heading → display/titles
+ *   • text-label   → buttons, badges, table headers, links (Medium)
+ *   • text-body    → paragraphs & descriptions (Regular)
+ *   • text-display → large hero numbers (Bold)
+ * ========================================================================== */
+@layer utilities {
+  .text-label {
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+  .text-body {
+    font-weight: 400;
+    line-height: 1.7;
+  }
+  .text-display {
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  /* Emphasised interactive links. */
+  a.link,
+  .link {
+    font-weight: 500;
+  }
+}
+
+/* ============================================================================
+ * MapLibre GL map overrides
+ *   • Tints controls & attribution to match the app theme
+ * ========================================================================== */
+@layer components {
+  /* MapLibre container */
+  .maplibregl-map {
+    font-family: inherit;
+  }
+
+  .maplibregl-ctrl-attrib {
+    background: color-mix(in oklab, var(--background) 80%, transparent);
+    color: var(--muted-foreground);
+    backdrop-filter: blur(4px);
+    border-radius: 6px 0 0 0;
+    padding: 1px 6px;
+    font-size: 10px;
+  }
+
+  .maplibregl-ctrl-attrib a {
+    color: var(--muted-foreground);
+  }
+
+  .maplibregl-ctrl-attrib.maplibregl-compact {
+    min-height: 20px;
+  }
+
+  /* Hide default zoom controls — we use custom ones */
+  .maplibregl-ctrl-group:not(.custom-controls) {
+    display: none;
+  }
+
+  /* Custom marker portal — no overflow clipping */
+  .maplibregl-canvas {
+    outline: none;
+  }
+
+  .maplibregl-map:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+
+  /* ==================== Custom Map Markers ==================== */
+  .amlak-marker {
+    --marker-color: #64748b;
+    cursor: pointer;
+    will-change: transform;
+  }
+
+  .amlak-marker__dot {
+    position: relative;
+    display: grid;
+    place-items: center;
+    transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: amlak-marker-enter 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  .amlak-marker__circle {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 9999px;
+    background: var(--background);
+    border: 2.5px solid var(--marker-color);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.1);
+    transition: transform 0.18s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.18s ease, border-width 0.18s ease;
+  }
+
+  .amlak-marker__center {
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: var(--marker-color);
+    transition: transform 0.18s ease;
+  }
+
+  .amlak-marker__ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    border: 2px solid var(--marker-color);
+    opacity: 0;
+    transform: scale(1);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    pointer-events: none;
+  }
+
+  /* Hover state */
+  .amlak-marker:hover .amlak-marker__dot {
+    transform: scale(1.1);
+  }
+  .amlak-marker:hover .amlak-marker__circle {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15), 0 8px 20px rgba(0, 0, 0, 0.15);
+  }
+  .amlak-marker:hover .amlak-marker__ring {
+    opacity: 0.3;
+    transform: scale(1.4);
+  }
+
+  /* Selected/active state */
+  .amlak-marker.is-selected .amlak-marker__dot {
+    transform: scale(1.2);
+    z-index: 100;
+  }
+  .amlak-marker.is-selected .amlak-marker__circle {
+    border-width: 3.5px;
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--marker-color) 25%, transparent),
+                0 4px 14px rgba(0, 0, 0, 0.2);
+    animation: amlak-marker-pulse 2s ease-in-out infinite;
+  }
+  .amlak-marker.is-selected .amlak-marker__ring {
+    opacity: 0.2;
+    transform: scale(1.6);
+    animation: amlak-marker-pulse-ring 2s ease-out infinite;
+  }
+
+  /* Floating badge (selected) */
+  .amlak-marker__badge {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    animation: amlak-badge-enter 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  .amlak-marker__badge-text {
+    white-space: nowrap;
+    background: var(--background);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 3px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  }
+
+  .amlak-marker__badge-arrow {
+    width: 0;
+    height: 0;
+    margin-top: -1px;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid var(--border);
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.05));
+  }
+
+  .amlak-marker.is-selected .amlak-marker__badge {
+    display: flex;
+  }
+
+  /* ==================== Location Picker Pin ==================== */
+  .amlak-location-pin {
+    color: var(--primary);
+    cursor: grab;
+    will-change: transform;
+    filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.3));
+    transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .amlak-location-pin svg {
+    display: block;
+  }
+  .amlak-location-pin svg path {
+    stroke: var(--background);
+  }
+  .amlak-location-pin svg circle {
+    fill: var(--background);
+  }
+  .amlak-location-pin:hover {
+    transform: scale(1.08);
+  }
+  .amlak-location-pin:active,
+  .maplibregl-marker.is-dragging .amlak-location-pin {
+    cursor: grabbing;
+    transform: scale(1.14);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .amlak-location-pin {
+      transition: none;
+    }
+  }
+
+  /* Cluster badge */
+  .amlak-cluster-marker {
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 9999px;
+    background: var(--background);
+    border: 2px solid var(--border);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--foreground);
+    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s ease;
+    animation: amlak-marker-enter 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  .amlak-cluster-marker:hover {
+    transform: scale(1.1);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  }
+
+  /* Custom popup — strip MapLibre defaults so our Card shows through.
+   * !important is required because MapLibre's CSS is imported unlayered
+   * and thus has higher priority than @layer components in Tailwind v4. */
+  .amlak-popup .maplibregl-popup-content {
+    background: transparent !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  .amlak-popup .maplibregl-popup-tip {
+    display: none !important;
+  }
+  .amlak-popup .maplibregl-popup-close-button {
+    display: none !important;
+  }
+  .amlak-popup {
+    /* Ensure the popup wrapper itself has no backdrop/background */
+    background: transparent !important;
+  }
+
+  /* Keyframes */
+  @keyframes amlak-marker-enter {
+    0% { opacity: 0; transform: translateY(-8px) scale(0.5); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  @keyframes amlak-marker-pulse {
+    0%, 100% { box-shadow: 0 0 0 4px color-mix(in oklab, var(--marker-color) 20%, transparent), 0 4px 14px rgba(0, 0, 0, 0.2); }
+    50% { box-shadow: 0 0 0 7px color-mix(in oklab, var(--marker-color) 12%, transparent), 0 4px 14px rgba(0, 0, 0, 0.2); }
+  }
+
+  @keyframes amlak-marker-pulse-ring {
+    0% { opacity: 0.25; transform: scale(1.4); }
+    100% { opacity: 0; transform: scale(2.2); }
+  }
+
+  @keyframes amlak-badge-enter {
+    0% { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.8); }
+    100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .amlak-marker__dot,
+    .amlak-marker__circle,
+    .amlak-cluster-marker,
+    .amlak-marker.is-selected .amlak-marker__circle {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+
+/* ============================================================================
+ * LANDING — ambient effects, accent system & premium motion primitives.
+ *   • Accent hues map 1:1 to the OKLCH chart tokens, so they adapt to both
+ *     light & dark themes automatically.
+ *   • Everything is subtle, GPU-friendly and respects reduced-motion.
+ * ========================================================================== */
+@layer utilities {
+  /* Accent palette aliases (referenced by inline SVG + Tailwind via [style]). */
+  .--accent-blue { --accent: var(--chart-blue); }
+  .--accent-violet { --accent: var(--chart-violet); }
+  .--accent-emerald { --accent: var(--chart-emerald); }
+  .--accent-amber { --accent: var(--chart-amber); }
+  .--accent-rose { --accent: var(--chart-rose); }
+  .--accent-cyan { --accent: var(--chart-cyan); }
+
+  /* Premium multi-stop headline gradient (foreground → accent → foreground). */
+  .text-gradient {
+    background: linear-gradient(
+      100deg,
+      var(--foreground) 0%,
+      color-mix(in oklab, var(--foreground) 60%, var(--muted-foreground)) 38%,
+      var(--foreground) 72%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+  .text-gradient-accent {
+    background: linear-gradient(
+      100deg,
+      color-mix(in oklab, var(--accent, var(--chart-blue)) 85%, white) 0%,
+      color-mix(in oklab, var(--accent, var(--chart-blue)) 60%, var(--chart-violet)) 55%,
+      color-mix(in oklab, var(--chart-violet) 80%, white) 100%
+    );
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    animation: landing-gradient-pan 8s linear infinite;
+  }
+
+  /* Background grid / dot-grid textures. */
+  .landing-grid {
+    background-image:
+      linear-gradient(to right, var(--border) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+  .landing-dotgrid {
+    background-image: radial-gradient(var(--border) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  /* Edge fades — used by marquees & showcase rails. */
+  .landing-mask-fade-x {
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 8%,
+      #000 92%,
+      transparent
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 8%,
+      #000 92%,
+      transparent
+    );
+  }
+  .landing-mask-fade-y {
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 12%,
+      #000 88%,
+      transparent
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 12%,
+      #000 88%,
+      transparent
+    );
+  }
+
+  /* Soft radial glow (set --glow-color via inline style / accent class). */
+  .landing-glow {
+    background: radial-gradient(
+      closest-side,
+      color-mix(in oklab, var(--glow-color, var(--chart-blue)) 28%, transparent),
+      transparent 70%
+    );
+    filter: blur(8px);
+  }
+
+  /* Animated gradient border — premium card highlight. */
+  .landing-gradient-border {
+    position: relative;
+    isolation: isolate;
+  }
+  .landing-gradient-border::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      130deg,
+      color-mix(in oklab, var(--accent, var(--chart-blue)) 70%, transparent),
+      transparent 30%,
+      transparent 70%,
+      color-mix(in oklab, var(--chart-violet) 70%, transparent)
+    );
+    background-size: 200% 200%;
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: -1;
+    animation: landing-gradient-pan 6s ease infinite;
+  }
+
+  /* Noise overlay — fractal sum via inline SVG data URI. */
+  .landing-noise {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+}
+
+/* ----------------------------- keyframes ----------------------------- */
+@keyframes landing-gradient-pan {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes landing-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
+}
+@keyframes landing-float-slow {
+  0%, 100% { transform: translateY(0) translateX(0); }
+  50% { transform: translateY(-22px) translateX(10px); }
+}
+@keyframes landing-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(4%, -6%, 0) scale(1.08); }
+  66% { transform: translate3d(-5%, 4%, 0) scale(0.96); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes landing-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes landing-marquee-reverse {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+@keyframes landing-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes landing-spin-slow {
+  to { transform: rotate(360deg); }
+}
+
+.animate-landing-float { animation: landing-float 7s ease-in-out infinite; }
+.animate-landing-float-slow { animation: landing-float-slow 11s ease-in-out infinite; }
+.animate-landing-drift { animation: landing-drift 18s ease-in-out infinite; }
+.animate-landing-spin-slow { animation: landing-spin-slow 26s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-landing-float,
+  .animate-landing-float-slow,
+  .animate-landing-drift,
+  .animate-landing-spin-slow,
+  .text-gradient-accent,
+  .landing-gradient-border::before {
+    animation: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Smooth anchor scrolling for the landing page (when Lenis is inactive). */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 6rem;
+}

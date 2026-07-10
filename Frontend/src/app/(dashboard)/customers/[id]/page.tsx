@@ -1,0 +1,633 @@
+"use client";
+
+/**
+ * AMLAK CRM — Customer Detail Page
+ * --------------------------------
+ * Full customer profile with info cards and tabbed sections: Overview,
+ * Timeline, Notes, Activities, and Properties.
+ */
+
+import * as React from "react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import {
+  ArrowRightIcon,
+  Building2Icon,
+  CalendarDaysIcon,
+  MailIcon,
+  MapPinIcon,
+  PencilIcon,
+  PhoneIcon,
+  SmartphoneIcon,
+  Trash2Icon,
+  UserIcon,
+  WalletIcon,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import {
+  CUSTOMER_TYPE_LABELS,
+  FOLLOW_UP_STATUS_COLORS,
+  FOLLOW_UP_STATUS_LABELS,
+  PROPERTY_STATUS_COLORS,
+  PROPERTY_STATUS_LABELS,
+  PROPERTY_TYPE_LABELS,
+  USER_ROLE_LABELS,
+} from "@/constants";
+import {
+  ActivityStatus,
+  ActivityType,
+  ACTIVITY_STATUS_COLORS as ACTIVITY_STATUS_COLOR_MAP,
+  ACTIVITY_STATUS_LABELS as ACTIVITY_STATUS_LABEL_MAP,
+  ACTIVITY_TYPE_COLORS as ACTIVITY_TYPE_COLOR_MAP,
+  ACTIVITY_TYPE_LABELS as ACTIVITY_TYPE_LABEL_MAP,
+  PermissionAction,
+  PermissionModule,
+} from "@/constants";
+import type { Activity, Customer, Property, User } from "@/types";
+import * as customerService from "@/services/customer-service";
+import * as propertyService from "@/services/property-service";
+import { useCustomerStore } from "@/store/customer-store";
+import { useUserStore } from "@/store/user-store";
+import { usePermissionStore } from "@/store/permission-store";
+import { useActivityStore } from "@/store/activity-store";
+import {
+  EmptyState,
+  ListSkeleton,
+  PageHeader,
+  SectionCard,
+  StatusBadge,
+} from "@/components/shared";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import {
+  formatCompact,
+  formatCurrency,
+  formatRelativeTime,
+  getInitials,
+} from "@/utils/format";
+import { CustomerForm } from "@/modules/customers/customer-form";
+import { CustomerNotes } from "@/modules/customers/customer-notes";
+import { CustomerTimeline } from "@/modules/customers/customer-timeline";
+
+export default function CustomerDetailPage() {
+  const params = useParams<{ id: string }>();
+  const id = params.id;
+  const router = useRouter();
+
+  const deleteCustomer = useCustomerStore((s) => s.deleteCustomer);
+
+  const users = useUserStore((s) => s.users);
+  const fetchUsers = useUserStore((s) => s.fetchUsers);
+  const currentUser = useUserStore((s) => s.currentUser);
+  const fetchPermissions = usePermissionStore((s) => s.fetchPermissions);
+  const setRole = usePermissionStore((s) => s.setRole);
+  const hasPermission = usePermissionStore((s) => s.hasPermission);
+
+  const canUpdate = hasPermission(PermissionModule.CUSTOMERS, PermissionAction.UPDATE);
+  const canDelete = hasPermission(PermissionModule.CUSTOMERS, PermissionAction.DELETE);
+
+  const [customer, setCustomer] = React.useState<Customer | null>(null);
+  const [loading, setLoading] = React.useState(true);
+  const [notFound, setNotFound] = React.useState(false);
+  const [editOpen, setEditOpen] = React.useState(false);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
+
+  const loadCustomer = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await customerService.getCustomerById(id);
+      if (!result) {
+        setNotFound(true);
+      } else {
+        setCustomer(result);
+        setNotFound(false);
+      }
+    } catch {
+      setNotFound(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  React.useEffect(() => {
+    void fetchUsers();
+    void fetchPermissions();
+    void loadCustomer();
+  }, [fetchUsers, fetchPermissions, loadCustomer]);
+
+  React.useEffect(() => {
+    if (currentUser) setRole(currentUser.role);
+  }, [currentUser, setRole]);
+
+  const consultant = React.useMemo<User | undefined>(
+    () => users.find((u) => u.id === customer?.assignedConsultantId),
+    [users, customer],
+  );
+
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await deleteCustomer(id);
+      toast.success("مشتری حذف شد");
+      router.push("/customers");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "حذف مشتری ناموفق بود",
+      );
+      setDeleting(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="مشتری" description="در حال بارگذاری…" />
+        <ListSkeleton items={4} />
+      </div>
+    );
+  }
+
+  if (notFound || !customer) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="مشتری یافت نشد" />
+        <EmptyState
+          icon={UserIcon}
+          title="مشتری یافت نشد"
+          description="ممکن است این مشتری حذف شده باشد."
+          action={
+            <Button nativeButton={false} render={<Link href="/customers" />}>
+              <ArrowRightIcon className="rtl:rotate-180" />
+              بازگشت به مشتریان
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={customer.name}
+        description={CUSTOMER_TYPE_LABELS[customer.customerType]}
+        breadcrumbs={[
+          { label: "خانه", href: "/dashboard" },
+          { label: "مشتریان", href: "/customers" },
+          { label: customer.name },
+        ]}
+        actions={
+          <div className="flex items-center gap-2">
+            <Button variant="outline" nativeButton={false} render={<Link href="/customers" />}>
+              <ArrowRightIcon className="rtl:rotate-180" />
+              بازگشت
+            </Button>
+            {canUpdate ? (
+              <Button onClick={() => setEditOpen(true)}>
+                <PencilIcon />
+                ویرایش
+              </Button>
+            ) : null}
+            {canDelete ? (
+              <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
+                <Trash2Icon />
+                حذف
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
+
+      {/* Identity banner */}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25 }}
+        className="flex flex-col gap-4 rounded-xl bg-card p-5 ring-1 ring-foreground/10 sm:flex-row sm:items-center"
+      >
+        <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xl font-semibold text-primary">
+          {getInitials(customer.name) || "?"}
+        </div>
+        <div className="flex-1">
+          <h2 className="font-heading text-xl font-semibold">{customer.name}</h2>
+          <p className="text-sm text-muted-foreground">{customer.email || "بدون ایمیل"}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline">
+            {CUSTOMER_TYPE_LABELS[customer.customerType]}
+          </Badge>
+          <StatusBadge
+            status={customer.followUpStatus}
+            label={FOLLOW_UP_STATUS_LABELS[customer.followUpStatus]}
+            colorClassName={FOLLOW_UP_STATUS_COLORS[customer.followUpStatus]}
+          />
+        </div>
+      </motion.div>
+
+      {/* Tabs */}
+      <Tabs defaultValue="overview">
+        <TabsList>
+          <TabsTrigger value="overview">اطلاعات کلی</TabsTrigger>
+          <TabsTrigger value="timeline">خط زمانی</TabsTrigger>
+          <TabsTrigger value="notes">یادداشت‌ها</TabsTrigger>
+          <TabsTrigger value="activities">فعالیت‌ها</TabsTrigger>
+          <TabsTrigger value="properties">املاک</TabsTrigger>
+        </TabsList>
+
+        {/* Overview */}
+        <TabsContent value="overview">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <SectionCard title="اطلاعات تماس">
+              <dl className="space-y-3 text-sm">
+                <InfoRow icon={PhoneIcon} label="تلفن" value={customer.phone} />
+                <InfoRow
+                  icon={SmartphoneIcon}
+                  label="موبایل"
+                  value={customer.mobile || "—"}
+                />
+                <InfoRow
+                  icon={MailIcon}
+                  label="ایمیل"
+                  value={customer.email || "—"}
+                />
+                <InfoRow
+                  icon={UserIcon}
+                  label="کد ملی"
+                  value={customer.nationalCode || "—"}
+                />
+              </dl>
+            </SectionCard>
+
+            <SectionCard title="ترجیحات">
+              <dl className="space-y-3 text-sm">
+                <InfoRow
+                  icon={WalletIcon}
+                  label="بودجه"
+                  value={formatCurrency(customer.budget, false)}
+                  hint={formatCompact(customer.budget)}
+                />
+                <InfoRow
+                  icon={Building2Icon}
+                  label="نوع ملک"
+                  value={PROPERTY_TYPE_LABELS[customer.propertyType]}
+                />
+                <InfoRow
+                  icon={MapPinIcon}
+                  label="منطقه موردنظر"
+                  value={customer.preferredArea || "—"}
+                />
+                <InfoRow
+                  icon={UserIcon}
+                  label="نوع مشتری"
+                  value={CUSTOMER_TYPE_LABELS[customer.customerType]}
+                />
+              </dl>
+            </SectionCard>
+
+            <SectionCard title="مسئول پیگیری">
+              {consultant ? (
+                <div className="flex items-center gap-3">
+                  <Avatar>
+                    <AvatarFallback>
+                      {getInitials(consultant.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{consultant.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {USER_ROLE_LABELS[consultant.role]}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">بدون مسئول</p>
+              )}
+              <div className="mt-4 space-y-2 text-xs text-muted-foreground">
+                <p className="flex items-center gap-1.5">
+                  <CalendarDaysIcon className="size-3.5" />
+                  ثبت‌شده {formatRelativeTime(customer.createdAt)}
+                </p>
+                <p className="flex items-center gap-1.5">
+                  <CalendarDaysIcon className="size-3.5" />
+                  به‌روزرسانی‌شده {formatRelativeTime(customer.updatedAt)}
+                </p>
+              </div>
+            </SectionCard>
+
+            {customer.tags.length > 0 ? (
+              <SectionCard title="برچسب‌ها" className="lg:col-span-3">
+                <div className="flex flex-wrap gap-1.5">
+                  {customer.tags.map((tag) => (
+                    <Badge key={tag} variant="secondary">
+                      {tag}
+                    </Badge>
+                  ))}
+                </div>
+              </SectionCard>
+            ) : null}
+
+            {customer.notes ? (
+              <SectionCard title="یادداشت‌ها" className="lg:col-span-3">
+                <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+                  {customer.notes}
+                </p>
+              </SectionCard>
+            ) : null}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="timeline">
+          <SectionCard title="خط زمانی فعالیت‌ها">
+            <CustomerTimeline customerId={customer.id} />
+          </SectionCard>
+        </TabsContent>
+
+        <TabsContent value="notes">
+          <CustomerNotes customerId={customer.id} />
+        </TabsContent>
+
+        <TabsContent value="activities">
+          <ActivitiesTab customerId={customer.id} />
+        </TabsContent>
+
+        <TabsContent value="properties">
+          <PropertiesTab customerId={customer.id} />
+        </TabsContent>
+      </Tabs>
+
+      {/* Edit dialog */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>ویرایش مشتری</DialogTitle>
+            <DialogDescription>
+              جزئیات مشتری را در زیر به‌روزرسانی کنید.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[70vh] overflow-y-auto pr-1">
+            <CustomerForm
+              customer={customer}
+              consultants={users}
+              onSuccess={async (updated) => {
+                setEditOpen(false);
+                setCustomer(updated);
+                await loadCustomer();
+              }}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        variant="danger"
+        title="حذف مشتری؟"
+        description={`«${customer.name}» برای همیشه حذف خواهد شد.`}
+        confirmText="حذف"
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={handleDelete}
+      />
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Info row helper                                                             */
+/* -------------------------------------------------------------------------- */
+
+function InfoRow({
+  icon: Icon,
+  label,
+  value,
+  hint,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: string;
+  hint?: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="flex items-center gap-2 text-muted-foreground">
+        <Icon className="size-3.5" />
+        {label}
+      </dt>
+      <dd className="text-right font-medium text-foreground">
+        {value}
+        {hint ? (
+          <span className="ml-1 text-xs text-muted-foreground">({hint})</span>
+        ) : null}
+      </dd>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Activities tab — full list with type/status filters                         */
+/* -------------------------------------------------------------------------- */
+
+const ALL = "__all__";
+
+function ActivitiesTab({ customerId }: { customerId: string }) {
+  const activities = useActivityStore((s) => s.activities);
+  const loading = useActivityStore((s) => s.loading);
+  const fetchActivities = useActivityStore((s) => s.fetchActivities);
+  const setFilterCustomer = useActivityStore((s) => s.setFilterCustomer);
+  const filterType = useActivityStore((s) => s.filterType);
+  const filterStatus = useActivityStore((s) => s.filterStatus);
+  const setFilterType = useActivityStore((s) => s.setFilterType);
+  const setFilterStatus = useActivityStore((s) => s.setFilterStatus);
+
+  React.useEffect(() => {
+    setFilterCustomer(customerId);
+    void fetchActivities();
+  }, [customerId, setFilterCustomer, fetchActivities]);
+
+  return (
+    <SectionCard
+      title="فعالیت‌ها"
+      actions={
+        <div className="flex items-center gap-2">
+          <Select
+            value={filterType ?? ALL}
+            onValueChange={(v) =>
+              setFilterType(v === ALL ? null : (v as ActivityType))
+            }
+            items={[
+              { value: ALL, label: "همه انواع" },
+              ...Object.values(ActivityType).map((t) => ({
+                value: t,
+                label: ACTIVITY_TYPE_LABEL_MAP[t],
+              })),
+            ]}
+          >
+            <SelectTrigger size="sm" className="w-[130px]">
+              <SelectValue placeholder="نوع" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>همه انواع</SelectItem>
+              {Object.values(ActivityType).map((t) => (
+                <SelectItem key={t} value={t}>
+                  {ACTIVITY_TYPE_LABEL_MAP[t]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={filterStatus ?? ALL}
+            onValueChange={(v) =>
+              setFilterStatus(v === ALL ? null : (v as ActivityStatus))
+            }
+            items={[
+              { value: ALL, label: "همه وضعیت‌ها" },
+              ...Object.values(ActivityStatus).map((s) => ({
+                value: s,
+                label: ACTIVITY_STATUS_LABEL_MAP[s],
+              })),
+            ]}
+          >
+            <SelectTrigger size="sm" className="w-[130px]">
+              <SelectValue placeholder="وضعیت" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL}>همه وضعیت‌ها</SelectItem>
+              {Object.values(ActivityStatus).map((s) => (
+                <SelectItem key={s} value={s}>
+                  {ACTIVITY_STATUS_LABEL_MAP[s]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      }
+    >
+      {loading ? (
+        <ListSkeleton items={3} />
+      ) : activities.length === 0 ? (
+        <EmptyState
+          title="فعالیتی وجود ندارد"
+          description="هیچ فعالیتی با فیلترهای انتخاب‌شده مطابقت ندارد."
+        />
+      ) : (
+        <ul className="divide-y divide-border/60">
+          {activities.map((activity) => (
+            <ActivityRow key={activity.id} activity={activity} />
+          ))}
+        </ul>
+      )}
+    </SectionCard>
+  );
+}
+
+function ActivityRow({ activity }: { activity: Activity }) {
+  return (
+    <li className="flex items-center justify-between gap-3 py-3">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-foreground">{activity.title}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {ACTIVITY_TYPE_LABEL_MAP[activity.type]} ·{" "}
+          {formatRelativeTime(activity.scheduledAt)}
+        </p>
+      </div>
+      <StatusBadge
+        status={activity.status}
+        label={activity.status}
+        colorClassName={ACTIVITY_STATUS_COLOR_MAP[activity.status]}
+      />
+    </li>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Properties tab — properties owned by / linked to the customer               */
+/* -------------------------------------------------------------------------- */
+
+function PropertiesTab({ customerId }: { customerId: string }) {
+  const [properties, setProperties] = React.useState<Property[]>([]);
+  const [loading, setLoading] = React.useState(true);
+
+  React.useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      try {
+        const { data } = await propertyService.getProperties({
+          page: 1,
+          limit: 100,
+        });
+        if (active) {
+          setProperties(data.filter((p) => p.ownerId === customerId));
+        }
+      } catch {
+        if (active) setProperties([]);
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [customerId]);
+
+  if (loading) return <ListSkeleton items={3} />;
+
+  return (
+    <SectionCard title="املاک مرتبط">
+      {properties.length === 0 ? (
+        <EmptyState
+          icon={Building2Icon}
+          title="ملک مرتبطی وجود ندارد"
+          description="املاک متعلق به این مشتری اینجا نمایش داده می‌شوند."
+        />
+      ) : (
+        <ul className="divide-y divide-border/60">
+          {properties.map((property) => (
+            <li
+              key={property.id}
+              className="flex items-center justify-between gap-3 py-3"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{property.title}</p>
+                <p className="truncate text-xs text-muted-foreground">
+                  {PROPERTY_TYPE_LABELS[property.propertyType]} ·{" "}
+                  {property.city}
+                  {property.district ? ` · ${property.district}` : ""}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-medium">
+                  {formatCompact(property.price)}
+                </span>
+                <StatusBadge
+                  status={property.status}
+                  label={PROPERTY_STATUS_LABELS[property.status]}
+                  colorClassName={PROPERTY_STATUS_COLORS[property.status]}
+                />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SectionCard>
+  );
+}

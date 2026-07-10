@@ -1,0 +1,524 @@
+"use client";
+
+/**
+ * AMLAK CRM — Property Detail Page
+ * --------------------------------
+ * Full property profile: gallery, key info cards (price/specs/location),
+ * description, owner & consultant assignment, a mini map placeholder, and
+ * related properties in the same city/type.
+ */
+
+import * as React from "react";
+import Link from "next/link";
+import dynamic from "next/dynamic";
+import { useParams, useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import {
+  ArrowRightIcon,
+  Building2Icon,
+  CarIcon,
+  LayersIcon,
+  MapPinIcon,
+  MaximizeIcon,
+  PencilIcon,
+  PhoneIcon,
+  Trash2Icon,
+  UserIcon,
+  WarehouseIcon,
+  ZapIcon,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import {
+  PROPERTY_STATUS_COLORS,
+  PROPERTY_STATUS_LABELS,
+  PROPERTY_TYPE_LABELS,
+  USER_ROLE_LABELS,
+} from "@/constants";
+import type { Customer, Property, User } from "@/types";
+import { PermissionAction, PermissionModule } from "@/types";
+import * as propertyService from "@/services/property-service";
+import * as customerService from "@/services/customer-service";
+import { usePropertyStore } from "@/store/property-store";
+import { useUserStore } from "@/store/user-store";
+import { usePermissionStore } from "@/store/permission-store";
+import {
+  EmptyState,
+  ListSkeleton,
+  PageHeader,
+  SectionCard,
+  StatusBadge,
+} from "@/components/shared";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { formatCurrency, getInitials } from "@/utils/format";
+import { PropertyGallery } from "@/modules/properties/property-gallery";
+import { PropertyForm } from "@/modules/properties/property-form";
+import { PropertyCard } from "@/modules/properties/property-card";
+
+export default function PropertyDetailPage() {
+  const params = useParams<{ id: string }>();
+  const id = params.id;
+  const router = useRouter();
+
+  const deleteProperty = usePropertyStore((s) => s.deleteProperty);
+
+  const users = useUserStore((s) => s.users);
+  const fetchUsers = useUserStore((s) => s.fetchUsers);
+  const currentUser = useUserStore((s) => s.currentUser);
+  const fetchPermissions = usePermissionStore((s) => s.fetchPermissions);
+  const setRole = usePermissionStore((s) => s.setRole);
+  const hasPermission = usePermissionStore((s) => s.hasPermission);
+
+  const canUpdate = hasPermission(PermissionModule.PROPERTIES, PermissionAction.UPDATE);
+  const canDelete = hasPermission(PermissionModule.PROPERTIES, PermissionAction.DELETE);
+
+  const [property, setProperty] = React.useState<Property | null>(null);
+  const [owner, setOwner] = React.useState<Customer | null>(null);
+  const [related, setRelated] = React.useState<Property[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [notFound, setNotFound] = React.useState(false);
+  const [editOpen, setEditOpen] = React.useState(false);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
+
+  const loadProperty = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const result = await propertyService.getPropertyById(id);
+      if (!result) {
+        setNotFound(true);
+      } else {
+        setProperty(result);
+        setNotFound(false);
+
+        // Resolve owner.
+        if (result.ownerId) {
+          const o = await customerService.getCustomerById(result.ownerId);
+          setOwner(o);
+        } else {
+          setOwner(null);
+        }
+
+        // Related: same type/city excluding current.
+        const { data } = await propertyService.getProperties({
+          page: 1,
+          limit: 50,
+          sortBy: "createdAt",
+          sortOrder: "desc",
+        });
+        setRelated(
+          data
+            .filter(
+              (p) =>
+                p.id !== result.id &&
+                (p.propertyType === result.propertyType ||
+                  p.city === result.city),
+            )
+            .slice(0, 4),
+        );
+      }
+    } catch {
+      setNotFound(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  React.useEffect(() => {
+    void fetchUsers();
+    void fetchPermissions();
+    void loadProperty();
+  }, [fetchUsers, fetchPermissions, loadProperty]);
+
+  React.useEffect(() => {
+    if (currentUser) setRole(currentUser.role);
+  }, [currentUser, setRole]);
+
+  const consultant = React.useMemo<User | undefined>(
+    () => users.find((u) => u.id === property?.consultantId),
+    [users, property],
+  );
+
+  const handleDelete = async () => {
+    try {
+      await deleteProperty(id);
+      toast.success("ملک حذف شد");
+      router.push("/properties");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "حذف ملک ناموفق بود",
+      );
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="ملک" description="در حال بارگذاری…" />
+        <ListSkeleton items={4} />
+      </div>
+    );
+  }
+
+  if (notFound || !property) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="ملک یافت نشد" />
+        <EmptyState
+          icon={Building2Icon}
+          title="ملک یافت نشد"
+          description="ممکن است این ملک حذف شده باشد."
+          action={
+            <Button nativeButton={false} render={<Link href="/properties" />}>
+              <ArrowRightIcon className="rtl:rotate-180" />
+              بازگشت به املاک
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  const hasRental = property.mortgage > 0 || property.rent > 0;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={property.title}
+        description={PROPERTY_TYPE_LABELS[property.propertyType]}
+        breadcrumbs={[
+          { label: "خانه", href: "/dashboard" },
+          { label: "املاک", href: "/properties" },
+          { label: property.code },
+        ]}
+        actions={
+          <div className="flex items-center gap-2">
+            <Button variant="outline" nativeButton={false} render={<Link href="/properties" />}>
+              <ArrowRightIcon className="rtl:rotate-180" />
+              بازگشت
+            </Button>
+            {canUpdate ? (
+              <Button onClick={() => setEditOpen(true)}>
+                <PencilIcon />
+                ویرایش
+              </Button>
+            ) : null}
+            {canDelete ? (
+              <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
+                <Trash2Icon />
+                حذف
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
+
+      {/* Header banner */}
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25 }}
+        className="flex flex-col gap-3 rounded-xl bg-card p-5 ring-1 ring-foreground/10 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex size-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Building2Icon className="size-6" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-heading text-xl font-semibold">
+                {property.title}
+              </h2>
+              <Badge variant="secondary">{property.code}</Badge>
+            </div>
+            <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
+              <MapPinIcon className="size-3.5" />
+              {[property.city, property.district].filter(Boolean).join("، ")}
+            </p>
+          </div>
+        </div>
+        <StatusBadge
+          status={property.status}
+          label={PROPERTY_STATUS_LABELS[property.status]}
+          colorClassName={PROPERTY_STATUS_COLORS[property.status]}
+        />
+      </motion.div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Gallery */}
+        <div className="lg:col-span-2">
+          <PropertyGallery
+            images={property.images}
+            title={property.title}
+            propertyType={property.propertyType}
+          />
+        </div>
+
+        {/* Specs & Location (stacked vertically next to the gallery) */}
+        <div className="space-y-6">
+          {/* Specs */}
+          <SectionCard title="مشخصات">
+            <dl className="grid grid-cols-2 gap-3 text-sm">
+              <SpecRow icon={Building2Icon} label="نوع" value={PROPERTY_TYPE_LABELS[property.propertyType]} />
+              <SpecRow icon={MaximizeIcon} label="متراژ" value={`${property.area} مترمربع`} />
+              <SpecRow icon={LayersIcon} label="طبقه" value={String(property.floor ?? 0)} />
+              <SpecRow icon={UserIcon} label="اتاق" value={String(property.rooms ?? 0)} />
+              <SpecRow icon={CarIcon} label="پارکینگ" value={property.parking ? "دارد" : "ندارد"} />
+              <SpecRow icon={ZapIcon} label="آسانسور" value={property.elevator ? "دارد" : "ندارد"} />
+              <SpecRow icon={WarehouseIcon} label="انباری" value={property.warehouse ? "دارد" : "ندارد"} />
+            </dl>
+          </SectionCard>
+
+          {/* Location */}
+          <SectionCard title="موقعیت">
+            <dl className="space-y-3 text-sm">
+              <SpecRow icon={MapPinIcon} label="شهر" value={property.city} />
+              <SpecRow icon={MapPinIcon} label="منطقه" value={property.district || "—"} />
+              <div>
+                <p className="text-xs text-muted-foreground">آدرس</p>
+                <p className="text-sm font-medium">{property.address}</p>
+              </div>
+            </dl>
+            <div className="mt-3">
+              <MiniMap lat={property.coordinates?.lat} lng={property.coordinates?.lng} />
+            </div>
+          </SectionCard>
+        </div>
+      </div>
+
+      {/* Key info cards */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Price card (moved below the gallery, replacing the former specs & location cards) */}
+        <SectionCard title="قیمت‌گذاری" className="lg:col-span-2">
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs text-muted-foreground">
+                {hasRental ? "اجاره ماهانه" : "قیمت کل"}
+              </p>
+              <p className="font-heading text-2xl font-bold text-foreground">
+                {formatCurrency(hasRental ? property.rent : property.price)}
+              </p>
+            </div>
+            {hasRental ? (
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg bg-muted/50 p-3">
+                  <p className="text-xs text-muted-foreground">ودیعه (رهن)</p>
+                  <p className="text-sm font-semibold">
+                    {formatCurrency(property.mortgage)}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-muted/50 p-3">
+                  <p className="text-xs text-muted-foreground">قیمت فروش</p>
+                  <p className="text-sm font-semibold">
+                    {formatCurrency(property.price)}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {formatCurrency(property.price, false)}
+              </p>
+            )}
+          </div>
+        </SectionCard>
+
+        {/* Assignment */}
+        <SectionCard title="اطلاعات واگذاری">
+          <div className="space-y-4">
+            <div>
+              <p className="mb-1.5 text-xs text-muted-foreground">مالک</p>
+              {owner ? (
+                <Link
+                  href={`/customers/${owner.id}`}
+                  className="flex items-center gap-2 rounded-lg p-2 transition hover:bg-muted"
+                >
+                  <div className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                    {getInitials(owner.name) || "?"}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{owner.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {owner.phone}
+                    </p>
+                  </div>
+                </Link>
+              ) : (
+                <p className="text-sm text-muted-foreground">مالکی ثبت نشده است</p>
+              )}
+            </div>
+            <div>
+              <p className="mb-1.5 text-xs text-muted-foreground">مشاور</p>
+              {consultant ? (
+                <div className="flex items-center gap-2">
+                  <Avatar>
+                    <AvatarFallback>{getInitials(consultant.name)}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{consultant.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {USER_ROLE_LABELS[consultant.role]}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">بدون مشاور</p>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 pt-1 text-xs text-muted-foreground">
+              <PhoneIcon className="size-3.5" />
+              {owner?.phone ?? "بدون شماره تماس"}
+            </div>
+          </div>
+        </SectionCard>
+      </div>
+
+      {/* Description */}
+      {property.description ? (
+        <SectionCard title="توضیحات" className="lg:col-span-3">
+          <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+            {property.description}
+          </p>
+        </SectionCard>
+      ) : null}
+
+      {/* Related properties */}
+      <SectionCard title="املاک مشابه" description="آگهی‌های مشابه در همان شهر یا نوع">
+        {related.length === 0 ? (
+          <EmptyState
+            title="ملک مشابهی وجود ندارد"
+            description="آگهی مشابهی یافت نشد."
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {related.map((p, index) => (
+              <Link key={p.id} href={`/properties/${p.id}`}>
+                <PropertyCard property={p} index={index} className="h-full" />
+              </Link>
+            ))}
+          </div>
+        )}
+      </SectionCard>
+
+      {/* Edit dialog */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>ویرایش ملک</DialogTitle>
+            <DialogDescription>
+              جزئیات ملک را در زیر به‌روزرسانی کنید.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[70vh] overflow-y-auto pr-1">
+            <PropertyForm
+              property={property}
+              owners={owner ? [owner] : []}
+              consultants={users}
+              onSuccess={async (updated) => {
+                setEditOpen(false);
+                setProperty(updated);
+                await loadProperty();
+              }}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        variant="danger"
+        title="حذف ملک؟"
+        description={`«${property.title}» برای همیشه حذف خواهد شد.`}
+        confirmText="حذف"
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={handleDelete}
+      />
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Spec row helper                                                             */
+/* -------------------------------------------------------------------------- */
+
+function SpecRow({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <dt className="flex items-center gap-1.5 text-muted-foreground">
+        <Icon className="size-3.5" />
+        {label}
+      </dt>
+      <dd className="text-right font-medium text-foreground">{value}</dd>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Mini map (MapLibre)                                                         */
+/* -------------------------------------------------------------------------- */
+
+const MiniMapView = dynamic(
+  () => import("@/components/map/Map").then((m) => m.Map),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex aspect-[16/7] items-center justify-center rounded-lg bg-muted">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-muted border-t-primary" />
+      </div>
+    ),
+  },
+);
+
+function MiniMap({ lat, lng }: { lat?: number; lng?: number }) {
+  const hasCoords = typeof lat === "number" && typeof lng === "number";
+  if (!hasCoords) {
+    return (
+      <div className="relative flex aspect-[16/7] items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-slate-200 to-slate-300 ring-1 ring-foreground/10 dark:from-slate-800 dark:to-slate-900">
+        <MapPinIcon className="size-7 text-rose-500" />
+        <div className="absolute bottom-2 left-2 rounded-md bg-black/55 px-2 py-0.5 text-[11px] text-white backdrop-blur-sm">
+          بدون مختصات
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="relative aspect-[16/7] overflow-hidden rounded-lg ring-1 ring-foreground/10">
+      <MiniMapView
+        interactive={false}
+        center={[lng!, lat!]}
+        zoom={15}
+        clustering={false}
+        showLegend={false}
+        showControls={false}
+        markers={[
+          {
+            id: "property",
+            lat: lat!,
+            lng: lng!,
+            color: "#e11d48",
+            title: "موقعیت ملک",
+          },
+        ]}
+      />
+      <div className="pointer-events-none absolute bottom-2 left-2 z-[500] rounded-md bg-background/80 px-2 py-0.5 text-[11px] text-foreground backdrop-blur-sm">
+        {lat!.toFixed(4)}, {lng!.toFixed(4)}
+      </div>
+    </div>
+  );
+}

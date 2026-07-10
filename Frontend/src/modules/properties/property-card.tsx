@@ -1,0 +1,186 @@
+"use client";
+
+/**
+ * AMLAK CRM — Property Card
+ * --------------------------
+ * Premium property card for the grid view. Shows a gradient/image header with
+ * code & status overlays, key specs, price, and the assigned consultant.
+ * Clicking the card navigates to the property detail page.
+ */
+
+import { motion } from "framer-motion";
+import * as React from "react";
+import {
+  BedDoubleIcon,
+  CarIcon,
+  LayersIcon,
+  MapPinIcon,
+  MaximizeIcon,
+} from "lucide-react";
+
+import {
+  PROPERTY_STATUS_COLORS,
+  PROPERTY_STATUS_LABELS,
+  PROPERTY_TYPE_LABELS,
+} from "@/constants";
+import type { Property, User } from "@/types";
+import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { formatCompact, formatCurrency, getInitials } from "@/utils/format";
+import { propertyGradient, propertyIcon } from "./property-visuals";
+
+export interface PropertyCardProps {
+  property: Property;
+  /** Optional consultant (user) to display as the avatar. */
+  consultant?: User;
+  /** Optional index for staggered entrance animation. */
+  index?: number;
+  className?: string;
+}
+
+export function PropertyCard({
+  property,
+  consultant,
+  index = 0,
+  className,
+}: PropertyCardProps) {
+  const Icon = propertyIcon(property.propertyType);
+  const gradient = propertyGradient(property.propertyType);
+  const cover = property.images[0];
+  const hasRental = property.mortgage > 0 || property.rent > 0;
+
+  const location = [property.district, property.city]
+    .filter(Boolean)
+    .join("، ");
+
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25, delay: Math.min(index * 0.03, 0.3) }}
+      whileHover={{ y: -4 }}
+      className={cn(
+        "group flex cursor-pointer flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 transition-shadow hover:shadow-lg",
+        className,
+      )}
+      role="link"
+      tabIndex={0}
+    >
+      {/* Media */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden">
+        {cover ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={cover}
+            alt={property.title}
+            className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+            loading="lazy"
+          />
+        ) : (
+          <div
+            className={cn(
+              "flex size-full items-center justify-center bg-gradient-to-br",
+              gradient,
+            )}
+          >
+            <Icon className="size-12 text-white/90" />
+          </div>
+        )}
+
+        {/* Code badge */}
+        <Badge
+          variant="secondary"
+          className="absolute left-2 top-2 bg-black/55 text-white backdrop-blur-sm"
+        >
+          {property.code}
+        </Badge>
+
+        {/* Status badge */}
+        <span
+          className={cn(
+            "absolute right-2 top-2 rounded-full px-2 py-0.5 text-xs font-medium backdrop-blur-sm",
+            PROPERTY_STATUS_COLORS[property.status],
+          )}
+        >
+          {PROPERTY_STATUS_LABELS[property.status]}
+        </span>
+
+        {/* Type chip */}
+        <span className="absolute bottom-2 left-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+          {PROPERTY_TYPE_LABELS[property.propertyType]}
+        </span>
+      </div>
+
+      {/* Body */}
+      <div className="flex flex-1 flex-col gap-2 p-3">
+        <h3 className="line-clamp-1 font-heading text-sm font-semibold text-foreground">
+          {property.title}
+        </h3>
+
+        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+          <MapPinIcon className="size-3 shrink-0" />
+          <span className="line-clamp-1">{location || "—"}</span>
+        </p>
+
+        {/* Specs */}
+        <div className="mt-1 grid grid-cols-4 gap-1 text-[11px] text-muted-foreground">
+          <Spec icon={BedDoubleIcon} value={String(property.rooms ?? 0)} label="اتاق" />
+          <Spec icon={MaximizeIcon} value={`${formatCompact(property.area)} م²`} label="متراژ" />
+          <Spec icon={LayersIcon} value={String(property.floor ?? 0)} label="طبقه" />
+          <Spec icon={CarIcon} value={property.parking ? "✓" : "—"} label="پارکینگ" />
+        </div>
+
+        {/* Price */}
+        <div className="mt-auto pt-2">
+          {hasRental ? (
+            <div className="space-y-0.5">
+              <p className="font-heading text-base font-bold text-foreground">
+                {formatCurrency(property.rent)}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
+                Deposit: {formatCurrency(property.mortgage, false)}
+              </p>
+            </div>
+          ) : (
+            <p className="font-heading text-base font-bold text-foreground">
+              {formatCurrency(property.price)}
+            </p>
+          )}
+        </div>
+
+        {/* Consultant */}
+        {consultant ? (
+          <div className="flex items-center gap-1.5 border-t border-border/60 pt-2">
+            <Avatar className="size-5">
+              <AvatarFallback className="text-[9px]">
+                {getInitials(consultant.name)}
+              </AvatarFallback>
+            </Avatar>
+            <span className="line-clamp-1 text-[11px] text-muted-foreground">
+              {consultant.name}
+            </span>
+          </div>
+        ) : null}
+      </div>
+    </motion.article>
+  );
+}
+
+function Spec({
+  icon: Icon,
+  value,
+  label,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  value: string;
+  label: string;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-0.5 rounded-md bg-muted/50 py-1">
+      <Icon className="size-3" />
+      <span className="font-medium text-foreground">{value}</span>
+      <span className="sr-only">{label}</span>
+    </div>
+  );
+}

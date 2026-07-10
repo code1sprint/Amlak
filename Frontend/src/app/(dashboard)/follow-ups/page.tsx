@@ -1,0 +1,830 @@
+"use client";
+
+/**
+ * AMLAK CRM — Follow-Ups Page
+ * ---------------------------
+ * The Follow-Up Management module. A tabbed screen with:
+ *  1. Upcoming activities (grouped by Today / Tomorrow / This Week / Later)
+ *  2. Completed activities (filterable by type)
+ *  3. Calendar view (custom monthly grid + day detail panel)
+ *  4. All activities (DataTable with type/status/consultant/date filters)
+ *
+ * Plus stat cards (today / pending / completed this week / overdue), create &
+ * edit dialogs, delete confirmation, and an optimistic "quick complete" flow.
+ */
+
+/** Sentinel value used for the "All types" select option. */
+const TYPE_SENTINEL = "__all__";
+
+ import * as React from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import type { ColumnDef } from "@tanstack/react-table";
+import {
+  CalendarCheckIcon,
+  CalendarDaysIcon,
+  CheckCircle2Icon,
+  CheckIcon,
+  ListIcon,
+  PencilIcon,
+  PlusIcon,
+  Settings2Icon,
+  TimerIcon,
+  Trash2Icon,
+  TriangleAlertIcon,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import {
+  ACTIVITY_STATUS_COLORS,
+  ACTIVITY_STATUS_LABELS,
+  ACTIVITY_TYPE_LABELS,
+} from "@/constants";
+import {
+  ActivityStatus,
+  ActivityType,
+  PermissionAction,
+  PermissionModule,
+  type Activity,
+  type Customer,
+  type User,
+} from "@/types";
+import { useActivityStore } from "@/store/activity-store";
+import { useUserStore } from "@/store/user-store";
+import { usePermissionStore } from "@/store/permission-store";
+import * as customerService from "@/services/customer-service";
+
+import {
+  DataTable,
+  EmptyState,
+  ListSkeleton,
+  MetricCard,
+  PageHeader,
+  StatusBadge,
+} from "@/components/shared";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DatePicker } from "@/components/ui/date-picker";
+import { getInitials } from "@/utils/format";
+import { cn } from "@/lib/utils";
+
+import { ActivityCard } from "@/modules/followups/activity-card";
+import { ActivityForm } from "@/modules/followups/activity-form";
+import { CalendarView } from "@/modules/followups/calendar-view";
+import { DayDetailPanel } from "@/modules/followups/day-detail-panel";
+import { activityColor, activityIcon } from "@/modules/followups/activity-visuals";
+import {
+  formatScheduleDate,
+  formatScheduleLabel,
+  isCompletedThisWeek,
+  isOverdue,
+  isScheduledToday,
+  groupUpcomingActivities,
+  startOfDay,
+} from "@/modules/followups/date-utils";
+import { isoToLocalDateTime } from "@/modules/followups/activity-schema";
+
+const AVATAR_TONES = [
+  "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
+  "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300",
+  "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
+  "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
+  "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300",
+];
+
+function hashCode(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash << 5) - hash + str.charCodeAt(i);
+    hash |= 0;
+  }
+  return hash;
+}
+
+type FormMode = { open: boolean; activity: Activity | null; presetDate?: string };
+
+export default function FollowUpsPage() {
+  const activities = useActivityStore((s) => s.activities);
+  const loading = useActivityStore((s) => s.loading);
+  const fetchActivities = useActivityStore((s) => s.fetchActivities);
+  const createActivity = useActivityStore((s) => s.createActivity);
+  const updateActivity = useActivityStore((s) => s.updateActivity);
+  const deleteActivity = useActivityStore((s) => s.deleteActivity);
+
+  const users = useUserStore((s) => s.users);
+  const fetchUsers = useUserStore((s) => s.fetchUsers);
+  const currentUser = useUserStore((s) => s.currentUser);
+
+  const fetchPermissions = usePermissionStore((s) => s.fetchPermissions);
+  const setRole = usePermissionStore((s) => s.setRole);
+  const hasPermission = usePermissionStore((s) => s.hasPermission);
+
+  const [customers, setCustomers] = React.useState<Customer[]>([]);
+
+  // --- Bootstrap -----------------------------------------------------------
+  React.useEffect(() => {
+    void fetchUsers();
+    void fetchPermissions();
+    void fetchActivities();
+    customerService
+      .getCustomers({ page: 1, limit: 500, sortBy: "name", sortOrder: "asc" })
+      .then((res) => setCustomers(res.data))
+      .catch(() => setCustomers([]));
+  }, [fetchUsers, fetchPermissions, fetchActivities]);
+
+  React.useEffect(() => {
+    if (currentUser) setRole(currentUser.role);
+  }, [currentUser, setRole]);
+
+  // --- Permissions ---------------------------------------------------------
+  const canView = hasPermission(PermissionModule.ACTIVITIES, PermissionAction.VIEW);
+  const canCreate = hasPermission(PermissionModule.ACTIVITIES, PermissionAction.CREATE);
+  const canUpdate = hasPermission(PermissionModule.ACTIVITIES, PermissionAction.UPDATE);
+  const canDelete = hasPermission(PermissionModule.ACTIVITIES, PermissionAction.DELETE);
+
+  React.useEffect(() => {
+    if (canView) void fetchActivities();
+  }, [fetchActivities, canView]);
+
+  // --- Lookup maps ---------------------------------------------------------
+  const customerById = React.useMemo(() => {
+    const map = new Map<string, Customer>();
+    customers.forEach((c) => map.set(c.id, c));
+    return map;
+  }, [customers]);
+
+  const userById = React.useMemo(() => {
+    const map = new Map<string, User>();
+    users.forEach((u) => map.set(u.id, u));
+    return map;
+  }, [users]);
+
+  const now = React.useMemo(() => new Date(), []);
+
+  // --- Stats ---------------------------------------------------------------
+  const stats = React.useMemo(() => {
+    let today = 0;
+    let pending = 0;
+    let completedWeek = 0;
+    let overdue = 0;
+    for (const a of activities) {
+      if (isScheduledToday(a, now)) today++;
+      if (a.status === ActivityStatus.PENDING) pending++;
+      if (isCompletedThisWeek(a, now)) completedWeek++;
+      if (isOverdue(a, now)) overdue++;
+    }
+    return { today, pending, completedWeek, overdue };
+  }, [activities, now]);
+
+  // --- Create / Edit dialog ------------------------------------------------
+  const [formState, setFormState] = React.useState<FormMode>({
+    open: false,
+    activity: null,
+  });
+  const openCreate = () => setFormState({ open: true, activity: null });
+  const openEdit = (activity: Activity) =>
+    setFormState({ open: true, activity });
+  const openCreateForDay = (date: Date) =>
+    setFormState({
+      open: true,
+      activity: null,
+      presetDate: isoToLocalDateTime(date.toISOString()),
+    });
+  const closeForm = () =>
+    setFormState((s) => ({ ...s, open: false, activity: null, presetDate: undefined }));
+
+  // --- Delete flow ---------------------------------------------------------
+  const [deleteTarget, setDeleteTarget] = React.useState<Activity | null>(null);
+  const handleConfirmDelete = async () => {
+    const target = deleteTarget;
+    setDeleteTarget(null);
+    if (!target) return;
+    try {
+      await deleteActivity(target.id);
+      toast.success("فعالیت حذف شد");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "حذف فعالیت ناموفق بود");
+    }
+  };
+
+  // --- Quick complete (optimistic) ----------------------------------------
+  const handleComplete = async (activity: Activity) => {
+    const completedAt = new Date().toISOString();
+    // Optimistic: patch the store state immediately.
+    useActivityStore.setState((s) => ({
+      activities: s.activities.map((a) =>
+        a.id === activity.id
+          ? { ...a, status: ActivityStatus.COMPLETED, completedAt }
+          : a,
+      ),
+    }));
+    toast.success("فعالیت به‌عنوان تکمیل‌شده علامت‌گذاری شد");
+    try {
+      await updateActivity(activity.id, {
+        status: ActivityStatus.COMPLETED,
+        completedAt,
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "تکمیل فعالیت ناموفق بود");
+      // Revert on failure by re-fetching.
+      void fetchActivities();
+    }
+  };
+
+  // --- Derived lists -------------------------------------------------------
+  const upcoming = React.useMemo(
+    () =>
+      activities
+        .filter(
+          (a) =>
+            a.status === ActivityStatus.PENDING &&
+            new Date(a.scheduledAt).getTime() >= startOfDay(now).getTime(),
+        )
+        .sort(
+          (a, b) =>
+            new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime(),
+        ),
+    [activities, now],
+  );
+
+  const upcomingBuckets = React.useMemo(
+    () => groupUpcomingActivities(upcoming, now),
+    [upcoming, now],
+  );
+
+  const [completedTypeFilter, setCompletedTypeFilter] =
+    React.useState<string>(TYPE_SENTINEL);
+
+  const completed = React.useMemo(() => {
+    const list = activities
+      .filter((a) => a.status === ActivityStatus.COMPLETED)
+      .filter(
+        (a) => completedTypeFilter === TYPE_SENTINEL || a.type === completedTypeFilter,
+      )
+      .sort(
+        (a, b) =>
+          new Date(b.completedAt ?? b.scheduledAt).getTime() -
+          new Date(a.completedAt ?? a.scheduledAt).getTime(),
+      );
+    return list;
+  }, [activities, completedTypeFilter]);
+
+  // --- All-tab filters -----------------------------------------------------
+  const [filterType, setFilterType] = React.useState<ActivityType | "ALL">("ALL");
+  const [filterStatus, setFilterStatus] = React.useState<ActivityStatus | "ALL">("ALL");
+  const [filterConsultant, setFilterConsultant] = React.useState<string>("ALL");
+  const [filterFrom, setFilterFrom] = React.useState<string>("");
+  const [filterTo, setFilterTo] = React.useState<string>("");
+
+  const allFiltered = React.useMemo(() => {
+    const fromTs = filterFrom ? new Date(filterFrom).getTime() : -Infinity;
+    const toTs = filterTo ? new Date(filterTo).getTime() + 86_400_000 : Infinity;
+    return activities
+      .filter((a) => filterType === "ALL" || a.type === filterType)
+      .filter((a) => filterStatus === "ALL" || a.status === filterStatus)
+      .filter((a) => filterConsultant === "ALL" || a.consultantId === filterConsultant)
+      .filter((a) => {
+        const ts = new Date(a.scheduledAt).getTime();
+        return ts >= fromTs && ts <= toTs;
+      })
+      .sort(
+        (a, b) =>
+          new Date(b.scheduledAt).getTime() - new Date(a.scheduledAt).getTime(),
+      );
+  }, [activities, filterType, filterStatus, filterConsultant, filterFrom, filterTo]);
+
+  const [allPage, setAllPage] = React.useState(0);
+  const allPageSize = 8;
+  const allPaged = React.useMemo(
+    () => allFiltered.slice(allPage * allPageSize, allPage * allPageSize + allPageSize),
+    [allFiltered, allPage],
+  );
+
+  // --- Calendar selected day ----------------------------------------------
+  const [selectedDay, setSelectedDay] = React.useState<Date | null>(null);
+
+  // --- Columns for the All tab --------------------------------------------
+  const columns = React.useMemo<ColumnDef<Activity>[]>(
+    () => [
+      {
+        accessorKey: "type",
+        header: "نوع",
+        size: 120,
+        cell: ({ row }) => {
+          const a = row.original;
+          const Icon = activityIcon(a.type);
+          return (
+            <span className="inline-flex items-center gap-2">
+              <span
+                className={cn(
+                  "flex size-7 items-center justify-center rounded-full",
+                  activityColor(a.type),
+                )}
+              >
+                <Icon className="size-3.5" />
+              </span>
+              {ACTIVITY_TYPE_LABELS[a.type]}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: "title",
+        header: "عنوان",
+        size: 240,
+        cell: ({ row }) => (
+          <span className="font-medium text-foreground">{row.original.title}</span>
+        ),
+      },
+      {
+        accessorKey: "customerId",
+        header: "مشتری",
+        size: 160,
+        cell: ({ row }) => {
+          const c = customerById.get(row.original.customerId);
+          return c ? (
+            <Link
+              href={`/customers/${c.id}`}
+              className="text-foreground hover:underline"
+            >
+              {c.name}
+            </Link>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          );
+        },
+      },
+      {
+        accessorKey: "consultantId",
+        header: "مشاور",
+        size: 160,
+        cell: ({ row }) => {
+          const u = userById.get(row.original.consultantId);
+          if (!u) return <span className="text-muted-foreground">—</span>;
+          const tone = AVATAR_TONES[Math.abs(hashCode(u.id)) % AVATAR_TONES.length];
+          return (
+            <span className="inline-flex items-center gap-1.5">
+              <span className={cn("flex size-6 items-center justify-center rounded-full text-[10px] font-semibold", tone)}>
+                {getInitials(u.name) || "?"}
+              </span>
+              {u.name}
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: "scheduledAt",
+        header: "زمان‌بندی",
+        size: 180,
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">
+            {formatScheduleLabel(row.original.scheduledAt, now)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "status",
+        header: "وضعیت",
+        size: 130,
+        cell: ({ row }) => (
+          <StatusBadge
+            status={row.original.status}
+            label={ACTIVITY_STATUS_LABELS[row.original.status]}
+            colorClassName={ACTIVITY_STATUS_COLORS[row.original.status]}
+          />
+        ),
+      },
+      {
+        id: "actions",
+        size: 140,
+        header: () => (
+          <span className="inline-flex items-center gap-1.5">
+            <Settings2Icon className="size-3.5" />
+            عملیات
+          </span>
+        ),
+        cell: ({ row }) => {
+          const a = row.original;
+          return (
+            <div className="flex items-center gap-1">
+              {a.status !== ActivityStatus.COMPLETED && canUpdate ? (
+                <Button
+                  size="icon"
+                  variant="outline"
+                  aria-label="تکمیل فعالیت"
+                  title="تکمیل فعالیت"
+                  className="size-7 text-green-600 hover:bg-green-500/10"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void handleComplete(a);
+                  }}
+                >
+                  <CheckIcon className="size-4" />
+                </Button>
+              ) : null}
+              {canUpdate ? (
+                <Button
+                  size="icon"
+                  variant="outline"
+                  aria-label="ویرایش فعالیت"
+                  title="ویرایش فعالیت"
+                  className="size-7"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openEdit(a);
+                  }}
+                >
+                  <PencilIcon className="size-4" />
+                </Button>
+              ) : null}
+              {canDelete ? (
+                <Button
+                  size="icon"
+                  variant="outline"
+                  aria-label="حذف فعالیت"
+                  title="حذف فعالیت"
+                  className="size-7 text-destructive hover:bg-destructive/10"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDeleteTarget(a);
+                  }}
+                >
+                  <Trash2Icon className="size-4" />
+                </Button>
+              ) : null}
+            </div>
+          );
+        },
+      },
+    ],
+    [customerById, userById, now, canUpdate, canDelete],
+  );
+
+  const pageActions = (
+    <Button onClick={openCreate} disabled={!canCreate}>
+      <PlusIcon className="size-4" />
+      New activity
+    </Button>
+  );
+
+  const renderActivityCard = (activity: Activity, index: number) => (
+    <ActivityCard
+      key={activity.id}
+      activity={activity}
+      customer={customerById.get(activity.customerId)}
+      consultant={
+        activity.consultantId ? userById.get(activity.consultantId) : undefined
+      }
+      index={index}
+      canComplete={canUpdate}
+      canEdit={canUpdate}
+      canDelete={canDelete}
+      onComplete={handleComplete}
+      onEdit={openEdit}
+      onDelete={setDeleteTarget}
+    />
+  );
+
+  return (
+    <div className="space-y-6 p-4 md:p-6">
+      <PageHeader
+        title="پیگیری‌ها"
+        description="پیگیری فعالیت‌های پیش‌رو، پیگیری‌های تکمیل‌شده و تقویم تیم شما."
+        actions={pageActions}
+      />
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <MetricCard
+          title="فعالیت‌های امروز"
+          value={stats.today}
+          icon={CalendarDaysIcon}
+          color="blue"
+        />
+        <MetricCard
+          title="پیگیری‌های در انتظار"
+          value={stats.pending}
+          icon={TimerIcon}
+          color="amber"
+        />
+        <MetricCard
+          title="تکمیل‌شده این هفته"
+          value={stats.completedWeek}
+          icon={CheckCircle2Icon}
+          color="green"
+        />
+        <MetricCard
+          title="سررسید گذشته"
+          value={stats.overdue}
+          icon={TriangleAlertIcon}
+          color="red"
+        />
+      </div>
+
+      <Tabs defaultValue="upcoming" className="w-full">
+        <TabsList className="h-auto w-full flex-wrap justify-start">
+          <TabsTrigger value="upcoming">
+            <CalendarCheckIcon className="size-4" />
+            پیش‌رو
+          </TabsTrigger>
+          <TabsTrigger value="completed">
+            <CheckCircle2Icon className="size-4" />
+            تکمیل‌شده
+          </TabsTrigger>
+          <TabsTrigger value="calendar">
+            <CalendarDaysIcon className="size-4" />
+            تقویم
+          </TabsTrigger>
+          <TabsTrigger value="all">
+            <ListIcon className="size-4" />
+            همه
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Upcoming */}
+        <TabsContent value="upcoming" className="space-y-6 pt-4">
+          {loading ? (
+            <ListSkeleton items={4} />
+          ) : upcoming.length === 0 ? (
+            <EmptyState
+              icon={CalendarCheckIcon}
+              title="فعالیت پیش‌رویی وجود ندارد"
+              description="همه چیز به‌روز است. یک پیگیری جدید زمان‌بندی کنید تا فرآیند فروش پویا بماند."
+              action={
+                canCreate ? (
+                  <Button onClick={openCreate}>
+                    <PlusIcon className="size-4" />
+                    فعالیت جدید
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="space-y-6">
+              {upcomingBuckets.map((bucket) => (
+                <section key={bucket.key} className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-heading text-sm font-semibold text-foreground">
+                      {bucket.label}
+                    </h2>
+                    <Badge variant="secondary">{bucket.items.length}</Badge>
+                  </div>
+                  <div className="space-y-3">
+                    {bucket.items.map((a, i) => renderActivityCard(a, i))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Completed */}
+        <TabsContent value="completed" className="space-y-4 pt-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium text-muted-foreground">نوع:</span>
+            <Select
+              value={completedTypeFilter}
+              onValueChange={(v) => setCompletedTypeFilter(v ?? TYPE_SENTINEL)}
+              items={[
+                { value: TYPE_SENTINEL, label: "همه انواع" },
+                ...Object.values(ActivityType).map((t) => ({
+                  value: t,
+                  label: ACTIVITY_TYPE_LABELS[t],
+                })),
+              ]}
+            >
+              <SelectTrigger className="w-44" aria-label="فیلتر تکمیل‌شده‌ها بر اساس نوع">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={TYPE_SENTINEL}>همه انواع</SelectItem>
+                {Object.values(ActivityType).map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {ACTIVITY_TYPE_LABELS[t]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {loading ? (
+            <ListSkeleton items={4} />
+          ) : completed.length === 0 ? (
+            <EmptyState
+              icon={CheckCircle2Icon}
+              title="فعالیت تکمیل‌شده‌ای وجود ندارد"
+              description="پیگیری‌های تکمیل‌شده پس از علامت‌گذاری فعالیت‌ها به‌عنوان انجام‌شده، اینجا نمایش داده می‌شوند."
+            />
+          ) : (
+            <div className="space-y-3">
+              {completed.map((a, i) => renderActivityCard(a, i))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Calendar */}
+        <TabsContent value="calendar" className="pt-4">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2 }}
+              className="lg:col-span-2"
+            >
+              <CalendarView
+                activities={activities}
+                selectedDate={selectedDay}
+                onSelectDay={(d) => setSelectedDay(d)}
+              />
+            </motion.div>
+            <div className="lg:col-span-1">
+              <DayDetailPanel
+                date={selectedDay}
+                activities={activities}
+                customers={customers}
+                consultants={users}
+                canComplete={canUpdate}
+                canEdit={canUpdate}
+                canDelete={canDelete}
+                canCreate={canCreate}
+                onComplete={handleComplete}
+                onEdit={openEdit}
+                onDelete={setDeleteTarget}
+                onAddForDay={openCreateForDay}
+                onClose={selectedDay ? () => setSelectedDay(null) : undefined}
+              />
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* All */}
+        <TabsContent value="all" className="space-y-4 pt-4">
+          <div className="flex flex-wrap items-end gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/10">
+            <FilterSelect
+              label="نوع"
+              value={filterType}
+              onChange={(v) => setFilterType(v as ActivityType | "ALL")}
+              options={[
+                { value: "ALL", label: "همه انواع" },
+                ...Object.values(ActivityType).map((t) => ({
+                  value: t,
+                  label: ACTIVITY_TYPE_LABELS[t],
+                })),
+              ]}
+            />
+            <FilterSelect
+              label="وضعیت"
+              value={filterStatus}
+              onChange={(v) => setFilterStatus(v as ActivityStatus | "ALL")}
+              options={[
+                { value: "ALL", label: "همه وضعیت‌ها" },
+                ...Object.values(ActivityStatus).map((s) => ({
+                  value: s,
+                  label: ACTIVITY_STATUS_LABELS[s],
+                })),
+              ]}
+            />
+            <FilterSelect
+              label="مشاور"
+              value={filterConsultant}
+              onChange={(v) => setFilterConsultant(v as string)}
+              options={[
+                { value: "ALL", label: "همه مشاوران" },
+                ...users.map((u) => ({ value: u.id, label: u.name })),
+              ]}
+            />
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">از تاریخ</label>
+              <DatePicker
+                value={filterFrom ? new Date(filterFrom) : undefined}
+                onChange={(date) => {
+                  setFilterFrom(date.toISOString().slice(0, 10));
+                  setAllPage(0);
+                }}
+                className="h-9"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">تا تاریخ</label>
+              <DatePicker
+                value={filterTo ? new Date(filterTo) : undefined}
+                onChange={(date) => {
+                  setFilterTo(date.toISOString().slice(0, 10));
+                  setAllPage(0);
+                }}
+                className="h-9"
+              />
+            </div>
+          </div>
+
+          <DataTable
+            columns={columns}
+            data={allPaged}
+            loading={loading}
+            pagination={{
+              pageIndex: allPage,
+              pageSize: allPageSize,
+              total: allFiltered.length,
+              pageCount: Math.max(Math.ceil(allFiltered.length / allPageSize), 1),
+            }}
+            onPaginationChange={(pageIndex) => setAllPage(pageIndex)}
+            emptyStateProps={{
+              icon: ListIcon,
+              title: "فعالیتی یافت نشد",
+              description: "فیلترها را تغییر دهید تا نتایج بیشتری ببینید.",
+            }}
+          />
+        </TabsContent>
+      </Tabs>
+
+      {/* Create / Edit dialog */}
+      <Dialog open={formState.open} onOpenChange={(o) => (o ? null : closeForm())}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {formState.activity ? "ویرایش فعالیت" : "فعالیت جدید"}
+            </DialogTitle>
+            <DialogDescription>
+              {formState.activity
+                ? "جزئیات پیگیری را در زیر به‌روزرسانی کنید."
+                : "یک فعالیت پیگیری جدید زمان‌بندی کنید."}
+            </DialogDescription>
+          </DialogHeader>
+          <ActivityForm
+            activity={formState.activity ?? undefined}
+            customers={customers}
+            consultants={users}
+            defaultScheduledAt={formState.presetDate}
+            onSuccess={() => closeForm()}
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete confirmation */}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        variant="danger"
+        title="حذف فعالیت؟"
+        description={
+          deleteTarget
+            ? `«${deleteTarget.title}» برای همیشه حذف خواهد شد.`
+            : undefined
+        }
+        confirmText="حذف"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------------------
+ * Small helper components local to this page
+ * -------------------------------------------------------------------------- */
+
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label className="text-xs font-medium text-muted-foreground">{label}</label>
+      <Select value={value} onValueChange={(v) => onChange(v ?? "ALL")} items={options}>
+        <SelectTrigger className="w-44" aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+}

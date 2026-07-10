@@ -1,0 +1,265 @@
+"use client";
+
+import * as React from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { motion } from "framer-motion";
+import {
+  MapPin,
+  Maximize,
+  BedDouble,
+  Eye,
+  Navigation,
+  Copy,
+  Check,
+} from "lucide-react";
+import type { PropertyStatus } from "@/types";
+import { PROPERTY_STATUS_LABELS } from "@/constants";
+import { cn } from "@/lib/utils";
+
+export interface MapPopupContentProps {
+  /** Property code / ID, e.g. "P-011". Shown in the header strip. */
+  code: string;
+  /** Property name / title. The secondary headline of the popup. */
+  title?: string;
+  /**
+   * Compact currency label, e.g. "۶٫۸ میلیارد تومان".
+   * Split into a large figure + a smaller currency unit for hierarchy.
+   */
+  priceLabel?: string;
+  status: PropertyStatus;
+  statusColor: string;
+  address?: string;
+  area?: number;
+  rooms?: number;
+  onViewDetails?: () => void;
+  onNavigate?: () => void;
+  onCopyLocation?: () => void;
+}
+
+/**
+ * Splits a formatted currency label into its numeric figure and trailing unit,
+ * e.g. "۶٫۸ میلیارد تومان" → { figure: "۶٫۸ میلیارد", unit: "تومان" }.
+ * The figure is rendered large/bold; the unit stays smaller — the core of the
+ * popup's price hierarchy. Falls back gracefully when no unit is present.
+ */
+function splitPriceLabel(
+  priceLabel: string,
+): { figure: string; unit?: string } {
+  const trimmed = priceLabel.trim();
+  const separator = trimmed.lastIndexOf(" ");
+  if (separator === -1) return { figure: trimmed };
+  return {
+    figure: trimmed.slice(0, separator),
+    unit: trimmed.slice(separator + 1),
+  };
+}
+
+/**
+ * The inner popup content — a shadcn-style Card rendered inside a MapLibre
+ * Popup via a React portal. Animations use framer-motion (fade + scale + slide).
+ *
+ * Typography follows the design-system size tokens (`text-card-*` from
+ * globals.css) combined with the semantic weight utilities (`.text-display`,
+ * `.text-label`, `.font-heading`). No hardcoded pixel sizes are used.
+ */
+export function MapPopupContent({
+  code,
+  title,
+  priceLabel,
+  status,
+  statusColor,
+  address,
+  area,
+  rooms,
+  onViewDetails,
+  onNavigate,
+  onCopyLocation,
+}: MapPopupContentProps) {
+  const [copied, setCopied] = React.useState(false);
+
+  const handleCopy = React.useCallback(async () => {
+    onCopyLocation?.();
+    try {
+      await navigator.clipboard.writeText(address ? `${address}` : code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* clipboard may be unavailable */
+    }
+  }, [onCopyLocation, address, code]);
+
+  const price = priceLabel ? splitPriceLabel(priceLabel) : null;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, scale: 0.92, y: 8 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.95, y: 4 }}
+      transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
+      dir="rtl"
+      className="w-72 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl"
+    >
+      {/* Header strip — Property ID + Availability badge (compact, 8px padding) */}
+      <div
+        className="flex items-center justify-between gap-2 px-3 py-2"
+        style={{
+          background: `linear-gradient(135deg, ${statusColor}26 0%, ${statusColor}0d 100%)`,
+        }}
+      >
+        <span className="text-label text-card-meta tabular-nums text-foreground/80">
+          {code}
+        </span>
+        <span
+          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-card-caption font-semibold leading-tight"
+          style={{
+            backgroundColor: `${statusColor}1a`,
+            color: statusColor,
+          }}
+        >
+          <span
+            className="inline-block size-1.5 rounded-full"
+            style={{ backgroundColor: statusColor }}
+            aria-hidden
+          />
+          {PROPERTY_STATUS_LABELS[status]}
+        </span>
+      </div>
+
+      {/* Body */}
+      <div className="space-y-2 p-3">
+        {/* Property name — secondary headline */}
+        {title ? (
+          <h3 className="line-clamp-1 font-heading text-card-title font-semibold leading-tight text-foreground">
+            {title}
+          </h3>
+        ) : null}
+
+        {/* Location */}
+        {address ? (
+          <p className="flex items-center gap-1 text-card-meta text-muted-foreground">
+            <MapPin className="size-3.5 shrink-0" aria-hidden />
+            <span className="line-clamp-1">{address}</span>
+          </p>
+        ) : null}
+
+        {/* Price — primary visual element (figure large, unit smaller) */}
+        {price ? (
+          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0 pt-1">
+            <span className="text-display text-card-price leading-none text-foreground whitespace-nowrap">
+              {price.figure}
+            </span>
+            {price.unit ? (
+              <span className="text-card-currency font-medium leading-tight text-muted-foreground">
+                {price.unit}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
+        {/* Property metadata */}
+        {area !== undefined || rooms !== undefined ? (
+          <div className="flex items-center gap-3 border-t border-border pt-2 text-card-meta">
+            {area !== undefined ? (
+              <span className="inline-flex items-center gap-1">
+                <Maximize className="size-3.5 text-muted-foreground" aria-hidden />
+                <span className="font-medium tabular-nums text-foreground">
+                  {area.toLocaleString("fa-IR")}
+                </span>
+                <span className="text-muted-foreground">م²</span>
+              </span>
+            ) : null}
+            {rooms !== undefined ? (
+              <span className="inline-flex items-center gap-1">
+                <BedDouble className="size-3.5 text-muted-foreground" aria-hidden />
+                <span className="font-medium tabular-nums text-foreground">
+                  {rooms.toLocaleString("fa-IR")}
+                </span>
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {/* Footer actions */}
+      <div className="grid grid-cols-3 gap-1.5 border-t border-border bg-muted/30 p-2">
+        <PopupAction
+          icon={<Eye className="size-4" />}
+          label="مشاهده"
+          onClick={onViewDetails}
+        />
+        <PopupAction
+          icon={<Navigation className="size-4" />}
+          label="مسیریابی"
+          onClick={onNavigate}
+        />
+        <PopupAction
+          icon={
+            copied ? (
+              <Check className="size-4 text-emerald-500" />
+            ) : (
+              <Copy className="size-4" />
+            )
+          }
+          label={copied ? "کپی شد" : "کپی"}
+          onClick={handleCopy}
+          active={copied}
+        />
+      </div>
+    </motion.div>
+  );
+}
+
+interface PopupActionProps {
+  icon: React.ReactNode;
+  label: string;
+  onClick?: () => void;
+  active?: boolean;
+}
+
+function PopupAction({ icon, label, onClick, active }: PopupActionProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-label text-card-meta transition-colors",
+        "hover:bg-background hover:shadow-sm",
+        active
+          ? "text-emerald-600"
+          : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      {icon}
+      <span className="w-full truncate text-center leading-tight">{label}</span>
+    </button>
+  );
+}
+
+/** Result of mounting popup content into a detached DOM node. */
+export interface PopupContentHandle {
+  element: HTMLDivElement;
+  cleanup: () => void;
+}
+
+/**
+ * Creates a container div, mounts `MapPopupContent` into it via a React root,
+ * and returns the element (to pass to `Popup.setDOMContent`) plus a cleanup fn.
+ *
+ * The caller MUST invoke `cleanup()` when the popup is removed to unmount the
+ * React tree and avoid leaking the root.
+ */
+export function createPopupContent(props: MapPopupContentProps): PopupContentHandle {
+  const element = document.createElement("div");
+  const root: Root = createRoot(element);
+  root.render(<MapPopupContent {...props} />);
+
+  return {
+    element,
+    cleanup: () => {
+      // Defer unmount to allow exit animations; flush on next tick.
+      window.setTimeout(() => root.unmount(), 0);
+    },
+  };
+}
+
+export default MapPopupContent;

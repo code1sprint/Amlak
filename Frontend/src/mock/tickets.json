@@ -1,0 +1,68 @@
+[
+  {
+    "id": "tk-001",
+    "subject": "عدم نمایش تصاویر املاک",
+    "description": "تصاویر برخی املاک در صفحه جزئیات بارگذاری نمی‌شوند. لطفاً بررسی کنید.",
+    "status": "OPEN",
+    "priority": "HIGH",
+    "category": "خطای فنی",
+    "createdBy": "u-003",
+    "createdAt": "2026-07-01T08:30:00.000Z",
+    "updatedAt": "2026-07-01T08:30:00.000Z"
+  },
+  {
+    "id": "tk-002",
+    "subject": "درخواست افزودن گزارش جدید",
+    "description": "نیاز به گزارش تبدیل مشتری در بازه‌های زمانی مختلف داریم.",
+    "status": "IN_PROGRESS",
+    "priority": "MEDIUM",
+    "category": "درخواست ویژگی",
+    "createdBy": "u-002",
+    "createdAt": "2026-06-28T10:00:00.000Z",
+    "updatedAt": "2026-06-29T14:20:00.000Z"
+  },
+  {
+    "id": "tk-003",
+    "subject": "مشکل در خروجی اکسل",
+    "description": "هنگام گرفتن خروجی Excel، ستون تاریخ به‌درستی نمایش داده نمی‌شود.",
+    "status": "RESOLVED",
+    "priority": "HIGH",
+    "category": "خطای فنی",
+    "createdBy": "u-004",
+    "createdAt": "2026-06-20T09:15:00.000Z",
+    "updatedAt": "2026-06-22T11:00:00.000Z"
+  },
+  {
+    "id": "tk-004",
+    "subject": "آموزش استفاده از تقویم پیگیری",
+    "description": "چگونه می‌توانم فعالیت‌ها را در تقویم مشاهده کنم؟",
+    "status": "CLOSED",
+    "priority": "LOW",
+    "category": "سوال عمومی",
+    "createdBy": "u-005",
+    "createdAt": "2026-06-15T13:30:00.000Z",
+    "updatedAt": "2026-06-15T15:45:00.000Z"
+  },
+  {
+    "id": "tk-005",
+    "subject": "عدم دسترسی به ماژول گزارش‌ها",
+    "description": "با نقش مشاور به بخش گزارش‌ها دسترسی ندارم. آیا این طبیعی است؟",
+    "status": "OPEN",
+    "priority": "URGENT",
+    "category": "دسترسی و مجوز",
+    "createdBy": "u-005",
+    "createdAt": "2026-07-02T16:00:00.000Z",
+    "updatedAt": "2026-07-02T16:00:00.000Z"
+  },
+  {
+    "id": "tk-006",
+    "subject": "پیشنهاد بهبود کارت املاک",
+    "description": "اضافه کردن فیلد متراژ بالکن به کارت املاک مفید خواهد بود.",
+    "status": "IN_PROGRESS",
+    "priority": "LOW",
+    "category": "درخواست ویژگی",
+    "createdBy": "u-003",
+    "createdAt": "2026-06-25T11:40:00.000Z",
+    "updatedAt": "2026-06-26T09:10:00.000Z"
+  }
+]

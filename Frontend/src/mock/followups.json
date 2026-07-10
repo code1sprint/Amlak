@@ -1,0 +1,162 @@
+[
+  {
+    "id": "f-001",
+    "customerId": "c-001",
+    "scheduledAt": "2026-07-05T16:00:00.000Z",
+    "status": "INTERESTED",
+    "type": "VISIT",
+    "consultantId": "u-003",
+    "notes": "بازدید آپارتمان سعادت‌آباد.",
+    "createdAt": "2026-06-25T10:00:00.000Z"
+  },
+  {
+    "id": "f-002",
+    "customerId": "c-002",
+    "scheduledAt": "2026-07-04T11:00:00.000Z",
+    "status": "CONTACTED",
+    "type": "CALL",
+    "consultantId": "u-004",
+    "notes": "تماس برای تعیین زمان بازدید.",
+    "createdAt": "2026-06-26T09:00:00.000Z"
+  },
+  {
+    "id": "f-003",
+    "customerId": "c-003",
+    "scheduledAt": "2026-07-06T14:00:00.000Z",
+    "status": "NEGOTIATION",
+    "type": "MEETING",
+    "consultantId": "u-005",
+    "notes": "مذاکره نهایی قیمت ویلا.",
+    "createdAt": "2026-06-20T08:00:00.000Z"
+  },
+  {
+    "id": "f-004",
+    "customerId": "c-004",
+    "scheduledAt": "2026-07-04T09:00:00.000Z",
+    "status": "NEW",
+    "type": "REMINDER",
+    "consultantId": "u-006",
+    "notes": "پیگیری وضعیت زمین لواسان.",
+    "createdAt": "2026-06-28T10:00:00.000Z"
+  },
+  {
+    "id": "f-005",
+    "customerId": "c-005",
+    "scheduledAt": "2026-06-15T13:00:00.000Z",
+    "status": "CLOSED",
+    "type": "EMAIL",
+    "consultantId": "u-003",
+    "notes": "ارسال قرارداد نهایی.",
+    "createdAt": "2026-06-14T09:00:00.000Z"
+  },
+  {
+    "id": "f-006",
+    "customerId": "c-006",
+    "scheduledAt": "2026-06-22T13:20:00.000Z",
+    "status": "INTERESTED",
+    "type": "CALL",
+    "consultantId": "u-004",
+    "notes": "پیگیری قرارداد اجاره.",
+    "createdAt": "2026-06-21T09:00:00.000Z"
+  },
+  {
+    "id": "f-007",
+    "customerId": "c-007",
+    "scheduledAt": "2026-07-02T10:00:00.000Z",
+    "status": "CONTACTED",
+    "type": "CALL",
+    "consultantId": "u-005",
+    "notes": "پیگیری پس از بازدید.",
+    "createdAt": "2026-06-29T08:00:00.000Z"
+  },
+  {
+    "id": "f-008",
+    "customerId": "c-008",
+    "scheduledAt": "2026-07-08T11:00:00.000Z",
+    "status": "NEW",
+    "type": "MEETING",
+    "consultantId": "u-006",
+    "notes": "مشاوره بودجه دفتر کار.",
+    "createdAt": "2026-06-29T08:00:00.000Z"
+  },
+  {
+    "id": "f-009",
+    "customerId": "c-009",
+    "scheduledAt": "2026-07-09T10:00:00.000Z",
+    "status": "NEGOTIATION",
+    "type": "CALL",
+    "consultantId": "u-006",
+    "notes": "بررسی واحدهای اداری عباس‌آباد.",
+    "createdAt": "2026-06-26T09:00:00.000Z"
+  },
+  {
+    "id": "f-010",
+    "customerId": "c-011",
+    "scheduledAt": "2026-07-07T16:30:00.000Z",
+    "status": "INTERESTED",
+    "type": "VISIT",
+    "consultantId": "u-005",
+    "notes": "بازدید ویلا نیاوران.",
+    "createdAt": "2026-06-23T09:00:00.000Z"
+  },
+  {
+    "id": "f-011",
+    "customerId": "c-012",
+    "scheduledAt": "2026-07-05T09:30:00.000Z",
+    "status": "NEW",
+    "type": "REMINDER",
+    "consultantId": "u-004",
+    "notes": "یادآور بازدید آخر هفته.",
+    "createdAt": "2026-06-30T08:00:00.000Z"
+  },
+  {
+    "id": "f-012",
+    "customerId": "c-014",
+    "scheduledAt": "2026-07-09T10:00:00.000Z",
+    "status": "NEGOTIATION",
+    "type": "MEETING",
+    "consultantId": "u-006",
+    "notes": "مذاکره واحدهای اداری.",
+    "createdAt": "2026-06-26T09:00:00.000Z"
+  },
+  {
+    "id": "f-013",
+    "customerId": "c-015",
+    "scheduledAt": "2026-06-24T12:00:00.000Z",
+    "status": "CLOSED",
+    "type": "VISIT",
+    "consultantId": "u-005",
+    "notes": "بازدید آپارتمان تجریش انجام شد.",
+    "createdAt": "2026-06-22T08:00:00.000Z"
+  },
+  {
+    "id": "f-014",
+    "customerId": "c-017",
+    "scheduledAt": "2026-07-03T15:00:00.000Z",
+    "status": "INTERESTED",
+    "type": "REMINDER",
+    "consultantId": "u-005",
+    "notes": "پیگیری نهایی قیمت ویلای اقدسیه.",
+    "createdAt": "2026-06-29T09:00:00.000Z"
+  },
+  {
+    "id": "f-015",
+    "customerId": "c-019",
+    "scheduledAt": "2026-07-10T16:00:00.000Z",
+    "status": "CONTACTED",
+    "type": "VISIT",
+    "consultantId": "u-003",
+    "notes": "بازدید آپارتمان چهارخواب.",
+    "createdAt": "2026-06-28T08:00:00.000Z"
+  },
+  {
+    "id": "f-016",
+    "customerId": "c-020",
+    "scheduledAt": "2026-07-11T13:00:00.000Z",
+    "status": "NEGOTIATION",
+    "type": "MEETING",
+    "consultantId": "u-006",
+    "notes": "جلسه بررسی فرصت سرمایه‌گذاری.",
+    "createdAt": "2026-06-30T08:00:00.000Z"
+  }
+]

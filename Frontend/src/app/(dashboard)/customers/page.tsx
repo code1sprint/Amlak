@@ -1,0 +1,466 @@
+"use client";
+
+/**
+ * AMLAK CRM — Customer List Page
+ * ------------------------------
+ * Full customer management screen: search, advanced filters, sortable &
+ * paginated data table, create/edit dialog, and delete confirmation.
+ *
+ * All data flows through the customer store; permissions are enforced via the
+ * permission store (CUSTOMERS module).
+ */
+
+import * as React from "react";
+import Link from "next/link";
+import { motion } from "framer-motion";
+import type { ColumnDef, SortingState } from "@tanstack/react-table";
+import {
+  EyeIcon,
+  PencilIcon,
+  PlusIcon,
+  SlidersHorizontalIcon,
+  Trash2Icon,
+  UsersIcon,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import {
+  CUSTOMER_TYPE_LABELS,
+  FOLLOW_UP_STATUS_COLORS,
+  FOLLOW_UP_STATUS_LABELS,
+  PROPERTY_TYPE_LABELS,
+} from "@/constants";
+import {
+  PermissionAction,
+  PermissionModule,
+  type Customer,
+} from "@/types";
+import { useCustomerStore } from "@/store/customer-store";
+import { useUserStore } from "@/store/user-store";
+import { usePermissionStore } from "@/store/permission-store";
+import {
+  DataTable,
+  PageHeader,
+  SearchBar,
+  StatusBadge,
+  type DataTablePaginationConfig,
+} from "@/components/shared";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import { formatCompact, formatCurrency, getInitials } from "@/utils/format";
+import { cn } from "@/lib/utils";
+import { CustomerForm } from "@/modules/customers/customer-form";
+import {
+  ActiveFilterBadge,
+  CustomerFilters,
+  countActiveFilters,
+} from "@/modules/customers/customer-filters";
+
+const AVATAR_TONES = [
+  "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
+  "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300",
+  "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
+  "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
+  "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300",
+];
+
+export default function CustomersPage() {
+  const customers = useCustomerStore((s) => s.customers);
+  const loading = useCustomerStore((s) => s.loading);
+  const pagination = useCustomerStore((s) => s.pagination);
+  const filters = useCustomerStore((s) => s.filters);
+  const search = useCustomerStore((s) => s.search);
+  const page = useCustomerStore((s) => s.page);
+  const limit = useCustomerStore((s) => s.limit);
+  const sortBy = useCustomerStore((s) => s.sortBy);
+  const sortOrder = useCustomerStore((s) => s.sortOrder);
+  const fetchCustomers = useCustomerStore((s) => s.fetchCustomers);
+  const setSearch = useCustomerStore((s) => s.setSearch);
+  const setPage = useCustomerStore((s) => s.setPage);
+  const setLimit = useCustomerStore((s) => s.setLimit);
+  const setSort = useCustomerStore((s) => s.setSort);
+  const deleteCustomer = useCustomerStore((s) => s.deleteCustomer);
+
+  const users = useUserStore((s) => s.users);
+  const fetchUsers = useUserStore((s) => s.fetchUsers);
+  const currentUser = useUserStore((s) => s.currentUser);
+  const fetchPermissions = usePermissionStore((s) => s.fetchPermissions);
+  const setRole = usePermissionStore((s) => s.setRole);
+  const hasPermission = usePermissionStore((s) => s.hasPermission);
+
+  const userById = React.useMemo(() => {
+    const map = new Map<string, string>();
+    users.forEach((u) => map.set(u.id, u.name));
+    return map;
+  }, [users]);
+
+  const canView = hasPermission(PermissionModule.CUSTOMERS, PermissionAction.VIEW);
+  const canCreate = hasPermission(PermissionModule.CUSTOMERS, PermissionAction.CREATE);
+  const canUpdate = hasPermission(PermissionModule.CUSTOMERS, PermissionAction.UPDATE);
+  const canDelete = hasPermission(PermissionModule.CUSTOMERS, PermissionAction.DELETE);
+
+  // --- Bootstrap data + permissions -------------------------------------
+  React.useEffect(() => {
+    void fetchUsers();
+    void fetchPermissions();
+  }, [fetchUsers, fetchPermissions]);
+
+  React.useEffect(() => {
+    if (currentUser) setRole(currentUser.role);
+  }, [currentUser, setRole]);
+
+  const searchInput = useCustomerStore((s) => s.search);
+  const [searchBox, setSearchBox] = React.useState(searchInput);
+  React.useEffect(() => {
+    setSearchBox(searchInput);
+  }, [searchInput]);
+
+  React.useEffect(() => {
+    if (canView) void fetchCustomers();
+    // re-fetch when permission transitions to granted
+  }, [fetchCustomers, canView]);
+
+  // --- Sorting state (TanStack -> store) --------------------------------
+  const sorting: SortingState = React.useMemo(
+    () =>
+      sortBy
+        ? [{ id: sortBy, desc: sortOrder === "desc" }]
+        : [],
+    [sortBy, sortOrder],
+  );
+
+  const handleSortingChange: React.Dispatch<React.SetStateAction<SortingState>> =
+    React.useCallback(
+      (updater) => {
+        const next =
+          typeof updater === "function" ? updater(sorting) : updater;
+        const first = next[0];
+        if (first) {
+          setSort(first.id, first.desc ? "desc" : "asc");
+        } else {
+          setSort("createdAt", "desc");
+        }
+      },
+      [sorting, setSort],
+    );
+
+  // --- Pagination (TanStack -> store) -----------------------------------
+  const paginationConfig: DataTablePaginationConfig = {
+    pageIndex: page - 1,
+    pageSize: limit,
+    total: pagination.total,
+    pageCount: Math.max(pagination.totalPages, 1),
+  };
+
+  const handlePaginationChange = (pageIndex: number, pageSize: number) => {
+    if (pageSize !== limit) {
+      setLimit(pageSize);
+    } else {
+      setPage(pageIndex + 1);
+    }
+  };
+
+  // --- Create / Edit dialog ---------------------------------------------
+  const [formOpen, setFormOpen] = React.useState(false);
+  const [editing, setEditing] = React.useState<Customer | null>(null);
+
+  const openCreate = () => {
+    setEditing(null);
+    setFormOpen(true);
+  };
+  const openEdit = (customer: Customer) => {
+    setEditing(customer);
+    setFormOpen(true);
+  };
+
+  // --- Delete flow ------------------------------------------------------
+  const [deleteTarget, setDeleteTarget] = React.useState<Customer | null>(null);
+  const handleConfirmDelete = async () => {
+    const target = deleteTarget;
+    setDeleteTarget(null);
+    if (!target) return;
+    try {
+      await deleteCustomer(target.id);
+      toast.success("مشتری حذف شد");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "حذف مشتری ناموفق بود",
+      );
+    }
+  };
+
+  // --- Filters panel ----------------------------------------------------
+  const [filtersOpen, setFiltersOpen] = React.useState(false);
+  const activeCount = countActiveFilters(filters);
+
+  // --- Columns ----------------------------------------------------------
+  const columns = React.useMemo<ColumnDef<Customer>[]>(
+    () => [
+      {
+        accessorKey: "name",
+        header: "نام",
+        cell: ({ row }) => {
+          const c = row.original;
+          const tone = AVATAR_TONES[
+            Math.abs(hashCode(c.id)) % AVATAR_TONES.length
+          ];
+          return (
+            <Link
+              href={`/customers/${c.id}`}
+              className="flex items-center gap-2"
+            >
+              <span
+                className={cn(
+                  "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+                  tone,
+                )}
+              >
+                {getInitials(c.name) || "?"}
+              </span>
+              <span className="font-medium text-foreground hover:underline">
+                {c.name}
+              </span>
+            </Link>
+          );
+        },
+      },
+      { accessorKey: "phone", header: "تلفن" },
+      {
+        accessorKey: "email",
+        header: "ایمیل",
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">{row.original.email || "—"}</span>
+        ),
+      },
+      {
+        accessorKey: "customerType",
+        header: "نوع",
+        cell: ({ row }) => (
+          <Badge variant="outline">
+            {CUSTOMER_TYPE_LABELS[row.original.customerType]}
+          </Badge>
+        ),
+      },
+      {
+        accessorKey: "budget",
+        header: "بودجه",
+        cell: ({ row }) => (
+          <span title={formatCurrency(row.original.budget, false)}>
+            {formatCompact(row.original.budget)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "propertyType",
+        header: "ملک",
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">
+            {PROPERTY_TYPE_LABELS[row.original.propertyType]}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "followUpStatus",
+        header: "وضعیت",
+        cell: ({ row }) => (
+          <StatusBadge
+            status={row.original.followUpStatus}
+            label={FOLLOW_UP_STATUS_LABELS[row.original.followUpStatus]}
+            colorClassName={FOLLOW_UP_STATUS_COLORS[row.original.followUpStatus]}
+          />
+        ),
+      },
+      {
+        id: "assignedConsultantId",
+        header: "مشاور",
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">
+            {userById.get(row.original.assignedConsultantId) ?? "—"}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "createdAt",
+        header: "تاریخ ثبت",
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">
+            {new Date(row.original.createdAt).toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            })}
+          </span>
+        ),
+      },
+      {
+        id: "actions",
+        header: "عملیات",
+        enableSorting: false,
+        cell: ({ row }) => {
+          const c = row.original;
+          return (
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="icon-sm" nativeButton={false} render={
+                <Link href={`/customers/${c.id}`} aria-label="مشاهده" />
+              }>
+                <EyeIcon />
+              </Button>
+              {canUpdate ? (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="ویرایش"
+                  onClick={() => openEdit(c)}
+                >
+                  <PencilIcon />
+                </Button>
+              ) : null}
+              {canDelete ? (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="حذف"
+                  onClick={() => setDeleteTarget(c)}
+                >
+                  <Trash2Icon className="text-destructive" />
+                </Button>
+              ) : null}
+            </div>
+          );
+        },
+      },
+    ],
+    [userById, canUpdate, canDelete],
+  );
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="مشتریان"
+        description="مدیریت سرنخ‌ها، خریداران، فروشندگان، مستأجران و سرمایه‌گذاران."
+        breadcrumbs={[{ label: "خانه", href: "/dashboard" }, { label: "مشتریان" }]}
+        actions={
+          canCreate ? (
+            <Button onClick={openCreate}>
+              <PlusIcon />
+              افزودن مشتری
+            </Button>
+          ) : null
+        }
+      />
+
+      {/* Search + filter toggle */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <SearchBar
+          value={searchBox}
+          onChange={setSearchBox}
+          onDebouncedChange={setSearch}
+          onClear={() => setSearch("")}
+          placeholder="جستجو بر اساس نام، تلفن یا ایمیل…"
+          className="sm:max-w-md"
+        />
+        <div className="flex items-center gap-2 sm:ml-auto">
+          <Button
+            variant={filtersOpen ? "default" : "outline"}
+            onClick={() => setFiltersOpen((v) => !v)}
+          >
+            <SlidersHorizontalIcon />
+            فیلترها
+            <ActiveFilterBadge count={activeCount} />
+          </Button>
+        </div>
+      </div>
+
+      <CustomerFilters
+        consultants={users}
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+      />
+
+      {/* Active search term hint */}
+      {search ? (
+        <p className="text-sm text-muted-foreground">
+          نمایش نتایج برای{" "}
+          <span className="font-medium text-foreground">«{search}»</span>
+        </p>
+      ) : null}
+
+      <motion.div
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25 }}
+      >
+        <DataTable
+          columns={columns}
+          data={customers}
+          loading={loading}
+          sorting={sorting}
+          onSortingChange={handleSortingChange}
+          pagination={paginationConfig}
+          onPaginationChange={handlePaginationChange}
+          emptyStateProps={{
+            icon: UsersIcon,
+            title: "مشتری‌ای یافت نشد",
+            description: "جستجو یا فیلترها را تغییر دهید، یا مشتری جدیدی افزوده کنید.",
+          }}
+        />
+      </motion.div>
+
+      {/* Create / Edit dialog */}
+      <Dialog open={formOpen} onOpenChange={setFormOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
+              {editing ? "ویرایش مشتری" : "افزودن مشتری"}
+            </DialogTitle>
+            <DialogDescription>
+              {editing
+                ? "جزئیات مشتری را در زیر به‌روزرسانی کنید."
+                : "برای افزودن مشتری جدید، اطلاعات را تکمیل کنید."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[70vh] overflow-y-auto pr-1">
+            <CustomerForm
+              customer={editing ?? undefined}
+              consultants={users}
+              onSuccess={() => setFormOpen(false)}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete confirmation */}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        variant="danger"
+        title="حذف مشتری؟"
+        description={
+          deleteTarget
+            ? `«${deleteTarget.name}» برای همیشه حذف خواهد شد.`
+            : ""
+        }
+        confirmText="حذف"
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
+    </div>
+  );
+}
+
+/** Small deterministic hash to pick a stable avatar tone per customer id. */
+function hashCode(input: string): number {
+  let hash = 0;
+  for (let i = 0; i < input.length; i++) {
+    hash = (hash << 5) - hash + input.charCodeAt(i);
+    hash |= 0;
+  }
+  return hash;
+}

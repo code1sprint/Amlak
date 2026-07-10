@@ -1,0 +1,280 @@
+"use client";
+
+/**
+ * AMLAK CRM — Customer Timeline
+ * -----------------------------
+ * Vertical timeline of activities for a single customer. Pulls data from the
+ * activity store (scoped to the customer) and provides an inline "add
+ * activity" form.
+ */
+
+import * as React from "react";
+import { motion } from "framer-motion";
+import {
+  BellRingIcon,
+  CalendarClockIcon,
+  MailIcon,
+  MapPinIcon,
+  MessageCircleIcon,
+  PhoneIcon,
+  StickyNoteIcon,
+  UsersIcon,
+  type LucideIcon,
+  Loader2Icon,
+  PlusIcon,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import {
+  ACTIVITY_STATUS_COLORS,
+  ACTIVITY_TYPE_COLORS,
+  ACTIVITY_TYPE_LABELS,
+} from "@/constants";
+import {
+  ActivityStatus,
+  ActivityType,
+  type Activity,
+} from "@/types";
+import { useActivityStore } from "@/store/activity-store";
+import { useUserStore } from "@/store/user-store";
+import { EmptyState, ListSkeleton, StatusBadge } from "@/components/shared";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { DateTimePicker } from "@/components/ui/date-picker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { formatRelativeTime, formatShortDate } from "@/utils/format";
+import { cn } from "@/lib/utils";
+
+const ACTIVITY_ICON: Record<ActivityType, LucideIcon> = {
+  [ActivityType.CALL]: PhoneIcon,
+  [ActivityType.MEETING]: UsersIcon,
+  [ActivityType.VISIT]: MapPinIcon,
+  [ActivityType.REMINDER]: BellRingIcon,
+  [ActivityType.NOTE]: StickyNoteIcon,
+  [ActivityType.EMAIL]: MailIcon,
+  [ActivityType.WHATSAPP]: MessageCircleIcon,
+};
+
+export interface CustomerTimelineProps {
+  customerId: string;
+}
+
+export function CustomerTimeline({ customerId }: CustomerTimelineProps) {
+  const activities = useActivityStore((s) => s.activities);
+  const loading = useActivityStore((s) => s.loading);
+  const fetchActivities = useActivityStore((s) => s.fetchActivities);
+  const setFilterCustomer = useActivityStore((s) => s.setFilterCustomer);
+  const createActivity = useActivityStore((s) => s.createActivity);
+
+  // Scope the activity store to this customer.
+  React.useEffect(() => {
+    setFilterCustomer(customerId);
+    // fetchActivities is triggered by setFilterCustomer.
+    void fetchActivities();
+  }, [customerId, setFilterCustomer, fetchActivities]);
+
+  return (
+    <div className="space-y-4">
+      <AddActivityForm customerId={customerId} onCreate={createActivity} />
+      {loading ? (
+        <ListSkeleton items={3} />
+      ) : activities.length === 0 ? (
+        <EmptyState
+          icon={CalendarClockIcon}
+          title="هنوز فعالیتی ثبت نشده است"
+          description="تماس‌ها، جلسات و بازدیدها را ثبت کنید تا خط زمانی این مشتری شکل بگیرد."
+        />
+      ) : (
+        <Timeline activities={activities} />
+      )}
+    </div>
+  );
+}
+
+function Timeline({ activities }: { activities: Activity[] }) {
+  return (
+    <ol className="relative space-y-1">
+      {activities.map((activity, index) => (
+        <TimelineItem
+          key={activity.id}
+          activity={activity}
+          isLast={index === activities.length - 1}
+        />
+      ))}
+    </ol>
+  );
+}
+
+function TimelineItem({
+  activity,
+  isLast,
+}: {
+  activity: Activity;
+  isLast: boolean;
+}) {
+  const Icon = ACTIVITY_ICON[activity.type] ?? StickyNoteIcon;
+  return (
+    <motion.li
+      initial={{ opacity: 0, x: -8 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.2 }}
+      className="relative flex gap-3 pb-5"
+    >
+      {/* Connector line */}
+      {!isLast ? (
+        <span
+          aria-hidden
+          className="absolute top-9 left-[15px] h-[calc(100%-12px)] w-px bg-border"
+        />
+      ) : null}
+
+      {/* Icon node */}
+      <span
+        className={cn(
+          "relative z-10 flex size-8 shrink-0 items-center justify-center rounded-full",
+          ACTIVITY_TYPE_COLORS[activity.type],
+        )}
+      >
+        <Icon className="size-4" />
+      </span>
+
+      {/* Content */}
+      <div className="min-w-0 flex-1 rounded-lg bg-muted/40 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-medium text-foreground">
+            {activity.title}
+          </p>
+          <StatusBadge
+            status={activity.status}
+            label={activity.status}
+            colorClassName={ACTIVITY_STATUS_COLORS[activity.status]}
+          />
+        </div>
+        {activity.description ? (
+          <p className="mt-1 text-sm text-muted-foreground">
+            {activity.description}
+          </p>
+        ) : null}
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1">
+            <span className="font-medium text-foreground">
+              {ACTIVITY_TYPE_LABELS[activity.type]}
+            </span>
+          </span>
+          <span title={activity.scheduledAt}>
+            {formatShortDate(activity.scheduledAt)} ·{" "}
+            {formatRelativeTime(activity.scheduledAt)}
+          </span>
+        </div>
+      </div>
+    </motion.li>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Inline add-activity form                                                    */
+/* -------------------------------------------------------------------------- */
+
+function AddActivityForm({
+  customerId,
+  onCreate,
+}: {
+  customerId: string;
+  onCreate: ReturnType<typeof useActivityStore.getState>["createActivity"];
+}) {
+  const currentUser = useUserStore((s) => s.currentUser);
+  const [type, setType] = React.useState<ActivityType>(ActivityType.CALL);
+  const [title, setTitle] = React.useState("");
+  const [scheduledAt, setScheduledAt] = React.useState<string>(
+    defaultDatetimeLocal(),
+  );
+  const [submitting, setSubmitting] = React.useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim()) {
+      toast.error("لطفاً یک عنوان وارد کنید");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await onCreate({
+        customerId,
+        type,
+        title: title.trim(),
+        description: "",
+        status: ActivityStatus.PENDING,
+        scheduledAt: new Date(scheduledAt).toISOString(),
+        completedAt: null,
+        consultantId: currentUser?.id ?? "u-001",
+      });
+      toast.success("فعالیت افزوده شد");
+      setTitle("");
+      setScheduledAt(defaultDatetimeLocal());
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "افزودن فعالیت ناموفق بود",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="grid grid-cols-1 gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/10 sm:grid-cols-[140px_1fr_auto_auto] sm:items-center"
+    >
+      <Select
+        value={type}
+        onValueChange={(v) => setType(v as ActivityType)}
+        items={Object.values(ActivityType).map((t) => ({
+          value: t,
+          label: ACTIVITY_TYPE_LABELS[t],
+        }))}
+      >
+        <SelectTrigger className="w-full" aria-label="نوع فعالیت">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {Object.values(ActivityType).map((t) => (
+            <SelectItem key={t} value={t}>
+              {ACTIVITY_TYPE_LABELS[t]}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Input
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder="عنوان فعالیت…"
+        className="w-full"
+      />
+      <DateTimePicker
+        value={scheduledAt ? new Date(scheduledAt) : undefined}
+        onChange={(date) => setScheduledAt(date.toISOString())}
+        className="w-full sm:w-auto"
+      />
+      <Button type="submit" disabled={submitting}>
+        {submitting ? (
+          <Loader2Icon className="animate-spin" />
+        ) : (
+          <PlusIcon />
+        )}
+        افزودن
+      </Button>
+    </form>
+  );
+}
+
+/** Produce a `datetime-local`-compatible string for "now". */
+function defaultDatetimeLocal(): string {
+  const tzOffset = new Date().getTimezoneOffset() * 60000;
+  return new Date(Date.now() - tzOffset).toISOString().slice(0, 16);
+}
