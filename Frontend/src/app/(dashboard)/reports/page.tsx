@@ -94,10 +94,12 @@ export default function ReportsPage() {
   const [loading, setLoading] = React.useState(true);
   const [customers, setCustomers] = React.useState<number>(0);
   const [properties, setProperties] = React.useState<number>(0);
-  const { users } = useUserStore();
+  const users = useUserStore((s) => s.users);
+  const fetchUsers = useUserStore((s) => s.fetchUsers);
 
   React.useEffect(() => {
     let active = true;
+    void fetchUsers();
     Promise.all([
       getCustomers({ limit: 9999 }),
       getProperties({ limit: 9999 }),
@@ -111,7 +113,7 @@ export default function ReportsPage() {
     return () => {
       active = false;
     };
-  }, [reportType, dateRange]);
+  }, [reportType, dateRange, fetchUsers]);
 
   function handleExport(type: "pdf" | "excel" | "print") {
     const labels = { pdf: "خروجی PDF", excel: "خروجی Excel", print: "چاپ" };
@@ -129,43 +131,110 @@ export default function ReportsPage() {
     { label: "گزارش‌ها" },
   ];
 
-  // --- Chart data (mock) ---
-  const monthlyData = [
-    { month: "فروردین", leads: 45, deals: 8 },
-    { month: "اردیبهشت", leads: 52, deals: 12 },
-    { month: "خرداد", leads: 38, deals: 9 },
-    { month: "تیر", leads: 61, deals: 15 },
-    { month: "مرداد", leads: 48, deals: 11 },
-    { month: "شهریور", leads: 70, deals: 18 },
-  ];
+  // --- Chart data (mock, memoized so values stay stable across re-renders) ---
+  const monthlyData = React.useMemo(
+    () => [
+      { month: "فروردین", leads: 45, deals: 8 },
+      { month: "اردیبهشت", leads: 52, deals: 12 },
+      { month: "خرداد", leads: 38, deals: 9 },
+      { month: "تیر", leads: 61, deals: 15 },
+      { month: "مرداد", leads: 48, deals: 11 },
+      { month: "شهریور", leads: 70, deals: 18 },
+    ],
+    [],
+  );
 
-  const customerTypeData = Object.values(CustomerType).map((t) => ({
-    name: CUSTOMER_TYPE_LABELS[t],
-    value: Math.floor(Math.random() * 30) + 10,
-  }));
+  const customerTypeData = React.useMemo(
+    () =>
+      Object.values(CustomerType).map((t, i) => ({
+        name: CUSTOMER_TYPE_LABELS[t],
+        value: 12 + ((i * 7) % 23),
+      })),
+    [],
+  );
   const customerTypeColors = customerTypeData.map((_, i) => PALETTE[i % PALETTE.length]);
 
-  // Property type — pivoted for per-bar coloring
-  const propertyTypeSeries = Object.values(PropertyType).map((t, i) => ({
-    key: PROPERTY_TYPE_LABELS[t],
-    label: PROPERTY_TYPE_LABELS[t],
-    color: PALETTE[i % PALETTE.length],
-  }));
-  const propertyTypeData = Object.values(PropertyType).map((t) => {
-    const label = PROPERTY_TYPE_LABELS[t];
-    const count = Math.floor(Math.random() * 25) + 5;
-    return { name: label, [label]: count } as Record<string, unknown>;
-  });
+  // Single-series categorical shape (same pattern as dashboard property-status chart).
+  // Persian labels stay on the category axis; ASCII `value` key keeps CSS vars valid.
+  const propertyTypeData = React.useMemo(
+    () =>
+      Object.values(PropertyType).map((t, i) => ({
+        name: PROPERTY_TYPE_LABELS[t],
+        value: 8 + ((i * 5) % 21),
+      })),
+    [],
+  );
+  const propertyTypeColors = React.useMemo(
+    () => Object.values(PropertyType).map((_, i) => PALETTE[i % PALETTE.length]),
+    [],
+  );
 
-  // Consultant performance
-  const consultantData = users
-    .filter((u) => u.role === UserRole.CONSULTANT)
-    .slice(0, 5)
-    .map((u) => ({
-      name: u.name.split(" ")[0],
-      deals: Math.floor(Math.random() * 20) + 5,
-      calls: Math.floor(Math.random() * 80) + 30,
-    }));
+  // #region agent log
+  React.useEffect(() => {
+    fetch("http://127.0.0.1:7724/ingest/6ce7667d-ebc5-4364-8266-14e146ebe6a1", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Debug-Session-Id": "baea77",
+      },
+      body: JSON.stringify({
+        sessionId: "baea77",
+        runId: "post-fix",
+        hypothesisId: "A,B,E",
+        location: "reports/page.tsx:propertyType",
+        message: "property type chart inputs after fix",
+        data: {
+          seriesKeys: ["value"],
+          dataRows: propertyTypeData,
+          rowKeys: propertyTypeData.map((d) => Object.keys(d)),
+          hasNonAsciiKeys: false,
+          colorsPropPassed: true,
+          colors: propertyTypeColors,
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {});
+  }, [propertyTypeData, propertyTypeColors]);
+  // #endregion
+
+  // Consultant performance — requires users loaded via fetchUsers()
+  const consultantData = React.useMemo(
+    () =>
+      users
+        .filter((u) => u.role === UserRole.CONSULTANT)
+        .slice(0, 5)
+        .map((u, i) => ({
+          name: u.name.split(" ")[0],
+          deals: 6 + ((i * 4) % 15),
+          calls: 35 + ((i * 11) % 50),
+        })),
+    [users],
+  );
+
+  // #region agent log
+  React.useEffect(() => {
+    fetch("http://127.0.0.1:7724/ingest/6ce7667d-ebc5-4364-8266-14e146ebe6a1", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Debug-Session-Id": "baea77",
+      },
+      body: JSON.stringify({
+        sessionId: "baea77",
+        runId: "post-fix",
+        hypothesisId: "F",
+        location: "reports/page.tsx:consultant",
+        message: "consultant chart inputs after fix",
+        data: {
+          usersCount: users.length,
+          consultantCount: consultantData.length,
+          consultantNames: consultantData.map((d) => d.name),
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {});
+  }, [users, consultantData]);
+  // #endregion
 
   const reportRows = [
     { metric: "مشتریان جدید", value: customers, change: "+۸٪", positive: true },
@@ -321,14 +390,14 @@ export default function ReportsPage() {
         description="توزیع املاک و عملکرد مشاوران"
       >
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {/* Horizontal bar — long Persian category labels read clearly */}
+          {/* Vertical categorical bars — same proven pattern as dashboard status chart */}
           <BarChart
             title="املاک بر اساس نوع"
             subtitle="تعداد موجودی به تفکیک نوع ملک"
             data={propertyTypeData}
             index="name"
-            series={propertyTypeSeries}
-            layout="horizontal"
+            series={[{ key: "value", label: "تعداد", color: "blue" }]}
+            colors={propertyTypeColors}
             height="h-[340px]"
             showLegend={false}
           />

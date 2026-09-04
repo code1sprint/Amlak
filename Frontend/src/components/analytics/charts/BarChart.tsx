@@ -23,7 +23,7 @@ import { ChartContainer } from "@/components/analytics/ChartContainer";
 import { ChartLegend } from "@/components/analytics/ChartLegend";
 import { ChartTooltip } from "@/components/analytics/ChartTooltip";
 import { useSeriesVisibility } from "@/components/analytics/hooks/useSeriesVisibility";
-import { buildChartConfig, resolveColorVar } from "@/components/analytics/lib/chart-colors";
+import { buildChartConfig, TOKEN_HEX } from "@/components/analytics/lib/chart-colors";
 import { formatNumber } from "@/components/analytics/lib/chart-format";
 import {
   ANIMATION_DURATION,
@@ -103,6 +103,96 @@ export function BarChart({
 
   const isHorizontal = layout === "horizontal";
 
+  // #region agent log
+  const chartWrapRef = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    if (title !== "املاک بر اساس نوع") return;
+
+    fetch("http://127.0.0.1:7724/ingest/6ce7667d-ebc5-4364-8266-14e146ebe6a1", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Debug-Session-Id": "baea77",
+      },
+      body: JSON.stringify({
+        sessionId: "baea77",
+        runId: "post-fix-3",
+        hypothesisId: "J",
+        location: "BarChart.tsx:property-type",
+        message: "BarChart props (vertical + explicit height)",
+        data: {
+          title,
+          layout,
+          isHorizontal,
+          isCategorical,
+          isEmpty,
+          dataLength: data.length,
+          values: data.map((d) => d.value),
+          colorsProvided: Boolean(colors?.length),
+          height,
+        },
+        timestamp: Date.now(),
+      }),
+    }).catch(() => {});
+
+    const t = window.setTimeout(() => {
+      const root = chartWrapRef.current;
+      const nodes = root
+        ? root.querySelectorAll(
+            ".recharts-rectangle, path.recharts-rectangle, .recharts-bar-rectangle",
+          )
+        : [];
+      const ticks = root ? root.querySelectorAll(".recharts-cartesian-axis-tick") : [];
+      const svg = root ? root.querySelector("svg") : null;
+      const bars = Array.from(nodes).slice(0, 12).map((el) => {
+        const path = el as SVGPathElement;
+        let bbox: { x: number; y: number; w: number; h: number } | null = null;
+        if (typeof path.getBBox === "function") {
+          try {
+            const b = path.getBBox();
+            bbox = { x: b.x, y: b.y, w: b.width, h: b.height };
+          } catch {
+            bbox = null;
+          }
+        }
+        return { fill: path.getAttribute("fill"), bbox };
+      });
+      fetch("http://127.0.0.1:7724/ingest/6ce7667d-ebc5-4364-8266-14e146ebe6a1", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Debug-Session-Id": "baea77",
+        },
+        body: JSON.stringify({
+          sessionId: "baea77",
+          runId: "post-fix-3",
+          hypothesisId: "J",
+          location: "BarChart.tsx:dom-probe",
+          message: "DOM bar/tick probe after vertical+height fix",
+          data: {
+            barCount: nodes.length,
+            tickCount: ticks.length,
+            bars,
+            wrapSize: root
+              ? { w: root.clientWidth, h: root.clientHeight }
+              : null,
+            svgSize: svg
+              ? {
+                  w: Number(svg.getAttribute("width")),
+                  h: Number(svg.getAttribute("height")),
+                }
+              : null,
+          },
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {});
+    }, 900);
+    return () => window.clearTimeout(t);
+    // Probe once per mount for this chart title.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // #endregion
+
   return (
     <AnalyticsCard
       title={title}
@@ -116,7 +206,9 @@ export function BarChart({
             onToggle={isCategorical ? undefined : toggle}
             align="start"
           />
-        ) : footer
+        ) : (
+          footer
+        )
       }
       className={className}
       status={resolvedStatus}
@@ -124,90 +216,105 @@ export function BarChart({
       errorMessage={errorMessage}
       placeholderHeight={height}
     >
-      <ChartContainer config={config} height={height}>
-        <RechartsBarChart
-          data={data}
-          layout={isHorizontal ? "vertical" : "horizontal"}
-          barCategoryGap={"22%"}
-          margin={{ top: 8, right: 8, bottom: 0, left: -8 }}
-        >
-          {showGrid ? (
-            <CartesianGrid
-              strokeDasharray="3 3"
-              vertical={isHorizontal}
-              horizontal={!isHorizontal}
-              stroke="var(--border)"
-              opacity={0.5}
+      <div ref={chartWrapRef} className="w-full">
+        <ChartContainer config={config} height={height}>
+          <RechartsBarChart
+            data={data}
+            layout={isHorizontal ? "vertical" : "horizontal"}
+            barCategoryGap="22%"
+            margin={
+              isHorizontal
+                ? { top: 8, right: 16, bottom: 8, left: 12 }
+                : { top: 8, right: 8, bottom: 0, left: -8 }
+            }
+          >
+            {showGrid ? (
+              <CartesianGrid
+                strokeDasharray="3 3"
+                vertical={isHorizontal}
+                horizontal={!isHorizontal}
+                stroke="var(--border)"
+                opacity={0.5}
+              />
+            ) : null}
+
+            {isHorizontal ? (
+              <>
+                <XAxis
+                  type="number"
+                  tickFormatter={compactAxisTick}
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                />
+                <YAxis
+                  type="category"
+                  dataKey={index}
+                  tickLine={false}
+                  axisLine={false}
+                  width={Math.max(yAxisWidth + 40, 96)}
+                  tickMargin={8}
+                  interval={0}
+                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                />
+              </>
+            ) : (
+              <>
+                <XAxis
+                  dataKey={index}
+                  tickLine={false}
+                  axisLine={false}
+                  tickMargin={8}
+                  minTickGap={8}
+                  interval={0}
+                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                />
+                <YAxis
+                  tickFormatter={compactAxisTick}
+                  tickLine={false}
+                  axisLine={false}
+                  width={yAxisWidth}
+                  tickMargin={4}
+                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
+                />
+              </>
+            )}
+
+            <Tooltip
+              cursor={{ fill: "var(--muted)", opacity: 0.3, radius: 6 }}
+              content={<ChartTooltip valueFormatter={valueFormatter} />}
+              isAnimationActive={false}
             />
-          ) : null}
-
-          {isHorizontal ? (
-            <>
-              <XAxis
-                type="number"
-                tickFormatter={compactAxisTick}
-                tickLine={false}
-                axisLine={false}
-                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-              />
-              <YAxis
-                type="category"
-                dataKey={index}
-                tickLine={false}
-                axisLine={false}
-                width={yAxisWidth + 28}
-                tickMargin={8}
-                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-              />
-            </>
-          ) : (
-            <>
-              <XAxis
-                dataKey={index}
-                tickLine={false}
-                axisLine={false}
-                tickMargin={8}
-                minTickGap={8}
-                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-              />
-              <YAxis
-                tickFormatter={compactAxisTick}
-                tickLine={false}
-                axisLine={false}
-                width={yAxisWidth}
-                tickMargin={4}
-                tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-              />
-            </>
-          )}
-
-          <Tooltip
-            cursor={{ fill: "var(--muted)", opacity: 0.3, radius: 6 }}
-            content={<ChartTooltip valueFormatter={valueFormatter} />}
-            isAnimationActive={false}
-          />
-          {visibleSeries.map((s) => (
-            <Bar
-              key={s.key}
-              dataKey={s.key}
-              name={s.label}
-              stackId={stacked ? "stack" : undefined}
-              fill={`var(--color-${s.key})`}
-              radius={isHorizontal ? [0, BAR_RADIUS, BAR_RADIUS, 0] : [BAR_RADIUS, BAR_RADIUS, 0, 0]}
-              maxBarSize={isHorizontal ? 24 : 64}
-              animationDuration={ANIMATION_DURATION}
-              animationEasing="ease-out"
-              isAnimationActive
-            >
-              {isCategorical && colors
-                ? data.map((d, i) => (
-                    <Cell key={`cell-${i}`} fill={resolveColorVar(colors[i % colors.length])} />
-                  ))
-                : null}
-            </Bar>
-          ))}
-        </RechartsBarChart>
-      </ChartContainer>
+            {visibleSeries.map((s) => (
+              <Bar
+                key={s.key}
+                dataKey={s.key}
+                name={s.label}
+                stackId={stacked ? "stack" : undefined}
+                fill={isCategorical ? undefined : "var(--color-" + s.key + ")"}
+                radius={
+                  isHorizontal
+                    ? [0, BAR_RADIUS, BAR_RADIUS, 0]
+                    : [BAR_RADIUS, BAR_RADIUS, 0, 0]
+                }
+                maxBarSize={isHorizontal ? 28 : 64}
+                animationDuration={ANIMATION_DURATION}
+                animationEasing="ease-out"
+                isAnimationActive
+              >
+                {isCategorical && colors
+                  ? data.map((_, i) => (
+                      <Cell
+                        key={"cell-" + i}
+                        fill={TOKEN_HEX[colors[i % colors.length]]}
+                      />
+                    ))
+                  : null}
+              </Bar>
+            ))}
+          </RechartsBarChart>
+        </ChartContainer>
+      </div>
     </AnalyticsCard>
   );
 }
