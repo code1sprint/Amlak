@@ -3,11 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { Building2, MenuIcon, XIcon, GlobeIcon, ArrowLeftIcon } from "lucide-react";
+import { MenuIcon, XIcon, GlobeIcon, ArrowLeftIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { NAV_LINKS, BRAND } from "@/components/landing/data/content";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 /** Track which section id is currently centered in the viewport. */
 function useActiveSection(ids: string[]) {
@@ -42,11 +43,9 @@ function Brand({ onClick }: { onClick?: () => void }) {
       }}
       className="group flex items-center gap-2.5"
     >
-      <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition-transform duration-300 group-hover:scale-105">
-        <Building2 className="size-5" />
-      </span>
+      <BrandLogo size={40} priority className="transition-transform duration-300 group-hover:scale-105" />
       <span className="font-heading text-base font-bold tracking-tight text-foreground">
-        {BRAND.name} <span className="font-light text-muted-foreground">{BRAND.suffix}</span>
+        {BRAND.name}
       </span>
     </a>
   );

@@ -177,7 +177,7 @@ export default function PermissionsPage() {
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          className="flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-700 dark:bg-amber-950/40 dark:text-amber-300"
+          className="flex items-center gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning"
         >
           <Badge variant="secondary">توجه</Badge>
           <span>مدیر ارشد همواره دسترسی کامل دارد و مجوزهای آن غیرقابل تغییر است.</span>

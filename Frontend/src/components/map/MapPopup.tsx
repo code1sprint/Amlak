@@ -195,7 +195,7 @@ export function MapPopupContent({
         <PopupAction
           icon={
             copied ? (
-              <Check className="size-4 text-emerald-500" />
+              <Check className="size-4 text-success" />
             ) : (
               <Copy className="size-4" />
             )
@@ -225,7 +225,7 @@ function PopupAction({ icon, label, onClick, active }: PopupActionProps) {
         "flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-label text-card-meta transition-colors",
         "hover:bg-background hover:shadow-sm",
         active
-          ? "text-emerald-600"
+          ? "text-success"
           : "text-muted-foreground hover:text-foreground",
       )}
     >

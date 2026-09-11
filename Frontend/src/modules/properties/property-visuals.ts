@@ -17,14 +17,14 @@ import {
 
 import { PropertyType } from "@/types";
 
-/** Gradient class strings keyed by property type. */
+/** Gradient class strings keyed by property type — brand-harmonized. */
 export const PROPERTY_GRADIENTS: Record<PropertyType, string> = {
-  [PropertyType.APARTMENT]: "from-blue-500/80 to-indigo-600/80",
-  [PropertyType.HOUSE]: "from-emerald-500/80 to-teal-600/80",
-  [PropertyType.VILLA]: "from-amber-500/80 to-orange-600/80",
-  [PropertyType.OFFICE]: "from-slate-500/80 to-slate-700/80",
-  [PropertyType.SHOP]: "from-fuchsia-500/80 to-pink-600/80",
-  [PropertyType.LAND]: "from-lime-500/80 to-green-700/80",
+  [PropertyType.APARTMENT]: "from-[var(--brand-primary)]/85 to-[var(--brand-secondary)]/85",
+  [PropertyType.HOUSE]: "from-[var(--success)]/80 to-[var(--chart-emerald)]/80",
+  [PropertyType.VILLA]: "from-[var(--warning)]/80 to-[var(--chart-amber)]/80",
+  [PropertyType.OFFICE]: "from-[var(--chart-slate)]/80 to-[var(--foreground)]/70",
+  [PropertyType.SHOP]: "from-[var(--chart-rose)]/80 to-[var(--brand-secondary)]/80",
+  [PropertyType.LAND]: "from-[var(--chart-emerald)]/80 to-[var(--success)]/80",
 };
 
 /** Lucide icon per property type for placeholder overlays. */

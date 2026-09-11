@@ -380,7 +380,7 @@ export default function SmartSearchPage() {
                     </button>
                     <button
                       onClick={() => deleteSavedFilter(sf.id)}
-                      className="text-muted-foreground hover:text-red-500"
+                      className="text-muted-foreground hover:text-destructive"
                     >
                       <XIcon className="h-3.5 w-3.5" />
                     </button>

@@ -33,9 +33,17 @@ import {
  * Brand
  * ========================================================================== */
 export const BRAND = {
-  name: "املک",
-  suffix: "پلتفرم املاک",
-  tagline: "پلتفرم هوشمند خرید، فروش و اجاره املاک",
+  name: "املاک پالیز",
+  shortName: "پالیز",
+  englishName: "PALIZ",
+  suffix: "REAL ESTATE",
+  tagline: "خرید، فروش و اجارهٔ املاک با استانداردی لوکس و حرفه‌ای",
+  logoSrc: "/images/paliz-logo.png",
+  logos: {
+    gold: "/images/paliz-logo.png",
+    light: "/images/light.png",
+    dark: "/images/dark.png",
+  },
 } as const;
 
 /* Navigation anchors (RTL landing). */
@@ -94,9 +102,9 @@ export function toFa(n: number): string {
 
 /** Animated statistics in the hero stage. */
 export const HERO_STATS: { value: number; suffix?: string; label: string; color: string }[] = [
-  { value: 8920, label: "ملک فعال", color: "var(--chart-blue)" },
+  { value: 8920, label: "ملک فعال", color: "var(--brand-primary)" },
   { value: 3240, label: "معامله موفق", color: "var(--chart-emerald)" },
-  { value: 12500, label: "مشتری راضی", color: "var(--chart-violet)" },
+  { value: 12500, label: "مشتری راضی", color: "var(--brand-secondary)" },
   { value: 180, label: "مشاور حرفه‌ای", color: "var(--chart-amber)" },
 ];
 
@@ -115,7 +123,7 @@ export const HERO_FLOATING: { title: string; place: string; price: string; tag: 
     place: "سعادت‌آباد، تهران",
     price: "۸٫۲ میلیارد",
     tag: "فروش",
-    color: "var(--chart-blue)",
+    color: "var(--brand-secondary)",
     img: "https://picsum.photos/seed/amlak-hero-apt/400/300",
   },
 ];
@@ -368,7 +376,7 @@ export const WHY_ITEMS: { title: string; desc: string; icon: LucideIcon; accent:
   },
   {
     title: "پشتیبانی حقوقی",
-    desc: "کارشناسان حقوقی املک در تنظیم قرارداد و انتقال سند کنار شما هستند؛ امنیت کامل معامله.",
+    desc: "کارشناسان حقوقی املاک پالیز در تنظیم قرارداد و انتقال سند کنار شما هستند؛ امنیت کامل معامله.",
     icon: Scale,
     accent: "var(--chart-amber)",
   },
@@ -380,7 +388,7 @@ export const WHY_ITEMS: { title: string; desc: string; icon: LucideIcon; accent:
   },
   {
     title: "پشتیبانی ۲۴/۷",
-    desc: "هر ساعت از شبانه‌روز، تیم پشتیبانی املک از طریق چت، تماس و اپلیکیشن پاسخگوی شماست.",
+    desc: "هر ساعت از شبانه‌روز، تیم پشتیبانی املاک پالیز از طریق چت، تماس و اپلیکیشن پاسخگوی شماست.",
     icon: Headphones,
     accent: "var(--chart-cyan)",
   },
@@ -415,14 +423,14 @@ export const BUYING_STEPS: { step: string; title: string; desc: string; icon: Lu
   {
     step: "۰۳",
     title: "مذاکره",
-    desc: "مشاور املک برای بهترین قیمت و شرایط، طرف شما وارد مذاکره می‌شود.",
+    desc: "مشاور املاک پالیز برای بهترین قیمت و شرایط، طرف شما وارد مذاکره می‌شود.",
     icon: Handshake,
     accent: "var(--chart-emerald)",
   },
   {
     step: "۰۴",
     title: "قرارداد",
-    desc: "تدوین قرارداد شفاف و امن با نظارت کارشناسان حقوقی املک.",
+    desc: "تدوین قرارداد شفاف و امن با نظارت کارشناسان حقوقی املاک پالیز.",
     icon: FileSignature,
     accent: "var(--chart-amber)",
   },
@@ -453,7 +461,7 @@ export const STATS: { value: number; suffix?: string; label: string; color: stri
 export const TESTIMONIALS: { quote: string; name: string; role: string; rating: number; city: string }[] = [
   {
     quote:
-      "تجربه خرید آپارتمان از املک فوق‌العاده بود. از بازدید آنلاین تا تحویل سند، همه‌چیز شفاف و سریع پیش رفت.",
+      "تجربه خرید آپارتمان از املاک پالیز فوق‌العاده بود. از بازدید آنلاین تا تحویل سند، همه‌چیز شفاف و سریع پیش رفت.",
     name: "سارا محمدی",
     role: "خریدار آپارتمان",
     rating: 5,
@@ -461,7 +469,7 @@ export const TESTIMONIALS: { quote: string; name: string; role: string; rating: 
   },
   {
     quote:
-      "مشاور اختصاصی املک دقیقاً ملکی که می‌خواستم را پیدا کرد. صبور، حرفه‌ای و در تمام مراحل همراه من بود.",
+      "مشاور اختصاصی املاک پالیز دقیقاً ملکی که می‌خواستم را پیدا کرد. صبور، حرفه‌ای و در تمام مراحل همراه من بود.",
     name: "امیر حسینی",
     role: "سرمایه‌گذار املاک",
     rating: 5,
@@ -477,7 +485,7 @@ export const TESTIMONIALS: { quote: string; name: string; role: string; rating: 
   },
   {
     quote:
-      "پشتیبانی حقوقی املک خیالم را راحت کرد. قرارداد کاملاً شفاف بود و نگران هیچ چیزی نبودم.",
+      "پشتیبانی حقوقی املاک پالیز خیالم را راحت کرد. قرارداد کاملاً شفاف بود و نگران هیچ چیزی نبودم.",
     name: "رضا کریمی",
     role: "مستأجر دفتر کار",
     rating: 5,
@@ -485,7 +493,7 @@ export const TESTIMONIALS: { quote: string; name: string; role: string; rating: 
   },
   {
     quote:
-      "به‌عنوان فروشنده، فرایند فروش ملکم در املک بسیار حرفه‌ای مدیریت شد و خیلی زودتر از انتظار به نتیجه رسید.",
+      "به‌عنوان فروشنده، فرایند فروش ملکم در املاک پالیز بسیار حرفه‌ای مدیریت شد و خیلی زودتر از انتظار به نتیجه رسید.",
     name: "الهام احمدی",
     role: "فروشنده ملک",
     rating: 5,
@@ -613,7 +621,7 @@ export const BLOG_POSTS: {
 
 export const FAQ = [
   {
-    q: "چگونه می‌توانم ملک موردنظرم را در املک پیدا کنم؟",
+    q: "چگونه می‌توانم ملک موردنظرم را در املاک پالیز پیدا کنم؟",
     a: "کافی است از نوار جستجوی هوشمند یا نقشه تعاملی استفاده کنید. با اعمال فیلترهای شهر، محله، نوع ملک، قیمت و متراژ، دقیق‌ترین نتایج را در چند ثانیه دریافت می‌کنید.",
   },
   {
@@ -621,20 +629,20 @@ export const FAQ = [
     a: "بله. برای هر ملک می‌توانید بازدید مجازی و گالری تصاویر را ببینید و سپس بازدید حضوری را به‌صورت آنلاین با هماهنگی مشاور رزرو کنید.",
   },
   {
-    q: "هزینه خدمات املک برای خریدار و فروشنده چقدر است؟",
+    q: "هزینه خدمات املاک پالیز برای خریدار و فروشنده چقدر است؟",
     a: "مشاوره اولیه و جستجوی املاک کاملاً رایگان است. کارمزد معامله مطابق تعرفه رسمی سازمان نظام املاک محاسبه و پیش از عقد قرارداد شفاف اعلام می‌شود.",
   },
   {
-    q: "آیا املاک املک از نظر سندی و حقوقی تأییدشده هستند؟",
-    a: "بله. تمام املاک پیش از انتشار، از نظر سندی و حقوقی توسط کارشناسان املک بررسی می‌شوند و در تنظیم قرارداد نیز تیم حقوقی همراه شماست.",
+    q: "آیا املاک پالیز از نظر سندی و حقوقی تأییدشده هستند؟",
+    a: "بله. تمام املاک پیش از انتشار، از نظر سندی و حقوقی توسط کارشناسان املاک پالیز بررسی می‌شوند و در تنظیم قرارداد نیز تیم حقوقی همراه شماست.",
   },
   {
     q: "چگونه ملک خودم را برای فروش یا اجاره ثبت کنم؟",
-    a: "با ثبت‌نام در پنل کاربری، ملک خود را همراه با تصاویر و مشخصات ثبت کنید. کارشناسان املک پس از تأیید، ملک شما را در معرض دید هزاران خریدار قرار می‌دهند.",
+    a: "با ثبت‌نام در پنل کاربری، ملک خود را همراه با تصاویر و مشخصات ثبت کنید. کارشناسان املاک پالیز پس از تأیید، ملک شما را در معرض دید هزاران خریدار قرار می‌دهند.",
   },
   {
-    q: "آیا اپلیکیشن موبایل املک در دسترس است؟",
-    a: "بله. اپلیکیشن املک برای اندروید و iOS در دسترس است تا جستجو، بازدید و پیگیری املاک را هر زمان و هر کجا انجام دهید.",
+    q: "آیا اپلیکیشن موبایل املاک پالیز در دسترس است؟",
+    a: "بله. اپلیکیشن املاک پالیز برای اندروید و iOS در دسترس است تا جستجو، بازدید و پیگیری املاک را هر زمان و هر کجا انجام دهید.",
   },
 ];
 
@@ -655,7 +663,7 @@ export const FOOTER_COLS = [
   {
     title: "شرکت",
     links: [
-      { label: "درباره املک", href: "#" },
+      { label: "درباره املاک پالیز", href: "#" },
       { label: "مشاوران ما", href: "#agents" },
       { label: "وبلاگ", href: "#blog" },
       { label: "تماس با ما", href: "#" },
@@ -675,7 +683,7 @@ export const FOOTER_COLS = [
 export const CONTACT_INFO = [
   { label: "تهران، سعادت‌آباد، خیابان بیست‌ویک، پلاک ۱۲۰", icon: MapPin },
   { label: "۰۲۱ - ۹۱۰۰ ۲۰۳۰", icon: Headphones },
-  { label: "info@amlak.ir", icon: Globe2 },
+  { label: "info@paliz.ir", icon: Globe2 },
 ] as const;
 
 export const FINAL_CTA_CARDS: { title: string; desc: string; href: string; icon: LucideIcon; accent: string }[] = [
@@ -688,7 +696,7 @@ export const FINAL_CTA_CARDS: { title: string; desc: string; href: string; icon:
   },
   {
     title: "مشاوره تخصصی",
-    desc: "گفتگو با مشاور املک",
+    desc: "گفتگو با مشاور املاک پالیز",
     href: "#agents",
     icon: Headphones,
     accent: "var(--chart-violet)",

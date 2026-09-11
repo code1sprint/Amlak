@@ -445,8 +445,8 @@ export default function ReportsPage() {
                     <span
                       className={
                         row.positive
-                          ? "font-medium text-emerald-600 dark:text-emerald-400"
-                          : "font-medium text-rose-600 dark:text-rose-400"
+                          ? "font-medium text-success"
+                          : "font-medium text-destructive"
                       }
                     >
                       {row.change}

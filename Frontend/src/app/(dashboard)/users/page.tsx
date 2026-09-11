@@ -48,10 +48,10 @@ import { Label } from "@/components/ui/label";
 import { getInitials, formatDate } from "@/utils/format";
 
 const ROLE_COLORS: Record<UserRole, string> = {
-  [UserRole.SUPER_ADMIN]: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300",
-  [UserRole.MANAGER]: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-  [UserRole.CONSULTANT]: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
-  [UserRole.ASSISTANT]: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
+  [UserRole.SUPER_ADMIN]: "badge-violet",
+  [UserRole.MANAGER]: "badge-info",
+  [UserRole.CONSULTANT]: "badge-success",
+  [UserRole.ASSISTANT]: "badge-warning",
 };
 
 export default function UsersPage() {
@@ -215,7 +215,7 @@ export default function UsersPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 text-red-500 hover:text-red-600"
+                        className="h-8 w-8 text-destructive hover:text-destructive/80"
                         onClick={() => setDeleteTarget(user)}
                       >
                         <Trash2Icon className="h-4 w-4" />

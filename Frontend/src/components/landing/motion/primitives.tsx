@@ -288,7 +288,7 @@ export function TiltCard({
     ry.set(0);
   }
 
-  const glareBg = useMotionTemplate`radial-gradient(circle at ${gx}% ${gy}%, color-mix(in oklab, var(--chart-blue) 22%, transparent), transparent 55%)`;
+  const glareBg = useMotionTemplate`radial-gradient(circle at ${gx}% ${gy}%, color-mix(in oklab, var(--brand-secondary) 22%, transparent), transparent 55%)`;
 
   return (
     <motion.div

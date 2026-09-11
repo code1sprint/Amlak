@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Building2, ShieldCheckIcon, SparklesIcon } from "lucide-react";
+import { ShieldCheckIcon, SparklesIcon } from "lucide-react";
 
 import { LoginForm } from "@/modules/auth/login-form";
 import { Card, CardContent } from "@/components/ui/card";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 const HIGHLIGHTS = [
   "مدیریت یکپارچهٔ مشتریان و املاک",
@@ -14,20 +15,15 @@ const HIGHLIGHTS = [
 ];
 
 /**
- * AMLAK CRM — Login Page
- * ----------------------
- * Split-screen layout: a branded marketing panel on the left and the login
- * form (with quick role-login cards) on the right.
- *
- * Sits outside the `(dashboard)` route group, so it has NO app shell / auth
- * guard. Authenticated visitors are auto-redirected to the dashboard by the
- * `LoginForm`.
+ * Login Page — املاک پالیز CRM
+ * ---------------------------
+ * Split-screen layout: branded marketing panel + login form.
  */
 export default function LoginPage() {
   return (
     <div className="grid min-h-screen w-full lg:grid-cols-2">
       {/* Brand / marketing panel (hidden on small screens) */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-primary via-primary to-primary/80 p-12 text-primary-foreground lg:flex">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[var(--brand-primary)] via-[var(--brand-secondary)] to-[var(--brand-primary)] p-12 text-primary-foreground lg:flex">
         <div className="absolute inset-0 opacity-10">
           <svg className="h-full w-full" xmlns="http://www.w3.org/2000/svg">
             <defs>
@@ -50,11 +46,9 @@ export default function LoginPage() {
         </div>
 
         <div className="relative z-10 flex items-center gap-3">
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-primary-foreground/15 backdrop-blur">
-            <Building2 className="size-6" />
-          </span>
+          <BrandLogo size={48} priority inverted />
           <div>
-            <p className="text-lg font-bold">املک</p>
+            <p className="text-lg font-bold">املاک پالیز</p>
             <p className="text-xs text-primary-foreground/70">سیستم مدیریت ارتباط مشتریان</p>
           </div>
         </div>
@@ -63,7 +57,7 @@ export default function LoginPage() {
           <h1 className="text-3xl font-bold leading-tight">
             پلتفرم هوشمند مدیریت
             <br />
-            آژانس‌های املاک
+            آژانس املاک پالیز
           </h1>
           <p className="max-w-md text-sm leading-7 text-primary-foreground/80">
             مشتریان، املاک، پیگیری‌ها و گزارش‌های خود را در یک سامانهٔ یکپارچه
@@ -92,10 +86,7 @@ export default function LoginPage() {
         <div className="w-full max-w-md">
           {/* Mobile brand */}
           <div className="mb-8 flex items-center justify-center gap-2.5 lg:hidden">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-              <Building2 className="size-5" />
-            </span>
-            <span className="text-lg font-bold">املک <span className="font-light text-muted-foreground">CRM</span></span>
+            <BrandLogo size={40} priority showName showSuffix suffix="CRM" />
           </div>
 
           <Card className="border-border/60 shadow-sm">

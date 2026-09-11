@@ -64,8 +64,8 @@ const TREND_ICON = {
 };
 
 const TREND_COLOR = {
-  up: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  down: "bg-rose-500/10 text-rose-600 dark:text-rose-400",
+  up: "bg-success/10 text-success",
+  down: "bg-destructive/10 text-destructive",
   flat: "bg-muted text-muted-foreground",
 };
 

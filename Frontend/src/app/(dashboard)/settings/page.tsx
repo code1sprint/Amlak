@@ -402,7 +402,7 @@ function SystemTab() {
                   </td>
                   <td className="hidden px-4 py-3 text-center sm:table-cell">
                     {setting.isActive ? (
-                      <Badge className="bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300">
+                      <Badge className="badge-success">
                         فعال
                       </Badge>
                     ) : (
@@ -425,7 +425,7 @@ function SystemTab() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 text-red-500 hover:text-red-600"
+                        className="h-8 w-8 text-destructive hover:text-destructive/80"
                         onClick={() => setDeleteTarget(setting)}
                       >
                         <Trash2Icon className="h-4 w-4" />

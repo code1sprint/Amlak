@@ -35,8 +35,8 @@ export function useChartTheme(): ChartTheme {
       isDark,
       gridColor: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)",
       axisColor: isDark ? "rgba(255,255,255,0.5)" : "rgba(0,0,0,0.45)",
-      tooltipBackground: isDark ? "oklch(0.205 0 0)" : "oklch(1 0 0)",
-      tooltipBorder: isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.08)",
+      tooltipBackground: isDark ? "oklch(0.20 0.018 15)" : "oklch(0.995 0.002 20)",
+      tooltipBorder: isDark ? "oklch(1 0.01 18 / 12%)" : "oklch(0.90 0.01 18)",
     }),
     [isDark],
   );

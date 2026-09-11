@@ -116,8 +116,8 @@ export function ChartTooltip({
                       className={cn(
                         "inline-flex items-center gap-0.5 font-medium tabular-nums",
                         trend === "up"
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-rose-600 dark:text-rose-400",
+                          ? "text-success"
+                          : "text-destructive",
                       )}
                     >
                       {trend === "up" ? (

@@ -25,14 +25,14 @@ export function resolveColorVar(color: ChartColor): string {
  * where `var()` is unsupported (e.g. canvas, gradients authored in JS).
  */
 export const TOKEN_HEX: Record<ChartColor, string> = {
-  blue: "#3b82f6",
-  violet: "#8b5cf6",
-  emerald: "#10b981",
-  amber: "#f59e0b",
-  rose: "#f43f5e",
-  cyan: "#06b6d4",
-  indigo: "#6366f1",
-  slate: "#64748b",
+  blue: "#4A6FA5",
+  violet: "#7A5C9E",
+  emerald: "#3D8B6E",
+  amber: "#C4893A",
+  rose: "#A6455C",
+  cyan: "#3D7A8C",
+  indigo: "#5B5C9E",
+  slate: "#6E6366",
 };
 
 /**

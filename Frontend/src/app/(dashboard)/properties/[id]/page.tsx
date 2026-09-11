@@ -521,7 +521,7 @@ function MiniMap({ lat, lng }: { lat?: number; lng?: number }) {
   if (!hasCoords) {
     return (
       <div className="relative flex aspect-[16/7] items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-slate-200 to-slate-300 ring-1 ring-foreground/10 dark:from-slate-800 dark:to-slate-900">
-        <MapPinIcon className="size-7 text-rose-500" />
+        <MapPinIcon className="size-7 text-primary" />
         <div className="absolute bottom-2 left-2 rounded-md bg-black/55 px-2 py-0.5 text-[11px] text-white backdrop-blur-sm">
           بدون مختصات
         </div>
@@ -542,7 +542,7 @@ function MiniMap({ lat, lng }: { lat?: number; lng?: number }) {
             id: "property",
             lat: lat!,
             lng: lng!,
-            color: "#e11d48",
+            color: "#480010",
             title: "موقعیت ملک",
           },
         ]}

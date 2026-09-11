@@ -78,7 +78,7 @@ export function PropertyCard({
             onClick={() => setFav((v) => !v)}
             className="flex size-8 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition-transform hover:scale-110"
           >
-            <Heart className={cn("size-3.5 transition-colors", fav ? "fill-rose-500 text-rose-500" : "")} />
+            <Heart className={cn("size-3.5 transition-colors", fav ? "fill-destructive text-destructive" : "")} />
           </button>
           <button
             type="button"

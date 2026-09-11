@@ -2,7 +2,7 @@
   {
     "id": "u-001",
     "name": "سهراب کیانی",
-    "email": "sohrab.kiani@amlak.ir",
+    "email": "sohrab.kiani@paliz.ir",
     "phone": "09121110001",
     "role": "SUPER_ADMIN",
     "avatar": "https://i.pravatar.cc/150?img=12",
@@ -13,7 +13,7 @@
   {
     "id": "u-002",
     "name": "نگار محمدی",
-    "email": "negar.mohammadi@amlak.ir",
+    "email": "negar.mohammadi@paliz.ir",
     "phone": "09121110002",
     "role": "MANAGER",
     "avatar": "https://i.pravatar.cc/150?img=5",
@@ -24,7 +24,7 @@
   {
     "id": "u-003",
     "name": "آرش رضایی",
-    "email": "arash.rezaei@amlak.ir",
+    "email": "arash.rezaei@paliz.ir",
     "phone": "09121110003",
     "role": "CONSULTANT",
     "avatar": "https://i.pravatar.cc/150?img=15",
@@ -35,7 +35,7 @@
   {
     "id": "u-004",
     "name": "مهسا کریمی",
-    "email": "mahsa.karimi@amlak.ir",
+    "email": "mahsa.karimi@paliz.ir",
     "phone": "09121110004",
     "role": "CONSULTANT",
     "avatar": "https://i.pravatar.cc/150?img=9",
@@ -46,7 +46,7 @@
   {
     "id": "u-005",
     "name": "بهراد طاهری",
-    "email": "bahrad.taheri@amlak.ir",
+    "email": "bahrad.taheri@paliz.ir",
     "phone": "09121110005",
     "role": "CONSULTANT",
     "avatar": "https://i.pravatar.cc/150?img=33",
@@ -57,7 +57,7 @@
   {
     "id": "u-006",
     "name": "سمانه احمدی",
-    "email": "samanah.ahmadi@amlak.ir",
+    "email": "samanah.ahmadi@paliz.ir",
     "phone": "09121110006",
     "role": "CONSULTANT",
     "avatar": "https://i.pravatar.cc/150?img=20",
@@ -68,7 +68,7 @@
   {
     "id": "u-007",
     "name": "رضا مرادی",
-    "email": "reza.moradi@amlak.ir",
+    "email": "reza.moradi@paliz.ir",
     "phone": "09121110007",
     "role": "ASSISTANT",
     "avatar": "https://i.pravatar.cc/150?img=51",

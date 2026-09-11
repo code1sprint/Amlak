@@ -28,6 +28,15 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-brand-secondary: var(--brand-secondary);
+  --color-brand-secondary-foreground: var(--brand-secondary-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -67,44 +76,92 @@
   --text-card-price--line-height: 2.5rem;  /* 40px                            */
 }
 
+/*
+ * ===========================================================================
+ * AMLAK Color System — Burgundy Premium
+ * ---------------------------------------------------------------------------
+ * Brand anchors:
+ *   Primary   #480010  → oklch(0.255 0.102 16.9)
+ *   Secondary #702020  → oklch(0.371 0.113 24.5)
+ *
+ * Neutrals are warm (hue ≈ 15–20°) so they sit with the brand without
+ * weighing the UI down. Semantic status hues stay recognizable but are
+ * desaturated to match the premium burgundy identity.
+ *
+ * Note: shadcn `--secondary` stays a soft surface token (badges/chips).
+ * Brand secondary lives in `--brand-secondary` and drives primary hover.
+ * ===========================================================================
+ */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  /* shadcn/ui default chart palette (ordered) */
-  --chart-1: oklch(0.62 0.19 260);   /* blue   */
-  --chart-2: oklch(0.606 0.25 292);  /* violet */
-  --chart-3: oklch(0.696 0.17 162);  /* emerald */
-  --chart-4: oklch(0.769 0.188 70);  /* amber  */
-  --chart-5: oklch(0.645 0.246 16);  /* rose   */
+  /* --- Brand scale -------------------------------------------------------- */
+  --brand-primary: oklch(0.255 0.102 16.9);           /* #480010 */
+  --brand-primary-hover: oklch(0.192 0.077 13);       /* #2E000A — pressed/active */
+  --brand-primary-foreground: oklch(0.985 0.004 20);
+  --brand-secondary: oklch(0.371 0.113 24.5);         /* #702020 */
+  --brand-secondary-hover: oklch(0.32 0.11 22);
+  --brand-secondary-foreground: oklch(0.985 0.004 20);
+  --brand-tint: oklch(0.96 0.018 18);                 /* soft brand wash */
+  --brand-tint-strong: oklch(0.92 0.03 18);
 
-  /* Semantic chart color tokens — single source of truth.
-     Each domain concept maps to one calm, accessible hue. */
-  --chart-blue: oklch(0.62 0.19 260);
-  --chart-violet: oklch(0.606 0.25 292);
-  --chart-emerald: oklch(0.696 0.17 162);
-  --chart-amber: oklch(0.769 0.188 70);
-  --chart-rose: oklch(0.645 0.246 16);
-  --chart-cyan: oklch(0.715 0.143 215);
-  --chart-indigo: oklch(0.585 0.22 277);
-  --chart-slate: oklch(0.554 0.023 257);
+  /* --- Core surfaces (warm neutrals) -------------------------------------- */
+  --background: oklch(0.985 0.004 20);
+  --foreground: oklch(0.20 0.018 15);
+  --card: oklch(0.995 0.002 20);
+  --card-foreground: oklch(0.20 0.018 15);
+  --popover: oklch(0.995 0.002 20);
+  --popover-foreground: oklch(0.20 0.018 15);
 
-  /* Domain aliases (business meaning → hue). */
+  /* --- Brand → component mapping ------------------------------------------ */
+  --primary: var(--brand-primary);
+  --primary-foreground: var(--brand-primary-foreground);
+  /* Soft surface for chips/tags — not brand secondary (avoids heavy UI). */
+  --secondary: oklch(0.955 0.012 18);
+  --secondary-foreground: oklch(0.30 0.04 18);
+  --muted: oklch(0.96 0.008 18);
+  --muted-foreground: oklch(0.50 0.02 18);
+  --accent: var(--brand-tint);
+  --accent-foreground: oklch(0.28 0.05 17);
+
+  /* --- Feedback / status -------------------------------------------------- */
+  --destructive: oklch(0.468 0.146 17.9);             /* #9B2C3A — brand-adjacent */
+  --destructive-foreground: oklch(0.985 0.004 20);
+  --success: oklch(0.479 0.078 161.1);                /* #2F6B4F */
+  --success-foreground: oklch(0.985 0.004 160);
+  --warning: oklch(0.565 0.098 70.8);                 /* #9A6B2D */
+  --warning-foreground: oklch(0.985 0.004 70);
+  --info: oklch(0.462 0.071 255.5);                   /* #3D5A80 */
+  --info-foreground: oklch(0.985 0.004 255);
+
+  /* Soft badge surfaces (WCAG AA text on tint). */
+  --success-muted: color-mix(in oklab, var(--success) 14%, white);
+  --success-muted-foreground: oklch(0.38 0.07 161);
+  --warning-muted: color-mix(in oklab, var(--warning) 16%, white);
+  --warning-muted-foreground: oklch(0.42 0.09 70);
+  --destructive-muted: color-mix(in oklab, var(--destructive) 14%, white);
+  --destructive-muted-foreground: oklch(0.42 0.13 18);
+  --info-muted: color-mix(in oklab, var(--info) 14%, white);
+  --info-muted-foreground: oklch(0.38 0.06 255);
+
+  --border: oklch(0.90 0.01 18);
+  --input: oklch(0.90 0.01 18);
+  --ring: var(--brand-secondary);                    /* focus ring = brand secondary */
+
+  /* Ordered chart palette (calmer chroma, brand-harmonized). */
+  --chart-1: oklch(0.538 0.095 257.8);  /* blue    */
+  --chart-2: oklch(0.533 0.105 304);    /* violet  */
+  --chart-3: oklch(0.579 0.09 166.2);   /* emerald */
+  --chart-4: oklch(0.674 0.118 71);     /* amber   */
+  --chart-5: oklch(0.525 0.129 8);      /* rose    */
+
+  --chart-blue: oklch(0.538 0.095 257.8);
+  --chart-violet: oklch(0.533 0.105 304);
+  --chart-emerald: oklch(0.579 0.09 166.2);
+  --chart-amber: oklch(0.674 0.118 71);
+  --chart-rose: oklch(0.525 0.129 8);
+  --chart-cyan: oklch(0.546 0.069 219.5);
+  --chart-indigo: oklch(0.504 0.104 281.4);
+  --chart-slate: oklch(0.511 0.015 359.2);
+
   --chart-revenue: var(--chart-blue);
   --chart-customers: var(--chart-violet);
   --chart-sales: var(--chart-emerald);
@@ -113,51 +170,78 @@
   --chart-inactive: var(--chart-slate);
 
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.978 0.006 18);
+  --sidebar-foreground: oklch(0.20 0.018 15);
+  --sidebar-primary: var(--brand-primary);
+  --sidebar-primary-foreground: var(--brand-primary-foreground);
+  --sidebar-accent: var(--brand-tint);
+  --sidebar-accent-foreground: oklch(0.28 0.05 17);
+  --sidebar-border: oklch(0.90 0.01 18);
+  --sidebar-ring: var(--brand-secondary);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  /* shadcn/ui default chart palette (ordered) — slightly brighter in dark mode. */
-  --chart-1: oklch(0.68 0.17 260);
-  --chart-2: oklch(0.66 0.22 292);
-  --chart-3: oklch(0.74 0.15 162);
-  --chart-4: oklch(0.8 0.17 70);
-  --chart-5: oklch(0.68 0.22 16);
+  --brand-primary: oklch(0.72 0.10 18);               /* readable on dark surfaces */
+  --brand-primary-hover: oklch(0.62 0.10 18);         /* pressed — slightly darker */
+  --brand-primary-foreground: oklch(0.18 0.04 15);
+  --brand-secondary: oklch(0.55 0.10 24);
+  --brand-secondary-hover: oklch(0.48 0.10 24);
+  --brand-secondary-foreground: oklch(0.985 0.004 20);
+  --brand-tint: oklch(0.26 0.03 18);
+  --brand-tint-strong: oklch(0.30 0.04 18);
 
-  /* Semantic chart color tokens */
-  --chart-blue: oklch(0.68 0.17 260);
-  --chart-violet: oklch(0.66 0.22 292);
-  --chart-emerald: oklch(0.74 0.15 162);
-  --chart-amber: oklch(0.8 0.17 70);
-  --chart-rose: oklch(0.68 0.22 16);
-  --chart-cyan: oklch(0.76 0.13 215);
-  --chart-indigo: oklch(0.64 0.2 277);
-  --chart-slate: oklch(0.704 0.02 257);
+  --background: oklch(0.16 0.015 15);
+  --foreground: oklch(0.97 0.005 20);
+  --card: oklch(0.20 0.018 15);
+  --card-foreground: oklch(0.97 0.005 20);
+  --popover: oklch(0.20 0.018 15);
+  --popover-foreground: oklch(0.97 0.005 20);
+
+  --primary: var(--brand-primary);
+  --primary-foreground: var(--brand-primary-foreground);
+  --secondary: oklch(0.26 0.02 18);
+  --secondary-foreground: oklch(0.95 0.008 20);
+  --muted: oklch(0.26 0.02 18);
+  --muted-foreground: oklch(0.70 0.02 18);
+  --accent: var(--brand-tint);
+  --accent-foreground: oklch(0.95 0.008 20);
+
+  --destructive: oklch(0.68 0.14 18);
+  --destructive-foreground: oklch(0.18 0.04 15);
+  --success: oklch(0.70 0.10 161);
+  --success-foreground: oklch(0.18 0.04 160);
+  --warning: oklch(0.78 0.11 70);
+  --warning-foreground: oklch(0.22 0.04 70);
+  --info: oklch(0.70 0.08 255);
+  --info-foreground: oklch(0.18 0.04 255);
+
+  --success-muted: color-mix(in oklab, var(--success) 22%, transparent);
+  --success-muted-foreground: oklch(0.82 0.08 161);
+  --warning-muted: color-mix(in oklab, var(--warning) 22%, transparent);
+  --warning-muted-foreground: oklch(0.86 0.09 70);
+  --destructive-muted: color-mix(in oklab, var(--destructive) 22%, transparent);
+  --destructive-muted-foreground: oklch(0.84 0.08 18);
+  --info-muted: color-mix(in oklab, var(--info) 22%, transparent);
+  --info-muted-foreground: oklch(0.82 0.06 255);
+
+  --border: oklch(1 0.01 18 / 12%);
+  --input: oklch(1 0.01 18 / 15%);
+  --ring: oklch(0.62 0.10 24);
+
+  --chart-1: oklch(0.66 0.10 258);
+  --chart-2: oklch(0.66 0.11 304);
+  --chart-3: oklch(0.70 0.10 166);
+  --chart-4: oklch(0.78 0.12 71);
+  --chart-5: oklch(0.68 0.12 8);
+
+  --chart-blue: oklch(0.66 0.10 258);
+  --chart-violet: oklch(0.66 0.11 304);
+  --chart-emerald: oklch(0.70 0.10 166);
+  --chart-amber: oklch(0.78 0.12 71);
+  --chart-rose: oklch(0.68 0.12 8);
+  --chart-cyan: oklch(0.70 0.08 220);
+  --chart-indigo: oklch(0.64 0.11 281);
+  --chart-slate: oklch(0.68 0.015 359);
 
   --chart-revenue: var(--chart-blue);
   --chart-customers: var(--chart-violet);
@@ -166,14 +250,14 @@
   --chart-sold: var(--chart-rose);
   --chart-inactive: var(--chart-slate);
 
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.18 0.016 15);
+  --sidebar-foreground: oklch(0.97 0.005 20);
+  --sidebar-primary: var(--brand-primary);
+  --sidebar-primary-foreground: var(--brand-primary-foreground);
+  --sidebar-accent: var(--brand-tint);
+  --sidebar-accent-foreground: oklch(0.95 0.008 20);
+  --sidebar-border: oklch(1 0.01 18 / 12%);
+  --sidebar-ring: oklch(0.62 0.10 24);
 }
 
 @layer base {
@@ -262,6 +346,56 @@
   .link {
     font-weight: 500;
   }
+
+  /* Semantic status badge surfaces — single source for constants maps. */
+  .badge-success {
+    background: var(--success-muted);
+    color: var(--success-muted-foreground);
+  }
+  .badge-warning {
+    background: var(--warning-muted);
+    color: var(--warning-muted-foreground);
+  }
+  .badge-destructive {
+    background: var(--destructive-muted);
+    color: var(--destructive-muted-foreground);
+  }
+  .badge-info {
+    background: var(--info-muted);
+    color: var(--info-muted-foreground);
+  }
+  .badge-neutral {
+    background: var(--muted);
+    color: var(--muted-foreground);
+  }
+  .badge-brand {
+    background: color-mix(in oklab, var(--brand-primary) 12%, transparent);
+    color: var(--brand-primary);
+  }
+  .dark .badge-brand {
+    background: color-mix(in oklab, var(--brand-primary) 22%, transparent);
+    color: var(--brand-primary);
+  }
+  .badge-violet {
+    background: color-mix(in oklab, var(--chart-violet) 14%, transparent);
+    color: var(--chart-violet);
+  }
+  .badge-cyan {
+    background: color-mix(in oklab, var(--chart-cyan) 14%, transparent);
+    color: var(--chart-cyan);
+  }
+  .badge-indigo {
+    background: color-mix(in oklab, var(--chart-indigo) 14%, transparent);
+    color: var(--chart-indigo);
+  }
+  .badge-amber {
+    background: var(--warning-muted);
+    color: var(--warning-muted-foreground);
+  }
+  .badge-blue {
+    background: var(--info-muted);
+    color: var(--info-muted-foreground);
+  }
 }
 
 /* ============================================================================
@@ -308,7 +442,7 @@
 
   /* ==================== Custom Map Markers ==================== */
   .amlak-marker {
-    --marker-color: #64748b;
+    --marker-color: var(--chart-slate);
     cursor: pointer;
     will-change: transform;
   }
@@ -540,6 +674,8 @@
   .--accent-amber { --accent: var(--chart-amber); }
   .--accent-rose { --accent: var(--chart-rose); }
   .--accent-cyan { --accent: var(--chart-cyan); }
+  .--accent-brand { --accent: var(--brand-secondary); }
+  .--accent-primary { --accent: var(--brand-primary); }
 
   /* Premium multi-stop headline gradient (foreground → accent → foreground). */
   .text-gradient {
@@ -557,9 +693,9 @@
   .text-gradient-accent {
     background: linear-gradient(
       100deg,
-      color-mix(in oklab, var(--accent, var(--chart-blue)) 85%, white) 0%,
-      color-mix(in oklab, var(--accent, var(--chart-blue)) 60%, var(--chart-violet)) 55%,
-      color-mix(in oklab, var(--chart-violet) 80%, white) 100%
+      color-mix(in oklab, var(--accent, var(--brand-secondary)) 85%, white) 0%,
+      color-mix(in oklab, var(--accent, var(--brand-secondary)) 55%, var(--brand-primary)) 55%,
+      color-mix(in oklab, var(--brand-primary) 70%, white) 100%
     );
     background-size: 200% auto;
     -webkit-background-clip: text;
@@ -619,7 +755,7 @@
   .landing-glow {
     background: radial-gradient(
       closest-side,
-      color-mix(in oklab, var(--glow-color, var(--chart-blue)) 28%, transparent),
+      color-mix(in oklab, var(--glow-color, var(--brand-secondary)) 28%, transparent),
       transparent 70%
     );
     filter: blur(8px);
@@ -638,10 +774,10 @@
     padding: 1px;
     background: linear-gradient(
       130deg,
-      color-mix(in oklab, var(--accent, var(--chart-blue)) 70%, transparent),
+      color-mix(in oklab, var(--accent, var(--brand-secondary)) 70%, transparent),
       transparent 30%,
       transparent 70%,
-      color-mix(in oklab, var(--chart-violet) 70%, transparent)
+      color-mix(in oklab, var(--brand-primary) 70%, transparent)
     );
     background-size: 200% 200%;
     -webkit-mask:

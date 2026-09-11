@@ -31,9 +31,17 @@ const vazirmatn = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "املک | پلتفرم هوشمند خرید، فروش و اجاره املاک",
+  title: "املاک پالیز | خرید، فروش و اجاره املاک",
   description:
-    "جستجوی هوشمند املاک، نقشهٔ تعاملی، املاک تأییدشده و مشاوران حرفه‌ای. خرید، فروش و اجارهٔ خانه با اطمینان کامل در املک.",
+    "جستجوی هوشمند املاک، نقشهٔ تعاملی و مشاوران حرفه‌ای در املاک پالیز — خرید، فروش و اجاره با استانداردی لوکس.",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#480010" },
+    { media: "(prefers-color-scheme: dark)", color: "#1C1214" },
+  ],
+  icons: {
+    icon: [{ url: "/images/paliz-logo.png", type: "image/png" }],
+    apple: [{ url: "/images/paliz-logo.png" }],
+  },
 };
 
 export default function RootLayout({

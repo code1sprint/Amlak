@@ -17,7 +17,7 @@ export function AnalyticsSection() {
       <div className="mx-auto max-w-6xl px-4">
         <Reveal>
           <SectionHeading
-            eyebrow="اعداد املک"
+            eyebrow="اعداد پالیز"
             eyebrowAccent="var(--chart-emerald)"
             title={
               <>
@@ -25,7 +25,7 @@ export function AnalyticsSection() {
                 <span className="text-gradient-accent [--accent:var(--chart-emerald)]">اعداد</span> دیده می‌شود
               </>
             }
-            description="هر روز هزاران نفر به املک اعتماد می‌کنند تا مهم‌ترین تصمیم مالی زندگی‌شان را بگیرند."
+              description="هر روز هزاران نفر به املاک پالیز اعتماد می‌کنند تا مهم‌ترین تصمیم مالی زندگی‌شان را بگیرند."
           />
         </Reveal>
 
@@ -57,7 +57,7 @@ export function AnalyticsSection() {
                   <h3 className="font-heading text-base font-bold tracking-tight text-foreground">روند معاملات</h3>
                   <p className="text-sm text-muted-foreground">مقایسهٔ ۸ ماه اخیر</p>
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-500">
+                <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success">
                   <TrendingUp className="size-3.5" /> +۳۲٪
                 </span>
               </div>

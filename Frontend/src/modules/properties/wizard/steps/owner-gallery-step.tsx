@@ -339,7 +339,7 @@ export function OwnerGalleryStep({
                 <span
                   className={`absolute left-2 top-2 rounded-full p-1 ${
                     coverImageIndex === index
-                      ? "bg-amber-400 text-amber-950"
+                      ? "bg-warning text-warning-foreground"
                       : "bg-black/50 text-white"
                   }`}
                 >

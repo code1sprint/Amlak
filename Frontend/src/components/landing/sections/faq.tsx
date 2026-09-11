@@ -25,7 +25,7 @@ export function FaqSection() {
                 <span className="text-gradient-accent [--accent:var(--chart-blue)]">انتخاب</span> باید بدانید
               </>
             }
-            description="پاسخ پرسش‌های رایج دربارهٔ جستجو، بازدید، معامله و ثبت ملک در املک را اینجا بیابید."
+            description="پاسخ پرسش‌های رایج دربارهٔ جستجو، بازدید، معامله و ثبت ملک در املاک پالیز را اینجا بیابید."
           />
         </Reveal>
 

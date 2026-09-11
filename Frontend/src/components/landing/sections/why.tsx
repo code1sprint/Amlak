@@ -10,7 +10,7 @@ export function WhySection() {
       <div className="mx-auto max-w-6xl px-4">
         <Reveal>
           <SectionHeading
-            eyebrow="چرا املک؟"
+            eyebrow="چرا املاک پالیز؟"
             eyebrowAccent="var(--chart-emerald)"
             title={
               <>

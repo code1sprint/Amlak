@@ -203,7 +203,7 @@ export const Map = React.forwardRef<MapRef, MapProps>(function Map(props, ref) {
           existing.element.textContent = String(point.count ?? 0);
         } else {
           // refresh color + badge text
-          existing.element.style.setProperty("--marker-color", point.data?.color ?? "#64748b");
+          existing.element.style.setProperty("--marker-color", point.data?.color ?? "#6E6366");
           const badgeText = existing.element.querySelector<HTMLElement>(".amlak-marker__badge-text");
           if (badgeText) badgeText.textContent = point.data?.priceLabel || point.data?.code || "";
         }

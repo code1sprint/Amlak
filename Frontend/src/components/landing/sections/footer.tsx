@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Building2, Camera, Send, MessageCircle, Globe, type LucideIcon } from "lucide-react";
+import { Camera, Send, MessageCircle, Globe, type LucideIcon } from "lucide-react";
 
 import { FOOTER_COLS, CONTACT_INFO, BRAND } from "@/components/landing/data/content";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 const SOCIALS: { icon: LucideIcon; label: string; href: string }[] = [
   { icon: Camera, label: "اینستاگرام", href: "#" },
@@ -22,11 +23,9 @@ export function SiteFooter() {
           {/* brand + newsletter */}
           <div className="col-span-2 md:col-span-5">
             <Link href="/" className="flex items-center gap-2.5">
-              <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-                <Building2 className="size-5" />
-              </span>
+              <BrandLogo size={40} />
               <span className="font-heading text-base font-bold tracking-tight text-foreground">
-                {BRAND.name} <span className="font-light text-muted-foreground">{BRAND.suffix}</span>
+                {BRAND.name}
               </span>
             </Link>
             <p className="mt-4 max-w-sm text-sm leading-7 text-muted-foreground">
@@ -115,7 +114,7 @@ export function SiteFooter() {
       {/* oversized brand watermark */}
       <div aria-hidden className="pointer-events-none select-none overflow-hidden">
         <p className="-mb-8 bg-gradient-to-b from-foreground/[0.06] to-transparent bg-clip-text text-center text-[18vw] font-black leading-none text-transparent">
-          AMLAK
+          {BRAND.englishName}
         </p>
       </div>
     </footer>

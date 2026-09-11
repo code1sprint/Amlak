@@ -6,10 +6,10 @@ import { AuthGuard } from "@/components/auth/auth-guard";
 
 export const metadata: Metadata = {
   title: {
-    default: "AMLAK CRM",
-    template: "%s · AMLAK CRM",
+    default: "املاک پالیز CRM",
+    template: "%s · املاک پالیز",
   },
-  description: "AMLAK Real Estate CRM — manage customers, properties and activities.",
+  description: "سیستم مدیریت املاک پالیز — مشتریان، املاک و فعالیت‌ها.",
 };
 
 /**

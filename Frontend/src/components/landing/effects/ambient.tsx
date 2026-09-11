@@ -21,7 +21,7 @@ export function ScrollProgress({ className }: { className?: string }) {
       style={{ scaleX }}
       className={cn(
         "fixed inset-x-0 top-0 z-[60] h-[2px] origin-right",
-        "bg-gradient-to-l from-[var(--chart-blue)] via-[var(--chart-violet)] to-[var(--chart-emerald)]",
+        "bg-gradient-to-l from-[var(--brand-primary)] via-[var(--brand-secondary)] to-[var(--chart-rose)]",
         className,
       )}
     />
@@ -65,12 +65,12 @@ export function AuroraBackground({
   const reduce = useReducedMotion();
   const presets: Record<string, { color: string; pos: string; size: string; delay?: number; dur?: number }[]> = {
     hero: [
-      { color: "color-mix(in oklab, var(--chart-blue) 45%, transparent)", pos: "-top-32 -right-24", size: "h-[42rem] w-[42rem]", dur: 20 },
-      { color: "color-mix(in oklab, var(--chart-violet) 38%, transparent)", pos: "top-40 -left-32", size: "h-[40rem] w-[40rem]", dur: 24, delay: 2 },
-      { color: "color-mix(in oklab, var(--chart-emerald) 28%, transparent)", pos: "-bottom-40 left-1/3", size: "h-[34rem] w-[34rem]", dur: 28, delay: 4 },
+      { color: "color-mix(in oklab, var(--brand-primary) 40%, transparent)", pos: "-top-32 -right-24", size: "h-[42rem] w-[42rem]", dur: 20 },
+      { color: "color-mix(in oklab, var(--brand-secondary) 36%, transparent)", pos: "top-40 -left-32", size: "h-[40rem] w-[40rem]", dur: 24, delay: 2 },
+      { color: "color-mix(in oklab, var(--chart-rose) 22%, transparent)", pos: "-bottom-40 left-1/3", size: "h-[34rem] w-[34rem]", dur: 28, delay: 4 },
     ],
     soft: [
-      { color: "color-mix(in oklab, var(--chart-blue) 24%, transparent)", pos: "-top-24 right-1/4", size: "h-[30rem] w-[30rem]", dur: 26 },
+      { color: "color-mix(in oklab, var(--brand-secondary) 22%, transparent)", pos: "-top-24 right-1/4", size: "h-[30rem] w-[30rem]", dur: 26 },
     ],
     emerald: [
       { color: "color-mix(in oklab, var(--chart-emerald) 26%, transparent)", pos: "top-10 -right-20", size: "h-[32rem] w-[32rem]", dur: 22 },

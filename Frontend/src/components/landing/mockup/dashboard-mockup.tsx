@@ -18,18 +18,19 @@ import {
 
 import { cn } from "@/lib/utils";
 import { MiniAreaChart, MiniDonut, Sparkline } from "@/components/landing/mockup/charts";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 /* -------------------------------------------------------------------------- */
 /*  Shared mock atoms                                                          */
 /* -------------------------------------------------------------------------- */
 
-function WindowChrome({ label = "amlak.crm/dashboard" }: { label?: string }) {
+function WindowChrome({ label = "paliz.crm/dashboard" }: { label?: string }) {
   return (
     <div className="flex items-center gap-3 border-b border-border/60 px-4 py-3">
       <div className="flex items-center gap-1.5">
-        <span className="size-2.5 rounded-full bg-rose-400/80" />
-        <span className="size-2.5 rounded-full bg-amber-400/80" />
-        <span className="size-2.5 rounded-full bg-emerald-400/80" />
+        <span className="size-2.5 rounded-full bg-[var(--chart-rose)]/80" />
+        <span className="size-2.5 rounded-full bg-[var(--chart-amber)]/80" />
+        <span className="size-2.5 rounded-full bg-[var(--chart-emerald)]/80" />
       </div>
       <div className="mx-auto flex h-6 w-1/2 items-center justify-center gap-2 rounded-md bg-muted/70 text-[10px] text-muted-foreground">
         <span className="size-2.5 rounded-full bg-muted-foreground/30" />
@@ -43,8 +44,8 @@ function SidebarRail() {
   const icons = [LayoutDashboard, Users, Building2, MapPin, BellRing, Search];
   return (
     <div className="hidden w-12 shrink-0 flex-col items-center gap-1 border-e border-border/60 py-3 sm:flex">
-      <span className="mb-2 flex size-8 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-        <Building2 className="size-4" />
+      <span className="mb-2">
+        <BrandLogo size={32} />
       </span>
       {icons.map((Icon, i) => (
         <span
@@ -84,7 +85,7 @@ function MockKpi({
         <span className="flex size-7 items-center justify-center rounded-lg" style={{ background: `color-mix(in oklab, ${color} 14%, transparent)`, color }}>
           <Icon className="size-3.5" />
         </span>
-        <span className={cn("flex items-center gap-0.5 text-[10px] font-medium", up ? "text-emerald-500" : "text-rose-500")}>
+        <span className={cn("flex items-center gap-0.5 text-[10px] font-medium", up ? "text-success" : "text-destructive")}>
           {up ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}
           {delta}
         </span>

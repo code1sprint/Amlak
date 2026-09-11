@@ -46,7 +46,7 @@ export function AgentsSection() {
                   />
                   {/* rating chip */}
                   <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-background/85 px-2 py-1 text-xs font-semibold text-foreground backdrop-blur-md">
-                    <Star className="size-3 fill-amber-400 text-amber-400" />
+                    <Star className="size-3 fill-[var(--chart-amber)] text-[var(--chart-amber)]" />
                     {toFa(+a.rating.toFixed(1))}
                   </span>
                   <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-background/85 px-2 py-1 text-xs font-medium text-foreground backdrop-blur-md">

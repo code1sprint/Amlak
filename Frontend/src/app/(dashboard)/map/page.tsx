@@ -50,7 +50,7 @@ const PropertyMap = dynamic(
 
 /** Hex colour per status (keeps map markers in sync with the status palette). */
 function statusHex(status: PropertyStatus): string {
-  return STATUS_COLORS[status] ?? "#94a3b8";
+  return STATUS_COLORS[status] ?? "#8A7E81";
 }
 
 export default function PropertyMapPage() {
@@ -94,7 +94,7 @@ export default function PropertyMapPage() {
           id: p.id,
           lat: p.coordinates.lat,
           lng: p.coordinates.lng,
-          color: STATUS_COLORS[p.status] ?? "#94a3b8",
+          color: STATUS_COLORS[p.status] ?? "#8A7E81",
           code: p.code,
           priceLabel: formatCurrency(p.price, true),
           title: p.title,
@@ -107,7 +107,7 @@ export default function PropertyMapPage() {
     () =>
       Object.values(PropertyStatus).map((s) => ({
         label: statusLabel(s),
-        color: STATUS_COLORS[s] ?? "#94a3b8",
+        color: STATUS_COLORS[s] ?? "#8A7E81",
       })),
     [],
   );

@@ -14,9 +14,9 @@ export type {
  * Kept here for backwards compatibility with existing consumers.
  */
 export const PROPERTY_STATUS_HEX: Record<string, string> = {
-  AVAILABLE: "#10b981",
-  RESERVED: "#f59e0b",
-  SOLD: "#f43f5e",
-  RENTED: "#3b82f6",
-  ARCHIVED: "#64748b",
+  AVAILABLE: "#2F6B4F",
+  RESERVED: "#B07D32",
+  SOLD: "#9B2C3A",
+  RENTED: "#3D5A80",
+  ARCHIVED: "#6E6366",
 };

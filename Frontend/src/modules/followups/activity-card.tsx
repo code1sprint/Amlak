@@ -108,7 +108,7 @@ export function ActivityCard({
                 colorClassName={ACTIVITY_STATUS_COLORS[activity.status]}
               />
               {overdue ? (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                <span className="badge-warning inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-medium">
                   Overdue
                 </span>
               ) : null}
@@ -165,7 +165,7 @@ export function ActivityCard({
             type="button"
             size="icon"
             variant="ghost"
-            className="size-8 text-green-600 hover:bg-green-500/10 hover:text-green-600"
+            className="size-8 text-success hover:bg-success/10 hover:text-success"
             aria-label="علامت‌گذاری به‌عنوان تکمیل‌شده"
             title="تکمیل شد"
             onClick={() => onComplete?.(activity)}

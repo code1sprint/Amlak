@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Building2, ChevronLeftIcon } from "lucide-react";
+import { ChevronLeftIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS, PermissionAction, USER_ROLE_LABELS } from "@/constants";
@@ -20,6 +20,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { resolveNavIcon } from "@/components/layout/nav-icons";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 /** Shared brand/logo block rendered at the top of the sidebar. */
 function Brand({ collapsed }: { collapsed: boolean }) {
@@ -28,9 +29,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
       href="/dashboard"
       className="flex items-center gap-2.5 rounded-lg px-2 py-1 transition-colors hover:bg-sidebar-accent"
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-        <Building2 className="size-5" />
-      </span>
+      <BrandLogo size={collapsed ? 36 : 36} />
       <AnimatePresence initial={false}>
         {!collapsed ? (
           <motion.span
@@ -40,7 +39,8 @@ function Brand({ collapsed }: { collapsed: boolean }) {
             transition={{ duration: 0.18 }}
             className="overflow-hidden whitespace-nowrap font-heading text-base font-bold tracking-tight text-sidebar-foreground"
           >
-            املک <span className="font-light text-muted-foreground">سی‌آر‌ام</span>
+            املاک پالیز{" "}
+            <span className="font-light text-muted-foreground">CRM</span>
           </motion.span>
         ) : null}
       </AnimatePresence>

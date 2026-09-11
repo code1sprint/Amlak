@@ -57,7 +57,7 @@ export const settingDefaultValues: SettingFormValues = {
   isActive: true,
 };
 
-/** A hex color regex (e.g. #2563eb or #fff). */
+/** A hex color regex (e.g. #480010 or #fff). */
 const HEX_COLOR_REGEX = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 /**
@@ -128,7 +128,7 @@ export function validateSettingValue(
     case SettingType.COLOR: {
       return HEX_COLOR_REGEX.test(value)
         ? null
-        : "رنگ باید با فرمت معتبر hex وارد شود (مانند #2563eb)";
+        : "رنگ باید با فرمت معتبر hex وارد شود (مانند #480010)";
     }
     default:
       return null;

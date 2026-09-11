@@ -40,7 +40,7 @@ export function FeaturedPropertiesSection() {
                   <span className="text-gradient-accent [--accent:var(--chart-amber)]">برگزیده</span> برای شما
                 </>
               }
-              description="هر ملک توسط کارشناسان املک تأیید شده است؛ از املاک لوکس تا فرصت‌های سرمایه‌گذاری."
+              description="هر ملک توسط کارشناسان املاک پالیز تأیید شده است؛ از املاک لوکس تا فرصت‌های سرمایه‌گذاری."
               className="max-w-2xl"
             />
 

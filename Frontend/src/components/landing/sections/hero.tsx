@@ -11,10 +11,10 @@ import { MiniPropertyCard } from "@/components/landing/mockup/property-card";
 import { HERO_STATS, HERO_FLOATING, POPULAR_SEARCHES, SEARCH_TABS } from "@/components/landing/data/content";
 
 const AVATAR_COLORS = [
-  "var(--chart-blue)",
-  "var(--chart-violet)",
-  "var(--chart-emerald)",
+  "var(--brand-primary)",
+  "var(--brand-secondary)",
   "var(--chart-amber)",
+  "var(--chart-emerald)",
 ];
 
 /** Radial glow that softly follows the cursor across the hero stage. */
@@ -27,7 +27,7 @@ function CursorGlow() {
   const background = useTransform(
     [sx, sy],
     ([vx, vy]) =>
-      `radial-gradient(380px circle at ${vx}% ${vy}%, color-mix(in oklab, var(--chart-blue) 12%, transparent), transparent 70%)`,
+      `radial-gradient(380px circle at ${vx}% ${vy}%, color-mix(in oklab, var(--brand-secondary) 14%, transparent), transparent 70%)`,
   );
 
   React.useEffect(() => {
@@ -166,7 +166,7 @@ export function HeroSection() {
           >
             خانهٔ رویایی‌تان،
             <br />
-            <span className="text-gradient-accent [--accent:var(--chart-blue)]">اینجا پیدا می‌شود</span>
+            <span className="text-gradient-accent [--accent:var(--brand-secondary)]">اینجا پیدا می‌شود</span>
           </motion.h1>
 
           <motion.p
@@ -175,7 +175,7 @@ export function HeroSection() {
             transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="mx-auto mt-6 max-w-2xl text-pretty text-base leading-8 text-muted-foreground sm:text-lg"
           >
-            هزاران ملک تأییدشده، نقشهٔ تعاملی و مشاوران حرفه‌ای؛ املک تجربه‌ای شفاف، سریع
+            هزاران ملک تأییدشده، نقشهٔ تعاملی و مشاوران حرفه‌ای؛ املاک پالیز تجربه‌ای شفاف، سریع
             و امن از اولین جستجو تا تحویل کلید را برایتان رقم می‌زند.
           </motion.p>
 
@@ -204,7 +204,7 @@ export function HeroSection() {
               <div className="flex flex-col items-center sm:items-start">
                 <div className="flex items-center gap-0.5">
                   {Array.from({ length: 5 }).map((_, i) => (
-                    <Star key={i} className="size-3.5 fill-amber-400 text-amber-400" />
+                    <Star key={i} className="size-3.5 fill-[var(--chart-amber)] text-[var(--chart-amber)]" />
                   ))}
                 </div>
                 <p className="text-xs text-muted-foreground">مورد اعتماد بیش از ۱۲٬۵۰۰ مشتری</p>
@@ -229,7 +229,7 @@ export function HeroSection() {
                 className="absolute -inset-6 -z-10 rounded-[2rem] opacity-50 blur-3xl"
                 style={{
                   background:
-                    "radial-gradient(60% 60% at 50% 0%, color-mix(in oklab, var(--chart-blue) 26%, transparent), transparent 70%)",
+                    "radial-gradient(60% 60% at 50% 0%, color-mix(in oklab, var(--brand-secondary) 26%, transparent), transparent 70%)",
                 }}
               />
 
@@ -245,8 +245,8 @@ export function HeroSection() {
                 {/* live badge */}
                 <div className="absolute right-4 top-4 flex items-center gap-2 rounded-full bg-background/85 px-3 py-1.5 text-xs font-medium text-foreground backdrop-blur-md">
                   <span className="relative flex size-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                    <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
+                    <span className="relative inline-flex size-2 rounded-full bg-success" />
                   </span>
                   به‌روزرسانی لحظه‌ای املاک
                 </div>
@@ -255,7 +255,7 @@ export function HeroSection() {
                 <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 p-6 text-center sm:flex-row sm:justify-between sm:p-8">
                   <div className="text-white">
                     <p className="text-lg font-bold sm:text-xl">ملک دلخواهتان را پیدا نکردید؟</p>
-                    <p className="text-xs text-white/80 sm:text-sm">مشاوران املک رایگان شما را همراهی می‌کنند.</p>
+                    <p className="text-xs text-white/80 sm:text-sm">مشاوران املاک پالیز رایگان شما را همراهی می‌کنند.</p>
                   </div>
                   <CTAButton href="#cta" size="lg">مشاوره رایگان</CTAButton>
                 </div>

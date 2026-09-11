@@ -66,7 +66,7 @@ function FeaturedSlider() {
                 </div>
                 <div className="flex items-center gap-0.5">
                   {Array.from({ length: t.rating }).map((_, i) => (
-                    <Star key={i} className="size-4 fill-amber-400 text-amber-400" />
+                    <Star key={i} className="size-4 fill-[var(--chart-amber)] text-[var(--chart-amber)]" />
                   ))}
                 </div>
               </figcaption>
@@ -120,7 +120,7 @@ function MiniCard({ quote, name, role, index }: { quote: string; name: string; r
     <figure className="mx-2 flex w-[20rem] shrink-0 flex-col rounded-2xl border border-border/60 bg-card p-5 transition-shadow duration-300 hover:shadow-xl hover:shadow-black/5">
       <div className="flex items-center gap-0.5">
         {Array.from({ length: 5 }).map((_, i) => (
-          <Star key={i} className="size-3 fill-amber-400 text-amber-400" />
+          <Star key={i} className="size-3 fill-[var(--chart-amber)] text-[var(--chart-amber)]" />
         ))}
       </div>
       <blockquote className="mt-3 line-clamp-3 flex-1 text-sm leading-7 text-foreground">{quote}</blockquote>
@@ -155,7 +155,7 @@ export function TestimonialsSection() {
                 <span className="text-gradient-accent [--accent:var(--chart-amber)]">راضی</span> هستند
               </>
             }
-            description="هزاران خانواده و سرمایه‌گذار، خانه و محل کار خود را با املک پیدا کرده‌اند."
+            description="هزاران خانواده و سرمایه‌گذار، خانه و محل کار خود را با املاک پالیز پیدا کرده‌اند."
           />
         </Reveal>
       </div>

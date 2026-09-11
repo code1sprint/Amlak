@@ -21,18 +21,18 @@ export interface ConsultantLeaderboardProps {
 
 const MEDAL_STYLES: Record<number, { ring: string; badge: string; label: string }> = {
   1: {
-    ring: "ring-amber-400/60 bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
-    badge: "bg-amber-400/20 text-amber-600 dark:text-amber-400",
+    ring: "ring-warning/60 badge-warning",
+    badge: "bg-warning/20 text-warning",
     label: "🥇",
   },
   2: {
-    ring: "ring-slate-400/60 bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-    badge: "bg-slate-400/20 text-slate-600 dark:text-slate-300",
+    ring: "ring-muted-foreground/40 badge-neutral",
+    badge: "bg-muted text-muted-foreground",
     label: "🥈",
   },
   3: {
-    ring: "ring-orange-400/60 bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
-    badge: "bg-orange-400/20 text-orange-600 dark:text-orange-400",
+    ring: "ring-[var(--brand-secondary)]/50 bg-[color-mix(in_oklab,var(--brand-secondary)_14%,transparent)] text-[var(--brand-secondary)]",
+    badge: "bg-[color-mix(in_oklab,var(--brand-secondary)_20%,transparent)] text-[var(--brand-secondary)]",
     label: "🥉",
   },
 };
@@ -50,7 +50,7 @@ function TrendPill({ trend }: { trend: ConsultantRanking["trend"] }) {
     <span
       className={cn(
         "inline-flex items-center gap-0.5 text-xs font-medium",
-        up ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400",
+        up ? "text-success" : "text-destructive",
       )}
     >
       {up ? <TrendingUpIcon className="size-3" /> : <TrendingDownIcon className="size-3" />}

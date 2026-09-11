@@ -20,7 +20,7 @@ export function WorkflowSection() {
                 <span className="text-gradient-accent [--accent:var(--chart-amber)]">مالکیت</span>، در پنج گام
               </>
             }
-            description="مسیر شفاف و امن خرید ملک در املک؛ مشاوران ما در هر مرحله کنار شما هستند."
+            description="مسیر شفاف و امن خرید ملک در املاک پالیز؛ مشاوران ما در هر مرحله کنار شما هستند."
           />
         </Reveal>
 

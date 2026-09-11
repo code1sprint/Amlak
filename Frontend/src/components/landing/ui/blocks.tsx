@@ -18,7 +18,7 @@ const useIsomorphicLayoutEffect =
 export function Eyebrow({
   children,
   className,
-  accent = "var(--chart-blue)",
+  accent = "var(--brand-secondary)",
 }: {
   children: React.ReactNode;
   className?: string;

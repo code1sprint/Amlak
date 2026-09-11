@@ -108,43 +108,43 @@ export const NAV_ITEMS: NavItem[] = [
  * ========================================================================== */
 
 export const FOLLOW_UP_STATUS_COLORS: Record<FollowUpStatus, string> = {
-  [FollowUpStatus.NEW]: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-  [FollowUpStatus.CONTACTED]: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300",
-  [FollowUpStatus.INTERESTED]: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
-  [FollowUpStatus.NEGOTIATION]: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300",
-  [FollowUpStatus.CLOSED]: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
-  [FollowUpStatus.LOST]: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+  [FollowUpStatus.NEW]: "badge-info",
+  [FollowUpStatus.CONTACTED]: "badge-cyan",
+  [FollowUpStatus.INTERESTED]: "badge-warning",
+  [FollowUpStatus.NEGOTIATION]: "badge-violet",
+  [FollowUpStatus.CLOSED]: "badge-success",
+  [FollowUpStatus.LOST]: "badge-destructive",
 };
 
 export const PROPERTY_STATUS_COLORS: Record<PropertyStatus, string> = {
-  [PropertyStatus.AVAILABLE]: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
-  [PropertyStatus.RESERVED]: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
-  [PropertyStatus.SOLD]: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
-  [PropertyStatus.RENTED]: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-  [PropertyStatus.ARCHIVED]: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  [PropertyStatus.AVAILABLE]: "badge-success",
+  [PropertyStatus.RESERVED]: "badge-warning",
+  [PropertyStatus.SOLD]: "badge-destructive",
+  [PropertyStatus.RENTED]: "badge-info",
+  [PropertyStatus.ARCHIVED]: "badge-neutral",
 };
 
 export const ACTIVITY_STATUS_COLORS: Record<ActivityStatus, string> = {
-  [ActivityStatus.PENDING]: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
-  [ActivityStatus.COMPLETED]: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
-  [ActivityStatus.CANCELLED]: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+  [ActivityStatus.PENDING]: "badge-warning",
+  [ActivityStatus.COMPLETED]: "badge-success",
+  [ActivityStatus.CANCELLED]: "badge-destructive",
 };
 
 export const ACTIVITY_TYPE_COLORS: Record<ActivityType, string> = {
-  [ActivityType.CALL]: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-  [ActivityType.MEETING]: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300",
-  [ActivityType.VISIT]: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300",
-  [ActivityType.REMINDER]: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
-  [ActivityType.NOTE]: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  [ActivityType.EMAIL]: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300",
-  [ActivityType.WHATSAPP]: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
+  [ActivityType.CALL]: "badge-info",
+  [ActivityType.MEETING]: "badge-violet",
+  [ActivityType.VISIT]: "badge-cyan",
+  [ActivityType.REMINDER]: "badge-warning",
+  [ActivityType.NOTE]: "badge-neutral",
+  [ActivityType.EMAIL]: "badge-indigo",
+  [ActivityType.WHATSAPP]: "badge-success",
 };
 
 export const USER_ROLE_COLORS: Record<UserRole, string> = {
-  [UserRole.SUPER_ADMIN]: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
-  [UserRole.MANAGER]: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300",
-  [UserRole.CONSULTANT]: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-  [UserRole.ASSISTANT]: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  [UserRole.SUPER_ADMIN]: "badge-destructive",
+  [UserRole.MANAGER]: "badge-violet",
+  [UserRole.CONSULTANT]: "badge-info",
+  [UserRole.ASSISTANT]: "badge-neutral",
 };
 
 /* ============================================================================
@@ -483,11 +483,11 @@ export const SETTING_TYPE_LABELS: Record<SettingType, string> = {
 };
 
 export const SETTING_CATEGORY_COLORS: Record<SettingCategory, string> = {
-  [SettingCategory.GENERAL]: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  [SettingCategory.NOTIFICATION]: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
-  [SettingCategory.APPEARANCE]: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300",
-  [SettingCategory.INTEGRATION]: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300",
-  [SettingCategory.SECURITY]: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+  [SettingCategory.GENERAL]: "badge-neutral",
+  [SettingCategory.NOTIFICATION]: "badge-warning",
+  [SettingCategory.APPEARANCE]: "badge-violet",
+  [SettingCategory.INTEGRATION]: "badge-cyan",
+  [SettingCategory.SECURITY]: "badge-destructive",
 };
 
 /* ============================================================================
@@ -561,11 +561,11 @@ export const ARCHIVE_CATEGORY_LABELS: Record<ArchiveCategory, string> = {
 };
 
 export const ARCHIVE_CATEGORY_COLORS: Record<ArchiveCategory, string> = {
-  [ArchiveCategory.DOCUMENT]: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-  [ArchiveCategory.CONTRACT]: "bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300",
-  [ArchiveCategory.IMAGE]: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
-  [ArchiveCategory.CUSTOMER]: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
-  [ArchiveCategory.PROPERTY]: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-300",
+  [ArchiveCategory.DOCUMENT]: "badge-info",
+  [ArchiveCategory.CONTRACT]: "badge-violet",
+  [ArchiveCategory.IMAGE]: "badge-success",
+  [ArchiveCategory.CUSTOMER]: "badge-warning",
+  [ArchiveCategory.PROPERTY]: "badge-cyan",
 };
 
 export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
@@ -576,10 +576,10 @@ export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
 };
 
 export const TICKET_STATUS_COLORS: Record<TicketStatus, string> = {
-  [TicketStatus.OPEN]: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-  [TicketStatus.IN_PROGRESS]: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
-  [TicketStatus.RESOLVED]: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300",
-  [TicketStatus.CLOSED]: "bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300",
+  [TicketStatus.OPEN]: "badge-info",
+  [TicketStatus.IN_PROGRESS]: "badge-warning",
+  [TicketStatus.RESOLVED]: "badge-success",
+  [TicketStatus.CLOSED]: "badge-neutral",
 };
 
 export const TICKET_PRIORITY_LABELS: Record<TicketPriority, string> = {
@@ -590,8 +590,8 @@ export const TICKET_PRIORITY_LABELS: Record<TicketPriority, string> = {
 };
 
 export const TICKET_PRIORITY_COLORS: Record<TicketPriority, string> = {
-  [TicketPriority.LOW]: "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
-  [TicketPriority.MEDIUM]: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
-  [TicketPriority.HIGH]: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",
-  [TicketPriority.URGENT]: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+  [TicketPriority.LOW]: "badge-neutral",
+  [TicketPriority.MEDIUM]: "badge-info",
+  [TicketPriority.HIGH]: "badge-warning",
+  [TicketPriority.URGENT]: "badge-destructive",
 };

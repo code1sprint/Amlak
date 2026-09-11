@@ -26,7 +26,7 @@ export interface MapMarkerProps {
 export function buildMarkerElement(marker: MapMarkerData): HTMLDivElement {
   const root = document.createElement("div");
   root.className = "amlak-marker";
-  root.style.setProperty("--marker-color", marker.color || "#64748b");
+  root.style.setProperty("--marker-color", marker.color || "#6E6366");
 
   // --- Dot state ---
   const dot = document.createElement("div");
@@ -130,7 +130,7 @@ export const MapMarker = React.memo(function MapMarker({
   // Update color when it changes
   React.useEffect(() => {
     const el = elementRef.current;
-    if (el) el.style.setProperty("--marker-color", marker.color || "#64748b");
+    if (el) el.style.setProperty("--marker-color", marker.color || "#6E6366");
   }, [marker.color]);
 
   return null;

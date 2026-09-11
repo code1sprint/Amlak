@@ -114,7 +114,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
               type="email"
               dir="ltr"
               autoComplete="email"
-              placeholder="name@amlak.ir"
+              placeholder="name@paliz.ir"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               onBlur={() => setTouched(true)}

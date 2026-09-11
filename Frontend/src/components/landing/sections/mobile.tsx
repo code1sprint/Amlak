@@ -37,7 +37,7 @@ function PhoneScreen({ variant }: { variant: "discover" | "map" | "favorites" })
             </div>
             <span className="relative flex size-8 items-center justify-center rounded-full bg-muted">
               <Bell className="size-3.5 text-muted-foreground" />
-              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-rose-500" />
+              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-destructive" />
             </span>
           </div>
           <div className="flex items-center gap-2 rounded-xl bg-muted/60 px-2.5 py-2">
@@ -46,7 +46,7 @@ function PhoneScreen({ variant }: { variant: "discover" | "map" | "favorites" })
           </div>
           {/* featured card */}
           <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
-            <div className="relative h-20 bg-gradient-to-br from-[var(--chart-blue)]/60 to-[var(--chart-violet)]/60">
+            <div className="relative h-20 bg-gradient-to-br from-[var(--brand-primary)]/60 to-[var(--brand-secondary)]/60">
               <div className="landing-dotgrid absolute inset-0 opacity-30" />
               <span className="absolute right-2 top-2 rounded-full bg-background/85 px-1.5 py-0.5 text-[8px] font-semibold text-foreground">
                 ویژه
@@ -100,10 +100,10 @@ function PhoneScreen({ variant }: { variant: "discover" | "map" | "favorites" })
               <div className="flex-1">
                 <p className="text-[10px] font-medium text-foreground">{t}</p>
                 <p className="flex items-center gap-0.5 text-[9px] text-muted-foreground">
-                  <Star className="size-2 fill-amber-400 text-amber-400" /> {["۸٫۲", "۱۸", "۲۲"][i]} میلیارد
+                  <Star className="size-2 fill-[var(--chart-amber)] text-[var(--chart-amber)]" /> {["۸٫۲", "۱۸", "۲۲"][i]} میلیارد
                 </p>
               </div>
-              <Heart className="size-3.5 fill-rose-500 text-rose-500" />
+              <Heart className="size-3.5 fill-destructive text-destructive" />
             </div>
           ))}
         </div>
@@ -129,7 +129,7 @@ function QrPlaceholder({ className }: { className?: string }) {
     return v < 3;
   });
   return (
-    <div className={className} aria-label="QR اپلیکیشن املک" role="img">
+    <div className={className} aria-label="QR اپلیکیشن املاک پالیز" role="img">
       <div className="grid size-full grid-cols-11 gap-px rounded-lg bg-foreground p-1.5">
         {cells.map((on, i) => (
           <span key={i} className={on ? "rounded-[1px] bg-background" : "bg-transparent"} />
@@ -156,7 +156,7 @@ export function MobileSection() {
                   <span className="text-gradient-accent [--accent:var(--chart-violet)]">در جیب شما</span>
                 </>
               }
-              description="جستجو، بازدید و پیگیری املاک را هر زمان و هر کجا انجام دهید. اپلیکیشن املک برای اندروید و iOS آمادهٔ دانلود است."
+              description="جستجو، بازدید و پیگیری املاک را هر زمان و هر کجا انجام دهید. اپلیکیشن املاک پالیز برای اندروید و iOS آمادهٔ دانلود است."
             />
 
             {/* feature pills */}

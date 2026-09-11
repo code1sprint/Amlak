@@ -23,11 +23,11 @@ export interface MetricCardProps {
 
 const ICON_COLORS: Record<MetricColor, string> = {
   default: "bg-primary/10 text-primary",
-  blue: "bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300",
-  green: "bg-green-100 text-green-600 dark:bg-green-900/40 dark:text-green-300",
-  amber: "bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-300",
-  purple: "bg-purple-100 text-purple-600 dark:bg-purple-900/40 dark:text-purple-300",
-  red: "bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-300",
+  blue: "badge-info",
+  green: "badge-success",
+  amber: "badge-warning",
+  purple: "badge-violet",
+  red: "badge-destructive",
 };
 
 /**
@@ -80,7 +80,7 @@ export function MetricCard({
           <span
             className={cn(
               "inline-flex items-center gap-0.5 font-medium",
-              trend === "up" ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400",
+              trend === "up" ? "text-success" : "text-destructive",
             )}
           >
             {trend === "up" ? (

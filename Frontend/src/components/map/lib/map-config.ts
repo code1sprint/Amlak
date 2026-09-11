@@ -21,15 +21,15 @@ export const EASE_OUT = (t: number) => 1 - Math.pow(1 - t, 3);
 
 /**
  * Status → color mapping for map markers.
- * Premium dashboard palette: soft, not saturated.
+ * Aligned with the AMLAK burgundy semantic palette (success / warning / error / info).
  */
 export const STATUS_COLORS: Record<PropertyStatus | "INACTIVE", string> = {
-  AVAILABLE: "#10b981", // emerald-500
-  RESERVED: "#f59e0b", // amber-500
-  SOLD: "#f43f5e", // rose-500
-  RENTED: "#3b82f6", // blue-500
-  ARCHIVED: "#64748b", // slate-500
-  INACTIVE: "#94a3b8", // slate-400
+  AVAILABLE: "#2F6B4F", // success
+  RESERVED: "#B07D32", // warning
+  SOLD: "#9B2C3A", // destructive (brand-adjacent)
+  RENTED: "#3D5A80", // info
+  ARCHIVED: "#6E6366", // warm slate
+  INACTIVE: "#8A7E81",
 };
 
 /** Status labels (English keys for internal use). */

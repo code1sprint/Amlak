@@ -403,7 +403,7 @@ export default function ArchivePage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="ml-auto h-8 w-8 text-red-500 hover:text-red-600"
+                    className="ml-auto h-8 w-8 text-destructive hover:text-destructive/80"
                     onClick={() => setDeleteTarget(item)}
                     aria-label="حذف"
                   >
