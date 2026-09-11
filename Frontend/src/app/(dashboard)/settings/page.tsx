@@ -13,13 +13,20 @@
  */
 
 import * as React from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
+  CameraIcon,
   KeyRoundIcon,
+  LaptopIcon,
+  Loader2Icon,
+  LogOutIcon,
   MailIcon,
+  MonitorSmartphoneIcon,
   PencilIcon,
   PhoneIcon,
   PlusIcon,
+  RefreshCwIcon,
   SettingsIcon,
   ShieldCheckIcon,
   Trash2Icon,
@@ -32,17 +39,22 @@ import {
   SETTING_CATEGORY_LABELS,
   SETTING_TYPE_LABELS,
   USER_ROLE_LABELS,
+  PermissionAction,
+  PermissionModule,
 } from "@/constants";
 import { SettingType } from "@/types";
 import type {
   CreateSettingInput,
   Setting,
   UpdateSettingInput,
-  UpdateUserInput,
   User,
 } from "@/types";
 import { useUserStore } from "@/store/user-store";
 import { useSettingStore } from "@/store/setting-store";
+import { usePermissionStore } from "@/store/permission-store";
+import * as authService from "@/services/auth-service";
+import type { AuthSession } from "@/services/auth-service";
+import { ApiError } from "@/services/http-client";
 import {
   ConfirmDialog,
   EmptyState,
@@ -55,7 +67,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
   DialogContent,
@@ -68,16 +80,71 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { formatDate, getInitials } from "@/utils/format";
+import { formatDate, formatRelativeTime, getInitials } from "@/utils/format";
+import { resolveMediaUrl } from "@/utils/media";
 import { SettingForm } from "@/modules/settings/setting-form";
+import { AvatarCropDialog } from "@/modules/settings/avatar-crop-dialog";
 
-const TABS = [
+function describeDevice(userAgent: string): string {
+  const ua = userAgent.trim();
+  if (!ua) return "دستگاه ناشناس";
+  const lower = ua.toLowerCase();
+
+  let browser = "مرورگر";
+  if (lower.includes("edg/")) browser = "Edge";
+  else if (lower.includes("chrome") || lower.includes("crios")) browser = "Chrome";
+  else if (lower.includes("firefox") || lower.includes("fxios")) browser = "Firefox";
+  else if (lower.includes("safari")) browser = "Safari";
+
+  let os = "سیستم‌عامل ناشناس";
+  if (lower.includes("windows")) os = "Windows";
+  else if (lower.includes("android")) os = "Android";
+  else if (lower.includes("iphone") || lower.includes("ipad") || lower.includes("ios"))
+    os = "iOS";
+  else if (lower.includes("mac os") || lower.includes("macintosh")) os = "macOS";
+  else if (lower.includes("linux")) os = "Linux";
+
+  return `${browser} روی ${os}`;
+}
+
+const ALL_TABS = [
   { value: "profile", label: "اطلاعات پروفایل", icon: UserIcon },
   { value: "system", label: "تنظیمات سیستم", icon: SettingsIcon },
   { value: "security", label: "امنیت", icon: ShieldCheckIcon },
 ] as const;
 
+type SettingsTab = (typeof ALL_TABS)[number]["value"];
+
 export default function SettingsPage() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const tabParam = searchParams.get("tab");
+  const hasPermission = usePermissionStore((s) => s.hasPermission);
+  const canViewSystemSettings = hasPermission(
+    PermissionModule.SETTINGS,
+    PermissionAction.VIEW,
+  );
+
+  const visibleTabs = ALL_TABS.filter(
+    (tab) => tab.value !== "system" || canViewSystemSettings,
+  );
+
+  const requestedTab: SettingsTab =
+    tabParam === "system" || tabParam === "security" || tabParam === "profile"
+      ? tabParam
+      : "profile";
+
+  const activeTab: SettingsTab =
+    requestedTab === "system" && !canViewSystemSettings
+      ? "profile"
+      : requestedTab;
+
+  React.useEffect(() => {
+    if (requestedTab === "system" && !canViewSystemSettings) {
+      router.replace("/settings?tab=profile");
+    }
+  }, [requestedTab, canViewSystemSettings, router]);
+
   const breadcrumbs: Breadcrumb[] = [
     { label: "داشبورد", href: "/dashboard" },
     { label: "تنظیمات" },
@@ -91,9 +158,9 @@ export default function SettingsPage() {
         breadcrumbs={breadcrumbs}
       />
 
-      <Tabs defaultValue="profile">
+      <Tabs key={activeTab} defaultValue={activeTab}>
         <TabsList>
-          {TABS.map((tab) => {
+          {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             return (
               <TabsTrigger key={tab.value} value={tab.value}>
@@ -108,9 +175,11 @@ export default function SettingsPage() {
           <ProfileTab />
         </TabsContent>
 
-        <TabsContent value="system" className="pt-6">
-          <SystemTab />
-        </TabsContent>
+        {canViewSystemSettings ? (
+          <TabsContent value="system" className="pt-6">
+            <SystemTab />
+          </TabsContent>
+        ) : null}
 
         <TabsContent value="security" className="pt-6">
           <SecurityTab />
@@ -151,7 +220,7 @@ interface ProfileFormProps {
 }
 
 function ProfileForm({ user }: ProfileFormProps) {
-  const updateUser = useUserStore((s) => s.updateUser);
+  const updateMe = useUserStore((s) => s.updateMe);
   const [name, setName] = React.useState(user.name);
   const [email, setEmail] = React.useState(user.email);
   const [phone, setPhone] = React.useState(user.phone ?? "");
@@ -165,11 +234,11 @@ function ProfileForm({ user }: ProfileFormProps) {
     }
     setSaving(true);
     try {
-      await updateUser(user.id, {
+      await updateMe({
         name: name.trim(),
         email: email.trim(),
         phone: phone.trim(),
-      } satisfies UpdateUserInput);
+      });
       toast.success("پروفایل به‌روزرسانی شد");
     } catch {
       toast.error("به‌روزرسانی پروفایل ناموفق بود");
@@ -235,29 +304,76 @@ function ProfileForm({ user }: ProfileFormProps) {
 }
 
 function ProfileHeader({ user }: { user: User }) {
+  const uploadAvatar = useUserStore((s) => s.uploadAvatar);
+  const deleteAvatar = useUserStore((s) => s.deleteAvatar);
+  const [cropOpen, setCropOpen] = React.useState(false);
+  const avatarUrl = resolveMediaUrl(user.avatar, user.updatedAt);
+
   return (
-    <div className="flex items-center gap-4 rounded-xl border bg-card p-6">
-      <Avatar className="size-16">
-        <AvatarFallback className="text-lg">
-          {getInitials(user.name)}
-        </AvatarFallback>
-      </Avatar>
-      <div className="min-w-0 space-y-1">
-        <h3 className="truncate text-lg font-semibold">{user.name}</h3>
-        <p className="truncate text-sm text-muted-foreground">{user.email}</p>
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <Badge variant="secondary">{USER_ROLE_LABELS[user.role]}</Badge>
-          {user.department ? (
+    <>
+      <div className="flex items-center gap-4 rounded-xl border bg-card p-6">
+        <div className="relative shrink-0">
+          <Avatar className="size-16">
+            {avatarUrl ? (
+              <AvatarImage src={avatarUrl} alt={user.name} />
+            ) : null}
+            <AvatarFallback className="text-lg">
+              {getInitials(user.name)}
+            </AvatarFallback>
+          </Avatar>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="secondary"
+            className="absolute -bottom-1 -left-1 rounded-full shadow-sm"
+            onClick={() => setCropOpen(true)}
+            aria-label="تغییر تصویر پروفایل"
+          >
+            <CameraIcon className="size-3.5" />
+          </Button>
+        </div>
+        <div className="min-w-0 flex-1 space-y-1">
+          <h3 className="truncate text-lg font-semibold">{user.name}</h3>
+          <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <Badge variant="secondary">{USER_ROLE_LABELS[user.role]}</Badge>
+            {user.department ? (
+              <span className="text-xs text-muted-foreground">
+                {user.department}
+              </span>
+            ) : null}
             <span className="text-xs text-muted-foreground">
-              {user.department}
+              عضو از {formatDate(user.createdAt)}
             </span>
-          ) : null}
-          <span className="text-xs text-muted-foreground">
-            عضو از {formatDate(user.createdAt)}
-          </span>
+          </div>
+          <div className="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setCropOpen(true)}
+            >
+              <CameraIcon className="size-3.5" />
+              تغییر آواتار
+            </Button>
+          </div>
         </div>
       </div>
-    </div>
+
+      <AvatarCropDialog
+        open={cropOpen}
+        onOpenChange={setCropOpen}
+        canRemove={Boolean(user.avatar)}
+        onSave={async (blob) => {
+          await uploadAvatar(blob, "avatar.jpg");
+          toast.success("آواتار به‌روزرسانی شد");
+        }}
+        onRemove={async () => {
+          await deleteAvatar();
+          toast.success("آواتار حذف شد");
+        }}
+      />
+    </>
   );
 }
 
@@ -497,13 +613,51 @@ function SettingValuePreview({ setting }: { setting: Setting }) {
  * ========================================================================== */
 
 function SecurityTab() {
+  const router = useRouter();
+  const logout = useUserStore((s) => s.logout);
+  const logoutAll = useUserStore((s) => s.logoutAll);
+  const changePassword = useUserStore((s) => s.changePassword);
+  const loggingOut = useUserStore((s) => s.loggingOut);
+
   const [currentPassword, setCurrentPassword] = React.useState("");
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  const [logoutConfirm, setLogoutConfirm] = React.useState<
+    null | "current" | "all"
+  >(null);
 
   const [twoFactor, setTwoFactor] = React.useState(false);
   const [emailAlerts, setEmailAlerts] = React.useState(true);
+
+  const [sessions, setSessions] = React.useState<AuthSession[]>([]);
+  const [sessionsLoading, setSessionsLoading] = React.useState(true);
+  const [sessionsError, setSessionsError] = React.useState<string | null>(null);
+  const [revokingId, setRevokingId] = React.useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = React.useState<AuthSession | null>(
+    null,
+  );
+
+  const loadSessions = React.useCallback(async () => {
+    setSessionsLoading(true);
+    setSessionsError(null);
+    try {
+      const list = await authService.listSessions();
+      setSessions(list);
+    } catch (err) {
+      setSessionsError(
+        err instanceof ApiError
+          ? err.message
+          : "بارگذاری نشست‌ها ناموفق بود",
+      );
+    } finally {
+      setSessionsLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void loadSessions();
+  }, [loadSessions]);
 
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault();
@@ -519,16 +673,24 @@ function SecurityTab() {
       toast.error("رمز عبور جدید و تکرار آن یکسان نیستند");
       return;
     }
+    if (currentPassword === newPassword) {
+      toast.error("رمز جدید باید با رمز فعلی متفاوت باشد");
+      return;
+    }
     setSaving(true);
     try {
-      // Simulated: in a real backend the password would be validated server-side.
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      toast.success("رمز عبور با موفقیت تغییر کرد");
+      await changePassword(currentPassword, newPassword);
+      toast.success(
+        "رمز عبور تغییر کرد؛ نشست‌های دیگر دستگاه‌ها خارج شدند",
+      );
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-    } catch {
-      toast.error("تغییر رمز عبور ناموفق بود");
+      void loadSessions();
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "تغییر رمز عبور ناموفق بود",
+      );
     } finally {
       setSaving(false);
     }
@@ -546,8 +708,47 @@ function SecurityTab() {
   async function handleToggleEmailAlerts(checked: boolean) {
     setEmailAlerts(checked);
     toast.success(
-      checked ? "اعلان‌های امنیتی ایمیل فعال شد" : "اعلان‌های امنیتی ایمیل غیرفعال شد",
+      checked
+        ? "اعلان‌های امنیتی ایمیل فعال شد"
+        : "اعلان‌های امنیتی ایمیل غیرفعال شد",
     );
+  }
+
+  async function handleConfirmLogout() {
+    try {
+      if (logoutConfirm === "all") {
+        await logoutAll();
+        toast.success("از همه دستگاه‌ها خارج شدید");
+      } else {
+        await logout();
+        toast.success("از حساب خود خارج شدید");
+      }
+      setLogoutConfirm(null);
+      router.replace("/login");
+    } catch {
+      toast.error("خروج ناموفق بود");
+    }
+  }
+
+  async function handleRevokeSession() {
+    if (!revokeTarget) return;
+    const target = revokeTarget;
+    setRevokingId(target.id);
+    try {
+      await authService.revokeSession(target.id, target.isCurrent);
+      setRevokeTarget(null);
+      if (target.isCurrent) {
+        toast.success("نشست این دستگاه باطل شد");
+        router.replace("/login");
+        return;
+      }
+      toast.success("نشست باطل شد");
+      await loadSessions();
+    } catch {
+      toast.error("ابطال نشست ناموفق بود");
+    } finally {
+      setRevokingId(null);
+    }
   }
 
   return (
@@ -619,6 +820,148 @@ function SecurityTab() {
           />
         </div>
       </div>
+
+      <div className="rounded-xl border bg-card p-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <MonitorSmartphoneIcon className="h-5 w-5 text-primary" />
+            <h3 className="text-lg font-semibold">نشست‌های فعال</h3>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={sessionsLoading}
+            onClick={() => void loadSessions()}
+          >
+            {sessionsLoading ? (
+              <Loader2Icon className="size-4 animate-spin" />
+            ) : (
+              <RefreshCwIcon className="size-4" />
+            )}
+            به‌روزرسانی
+          </Button>
+        </div>
+
+        <p className="mb-4 text-sm text-muted-foreground">
+          دستگاه‌هایی که هم‌اکنون به حساب شما وارد هستند. می‌توانید هر نشست را
+          جداگانه باطل کنید.
+        </p>
+
+        {sessionsLoading && sessions.length === 0 ? (
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+            <Loader2Icon className="size-4 animate-spin" />
+            در حال بارگذاری…
+          </div>
+        ) : sessionsError ? (
+          <EmptyState
+            icon={MonitorSmartphoneIcon}
+            title="خطا در بارگذاری"
+            description={sessionsError}
+          />
+        ) : sessions.length === 0 ? (
+          <EmptyState
+            icon={LaptopIcon}
+            title="نشست فعالی نیست"
+            description="هیچ نشست فعالی برای این حساب یافت نشد."
+          />
+        ) : (
+          <ul className="space-y-3">
+            {sessions.map((session) => (
+              <li
+                key={session.id}
+                className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-medium">
+                      {describeDevice(session.userAgent)}
+                    </p>
+                    {session.isCurrent ? (
+                      <Badge variant="secondary">این دستگاه</Badge>
+                    ) : null}
+                  </div>
+                  <p className="text-xs text-muted-foreground" dir="ltr">
+                    {session.ip || "IP نامشخص"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    آخرین فعالیت: {formatRelativeTime(session.lastSeenAt)} ·
+                    ورود: {formatDate(session.createdAt)}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant={session.isCurrent ? "outline" : "destructive"}
+                  size="sm"
+                  disabled={revokingId === session.id || loggingOut}
+                  onClick={() => setRevokeTarget(session)}
+                >
+                  {revokingId === session.id ? (
+                    <Loader2Icon className="size-4 animate-spin" />
+                  ) : (
+                    <Trash2Icon className="size-4" />
+                  )}
+                  {session.isCurrent ? "خروج از این دستگاه" : "ابطال"}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
+          <Button
+            variant="outline"
+            disabled={loggingOut}
+            onClick={() => setLogoutConfirm("current")}
+          >
+            <LogOutIcon className="h-4 w-4" />
+            خروج از این دستگاه
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={loggingOut || sessions.length === 0}
+            onClick={() => setLogoutConfirm("all")}
+          >
+            خروج از همه دستگاه‌ها
+          </Button>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        open={logoutConfirm !== null}
+        onConfirm={() => void handleConfirmLogout()}
+        onCancel={() => setLogoutConfirm(null)}
+        title={
+          logoutConfirm === "all"
+            ? "خروج از همه دستگاه‌ها"
+            : "خروج از این دستگاه"
+        }
+        description={
+          logoutConfirm === "all"
+            ? "همه نشست‌های فعال این حساب باطل می‌شوند و باید دوباره وارد شوید."
+            : "آیا مطمئن هستید که می‌خواهید از حساب کاربری خارج شوید؟"
+        }
+        confirmText={loggingOut ? "در حال خروج…" : "خروج"}
+        variant="danger"
+      />
+
+      <ConfirmDialog
+        open={revokeTarget !== null}
+        onConfirm={() => void handleRevokeSession()}
+        onCancel={() => setRevokeTarget(null)}
+        title={
+          revokeTarget?.isCurrent
+            ? "خروج از این دستگاه"
+            : "ابطال نشست"
+        }
+        description={
+          revokeTarget?.isCurrent
+            ? "نشست فعلی باطل می‌شود و باید دوباره وارد شوید."
+            : `نشست «${describeDevice(revokeTarget?.userAgent ?? "")}» باطل می‌شود.`
+        }
+        confirmText={revokingId ? "در حال ابطال…" : "ابطال"}
+        variant="danger"
+      />
     </div>
   );
 }

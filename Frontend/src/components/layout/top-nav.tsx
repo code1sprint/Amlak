@@ -6,16 +6,21 @@ import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   BellIcon,
+  Building2Icon,
   LogOutIcon,
+  MailIcon,
   MenuIcon,
+  PhoneIcon,
   SearchIcon,
   SettingsIcon,
+  ShieldCheckIcon,
   UserIcon,
 } from "lucide-react";
 
-import { NAV_ITEMS, USER_ROLE_LABELS } from "@/constants";
+import { NAV_ITEMS, USER_ROLE_LABELS, USER_ROLE_COLORS, PermissionAction, PermissionModule } from "@/constants";
 import { useUIStore } from "@/store/ui-store";
 import { useUserStore } from "@/store/user-store";
+import { usePermissionStore } from "@/store/permission-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -32,6 +37,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
+import { ConfirmDialog } from "@/components/shared";
+import { cn } from "@/lib/utils";
+import { resolveMediaUrl } from "@/utils/media";
 
 /** Mock notification list shown inside the bell dropdown. */
 const MOCK_NOTIFICATIONS = [
@@ -125,11 +133,23 @@ function NotificationsMenu() {
   );
 }
 
-/** Avatar dropdown with profile/settings/logout links. */
+/** Avatar dropdown with profile popup + settings/logout links. */
 function UserMenu() {
   const currentUser = useUserStore((s) => s.currentUser);
   const logout = useUserStore((s) => s.logout);
+  const loggingOut = useUserStore((s) => s.loggingOut);
+  const hasPermission = usePermissionStore((s) => s.hasPermission);
+  const permissions = usePermissionStore((s) => s.permissions);
+  const activeRole = usePermissionStore((s) => s.activeRole);
+  void permissions;
+  void activeRole;
+  // SETTINGS.VIEW only unlocks the System tab — profile/security are always available.
+  const canViewSystemSettings = hasPermission(
+    PermissionModule.SETTINGS,
+    PermissionAction.VIEW,
+  );
   const router = useRouter();
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
   const name = currentUser?.name ?? "کاربر مهمان";
   const initials = name
     .split(" ")
@@ -137,50 +157,136 @@ function UserMenu() {
     .slice(0, 2)
     .join("")
     .toUpperCase();
+  const avatarUrl = resolveMediaUrl(currentUser?.avatar, currentUser?.updatedAt);
 
-  function handleLogout() {
-    logout();
-    toast.success("از حساب خود خارج شدید");
-    router.replace("/login");
+  async function handleLogout() {
+    try {
+      await logout();
+      setConfirmOpen(false);
+      toast.success("از حساب خود خارج شدید");
+      router.replace("/login");
+    } catch {
+      toast.error("خروج ناموفق بود");
+    }
   }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button variant="ghost" size="icon-sm" className="rounded-full" aria-label="منوی کاربر">
-            <Avatar size="sm">
-              {currentUser?.avatar ? <AvatarImage src={currentUser.avatar} alt={name} /> : null}
-              <AvatarFallback>{initials}</AvatarFallback>
-            </Avatar>
-          </Button>
-        }
-      />
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel>
-          <div className="flex flex-col">
-            <span className="text-sm font-medium text-foreground">{name}</span>
-            <span className="text-xs font-normal text-muted-foreground">
-              {currentUser ? USER_ROLE_LABELS[currentUser.role] : "—"}
-            </span>
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="rounded-full"
+              aria-label="منوی کاربر"
+              disabled={loggingOut}
+            >
+              <Avatar size="sm">
+                {avatarUrl ? (
+                  <AvatarImage src={avatarUrl} alt={name} />
+                ) : null}
+                <AvatarFallback>{initials}</AvatarFallback>
+              </Avatar>
+            </Button>
+          }
+        />
+        <DropdownMenuContent align="end" className="w-80 p-0">
+          <div className="border-b border-border/60 bg-muted/30 p-4">
+            <div className="flex items-start gap-3">
+              <Avatar className="size-12">
+                {avatarUrl ? (
+                  <AvatarImage src={avatarUrl} alt={name} />
+                ) : null}
+                <AvatarFallback className="text-sm">{initials}</AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div>
+                  <p className="truncate text-sm font-semibold text-foreground">
+                    {name}
+                  </p>
+                  {currentUser ? (
+                    <span
+                      className={cn(
+                        "mt-1 inline-flex rounded-md px-2 py-0.5 text-[11px] font-medium",
+                        USER_ROLE_COLORS[currentUser.role],
+                      )}
+                    >
+                      {USER_ROLE_LABELS[currentUser.role]}
+                    </span>
+                  ) : null}
+                </div>
+                {currentUser?.email ? (
+                  <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                    <MailIcon className="size-3.5 shrink-0" />
+                    <span dir="ltr" className="truncate text-left">
+                      {currentUser.email}
+                    </span>
+                  </p>
+                ) : null}
+                {currentUser?.phone ? (
+                  <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                    <PhoneIcon className="size-3.5 shrink-0" />
+                    <span dir="ltr">{currentUser.phone}</span>
+                  </p>
+                ) : null}
+                {currentUser?.department ? (
+                  <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                    <Building2Icon className="size-3.5 shrink-0" />
+                    <span className="truncate">{currentUser.department}</span>
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            <Link
+              href="/settings?tab=profile"
+              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+            >
+              <UserIcon className="size-3.5" />
+              مشاهده و ویرایش پروفایل
+            </Link>
           </div>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link href="/settings" />}>
-          <UserIcon className="size-4" />
-          پروفایل
-        </DropdownMenuItem>
-        <DropdownMenuItem render={<Link href="/settings" />}>
-          <SettingsIcon className="size-4" />
-          تنظیمات
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={handleLogout}>
-          <LogOutIcon className="size-4" />
-          خروج از حساب
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+
+          <div className="p-1.5">
+            <DropdownMenuItem render={<Link href="/settings?tab=profile" />}>
+              <UserIcon className="size-4" />
+              پروفایل
+            </DropdownMenuItem>
+            {canViewSystemSettings ? (
+              <DropdownMenuItem render={<Link href="/settings?tab=system" />}>
+                <SettingsIcon className="size-4" />
+                تنظیمات سیستم
+              </DropdownMenuItem>
+            ) : null}
+            <DropdownMenuItem
+              render={<Link href="/settings?tab=security" />}
+            >
+              <ShieldCheckIcon className="size-4" />
+              امنیت حساب
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={loggingOut}
+              onClick={() => setConfirmOpen(true)}
+            >
+              <LogOutIcon className="size-4" />
+              {loggingOut ? "در حال خروج…" : "خروج از حساب"}
+            </DropdownMenuItem>
+          </div>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onConfirm={() => void handleLogout()}
+        onCancel={() => setConfirmOpen(false)}
+        title="خروج از حساب"
+        description="آیا مطمئن هستید که می‌خواهید از حساب کاربری خارج شوید؟"
+        confirmText={loggingOut ? "در حال خروج…" : "خروج"}
+        variant="danger"
+      />
+    </>
   );
 }
 

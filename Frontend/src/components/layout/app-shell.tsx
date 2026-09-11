@@ -1,11 +1,20 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 
 import { Sidebar } from "@/components/layout/sidebar";
 import { TopNav } from "@/components/layout/top-nav";
+import { PermissionGuard } from "@/components/auth/permission-guard";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
+import {
+  apiRequest,
+  SESSION_EXPIRED_EVENT,
+} from "@/services/http-client";
+
+const SESSION_PROBE_MS = 20_000;
 
 /**
  * Client application shell for authenticated users.
@@ -18,17 +27,70 @@ import { usePermissionStore } from "@/store/permission-store";
  * populated whenever this component renders.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const currentUser = useUserStore((s) => s.currentUser);
   const setRole = usePermissionStore((s) => s.setRole);
-  const fetchPermissions = usePermissionStore((s) => s.fetchPermissions);
+  const fetchMyPermissions = usePermissionStore((s) => s.fetchMyPermissions);
+  const resetPermissions = usePermissionStore((s) => s.reset);
 
   // Keep the permission store's active role in sync with the current user.
   React.useEffect(() => {
     if (currentUser) {
       setRole(currentUser.role);
-      void fetchPermissions();
+      void fetchMyPermissions();
     }
-  }, [currentUser, setRole, fetchPermissions]);
+  }, [currentUser, setRole, fetchMyPermissions]);
+
+  // When another device revokes this session, kick the user to login.
+  React.useEffect(() => {
+    let handling = false;
+
+    async function onExpired() {
+      if (handling) return;
+      handling = true;
+      try {
+        resetPermissions();
+        useUserStore.setState({
+          currentUser: null,
+          isAuthenticated: false,
+        });
+        const { clearSession } = await import("@/services/auth-service");
+        clearSession();
+        toast.error("نشست شما باطل شد؛ دوباره وارد شوید");
+        router.replace("/login");
+      } finally {
+        handling = false;
+      }
+    }
+
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, [router, resetPermissions]);
+
+  // Periodic probe so idle tabs notice revocation without waiting for user action.
+  React.useEffect(() => {
+    if (!currentUser) return;
+
+    let cancelled = false;
+    const probe = () => {
+      if (cancelled || document.visibilityState === "hidden") return;
+      void apiRequest("/api/v1/permissions/me").catch(() => {
+        /* 401 path emits SESSION_EXPIRED_EVENT via http-client */
+      });
+    };
+
+    const id = window.setInterval(probe, SESSION_PROBE_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") probe();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [currentUser]);
 
   return (
     <div className="flex min-h-screen w-full bg-background">
@@ -37,7 +99,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <TopNav />
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-6 lg:p-8">
-            {children}
+            <PermissionGuard>{children}</PermissionGuard>
           </div>
         </main>
       </div>

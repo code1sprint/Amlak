@@ -1,0 +1,273 @@
+"use client";
+
+/**
+ * Avatar crop dialog — pick image, zoom/pan crop (1:1), export JPEG, upload.
+ */
+
+import * as React from "react";
+import Cropper, { type Area } from "react-easy-crop";
+import { ImagePlusIcon, Trash2Icon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+
+async function createImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.addEventListener("load", () => resolve(image));
+    image.addEventListener("error", (e) => reject(e));
+    image.crossOrigin = "anonymous";
+    image.src = url;
+  });
+}
+
+async function getCroppedBlob(
+  imageSrc: string,
+  pixelCrop: Area,
+  mime = "image/jpeg",
+  quality = 0.92,
+): Promise<Blob> {
+  const image = await createImage(imageSrc);
+  const canvas = document.createElement("canvas");
+  const size = Math.max(1, Math.round(Math.min(pixelCrop.width, pixelCrop.height)));
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas not supported");
+
+  ctx.drawImage(
+    image,
+    pixelCrop.x,
+    pixelCrop.y,
+    pixelCrop.width,
+    pixelCrop.height,
+    0,
+    0,
+    size,
+    size,
+  );
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          reject(new Error("Failed to export image"));
+          return;
+        }
+        resolve(blob);
+      },
+      mime,
+      quality,
+    );
+  });
+}
+
+export interface AvatarCropDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSave: (blob: Blob) => Promise<void>;
+  onRemove?: () => Promise<void>;
+  canRemove?: boolean;
+}
+
+export function AvatarCropDialog({
+  open,
+  onOpenChange,
+  onSave,
+  onRemove,
+  canRemove = false,
+}: AvatarCropDialogProps) {
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const [imageSrc, setImageSrc] = React.useState<string | null>(null);
+  const [crop, setCrop] = React.useState({ x: 0, y: 0 });
+  const [zoom, setZoom] = React.useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] = React.useState<Area | null>(
+    null,
+  );
+  const [saving, setSaving] = React.useState(false);
+  const [removing, setRemoving] = React.useState(false);
+
+  React.useEffect(() => {
+    if (open) return;
+    setImageSrc((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+    setCroppedAreaPixels(null);
+    setSaving(false);
+    setRemoving(false);
+  }, [open]);
+
+  function handleFile(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("فقط فایل تصویری مجاز است");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast.error("حجم فایل نباید بیش از ۸ مگابایت باشد");
+      return;
+    }
+    if (imageSrc) URL.revokeObjectURL(imageSrc);
+    setImageSrc(URL.createObjectURL(file));
+    setZoom(1);
+    setCrop({ x: 0, y: 0 });
+  }
+
+  async function handleSave() {
+    if (!imageSrc || !croppedAreaPixels) {
+      toast.error("ابتدا یک تصویر انتخاب کنید");
+      return;
+    }
+    setSaving(true);
+    try {
+      const blob = await getCroppedBlob(imageSrc, croppedAreaPixels);
+      await onSave(blob);
+      onOpenChange(false);
+    } catch {
+      toast.error("ذخیره تصویر ناموفق بود");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRemove() {
+    if (!onRemove) return;
+    setRemoving(true);
+    try {
+      await onRemove();
+      onOpenChange(false);
+    } catch {
+      toast.error("حذف تصویر ناموفق بود");
+    } finally {
+      setRemoving(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md" showCloseButton={!saving && !removing}>
+        <DialogHeader>
+          <DialogTitle>برش تصویر پروفایل</DialogTitle>
+          <DialogDescription>
+            تصویر را جابه‌جا و بزرگ/کوچک کنید تا قاب مربعی درست قرار بگیرد.
+          </DialogDescription>
+        </DialogHeader>
+
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          className="hidden"
+          onChange={(e) => handleFile(e.target.files?.[0])}
+        />
+
+        {imageSrc ? (
+          <div className="space-y-4">
+            <div className="relative h-72 w-full overflow-hidden rounded-lg bg-muted">
+              <Cropper
+                image={imageSrc}
+                crop={crop}
+                zoom={zoom}
+                aspect={1}
+                cropShape="round"
+                showGrid={false}
+                onCropChange={setCrop}
+                onZoomChange={setZoom}
+                onCropComplete={(_, pixels) => setCroppedAreaPixels(pixels)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="avatar-zoom" className="flex items-center gap-1.5">
+                  <ZoomOutIcon className="size-3.5 text-muted-foreground" />
+                  بزرگ‌نمایی
+                  <ZoomInIcon className="size-3.5 text-muted-foreground" />
+                </Label>
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {zoom.toFixed(1)}×
+                </span>
+              </div>
+              <input
+                id="avatar-zoom"
+                type="range"
+                min={1}
+                max={3}
+                step={0.05}
+                value={zoom}
+                onChange={(e) => setZoom(Number(e.target.value))}
+                className="w-full accent-primary"
+              />
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={() => inputRef.current?.click()}
+              disabled={saving}
+            >
+              <ImagePlusIcon className="size-4" />
+              انتخاب تصویر دیگر
+            </Button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="flex h-48 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-muted/40 text-sm text-muted-foreground transition-colors hover:bg-muted/70"
+          >
+            <ImagePlusIcon className="size-8 opacity-70" />
+            انتخاب تصویر از دستگاه
+          </button>
+        )}
+
+        <DialogFooter className="gap-2 sm:justify-between">
+          <div className="flex flex-1 gap-2">
+            {canRemove && onRemove ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-destructive"
+                disabled={saving || removing}
+                onClick={() => void handleRemove()}
+              >
+                <Trash2Icon className="size-4" />
+                {removing ? "در حال حذف..." : "حذف آواتار"}
+              </Button>
+            ) : null}
+          </div>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving || removing}
+              onClick={() => onOpenChange(false)}
+            >
+              انصراف
+            </Button>
+            <Button
+              type="button"
+              disabled={!imageSrc || saving || removing}
+              onClick={() => void handleSave()}
+            >
+              {saving ? "در حال آپلود..." : "ذخیره"}
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

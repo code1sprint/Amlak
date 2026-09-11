@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeftIcon } from "lucide-react";
+import { ChevronLeftIcon, LogOutIcon } from "lucide-react";
+import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS, PermissionAction, USER_ROLE_LABELS } from "@/constants";
@@ -18,9 +19,17 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { resolveNavIcon } from "@/components/layout/nav-icons";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { ConfirmDialog } from "@/components/shared";
+import { Button } from "@/components/ui/button";
+import { resolveMediaUrl } from "@/utils/media";
 
 /** Shared brand/logo block rendered at the top of the sidebar. */
 function Brand({ collapsed }: { collapsed: boolean }) {
@@ -57,7 +66,14 @@ interface NavLinkProps {
   onClick?: () => void;
 }
 
-function NavLink({ href, label, iconName, active, collapsed, onClick }: NavLinkProps) {
+function NavLink({
+  href,
+  label,
+  iconName,
+  active,
+  collapsed,
+  onClick,
+}: NavLinkProps) {
   const Icon = resolveNavIcon(iconName);
   const content = (
     <Link
@@ -104,25 +120,32 @@ function NavList({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  // Subscribe to the underlying state slices so the list re-renders when the
-  // active role or permission matrix change (not just when the stable
-  // `hasPermission` function reference is captured).
   const activeRole = usePermissionStore((s) => s.activeRole);
   const permissions = usePermissionStore((s) => s.permissions);
   const hasPermission = usePermissionStore((s) => s.hasPermission);
+  const currentUser = useUserStore((s) => s.currentUser);
 
-  // Recompute whenever the role or permission matrix changes.
   const items = React.useMemo(
     () =>
-      NAV_ITEMS.filter((item) =>
-        hasPermission(item.module, PermissionAction.VIEW),
-      ),
-    [activeRole, permissions, hasPermission],
+      NAV_ITEMS.filter((item) => {
+        // Self-service routes stay visible regardless of SETTINGS matrix.
+        if (item.href === "/dashboard" || item.href === "/settings") return true;
+        if (!hasPermission(item.module, PermissionAction.VIEW)) return false;
+        if (item.roles?.length) {
+          if (!currentUser || !item.roles.includes(currentUser.role)) {
+            return false;
+          }
+        }
+        return true;
+      }),
+    [activeRole, permissions, hasPermission, currentUser],
   );
 
   if (items.length === 0) {
     return (
-      <p className="px-2 py-4 text-xs text-muted-foreground">No accessible modules.</p>
+      <p className="px-2 py-4 text-xs text-muted-foreground">
+        ماژول قابل دسترسی وجود ندارد.
+      </p>
     );
   }
 
@@ -147,9 +170,20 @@ function NavList({
   );
 }
 
-/** Mini user profile rendered in the sidebar footer. */
-function UserFooter({ collapsed }: { collapsed: boolean }) {
+/** Mini user profile + logout in the sidebar footer. */
+function UserFooter({
+  collapsed,
+  onNavigate,
+}: {
+  collapsed: boolean;
+  onNavigate?: () => void;
+}) {
+  const router = useRouter();
   const currentUser = useUserStore((s) => s.currentUser);
+  const logout = useUserStore((s) => s.logout);
+  const loggingOut = useUserStore((s) => s.loggingOut);
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
+
   const name = currentUser?.name ?? "Guest";
   const initials = name
     .split(" ")
@@ -157,31 +191,88 @@ function UserFooter({ collapsed }: { collapsed: boolean }) {
     .slice(0, 2)
     .join("")
     .toUpperCase();
+  const avatarUrl = resolveMediaUrl(currentUser?.avatar, currentUser?.updatedAt);
+
+  async function handleLogout() {
+    try {
+      await logout();
+      setConfirmOpen(false);
+      onNavigate?.();
+      toast.success("از حساب خود خارج شدید");
+      router.replace("/login");
+    } catch {
+      toast.error("خروج ناموفق بود");
+    }
+  }
+
+  const logoutButton = (
+    <Button
+      type="button"
+      variant="ghost"
+      size={collapsed ? "icon-sm" : "sm"}
+      className={cn(
+        "text-destructive hover:bg-destructive/10 hover:text-destructive",
+        collapsed ? "size-8" : "w-full justify-start gap-2",
+      )}
+      disabled={loggingOut}
+      onClick={() => setConfirmOpen(true)}
+      aria-label="خروج از حساب"
+    >
+      <LogOutIcon className="size-4 shrink-0" />
+      {!collapsed ? (
+        <span>{loggingOut ? "در حال خروج…" : "خروج از حساب"}</span>
+      ) : null}
+    </Button>
+  );
 
   return (
-    <div className="border-t border-sidebar-border p-2">
+    <div className="space-y-1 border-t border-sidebar-border p-2">
       <Link
-        href="/settings"
+        href="/settings?tab=profile"
+        onClick={onNavigate}
         className={cn(
           "flex items-center gap-2.5 rounded-lg p-2 transition-colors hover:bg-sidebar-accent",
           collapsed && "justify-center",
         )}
       >
         <Avatar size="sm">
-          {currentUser?.avatar ? (
-            <AvatarImage src={currentUser.avatar} alt={name} />
+          {avatarUrl ? (
+            <AvatarImage src={avatarUrl} alt={name} />
           ) : null}
           <AvatarFallback>{initials}</AvatarFallback>
         </Avatar>
         {!collapsed ? (
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-sidebar-foreground">{name}</p>
+            <p className="truncate text-sm font-medium text-sidebar-foreground">
+              {name}
+            </p>
             <p className="truncate text-xs text-muted-foreground">
               {currentUser ? USER_ROLE_LABELS[currentUser.role] : "—"}
             </p>
           </div>
         ) : null}
       </Link>
+
+      {collapsed ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={<div className="flex justify-center">{logoutButton}</div>}
+          />
+          <TooltipContent side="right">خروج از حساب</TooltipContent>
+        </Tooltip>
+      ) : (
+        logoutButton
+      )}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onConfirm={() => void handleLogout()}
+        onCancel={() => setConfirmOpen(false)}
+        title="خروج از حساب"
+        description="آیا مطمئن هستید که می‌خواهید از حساب کاربری خارج شوید؟"
+        confirmText={loggingOut ? "در حال خروج…" : "خروج"}
+        variant="danger"
+      />
     </div>
   );
 }
@@ -208,7 +299,9 @@ function DesktopSidebar() {
         aria-label={collapsed ? "باز کردن نوار کناری" : "جمع کردن نوار کناری"}
         className="absolute -end-3 top-20 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground"
       >
-        <ChevronLeftIcon className={cn("size-3.5 transition-transform", collapsed && "rotate-180")} />
+        <ChevronLeftIcon
+          className={cn("size-3.5 transition-transform", collapsed && "rotate-180")}
+        />
       </button>
     </motion.aside>
   );
@@ -227,7 +320,7 @@ function MobileSidebar() {
           <Brand collapsed={false} />
         </div>
         <NavList collapsed={false} onNavigate={() => setOpen(false)} />
-        <UserFooter collapsed={false} />
+        <UserFooter collapsed={false} onNavigate={() => setOpen(false)} />
       </SheetContent>
     </Sheet>
   );

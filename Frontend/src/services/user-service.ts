@@ -1,10 +1,7 @@
 /**
- * AMLAK CRM — User Service
- * ------------------------
- * Simulated async data-access layer for staff Users (consultants/managers).
+ * AMLAK CRM — User Service (real API)
  */
 
-import usersData from "@/mock/users.json";
 import type {
   CreateUserInput,
   PaginatedResponse,
@@ -13,77 +10,126 @@ import type {
   User,
   UserRole,
 } from "@/types";
-import { applySort, runQuery, simulateDelay } from "./api-client";
-
-const store: User[] = usersData as unknown as User[];
+import { apiRequest, apiUpload } from "@/services/http-client";
 
 /** Fetch a paginated list of users. */
-export async function getUsers(params?: QueryParams): Promise<PaginatedResponse<User>> {
-  await simulateDelay();
-  return runQuery(store, params);
+export async function getUsers(
+  params?: QueryParams,
+): Promise<PaginatedResponse<User>> {
+  return apiRequest<PaginatedResponse<User>>("/api/v1/users", {
+    query: {
+      page: params?.page,
+      limit: params?.limit,
+      search: params?.search,
+      sortBy: params?.sortBy,
+      sortOrder: params?.sortOrder,
+      role: params?.filters?.role as string | undefined,
+      isActive:
+        params?.filters?.isActive === undefined
+          ? undefined
+          : Boolean(params.filters.isActive),
+    },
+  });
 }
 
 /** Get a single user by id. */
 export async function getUserById(id: string): Promise<User | null> {
-  await simulateDelay();
-  return store.find((u) => u.id === id) ?? null;
+  try {
+    return await apiRequest<User>(`/api/v1/users/${id}`);
+  } catch {
+    return null;
+  }
 }
 
 /** Create a new user. */
 export async function createUser(data: CreateUserInput): Promise<User> {
-  await simulateDelay();
-  const { password: _password, ...rest } = data;
-  void _password;
-  const record: User = {
-    ...rest,
-    id: `u-${Date.now()}`,
-    createdAt: new Date().toISOString(),
-  };
-  store.push(record);
-  return record;
+  return apiRequest<User>("/api/v1/users", {
+    method: "POST",
+    body: data,
+  });
 }
 
 /** Update an existing user. */
-export async function updateUser(id: string, data: UpdateUserInput): Promise<User> {
-  await simulateDelay();
-  const index = store.findIndex((u) => u.id === id);
-  if (index === -1) throw new Error(`User "${id}" not found.`);
-  const { password: _password, ...rest } = data;
-  void _password;
-  const updated: User = { ...store[index], ...rest };
-  store[index] = updated;
-  return updated;
+export async function updateUser(
+  id: string,
+  data: UpdateUserInput,
+): Promise<User> {
+  return apiRequest<User>(`/api/v1/users/${id}`, {
+    method: "PUT",
+    body: data,
+  });
 }
 
-/** Activate or deactivate a user (soft status change — no hard delete). */
-export async function setUserActive(id: string, isActive: boolean): Promise<User> {
-  return updateUser(id, { isActive });
+/** Activate or deactivate a user. */
+export async function setUserActive(
+  id: string,
+  isActive: boolean,
+): Promise<User> {
+  return apiRequest<User>(`/api/v1/users/${id}/status`, {
+    method: "PATCH",
+    body: { isActive },
+  });
 }
 
-/** @deprecated Prefer setUserActive — hard delete is not supported. */
+/** @deprecated Prefer setUserActive */
 export async function deleteUser(id: string): Promise<boolean> {
   await setUserActive(id, false);
   return true;
 }
 
-/** Return all users sorted by name (ascending). */
+/** Return users (first page, large limit) sorted by name. */
 export async function getAllUsers(): Promise<User[]> {
-  await simulateDelay();
-  return applySort([...store], "name", "asc");
+  const res = await getUsers({
+    page: 1,
+    limit: 100,
+    sortBy: "name",
+    sortOrder: "asc",
+  });
+  return res.data;
 }
 
-/** Return all active users, useful for assignment dropdowns. */
+/** Active users for assignment dropdowns. */
 export async function getActiveUsers(): Promise<User[]> {
-  await simulateDelay();
-  return applySort(
-    store.filter((u) => u.isActive),
-    "name",
-    "asc",
-  );
+  return apiRequest<User[]>("/api/v1/users/active");
+}
+
+/** Current authenticated user profile. */
+export async function getMe(): Promise<User> {
+  return apiRequest<User>("/api/v1/users/me");
+}
+
+/** Update own profile (name / email / phone). */
+export async function updateMe(
+  data: Pick<UpdateUserInput, "name" | "email" | "phone">,
+): Promise<User> {
+  return apiRequest<User>("/api/v1/users/me", {
+    method: "PUT",
+    body: data,
+  });
+}
+
+/** Upload avatar image (multipart field: avatar). */
+export async function uploadAvatar(file: Blob, filename = "avatar.jpg"): Promise<User> {
+  const form = new FormData();
+  form.append("avatar", file, filename);
+  return apiUpload<User>("/api/v1/users/me/avatar", form);
+}
+
+/** Remove current user's avatar. */
+export async function deleteAvatar(): Promise<User> {
+  return apiRequest<User>("/api/v1/users/me/avatar", {
+    method: "DELETE",
+  });
 }
 
 /** Find all users having a given role. */
 export async function getUsersByRole(role: UserRole): Promise<User[]> {
-  await simulateDelay();
-  return store.filter((u) => u.role === role);
+  const res = await getUsers({
+    page: 1,
+    limit: 100,
+    sortBy: "name",
+    sortOrder: "asc",
+    filters: { role },
+  });
+  return res.data;
 }

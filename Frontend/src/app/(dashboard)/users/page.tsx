@@ -2,8 +2,7 @@
 
 /**
  * AMLAK CRM — Users Page
- * ----------------------
- * Staff management with create/edit and activate/deactivate (no hard delete).
+ * Staff management against the real API (create/edit/activate).
  */
 
 import * as React from "react";
@@ -19,11 +18,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  USER_ROLE_LABELS,
-  UserRole,
-} from "@/constants";
-import type { CreateUserInput, UpdateUserInput, User, UserRole as UR } from "@/types";
+import { USER_ROLE_LABELS, UserRole } from "@/constants";
+import type {
+  CreateUserInput,
+  UpdateUserInput,
+  User,
+  UserRole as UR,
+} from "@/types";
 import { useUserStore } from "@/store/user-store";
 import {
   ConfirmDialog,
@@ -57,9 +58,13 @@ export default function UsersPage() {
   const {
     users,
     loading,
+    error,
     search,
+    pagination,
+    page,
     fetchUsers,
     setSearch,
+    setPage,
     createUser,
     updateUser,
     setUserActive,
@@ -68,9 +73,10 @@ export default function UsersPage() {
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<User | null>(null);
   const [statusTarget, setStatusTarget] = React.useState<User | null>(null);
+  const [searchInput, setSearchInput] = React.useState(search);
 
   React.useEffect(() => {
-    fetchUsers();
+    void fetchUsers();
   }, [fetchUsers]);
 
   async function handleSubmit(data: CreateUserInput | UpdateUserInput) {
@@ -101,16 +107,6 @@ export default function UsersPage() {
     }
   }
 
-  const filtered = React.useMemo(() => {
-    const term = search.trim().toLowerCase();
-    if (!term) return users;
-    return users.filter(
-      (u) =>
-        u.name.toLowerCase().includes(term) ||
-        u.email.toLowerCase().includes(term),
-    );
-  }, [users, search]);
-
   const breadcrumbs: Breadcrumb[] = [
     { label: "داشبورد", href: "/dashboard" },
     { label: "کاربران" },
@@ -137,12 +133,18 @@ export default function UsersPage() {
 
       <div className="w-full max-w-md">
         <SearchBar
-          value={search}
-          onChange={setSearch}
+          value={searchInput}
+          onChange={setSearchInput}
           onDebouncedChange={setSearch}
           placeholder="جستجوی کاربر..."
         />
       </div>
+
+      {error ? (
+        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {error}
+        </div>
+      ) : null}
 
       {loading ? (
         <div className="space-y-2">
@@ -150,7 +152,7 @@ export default function UsersPage() {
             <div key={i} className="h-16 animate-pulse rounded-lg bg-muted/50" />
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : users.length === 0 ? (
         <EmptyState
           icon={UserCogIcon}
           title="کاربری یافت نشد"
@@ -162,15 +164,21 @@ export default function UsersPage() {
             <thead className="bg-muted/40">
               <tr>
                 <th className="px-4 py-3 text-right font-semibold">کاربر</th>
-                <th className="hidden px-4 py-3 text-right font-semibold md:table-cell">تماس</th>
+                <th className="hidden px-4 py-3 text-right font-semibold md:table-cell">
+                  تماس
+                </th>
                 <th className="px-4 py-3 text-right font-semibold">نقش</th>
-                <th className="hidden px-4 py-3 text-right font-semibold sm:table-cell">وضعیت</th>
-                <th className="hidden px-4 py-3 text-right font-semibold lg:table-cell">تاریخ عضویت</th>
+                <th className="hidden px-4 py-3 text-right font-semibold sm:table-cell">
+                  وضعیت
+                </th>
+                <th className="hidden px-4 py-3 text-right font-semibold lg:table-cell">
+                  تاریخ عضویت
+                </th>
                 <th className="px-4 py-3 text-center font-semibold">عملیات</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.map((user, idx) => (
+              {users.map((user, idx) => (
                 <motion.tr
                   key={user.id}
                   initial={{ opacity: 0 }}
@@ -185,7 +193,9 @@ export default function UsersPage() {
                       </Avatar>
                       <div>
                         <div className="font-medium">{user.name}</div>
-                        <div className="text-xs text-muted-foreground">{user.email}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {user.email}
+                        </div>
                       </div>
                     </div>
                   </td>
@@ -193,7 +203,9 @@ export default function UsersPage() {
                     {user.phone || "—"}
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${ROLE_COLORS[user.role]}`}>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${ROLE_COLORS[user.role]}`}
+                    >
                       {USER_ROLE_LABELS[user.role]}
                     </span>
                   </td>
@@ -245,6 +257,32 @@ export default function UsersPage() {
               ))}
             </tbody>
           </table>
+          {pagination.totalPages > 1 ? (
+            <div className="flex items-center justify-between border-t px-4 py-3 text-sm">
+              <span className="text-muted-foreground">
+                صفحه {pagination.page} از {pagination.totalPages} (
+                {pagination.total} کاربر)
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!pagination.hasPrevPage}
+                  onClick={() => setPage(page - 1)}
+                >
+                  قبلی
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!pagination.hasNextPage}
+                  onClick={() => setPage(page + 1)}
+                >
+                  بعدی
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </div>
       )}
 
@@ -262,7 +300,9 @@ export default function UsersPage() {
         open={!!statusTarget}
         onConfirm={handleToggleStatus}
         onCancel={() => setStatusTarget(null)}
-        title={statusTarget?.isActive ? "غیرفعال کردن کاربر" : "فعال کردن کاربر"}
+        title={
+          statusTarget?.isActive ? "غیرفعال کردن کاربر" : "فعال کردن کاربر"
+        }
         description={
           statusTarget?.isActive
             ? `آیا از غیرفعال کردن «${statusTarget?.name}» مطمئن هستید؟ کاربر دیگر نمی‌تواند وارد شود.`
@@ -274,8 +314,6 @@ export default function UsersPage() {
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
 
 interface FormProps {
   open: boolean;
@@ -349,7 +387,9 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{editing ? "ویرایش کاربر" : "افزودن کاربر جدید"}</DialogTitle>
+          <DialogTitle>
+            {editing ? "ویرایش کاربر" : "افزودن کاربر جدید"}
+          </DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
@@ -386,8 +426,12 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
               onChange={(e) => setPassword(e.target.value)}
               required={!editing}
               minLength={editing ? undefined : 6}
-              autoComplete={editing ? "new-password" : "new-password"}
-              placeholder={editing ? "خالی بگذارید اگر تغییر نمی‌دهید" : "حداقل ۶ کاراکتر"}
+              autoComplete="new-password"
+              placeholder={
+                editing
+                  ? "خالی بگذارید اگر تغییر نمی‌دهید"
+                  : "حداقل ۶ کاراکتر"
+              }
             />
           </div>
           <div className="space-y-2">

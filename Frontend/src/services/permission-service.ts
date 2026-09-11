@@ -1,55 +1,77 @@
 /**
- * AMLAK CRM — Permission Service
- * ------------------------------
- * Reads the role×module permission matrix and provides a synchronous
- * authorization check. Permissions are loaded once into memory.
+ * AMLAK CRM — Permission Service (real API)
  */
 
-import permissionsData from "@/mock/permissions.json";
 import {
   PermissionAction,
   PermissionModule,
   UserRole,
 } from "@/types";
 import type { Permission } from "@/types";
+import { apiRequest } from "@/services/http-client";
 
-const store: Permission[] = permissionsData as unknown as Permission[];
+/** In-memory cache of the last fetched matrix (for sync hasPermission). */
+let cache: Permission[] = [];
 
-/** Synchronously (no latency) return all permissions for a role. */
-export function getPermissionsByRole(role: UserRole): Permission[] {
-  return store.filter((p) => p.role === role);
+function setCache(items: Permission[]): void {
+  cache = items;
 }
 
-/** Return the permission grant for a specific role + module (if any). */
+function upsertCache(grant: Permission): void {
+  const idx = cache.findIndex(
+    (p) => p.role === grant.role && p.module === grant.module,
+  );
+  if (idx === -1) {
+    cache = [...cache, grant];
+  } else {
+    cache = cache.map((p, i) => (i === idx ? grant : p));
+  }
+}
+
+/** Synchronously return all permissions for a role (from cache). */
+export function getPermissionsByRole(role: UserRole): Permission[] {
+  return cache.filter((p) => p.role === role);
+}
+
+/** Return the permission grant for a specific role + module (from cache). */
 export function getPermission(
   role: UserRole,
   module: PermissionModule,
 ): Permission | undefined {
-  return store.find((p) => p.role === role && p.module === module);
+  return cache.find((p) => p.role === role && p.module === module);
 }
 
 /**
  * Synchronously check whether a role may perform an action on a module.
- * @returns `true` if the action is granted.
+ * SUPER_ADMIN always returns true.
  */
 export function hasPermission(
   role: UserRole,
   module: PermissionModule,
   action: PermissionAction,
 ): boolean {
+  if (role === UserRole.SUPER_ADMIN) return true;
   const grant = getPermission(role, module);
   return Boolean(grant?.actions.includes(action));
 }
 
-/** Asynchronously load the full permission matrix (for stores). */
+/** Load the full permission matrix from the API. */
 export async function getAllPermissions(): Promise<Permission[]> {
-  await new Promise((resolve) => setTimeout(resolve, 200));
-  return [...store];
+  const items = await apiRequest<Permission[]>("/api/v1/permissions");
+  setCache(items);
+  return items;
+}
+
+/** Load permissions for the authenticated user's role. */
+export async function getMyPermissions(): Promise<Permission[]> {
+  const items = await apiRequest<Permission[]>("/api/v1/permissions/me");
+  setCache(items);
+  return items;
 }
 
 /**
  * Toggle a single action on/off for a role+module grant.
- * Creates the grant record if it does not yet exist.
+ * Only SUPER_ADMIN can mutate (enforced by backend).
  */
 export async function togglePermission(
   role: UserRole,
@@ -57,41 +79,21 @@ export async function togglePermission(
   action: PermissionAction,
   enabled: boolean,
 ): Promise<Permission> {
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  let grant = store.find((p) => p.role === role && p.module === module);
-  if (!grant) {
-    grant = {
-      id: `perm-${role}-${module}`,
-      role,
-      module,
-      actions: [],
-    };
-    store.push(grant);
-  }
-  if (enabled) {
-    if (!grant.actions.includes(action)) grant.actions.push(action);
-  } else {
-    grant.actions = grant.actions.filter((a) => a !== action);
-  }
-  return { ...grant };
+  const grant = await apiRequest<Permission>("/api/v1/permissions", {
+    method: "PATCH",
+    body: { role, module, action, enabled },
+  });
+  upsertCache(grant);
+  return grant;
 }
 
-/** Reset a role's permissions (SUPER_ADMIN gets all, others get none). */
-export async function resetRolePermissions(role: UserRole): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  const allActions = Object.values(PermissionAction);
-  const modules = Object.values(PermissionModule);
-  modules.forEach((module) => {
-    let grant = store.find((p) => p.role === role && p.module === module);
-    if (!grant) {
-      grant = {
-        id: `perm-${role}-${module}`,
-        role,
-        module,
-        actions: [],
-      };
-      store.push(grant);
-    }
-    grant.actions = role === UserRole.SUPER_ADMIN ? [...allActions] : [];
-  });
+/** Reset a role's permissions (clears all non–SUPER_ADMIN grants). */
+export async function resetRolePermissions(role: UserRole): Promise<Permission[]> {
+  const items = await apiRequest<Permission[]>(
+    `/api/v1/permissions/roles/${role}/reset`,
+    { method: "POST" },
+  );
+  // Refresh full matrix so other roles stay intact in cache.
+  await getAllPermissions();
+  return items;
 }

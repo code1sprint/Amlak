@@ -1,8 +1,8 @@
 /**
  * AMLAK CRM — Permission Store (Zustand)
  * --------------------------------------
- * Loads the permission matrix once and exposes a memo-friendly
- * `hasPermission` check bound to the current user's role.
+ * - App shell loads `/permissions/me` (any authenticated user).
+ * - Permissions admin page loads the full matrix via `/permissions`.
  */
 
 import { create } from "zustand";
@@ -13,30 +13,43 @@ import type {
   PermissionModule,
   UserRole,
 } from "@/types";
+import { UserRole as UserRoleEnum } from "@/types";
 import * as permissionService from "@/services/permission-service";
+import { ApiError } from "@/services/http-client";
 
 interface PermissionState {
   permissions: Permission[];
-  /** Role used for authorization checks (typically the current user's role). */
   activeRole: UserRole | null;
   loading: boolean;
   error: string | null;
+  /** True after the first my-permissions fetch finishes (success or failure). */
+  ready: boolean;
 
-  fetchPermissions: () => Promise<void>;
+  /** Load grants for the current authenticated role (sidebar / guards). */
+  fetchMyPermissions: () => Promise<void>;
+  /** Load full role×module matrix (SUPER_ADMIN permissions page). */
+  fetchAllPermissions: () => Promise<void>;
   /**
-   * Toggle a single action for a role+module and update the in-memory state
-   * IMMUTABLY, preserving the reference of every other permission object so
-   * that only the affected row re-renders (no full refetch, no loading flicker).
+   * @deprecated Prefer fetchMyPermissions (app) or fetchAllPermissions (admin).
+   * Kept as an alias of fetchMyPermissions for older call sites.
    */
+  fetchPermissions: () => Promise<void>;
   togglePermission: (
     role: UserRole,
     module: PermissionModule,
     action: PermissionAction,
     enabled: boolean,
   ) => Promise<void>;
+  resetRolePermissions: (role: UserRole) => Promise<void>;
   setRole: (role: UserRole) => void;
-  /** Check whether the active role may perform `action` on `module`. */
+  reset: () => void;
   hasPermission: (module: PermissionModule, action: PermissionAction) => boolean;
+}
+
+function mapError(err: unknown): string {
+  if (err instanceof ApiError) return err.message;
+  if (err instanceof Error) return err.message;
+  return "Failed to load permissions";
 }
 
 export const usePermissionStore = create<PermissionState>((set, get) => ({
@@ -44,63 +57,88 @@ export const usePermissionStore = create<PermissionState>((set, get) => ({
   activeRole: null,
   loading: false,
   error: null,
+  ready: false,
 
-  async fetchPermissions() {
+  async fetchMyPermissions() {
     set({ loading: true, error: null });
     try {
-      const permissions = await permissionService.getAllPermissions();
-      set({ permissions, loading: false });
+      const permissions = await permissionService.getMyPermissions();
+      set({ permissions, loading: false, error: null, ready: true });
     } catch (err) {
-      set({
-        loading: false,
-        error:
-          err instanceof Error ? err.message : "Failed to load permissions",
-      });
+      set({ loading: false, error: mapError(err), ready: true });
     }
   },
 
+  async fetchAllPermissions() {
+    set({ loading: true, error: null });
+    try {
+      const permissions = await permissionService.getAllPermissions();
+      set({ permissions, loading: false, error: null, ready: true });
+    } catch (err) {
+      set({ loading: false, error: mapError(err), ready: true });
+    }
+  },
+
+  async fetchPermissions() {
+    return get().fetchMyPermissions();
+  },
+
   async togglePermission(role, module, action, enabled) {
-    // Persist to the in-memory service first (source of truth).
-    await permissionService.togglePermission(role, module, action, enabled);
-    // Then update the local snapshot IMMUTABLY. Only the changed grant gets a
-    // new object; every other permission keeps its reference, so memoized rows
-    // for untouched modules skip re-rendering. No `loading` flicker.
+    const grant = await permissionService.togglePermission(
+      role,
+      module,
+      action,
+      enabled,
+    );
     set((state) => {
       const idx = state.permissions.findIndex(
         (p) => p.role === role && p.module === module,
       );
-      // The grant didn't exist in the snapshot — the service just created it.
-      // Pull the fresh grant and append it without disturbing the others.
       if (idx === -1) {
-        const grant = permissionService.getPermission(role, module);
-        return grant
-          ? { permissions: [...state.permissions, { ...grant }] }
-          : state;
+        return { permissions: [...state.permissions, grant] };
       }
       return {
         permissions: state.permissions.map((p, i) =>
-          i === idx
-            ? {
-                ...p,
-                actions: enabled
-                  ? p.actions.includes(action)
-                    ? p.actions
-                    : [...p.actions, action]
-                  : p.actions.filter((a) => a !== action),
-              }
-            : p,
+          i === idx ? grant : p,
         ),
       };
     });
+  },
+
+  async resetRolePermissions(role) {
+    await permissionService.resetRolePermissions(role);
+    const permissions = await permissionService.getAllPermissions();
+    set({ permissions });
   },
 
   setRole(role) {
     set({ activeRole: role });
   },
 
+  reset() {
+    set({
+      permissions: [],
+      activeRole: null,
+      loading: false,
+      error: null,
+      ready: false,
+    });
+  },
+
   hasPermission(module, action) {
-    const { activeRole } = get();
+    const { activeRole, permissions } = get();
     if (!activeRole) return false;
-    return permissionService.hasPermission(activeRole, module, action);
+    if (activeRole === UserRoleEnum.SUPER_ADMIN) return true;
+    const grant = permissions.find(
+      (p) => p.role === activeRole && p.module === module,
+    );
+    // /permissions/me returns only the current role — also accept role-less match
+    // if a grant exists for this module on the active role only.
+    if (grant) return grant.actions.includes(action);
+    const own = permissions.find((p) => p.module === module);
+    if (own && permissions.every((p) => p.role === activeRole)) {
+      return own.actions.includes(action);
+    }
+    return false;
   },
 }));

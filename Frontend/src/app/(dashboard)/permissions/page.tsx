@@ -2,25 +2,13 @@
 
 /**
  * AMLAK CRM — Permissions Page
- * ----------------------------
- * Role-based permission matrix. Modules as rows, actions as columns.
- * Toggles persist via the permission service (simulated backend).
- *
- * Rendering architecture (performance):
- *  - `PermissionsPage` does NOT subscribe to the `permissions` array, so a
- *    single toggle never re-renders the page (header / tabs / toolbar stay put).
- *  - Each `PermissionRow` subscribes to ITS OWN module slice only, so only the
- *    row whose actions changed re-renders. Rows are `React.memo`-ized with a
- *    stable toggle handler.
- *  - `PermissionSummary` is isolated and is the only other subscriber to the
- *    matrix (it shows the live count).
- *  - The store updates a single permission immutably, preserving the reference
- *    of every other permission — that is what lets memoized rows skip work.
+ * Role-based permission matrix backed by the Go API.
+ * Only SUPER_ADMIN can mutate; toggles persist immediately.
  */
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { RotateCcwIcon, SaveIcon, ShieldCheckIcon } from "lucide-react";
+import { RotateCcwIcon, ShieldCheckIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -32,7 +20,6 @@ import {
   PermissionModule,
   UserRole,
 } from "@/constants";
-import * as permissionService from "@/services/permission-service";
 import { usePermissionStore } from "@/store/permission-store";
 import { PageHeader, type Breadcrumb } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -40,16 +27,15 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { ApiError } from "@/services/http-client";
 
 const ROLES = Object.values(UserRole);
 const MODULES = Object.values(PermissionModule);
 const ACTIONS = Object.values(PermissionAction);
 const TOTAL_COUNT = MODULES.length * ACTIONS.length;
 
-/** Stable empty array so rows without a grant never change reference. */
 const EMPTY_ACTIONS: PermissionAction[] = [];
 
-/** Stable toggle handler type shared by the store action and rows. */
 type TogglePermission = (
   role: UserRole,
   module: PermissionModule,
@@ -58,39 +44,47 @@ type TogglePermission = (
 ) => void | Promise<void>;
 
 export default function PermissionsPage() {
-  // Subscribe to individual slices only — NOT the whole store and NOT the
-  // `permissions` array. The page therefore does not re-render on toggles.
   const loading = usePermissionStore((s) => s.loading);
-  const fetchPermissions = usePermissionStore((s) => s.fetchPermissions);
+  const fetchAllPermissions = usePermissionStore((s) => s.fetchAllPermissions);
   const togglePermission = usePermissionStore((s) => s.togglePermission);
+  const resetRolePermissions = usePermissionStore((s) => s.resetRolePermissions);
+
   const [selectedRole, setSelectedRole] = React.useState<UserRole>(
     UserRole.MANAGER,
   );
 
   React.useEffect(() => {
-    fetchPermissions();
-  }, [fetchPermissions]);
+    void fetchAllPermissions();
+  }, [fetchAllPermissions]);
 
-  const isSuperAdmin = selectedRole === UserRole.SUPER_ADMIN;
+  const isSuperAdminRole = selectedRole === UserRole.SUPER_ADMIN;
+  const editsLocked = isSuperAdminRole;
 
   async function handleReset() {
-    await permissionService.resetRolePermissions(selectedRole);
-    // Bulk reset: a full reload is intentional and infrequent.
-    await fetchPermissions();
-    toast.success("مجوزها بازنشانی شد");
+    if (isSuperAdminRole) {
+      toast.error("مجوزهای مدیر ارشد قابل تغییر نیست");
+      return;
+    }
+    try {
+      await resetRolePermissions(selectedRole);
+      toast.success("مجوزها بازنشانی شد");
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "بازنشانی ناموفق بود",
+      );
+    }
   }
 
-  function handleSave() {
-    toast.success("تغییرات ذخیره شد");
-  }
-
-  // Stable toggle wrapper (depends only on the stable store action): persists
-  // the change via the store's targeted update and shows feedback, without
-  // recreating a new function reference each render.
   const handleToggle = React.useCallback<TogglePermission>(
     async (role, module, action, enabled) => {
-      await togglePermission(role, module, action, enabled);
-      toast.success("مجوز به‌روزرسانی شد");
+      try {
+        await togglePermission(role, module, action, enabled);
+        toast.success("مجوز به‌روزرسانی شد");
+      } catch (err) {
+        toast.error(
+          err instanceof ApiError ? err.message : "به‌روزرسانی مجوز ناموفق بود",
+        );
+      }
     },
     [togglePermission],
   );
@@ -107,24 +101,22 @@ export default function PermissionsPage() {
         description="کنترل دسترسی نقش‌ها به ماژول‌ها و عملیات‌های مختلف"
         breadcrumbs={breadcrumbs}
         actions={
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={handleReset}>
-              <RotateCcwIcon className="h-4 w-4" />
-              بازنشانی
-            </Button>
-            <Button onClick={handleSave}>
-              <SaveIcon className="h-4 w-4" />
-              ذخیره تغییرات
-            </Button>
-          </div>
+          <Button
+            variant="outline"
+            onClick={() => void handleReset()}
+            disabled={editsLocked}
+          >
+            <RotateCcwIcon className="h-4 w-4" />
+            بازنشانی
+          </Button>
         }
       />
 
-      {/* Role tabs */}
       <div className="flex flex-wrap gap-2">
         {ROLES.map((role) => (
           <button
             key={role}
+            type="button"
             onClick={() => setSelectedRole(role)}
             className={cn(
               "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors",
@@ -141,7 +133,6 @@ export default function PermissionsPage() {
 
       <PermissionSummary role={selectedRole} />
 
-      {/* Permission matrix */}
       <Card className="overflow-hidden p-0">
         {loading ? (
           <div className="space-y-2 p-6">
@@ -162,7 +153,8 @@ export default function PermissionsPage() {
                     key={module}
                     module={module}
                     role={selectedRole}
-                    isSuperAdmin={isSuperAdmin}
+                    locked={editsLocked}
+                    forceAll={isSuperAdminRole}
                     index={idx}
                     onToggle={handleToggle}
                   />
@@ -173,25 +165,22 @@ export default function PermissionsPage() {
         )}
       </Card>
 
-      {isSuperAdmin && (
+      {isSuperAdminRole ? (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           className="flex items-center gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning"
         >
           <Badge variant="secondary">توجه</Badge>
-          <span>مدیر ارشد همواره دسترسی کامل دارد و مجوزهای آن غیرقابل تغییر است.</span>
+          <span>
+            مدیر ارشد همواره دسترسی کامل دارد و مجوزهای آن غیرقابل تغییر است.
+          </span>
         </motion.div>
-      )}
+      ) : null}
     </div>
   );
 }
 
-/**
- * Live "X of Y permissions enabled" card. Isolated from the matrix: this is the
- * only matrix consumer besides the rows, so it re-renders on toggle without
- * touching the table.
- */
 function PermissionSummary({ role }: { role: UserRole }) {
   const permissions = usePermissionStore((s) => s.permissions);
   const isSuperAdmin = role === UserRole.SUPER_ADMIN;
@@ -217,7 +206,9 @@ function PermissionSummary({ role }: { role: UserRole }) {
       <div className="flex items-center gap-3">
         <div className="text-right">
           <div className="text-2xl font-bold">{enabledCount}</div>
-          <div className="text-xs text-muted-foreground">از {TOTAL_COUNT} مجوز فعال</div>
+          <div className="text-xs text-muted-foreground">
+            از {TOTAL_COUNT} مجوز فعال
+          </div>
         </div>
         <div className="h-12 w-12 rounded-full bg-primary/10 p-1">
           <div
@@ -232,10 +223,6 @@ function PermissionSummary({ role }: { role: UserRole }) {
   );
 }
 
-/**
- * Static matrix header. Memoized with no changing props so it renders exactly
- * once — it never re-renders when a switch is toggled or the role changes.
- */
 const MatrixHeader = React.memo(function MatrixHeader() {
   return (
     <thead>
@@ -256,27 +243,20 @@ const MatrixHeader = React.memo(function MatrixHeader() {
 interface PermissionRowProps {
   module: PermissionModule;
   role: UserRole;
-  isSuperAdmin: boolean;
+  locked: boolean;
+  forceAll: boolean;
   index: number;
-  /** Stable store action — never changes between renders. */
   onToggle: TogglePermission;
 }
 
-/**
- * One module row. Subscribes to ONLY its own `actions` slice via a Zustand
- * selector, so it re-renders exclusively when that module's actions change.
- * `React.memo` + stable props (`onToggle`, `role`, `module`) mean the parent's
- * renders never cascade into it.
- */
 const PermissionRow = React.memo(function PermissionRow({
   module,
   role,
-  isSuperAdmin,
+  locked,
+  forceAll,
   index,
   onToggle,
 }: PermissionRowProps) {
-  // Select this row's actions array only. Zustand compares with Object.is, so
-  // the row re-renders solely when its own `actions` reference changes.
   const actions = usePermissionStore(
     React.useCallback(
       (s) =>
@@ -286,8 +266,6 @@ const PermissionRow = React.memo(function PermissionRow({
     ),
   );
 
-  // Stable per-row dispatcher — depends only on stable props, so its reference
-  // is preserved across renders and Switch receives stable callbacks.
   const handleActionToggle = React.useCallback(
     (action: PermissionAction, checked: boolean) =>
       onToggle(role, module, action, checked),
@@ -295,19 +273,26 @@ const PermissionRow = React.memo(function PermissionRow({
   );
 
   return (
-    <tr className={cn("border-b last:border-0", index % 2 === 1 && "bg-muted/20")}>
+    <tr
+      className={cn(
+        "border-b last:border-0",
+        index % 2 === 1 && "bg-muted/20",
+      )}
+    >
       <td className="sticky right-0 bg-background px-4 py-3 font-medium">
         {PERMISSION_MODULE_LABELS[module]}
       </td>
       {ACTIONS.map((action) => {
-        const enabled = isSuperAdmin || actions.includes(action);
+        const enabled = forceAll || actions.includes(action);
         return (
           <td key={action} className="px-2 py-3 text-center">
             <div className="flex justify-center">
               <Switch
                 checked={enabled}
-                onCheckedChange={(checked) => handleActionToggle(action, checked)}
-                disabled={isSuperAdmin}
+                onCheckedChange={(checked) =>
+                  handleActionToggle(action, checked)
+                }
+                disabled={locked}
               />
             </div>
           </td>

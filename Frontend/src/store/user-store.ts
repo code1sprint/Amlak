@@ -1,19 +1,7 @@
 /**
  * AMLAK CRM — User & Auth Store (Zustand)
  * ---------------------------------------
- * Staff management state PLUS the simulated authenticated session. The
- * `currentUser` field is the single source of truth for "who is logged in".
- *
- * Authentication state:
- *  - `isAuthenticated`  boolean flag.
- *  - `authLoading`      true while a login/session-restore is in flight.
- *  - `authError`        last auth error message (null when none).
- *  - `initSession()`    restores a persisted session from localStorage.
- *  - `login(email, pw)` validates credentials and sets `currentUser`.
- *  - `logout()`         clears the session and persists its removal.
- *
- * NOTE: `currentUser` is also read by permission/role-aware components, so it
- * stays here to avoid breaking existing consumers.
+ * Staff management + JWT session against the Go API.
  */
 
 import { create } from "zustand";
@@ -27,21 +15,17 @@ import type {
 } from "@/types";
 import * as userService from "@/services/user-service";
 import * as authService from "@/services/auth-service";
+import { ApiError } from "@/services/http-client";
+import { usePermissionStore } from "@/store/permission-store";
 
 interface UserState {
   users: User[];
-  /** Authenticated user (null until login / session restore completes). */
   currentUser: User | null;
-  /** Whether a user is currently authenticated. */
   isAuthenticated: boolean;
-  /** True while login or session-restore is in flight. */
   authLoading: boolean;
-  /** Last authentication error message (null when none). */
   authError: string | null;
-  /** Whether the initial session check has finished (hydration guard). */
   sessionReady: boolean;
 
-  // Staff CRUD -----------------------------------------------------------
   loading: boolean;
   error: string | null;
   pagination: PaginationMeta;
@@ -49,25 +33,37 @@ interface UserState {
   page: number;
   limit: number;
 
+  /** True while logout is in flight. */
+  loggingOut: boolean;
+
   fetchUsers: () => Promise<void>;
   getUserById: (id: string) => Promise<User | null>;
   createUser: (data: CreateUserInput) => Promise<User>;
   updateUser: (id: string, data: UpdateUserInput) => Promise<User>;
   setUserActive: (id: string, isActive: boolean) => Promise<User>;
-  /** @deprecated Prefer setUserActive */
   deleteUser: (id: string) => Promise<boolean>;
   setSearch: (search: string) => void;
   setPage: (page: number) => void;
-  /** Switch the current user imperatively (kept for backwards compat). */
   setCurrentUser: (user: User) => void;
 
-  // Auth -----------------------------------------------------------------
-  /** Restore an existing session from localStorage (call on app mount). */
+  /** Update own profile via /users/me. */
+  updateMe: (
+    data: Pick<UpdateUserInput, "name" | "email" | "phone">,
+  ) => Promise<User>;
+  uploadAvatar: (file: Blob, filename?: string) => Promise<User>;
+  deleteAvatar: () => Promise<User>;
+  /** Change own password; refreshes tokens and keeps this device logged in. */
+  changePassword: (
+    currentPassword: string,
+    newPassword: string,
+  ) => Promise<User>;
+
   initSession: () => Promise<void>;
-  /** Authenticate with email + password. Returns the user on success. */
   login: (email: string, password: string) => Promise<User>;
-  /** Clear the current session and persisted token. */
-  logout: () => void;
+  /** End current session (revoke refresh token + clear local state). */
+  logout: () => Promise<void>;
+  /** End all sessions for this user on the server, then clear local state. */
+  logoutAll: () => Promise<void>;
 }
 
 const initialPagination: PaginationMeta = {
@@ -79,16 +75,44 @@ const initialPagination: PaginationMeta = {
   hasPrevPage: false,
 };
 
+function mapApiError(err: unknown, fallback: string): string {
+  if (err instanceof ApiError) {
+    if (err.status === 401) {
+      if (/current password/i.test(err.message)) {
+        return "رمز عبور فعلی نادرست است";
+      }
+      return "ایمیل یا رمز عبور نادرست است";
+    }
+    if (err.status === 403) return "دسترسی مجاز نیست";
+    if (err.status === 429) {
+      return "تلاش‌های زیاد؛ چند دقیقه بعد دوباره امتحان کنید";
+    }
+    if (err.status === 400) {
+      if (/at least 8/i.test(err.message)) {
+        return "رمز عبور جدید باید حداقل ۸ نویسه باشد";
+      }
+      if (/different/i.test(err.message)) {
+        return "رمز جدید باید با رمز فعلی متفاوت باشد";
+      }
+    }
+    if (err.message) return err.message;
+  }
+  if (err instanceof Error && err.message === "Invalid credentials") {
+    return "ایمیل یا رمز عبور نادرست است";
+  }
+  if (err instanceof Error && err.message) return err.message;
+  return fallback;
+}
+
 export const useUserStore = create<UserState>((set, get) => {
   const buildParams = (): QueryParams => {
     const { page, limit, search } = get();
     return { page, limit, search, sortBy: "name", sortOrder: "asc" };
   };
 
-  /** Set the current user + persist/clear the session. */
   const applyUser = (user: User | null) => {
     if (user) {
-      authService.saveSession(user.id);
+      authService.saveStoredUserJson(user);
       set({ currentUser: user, isAuthenticated: true, authError: null });
     } else {
       authService.clearSession();
@@ -103,6 +127,7 @@ export const useUserStore = create<UserState>((set, get) => {
     authLoading: false,
     authError: null,
     sessionReady: false,
+    loggingOut: false,
     loading: false,
     error: null,
     pagination: initialPagination,
@@ -118,7 +143,7 @@ export const useUserStore = create<UserState>((set, get) => {
       } catch (err) {
         set({
           loading: false,
-          error: err instanceof Error ? err.message : "Failed to load users",
+          error: mapApiError(err, "بارگذاری کاربران ناموفق بود"),
         });
       }
     },
@@ -136,7 +161,7 @@ export const useUserStore = create<UserState>((set, get) => {
       } catch (err) {
         set({
           loading: false,
-          error: err instanceof Error ? err.message : "Failed to create user",
+          error: mapApiError(err, "ایجاد کاربر ناموفق بود"),
         });
         throw err;
       }
@@ -151,7 +176,7 @@ export const useUserStore = create<UserState>((set, get) => {
       } catch (err) {
         set({
           loading: false,
-          error: err instanceof Error ? err.message : "Failed to update user",
+          error: mapApiError(err, "به‌روزرسانی کاربر ناموفق بود"),
         });
         throw err;
       }
@@ -166,8 +191,7 @@ export const useUserStore = create<UserState>((set, get) => {
       } catch (err) {
         set({
           loading: false,
-          error:
-            err instanceof Error ? err.message : "Failed to update user status",
+          error: mapApiError(err, "تغییر وضعیت کاربر ناموفق بود"),
         });
         throw err;
       }
@@ -192,22 +216,51 @@ export const useUserStore = create<UserState>((set, get) => {
       applyUser(user);
     },
 
-    // ---- Auth ----------------------------------------------------------
+    async updateMe(data) {
+      const updated = await userService.updateMe(data);
+      applyUser(updated);
+      set((state) => ({
+        users: state.users.map((u) => (u.id === updated.id ? updated : u)),
+      }));
+      return updated;
+    },
+
+    async uploadAvatar(file, filename) {
+      const updated = await userService.uploadAvatar(file, filename);
+      applyUser(updated);
+      set((state) => ({
+        users: state.users.map((u) => (u.id === updated.id ? updated : u)),
+      }));
+      return updated;
+    },
+
+    async deleteAvatar() {
+      const updated = await userService.deleteAvatar();
+      applyUser(updated);
+      set((state) => ({
+        users: state.users.map((u) => (u.id === updated.id ? updated : u)),
+      }));
+      return updated;
+    },
+
+    async changePassword(currentPassword, newPassword) {
+      try {
+        const user = await authService.changePassword(
+          currentPassword,
+          newPassword,
+        );
+        applyUser(user);
+        return user;
+      } catch (err) {
+        throw new Error(mapApiError(err, "تغییر رمز عبور ناموفق بود"));
+      }
+    },
 
     async initSession() {
-      const persistedId = authService.readSession();
-      if (!persistedId) {
-        set({ sessionReady: true });
-        return;
-      }
       set({ authLoading: true });
       try {
-        const user = await authService.resolveSession(persistedId);
-        if (user) {
-          applyUser(user);
-        } else {
-          applyUser(null);
-        }
+        const user = await authService.resolveSession();
+        applyUser(user);
       } catch {
         applyUser(null);
       } finally {
@@ -219,30 +272,56 @@ export const useUserStore = create<UserState>((set, get) => {
       set({ authLoading: true, authError: null });
       try {
         const user = await authService.authenticate(email, password);
-        if (!user) {
-          set({
-            authLoading: false,
-            authError: "ایمیل یا رمز عبور نادرست است",
-          });
-          throw new Error("Invalid credentials");
-        }
         applyUser(user);
         set({ authLoading: false });
         return user;
       } catch (err) {
         set({
           authLoading: false,
-          authError:
-            err instanceof Error && err.message === "Invalid credentials"
-              ? "ایمیل یا رمز عبور نادرست است"
-              : "ورود ناموفق بود. لطفاً دوباره تلاش کنید.",
+          authError: mapApiError(err, "ورود ناموفق بود. لطفاً دوباره تلاش کنید."),
         });
         throw err;
       }
     },
 
-    logout() {
-      applyUser(null);
+    async logout() {
+      set({ loggingOut: true, authError: null });
+      try {
+        await authService.logoutRemote();
+      } finally {
+        usePermissionStore.getState().reset();
+        set({
+          currentUser: null,
+          isAuthenticated: false,
+          users: [],
+          pagination: initialPagination,
+          search: "",
+          page: 1,
+          loggingOut: false,
+          authLoading: false,
+        });
+        authService.clearSession();
+      }
+    },
+
+    async logoutAll() {
+      set({ loggingOut: true, authError: null });
+      try {
+        await authService.logoutAllRemote();
+      } finally {
+        usePermissionStore.getState().reset();
+        set({
+          currentUser: null,
+          isAuthenticated: false,
+          users: [],
+          pagination: initialPagination,
+          search: "",
+          page: 1,
+          loggingOut: false,
+          authLoading: false,
+        });
+        authService.clearSession();
+      }
     },
   };
 });

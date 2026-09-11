@@ -294,11 +294,14 @@ export function useDashboardData(): DashboardData {
       setLoading(true);
       setError(null);
       try {
-        const [customersRes, propertiesRes, activitiesRes, usersRes] = await Promise.all([
+        const [customersRes, propertiesRes, activitiesRes, users] = await Promise.all([
           customerService.getCustomers({ page: 1, limit: 1000, sortBy: "createdAt", sortOrder: "desc" }),
           propertyService.getProperties({ page: 1, limit: 1000, sortBy: "createdAt", sortOrder: "desc" }),
           activityService.getActivities({ page: 1, limit: 1000, sortBy: "scheduledAt", sortOrder: "desc" }),
-          userService.getUsers({ page: 1, limit: 1000, sortBy: "name", sortOrder: "asc" }),
+          userService
+            .getUsers({ page: 1, limit: 1000, sortBy: "name", sortOrder: "asc" })
+            .then((res) => res.data)
+            .catch(() => [] as User[]),
         ]);
 
         if (cancelled) return;
@@ -306,7 +309,6 @@ export function useDashboardData(): DashboardData {
         const customers = customersRes.data;
         const properties = propertiesRes.data;
         const activities = activitiesRes.data;
-        const users = usersRes.data;
         const now = new Date();
 
         const customerNameById: Record<string, string> = {};

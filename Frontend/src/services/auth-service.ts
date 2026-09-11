@@ -1,90 +1,219 @@
 /**
- * AMLAK CRM — Auth Service (Simulated)
- * ------------------------------------
- * Mock authentication layer. Credentials are validated against the in-memory
- * user store seeded from `mock/users.json`. Since this is a demo, a single
- * universal demo password (`DEMO_PASSWORD`) is accepted for every user.
- *
- * In a production build, this module would call a real authentication API
- * (e.g. JWT/OAuth) without changing the consuming store/UI signatures.
+ * AMLAK CRM — Auth Service (real API)
  */
 
-import { getAllUsers } from "@/services/user-service";
 import type { User, UserRole } from "@/types";
-import { simulateDelay } from "@/services/api-client";
+import { apiRequest, ApiError } from "@/services/http-client";
+import {
+  clearAuthStorage,
+  getAccessToken,
+  getRefreshToken,
+  readStoredUserJson,
+  saveStoredUser,
+  saveTokens,
+} from "@/services/auth-token";
 
-/** Universal demo password accepted for all seeded accounts. */
+/** Demo password for seeded accounts (matches backend seed). */
 export const DEMO_PASSWORD = "123456";
 
-/** localStorage key persisting the authenticated session (user id). */
+/** @deprecated kept for compatibility — session is token-based now. */
 export const SESSION_KEY = "amlak-auth-session";
 
+export type AuthTokenResponse = {
+  accessToken: string;
+  refreshToken: string;
+  expiresAt: string;
+  user: User;
+};
+
+/** Seeded demo emails per role (development). */
+const DEMO_EMAILS: Record<UserRole, string> = {
+  SUPER_ADMIN: "sohrab.kiani@paliz.ir",
+  MANAGER: "negar.mohammadi@paliz.ir",
+  CONSULTANT: "arash.rezaei@paliz.ir",
+  ASSISTANT: "reza.moradi@paliz.ir",
+};
+
+function persistSession(res: AuthTokenResponse): User {
+  saveTokens(res.accessToken, res.refreshToken);
+  saveStoredUser(JSON.stringify(res.user));
+  return res.user;
+}
+
 /**
- * Validate an email/password pair against the seeded users.
- *
- * @returns the matched `User` on success, or `null` if credentials are wrong
- *          or the account is disabled (`isActive === false`).
+ * Authenticate against the backend. Throws on failure.
  */
 export async function authenticate(
   email: string,
   password: string,
-): Promise<User | null> {
-  await simulateDelay();
-  const users = await getAllUsers();
-  const match = users.find(
-    (u) => u.email.toLowerCase() === email.trim().toLowerCase(),
-  );
-  if (!match) return null;
-  if (!match.isActive) return null;
-  if (password !== DEMO_PASSWORD) return null;
-  return match;
-}
-
-/**
- * Resolve a user by id (used to restore a persisted session on reload).
- * @returns the user, or `null` if not found / disabled.
- */
-export async function resolveSession(userId: string): Promise<User | null> {
-  await simulateDelay();
-  const users = await getAllUsers();
-  const match = users.find((u) => u.id === userId);
-  if (!match || !match.isActive) return null;
-  return match;
-}
-
-/**
- * Find a representative demo account for a given role. Used by the
- * "quick login" cards on the login page.
- */
-export async function getDemoUserForRole(role: UserRole): Promise<User | null> {
-  const users = await getAllUsers();
-  return users.find((u) => u.role === role && u.isActive) ?? null;
-}
-
-/* ------------------------------------------------------------------ */
-/* localStorage session persistence helpers (browser-only)            */
-/* ------------------------------------------------------------------ */
-
-/** Persist the authenticated user id to localStorage. */
-export function saveSession(userId: string): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.setItem(SESSION_KEY, JSON.stringify({ userId }));
-}
-
-/** Clear any persisted session. */
-export function clearSession(): void {
-  if (typeof window === "undefined") return;
-  window.localStorage.removeItem(SESSION_KEY);
-}
-
-/** Read a persisted session user id, or `null` if none. */
-export function readSession(): string | null {
-  if (typeof window === "undefined") return null;
+): Promise<User> {
   try {
-    const raw = window.localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { userId?: string };
-    return parsed.userId ?? null;
+    const res = await apiRequest<AuthTokenResponse>("/api/v1/auth/login", {
+      method: "POST",
+      body: { email: email.trim(), password },
+      auth: false,
+    });
+    return persistSession(res);
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 401 || err.status === 400)) {
+      throw new Error("Invalid credentials");
+    }
+    throw err;
+  }
+}
+
+/**
+ * Restore session from persisted tokens + cached user.
+ * Validates the access token via `/permissions/me` (or refresh).
+ */
+export async function resolveSession(): Promise<User | null> {
+  const access = getAccessToken();
+  const cached = readStoredUserJson();
+  if (!access || !cached) {
+    clearAuthStorage();
+    return null;
+  }
+
+  let user: User;
+  try {
+    user = JSON.parse(cached) as User;
+  } catch {
+    clearAuthStorage();
+    return null;
+  }
+
+  try {
+    await apiRequest("/api/v1/permissions/me", { method: "GET" });
+    if (!user.isActive) {
+      clearAuthStorage();
+      return null;
+    }
+    try {
+      const fresh = await apiRequest<User>("/api/v1/users/me", { method: "GET" });
+      saveStoredUser(JSON.stringify(fresh));
+      return fresh;
+    } catch {
+      return user;
+    }
+  } catch {
+    clearAuthStorage();
+    return null;
+  }
+}
+
+/** Quick-login helper: returns a stub user shape for the demo email. */
+export async function getDemoUserForRole(role: UserRole): Promise<User | null> {
+  const email = DEMO_EMAILS[role];
+  if (!email) return null;
+  return {
+    id: "",
+    name: "",
+    email,
+    phone: "",
+    role,
+    avatar: "",
+    department: "",
+    isActive: true,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export async function logoutRemote(): Promise<void> {
+  const refreshToken = getRefreshToken();
+  try {
+    if (refreshToken) {
+      await apiRequest<{ ok: boolean }>("/api/v1/auth/logout", {
+        method: "POST",
+        body: { refreshToken },
+        auth: false,
+        skipRefresh: true,
+      });
+    }
+  } catch {
+    /* always clear local session even if API fails */
+  } finally {
+    clearAuthStorage();
+  }
+}
+
+/** Invalidate every session for the current user (requires access token). */
+export async function logoutAllRemote(): Promise<void> {
+  try {
+    await apiRequest<{ ok: boolean }>("/api/v1/auth/logout-all", {
+      method: "POST",
+      body: {},
+      skipRefresh: true,
+    });
+  } catch {
+    /* fall through to local clear */
+  } finally {
+    clearAuthStorage();
+  }
+}
+
+/**
+ * Change own password. Requires current password.
+ * Server revokes other sessions and returns a fresh token pair for this device.
+ */
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<User> {
+  const res = await apiRequest<AuthTokenResponse>("/api/v1/auth/change-password", {
+    method: "POST",
+    body: { currentPassword, newPassword },
+  });
+  return persistSession(res);
+}
+
+export type AuthSession = {
+  id: string;
+  userAgent: string;
+  ip: string;
+  createdAt: string;
+  lastSeenAt: string;
+  expiresAt: string;
+  isCurrent: boolean;
+};
+
+/** List active refresh sessions for the current user. */
+export async function listSessions(): Promise<AuthSession[]> {
+  const refresh = getRefreshToken();
+  const res = await apiRequest<{ sessions: AuthSession[] }>("/api/v1/auth/sessions", {
+    method: "GET",
+    headers: refresh ? { "X-Refresh-Token": refresh } : undefined,
+  });
+  return res.sessions ?? [];
+}
+
+/** Revoke a single session by id. If it is the current device, clear local auth. */
+export async function revokeSession(sessionId: string, isCurrent: boolean): Promise<void> {
+  await apiRequest<{ ok: boolean }>(`/api/v1/auth/sessions/${sessionId}`, {
+    method: "DELETE",
+  });
+  if (isCurrent) {
+    clearAuthStorage();
+  }
+}
+
+export function saveSession(_userId: string): void {
+  /* no-op: tokens are saved in authenticate/persistSession */
+}
+
+export function clearSession(): void {
+  clearAuthStorage();
+}
+
+/** Persist the current user cache (profile / avatar updates). */
+export function saveStoredUserJson(user: User): void {
+  saveStoredUser(JSON.stringify(user));
+}
+
+export function readSession(): string | null {
+  const raw = readStoredUserJson();
+  if (!raw) return null;
+  try {
+    return (JSON.parse(raw) as User).id ?? null;
   } catch {
     return null;
   }

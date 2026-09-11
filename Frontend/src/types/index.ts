@@ -451,6 +451,8 @@ export interface User {
   department: string;
   isActive: boolean;
   createdAt: ISODateString;
+  /** Present when returned from the real API. */
+  updatedAt?: ISODateString;
 }
 
 /** A timeline / follow-up activity attached to a customer. */

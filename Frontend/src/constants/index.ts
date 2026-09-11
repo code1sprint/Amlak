@@ -85,6 +85,11 @@ export interface NavItem {
   icon: string;
   /** Module this route belongs to (used for permission checks). */
   module: PermissionModule;
+  /**
+   * When set, the item is only shown for these roles (in addition to
+   * the module VIEW permission check).
+   */
+  roles?: UserRole[];
 }
 
 /** Primary sidebar navigation entries. */
@@ -99,7 +104,13 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "قیف و لید", href: "/leads", icon: "Kanban", module: PermissionModule.LEADS },
   { label: "گزارش‌ها", href: "/reports", icon: "BarChart3", module: PermissionModule.REPORTS },
   { label: "کاربران", href: "/users", icon: "UserCog", module: PermissionModule.USERS },
-  { label: "مجوزها", href: "/permissions", icon: "ShieldCheck", module: PermissionModule.USERS },
+  {
+    label: "مجوزها",
+    href: "/permissions",
+    icon: "ShieldCheck",
+    module: PermissionModule.USERS,
+    roles: [UserRole.SUPER_ADMIN],
+  },
   { label: "پشتیبانی", href: "/support", icon: "LifeBuoy", module: PermissionModule.SETTINGS },
   { label: "تنظیمات", href: "/settings", icon: "Settings", module: PermissionModule.SETTINGS },
 ];
