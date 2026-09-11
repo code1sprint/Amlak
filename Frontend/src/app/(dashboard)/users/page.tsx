@@ -3,7 +3,7 @@
 /**
  * AMLAK CRM — Users Page
  * ----------------------
- * Staff management with a DataTable (create/edit/delete) using the user store.
+ * Staff management with create/edit and activate/deactivate (no hard delete).
  */
 
 import * as React from "react";
@@ -13,8 +13,9 @@ import {
   PencilIcon,
   PhoneIcon,
   PlusIcon,
-  Trash2Icon,
   UserCogIcon,
+  UserCheckIcon,
+  UserXIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -26,14 +27,12 @@ import type { CreateUserInput, UpdateUserInput, User, UserRole as UR } from "@/t
 import { useUserStore } from "@/store/user-store";
 import {
   ConfirmDialog,
-  DataTable,
   EmptyState,
   PageHeader,
   SearchBar,
   type Breadcrumb,
 } from "@/components/shared";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { SelectField } from "@/components/ui/select-field";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -63,12 +62,12 @@ export default function UsersPage() {
     setSearch,
     createUser,
     updateUser,
-    deleteUser,
+    setUserActive,
   } = useUserStore();
 
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<User | null>(null);
-  const [deleteTarget, setDeleteTarget] = React.useState<User | null>(null);
+  const [statusTarget, setStatusTarget] = React.useState<User | null>(null);
 
   React.useEffect(() => {
     fetchUsers();
@@ -90,14 +89,15 @@ export default function UsersPage() {
     }
   }
 
-  async function handleDelete() {
-    if (!deleteTarget) return;
+  async function handleToggleStatus() {
+    if (!statusTarget) return;
+    const next = !statusTarget.isActive;
     try {
-      await deleteUser(deleteTarget.id);
-      toast.success("کاربر حذف شد");
-      setDeleteTarget(null);
+      await setUserActive(statusTarget.id, next);
+      toast.success(next ? "کاربر فعال شد" : "کاربر غیرفعال شد");
+      setStatusTarget(null);
     } catch {
-      toast.error("حذف ناموفق بود");
+      toast.error("تغییر وضعیت ناموفق بود");
     }
   }
 
@@ -164,6 +164,7 @@ export default function UsersPage() {
                 <th className="px-4 py-3 text-right font-semibold">کاربر</th>
                 <th className="hidden px-4 py-3 text-right font-semibold md:table-cell">تماس</th>
                 <th className="px-4 py-3 text-right font-semibold">نقش</th>
+                <th className="hidden px-4 py-3 text-right font-semibold sm:table-cell">وضعیت</th>
                 <th className="hidden px-4 py-3 text-right font-semibold lg:table-cell">تاریخ عضویت</th>
                 <th className="px-4 py-3 text-center font-semibold">عملیات</th>
               </tr>
@@ -196,6 +197,15 @@ export default function UsersPage() {
                       {USER_ROLE_LABELS[user.role]}
                     </span>
                   </td>
+                  <td className="hidden px-4 py-3 sm:table-cell">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        user.isActive ? "badge-success" : "badge-warning"
+                      }`}
+                    >
+                      {user.isActive ? "فعال" : "غیرفعال"}
+                    </span>
+                  </td>
                   <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">
                     {formatDate(user.createdAt)}
                   </td>
@@ -215,10 +225,19 @@ export default function UsersPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 text-destructive hover:text-destructive/80"
-                        onClick={() => setDeleteTarget(user)}
+                        className={`h-8 w-8 ${
+                          user.isActive
+                            ? "text-destructive hover:text-destructive/80"
+                            : "text-emerald-600 hover:text-emerald-500"
+                        }`}
+                        onClick={() => setStatusTarget(user)}
+                        title={user.isActive ? "غیرفعال کردن" : "فعال کردن"}
                       >
-                        <Trash2Icon className="h-4 w-4" />
+                        {user.isActive ? (
+                          <UserXIcon className="h-4 w-4" />
+                        ) : (
+                          <UserCheckIcon className="h-4 w-4" />
+                        )}
                       </Button>
                     </div>
                   </td>
@@ -229,7 +248,6 @@ export default function UsersPage() {
         </div>
       )}
 
-      {/* User form dialog */}
       <UserFormDialog
         open={formOpen}
         editing={editing}
@@ -240,15 +258,18 @@ export default function UsersPage() {
         onSubmit={handleSubmit}
       />
 
-      {/* Delete confirm */}
       <ConfirmDialog
-        open={!!deleteTarget}
-        onConfirm={handleDelete}
-        onCancel={() => setDeleteTarget(null)}
-        title="حذف کاربر"
-        description={`آیا از حذف «${deleteTarget?.name}» مطمئن هستید؟`}
-        confirmText="حذف"
-        variant="danger"
+        open={!!statusTarget}
+        onConfirm={handleToggleStatus}
+        onCancel={() => setStatusTarget(null)}
+        title={statusTarget?.isActive ? "غیرفعال کردن کاربر" : "فعال کردن کاربر"}
+        description={
+          statusTarget?.isActive
+            ? `آیا از غیرفعال کردن «${statusTarget?.name}» مطمئن هستید؟ کاربر دیگر نمی‌تواند وارد شود.`
+            : `آیا از فعال کردن «${statusTarget?.name}» مطمئن هستید؟`
+        }
+        confirmText={statusTarget?.isActive ? "غیرفعال کردن" : "فعال کردن"}
+        variant={statusTarget?.isActive ? "danger" : "default"}
       />
     </div>
   );
@@ -267,6 +288,7 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [phone, setPhone] = React.useState("");
+  const [password, setPassword] = React.useState("");
   const [role, setRole] = React.useState<UR>(UserRole.CONSULTANT);
   const [department, setDepartment] = React.useState("");
 
@@ -277,10 +299,12 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
       setPhone(editing.phone || "");
       setRole(editing.role);
       setDepartment(editing.department || "");
+      setPassword("");
     } else {
       setName("");
       setEmail("");
       setPhone("");
+      setPassword("");
       setRole(UserRole.CONSULTANT);
       setDepartment("");
     }
@@ -289,15 +313,36 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !email.trim()) return;
+    if (!editing && password.trim().length < 6) {
+      toast.error("رمز عبور باید حداقل ۶ کاراکتر باشد");
+      return;
+    }
+    if (editing) {
+      const payload: UpdateUserInput = {
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        role,
+        department: department.trim(),
+        isActive: editing.isActive,
+        avatar: editing.avatar ?? "",
+      };
+      if (password.trim()) {
+        payload.password = password.trim();
+      }
+      onSubmit(payload);
+      return;
+    }
     onSubmit({
       name: name.trim(),
       email: email.trim(),
+      password: password.trim(),
       phone: phone.trim(),
       role,
       department: department.trim(),
       isActive: true,
-      avatar: editing?.avatar ?? "",
-    });
+      avatar: "",
+    } satisfies CreateUserInput);
   }
 
   return (
@@ -329,6 +374,21 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
                 className="pl-9"
               />
             </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="u-password">
+              {editing ? "رمز عبور جدید (اختیاری)" : "رمز عبور"}
+            </Label>
+            <Input
+              id="u-password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required={!editing}
+              minLength={editing ? undefined : 6}
+              autoComplete={editing ? "new-password" : "new-password"}
+              placeholder={editing ? "خالی بگذارید اگر تغییر نمی‌دهید" : "حداقل ۶ کاراکتر"}
+            />
           </div>
           <div className="space-y-2">
             <Label htmlFor="u-phone">تلفن</Label>

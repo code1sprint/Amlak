@@ -6,6 +6,8 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/soheil/amlak/backend/internal/auth"
+	"github.com/soheil/amlak/backend/internal/permission"
+	"github.com/soheil/amlak/backend/internal/seed"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/config"
 	"github.com/soheil/amlak/backend/pkg/database"
@@ -23,8 +25,10 @@ type App struct {
 	Redis  *database.Redis
 	JWT    *jwt.Manager
 
-	AuthHandler *auth.Handler
-	UserHandler *user.Handler
+	AuthHandler       *auth.Handler
+	UserHandler       *user.Handler
+	PermissionHandler *permission.Handler
+	PermissionService permission.Service
 }
 
 func NewApp(ctx context.Context) (*App, error) {
@@ -52,13 +56,36 @@ func NewApp(ctx context.Context) (*App, error) {
 
 	jwtManager := jwt.NewManager(cfg.JWT)
 
-	authRepo := auth.NewRepository()
-	authService := auth.NewService(authRepo)
-	authHandler := auth.NewHandler(authService)
-
-	userRepo := user.NewRepository()
+	userRepo := user.NewRepository(mongoDB)
 	userService := user.NewService(userRepo)
 	userHandler := user.NewHandler(userService)
+
+	permRepo := permission.NewRepository(mongoDB)
+	permService := permission.NewService(permRepo)
+	permHandler := permission.NewHandler(permService)
+
+	authRepo := auth.NewRepository(mongoDB)
+	authService := auth.NewService(userService, authRepo, jwtManager)
+	authHandler := auth.NewHandler(authService)
+
+	if mongoDB != nil {
+		if err := userService.EnsureIndexes(ctx); err != nil {
+			log.Warn("user indexes", zap.Error(err))
+		}
+		if err := permService.EnsureIndexes(ctx); err != nil {
+			log.Warn("permission indexes", zap.Error(err))
+		}
+		if err := authRepo.EnsureIndexes(ctx); err != nil {
+			log.Warn("session indexes", zap.Error(err))
+		}
+		if cfg.App.Env == "development" {
+			if err := seed.Run(ctx, userService, permService); err != nil {
+				log.Warn("seed failed", zap.Error(err))
+			} else {
+				log.Info("development seed ensured")
+			}
+		}
+	}
 
 	e := echo.New()
 	e.HideBanner = true
@@ -66,14 +93,16 @@ func NewApp(ctx context.Context) (*App, error) {
 	e.Validator = validator.New()
 
 	app := &App{
-		Config:      cfg,
-		Log:         log,
-		Echo:        e,
-		Mongo:       mongoDB,
-		Redis:       redisDB,
-		JWT:         jwtManager,
-		AuthHandler: authHandler,
-		UserHandler: userHandler,
+		Config:            cfg,
+		Log:               log,
+		Echo:              e,
+		Mongo:             mongoDB,
+		Redis:             redisDB,
+		JWT:               jwtManager,
+		AuthHandler:       authHandler,
+		UserHandler:       userHandler,
+		PermissionHandler: permHandler,
+		PermissionService: permService,
 	}
 
 	app.registerMiddleware()

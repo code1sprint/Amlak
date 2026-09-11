@@ -1,8 +1,12 @@
 package auth
 
-import "time"
+import (
+	"time"
 
-func ToTokenResponse(pair *TokenPair) *TokenResponse {
+	"github.com/soheil/amlak/backend/internal/user"
+)
+
+func ToTokenResponse(pair *TokenPair, u *user.UserResponse) *TokenResponse {
 	if pair == nil {
 		return nil
 	}
@@ -10,5 +14,6 @@ func ToTokenResponse(pair *TokenPair) *TokenResponse {
 		AccessToken:  pair.AccessToken,
 		RefreshToken: pair.RefreshToken,
 		ExpiresAt:    pair.ExpiresAt.UTC().Format(time.RFC3339),
+		User:         u,
 	}
 }

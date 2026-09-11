@@ -53,6 +53,8 @@ interface UserState {
   getUserById: (id: string) => Promise<User | null>;
   createUser: (data: CreateUserInput) => Promise<User>;
   updateUser: (id: string, data: UpdateUserInput) => Promise<User>;
+  setUserActive: (id: string, isActive: boolean) => Promise<User>;
+  /** @deprecated Prefer setUserActive */
   deleteUser: (id: string) => Promise<boolean>;
   setSearch: (search: string) => void;
   setPage: (page: number) => void;
@@ -155,19 +157,25 @@ export const useUserStore = create<UserState>((set, get) => {
       }
     },
 
-    async deleteUser(id) {
+    async setUserActive(id, isActive) {
       set({ loading: true, error: null });
       try {
-        const ok = await userService.deleteUser(id);
+        const updated = await userService.setUserActive(id, isActive);
         await get().fetchUsers();
-        return ok;
+        return updated;
       } catch (err) {
         set({
           loading: false,
-          error: err instanceof Error ? err.message : "Failed to delete user",
+          error:
+            err instanceof Error ? err.message : "Failed to update user status",
         });
         throw err;
       }
+    },
+
+    async deleteUser(id) {
+      await get().setUserActive(id, false);
+      return true;
     },
 
     setSearch(search) {

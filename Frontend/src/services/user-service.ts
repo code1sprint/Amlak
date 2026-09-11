@@ -32,8 +32,10 @@ export async function getUserById(id: string): Promise<User | null> {
 /** Create a new user. */
 export async function createUser(data: CreateUserInput): Promise<User> {
   await simulateDelay();
+  const { password: _password, ...rest } = data;
+  void _password;
   const record: User = {
-    ...data,
+    ...rest,
     id: `u-${Date.now()}`,
     createdAt: new Date().toISOString(),
   };
@@ -46,17 +48,21 @@ export async function updateUser(id: string, data: UpdateUserInput): Promise<Use
   await simulateDelay();
   const index = store.findIndex((u) => u.id === id);
   if (index === -1) throw new Error(`User "${id}" not found.`);
-  const updated: User = { ...store[index], ...data };
+  const { password: _password, ...rest } = data;
+  void _password;
+  const updated: User = { ...store[index], ...rest };
   store[index] = updated;
   return updated;
 }
 
-/** Delete a user. */
+/** Activate or deactivate a user (soft status change — no hard delete). */
+export async function setUserActive(id: string, isActive: boolean): Promise<User> {
+  return updateUser(id, { isActive });
+}
+
+/** @deprecated Prefer setUserActive — hard delete is not supported. */
 export async function deleteUser(id: string): Promise<boolean> {
-  await simulateDelay();
-  const index = store.findIndex((u) => u.id === id);
-  if (index === -1) return false;
-  store.splice(index, 1);
+  await setUserActive(id, false);
   return true;
 }
 

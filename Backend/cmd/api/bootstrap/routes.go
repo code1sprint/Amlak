@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v4"
+	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/pkg/middleware"
 )
 
@@ -34,6 +35,19 @@ func (a *App) registerRoutes() {
 	protected := api.Group("")
 	protected.Use(middleware.JWTAuth(a.JWT))
 
-	userGroup := protected.Group("/users")
-	a.UserHandler.RegisterRoutes(userGroup)
+	users := protected.Group("/users")
+	users.GET("/active", a.UserHandler.ListActive)
+	users.GET("", a.UserHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionView))
+	users.GET("/:id", a.UserHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionView))
+	users.POST("", a.UserHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionCreate))
+	users.PUT("/:id", a.UserHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionUpdate))
+	users.PATCH("/:id/status", a.UserHandler.UpdateStatus, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionUpdate))
+
+	// Mutations are SUPER_ADMIN-only inside the permission service.
+	perms := protected.Group("/permissions")
+	perms.GET("/me", a.PermissionHandler.Me)
+	perms.GET("", a.PermissionHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionView))
+	perms.GET("/roles/:role", a.PermissionHandler.ListByRole, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionView))
+	perms.PATCH("", a.PermissionHandler.Toggle)
+	perms.POST("/roles/:role/reset", a.PermissionHandler.ResetRole)
 }

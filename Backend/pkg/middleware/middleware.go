@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
@@ -106,6 +107,30 @@ func JWTAuth(manager *jwt.Manager) echo.MiddlewareFunc {
 			ctx = requestctx.WithUserRole(ctx, claims.Role)
 			requestctx.SetEchoContext(c, ctx)
 
+			return next(c)
+		}
+	}
+}
+
+// PermissionChecker looks up whether a role has a module/action grant.
+type PermissionChecker interface {
+	HasPermission(ctx context.Context, role, module, action string) (bool, error)
+}
+
+func RequirePermission(checker PermissionChecker, module, action string) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			role := requestctx.UserRole(c.Request().Context())
+			if role == "" {
+				return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
+			}
+			ok, err := checker.HasPermission(c.Request().Context(), role, module, action)
+			if err != nil {
+				return echo.NewHTTPError(http.StatusInternalServerError, "permission check failed")
+			}
+			if !ok {
+				return echo.NewHTTPError(http.StatusForbidden, "forbidden")
+			}
 			return next(c)
 		}
 	}

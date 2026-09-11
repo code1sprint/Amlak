@@ -17,7 +17,6 @@ func NewHandler(service Service) *Handler {
 
 func (h *Handler) RegisterRoutes(g *echo.Group) {
 	g.POST("/login", h.Login)
-	g.POST("/register", h.Register)
 	g.POST("/refresh", h.Refresh)
 	g.POST("/logout", h.Logout)
 }
@@ -35,25 +34,7 @@ func (h *Handler) Login(c echo.Context) error {
 	if err != nil {
 		return errormap.Map(err)
 	}
-
 	return c.JSON(http.StatusOK, res)
-}
-
-func (h *Handler) Register(c echo.Context) error {
-	var req RegisterRequest
-	if err := c.Bind(&req); err != nil {
-		return errormap.Map(errormap.ErrBadRequest)
-	}
-	if err := c.Validate(&req); err != nil {
-		return err
-	}
-
-	res, err := h.service.Register(c.Request().Context(), req)
-	if err != nil {
-		return errormap.Map(err)
-	}
-
-	return c.JSON(http.StatusCreated, res)
 }
 
 func (h *Handler) Refresh(c echo.Context) error {
@@ -69,7 +50,6 @@ func (h *Handler) Refresh(c echo.Context) error {
 	if err != nil {
 		return errormap.Map(err)
 	}
-
 	return c.JSON(http.StatusOK, res)
 }
 
@@ -82,6 +62,5 @@ func (h *Handler) Logout(c echo.Context) error {
 	if err := h.service.Logout(c.Request().Context(), req.RefreshToken); err != nil {
 		return errormap.Map(err)
 	}
-
 	return c.NoContent(http.StatusNoContent)
 }

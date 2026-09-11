@@ -564,8 +564,14 @@ export type UpdateCustomerInput = Partial<CreateCustomerInput>;
 export type CreatePropertyInput = Omit<Property, "id" | "createdAt" | "updatedAt">;
 export type UpdatePropertyInput = Partial<CreatePropertyInput>;
 
-export type CreateUserInput = Omit<User, "id" | "createdAt">;
-export type UpdateUserInput = Partial<CreateUserInput>;
+export type CreateUserInput = Omit<User, "id" | "createdAt"> & {
+  /** Required when creating a user; never returned by the API. */
+  password: string;
+};
+export type UpdateUserInput = Partial<Omit<User, "id" | "createdAt">> & {
+  /** Optional password change on update. */
+  password?: string;
+};
 
 export type CreateActivityInput = Omit<Activity, "id" | "createdAt">;
 export type UpdateActivityInput = Partial<CreateActivityInput>;
