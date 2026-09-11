@@ -251,6 +251,8 @@ export enum PermissionModule {
   CUSTOMERS = "CUSTOMERS",
   PROPERTIES = "PROPERTIES",
   ACTIVITIES = "ACTIVITIES",
+  /** Sales funnel & lead pipeline (separate from activities / customers). */
+  LEADS = "LEADS",
   REPORTS = "REPORTS",
   USERS = "USERS",
   SETTINGS = "SETTINGS",
