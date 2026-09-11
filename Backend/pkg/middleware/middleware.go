@@ -1,0 +1,112 @@
+package middleware
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/labstack/echo/v4"
+	echomw "github.com/labstack/echo/v4/middleware"
+	"github.com/soheil/amlak/backend/pkg/jwt"
+	"github.com/soheil/amlak/backend/pkg/requestctx"
+	"go.uber.org/zap"
+)
+
+func RequestID() echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			id := c.Request().Header.Get(echo.HeaderXRequestID)
+			if id == "" {
+				id = uuid.NewString()
+			}
+			c.Response().Header().Set(echo.HeaderXRequestID, id)
+			requestctx.SetEchoContext(c, requestctx.WithRequestID(c.Request().Context(), id))
+			return next(c)
+		}
+	}
+}
+
+func ZapLogger(log *zap.Logger) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			err := next(c)
+			req := c.Request()
+			res := c.Response()
+			fields := []zap.Field{
+				zap.String("method", req.Method),
+				zap.String("path", req.URL.Path),
+				zap.Int("status", res.Status),
+				zap.String("request_id", requestctx.RequestID(req.Context())),
+			}
+			if err != nil {
+				fields = append(fields, zap.Error(err))
+				log.Error("request failed", fields...)
+			} else {
+				log.Info("request", fields...)
+			}
+			return err
+		}
+	}
+}
+
+func Recover(log *zap.Logger) echo.MiddlewareFunc {
+	return echomw.RecoverWithConfig(echomw.RecoverConfig{
+		LogErrorFunc: func(c echo.Context, err error, stack []byte) error {
+			log.Error("panic recovered",
+				zap.Error(err),
+				zap.ByteString("stack", stack),
+				zap.String("path", c.Path()),
+			)
+			return err
+		},
+	})
+}
+
+func CORS() echo.MiddlewareFunc {
+	return echomw.CORSWithConfig(echomw.CORSConfig{
+		AllowOrigins: []string{"*"},
+		AllowMethods: []string{
+			http.MethodGet,
+			http.MethodHead,
+			http.MethodPut,
+			http.MethodPatch,
+			http.MethodPost,
+			http.MethodDelete,
+			http.MethodOptions,
+		},
+		AllowHeaders: []string{
+			echo.HeaderOrigin,
+			echo.HeaderContentType,
+			echo.HeaderAccept,
+			echo.HeaderAuthorization,
+			echo.HeaderXRequestID,
+		},
+	})
+}
+
+func JWTAuth(manager *jwt.Manager) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			header := c.Request().Header.Get(echo.HeaderAuthorization)
+			if header == "" {
+				return echo.NewHTTPError(http.StatusUnauthorized, "missing authorization header")
+			}
+
+			parts := strings.SplitN(header, " ", 2)
+			if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+				return echo.NewHTTPError(http.StatusUnauthorized, "invalid authorization header")
+			}
+
+			claims, err := manager.Parse(parts[1])
+			if err != nil {
+				return echo.NewHTTPError(http.StatusUnauthorized, err.Error())
+			}
+
+			ctx := requestctx.WithUserID(c.Request().Context(), claims.UserID)
+			ctx = requestctx.WithUserRole(ctx, claims.Role)
+			requestctx.SetEchoContext(c, ctx)
+
+			return next(c)
+		}
+	}
+}
