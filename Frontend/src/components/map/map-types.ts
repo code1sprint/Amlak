@@ -18,4 +18,5 @@ export const PROPERTY_STATUS_HEX: Record<string, string> = {
   RESERVED: "#f59e0b",
   SOLD: "#f43f5e",
   RENTED: "#3b82f6",
+  ARCHIVED: "#64748b",
 };

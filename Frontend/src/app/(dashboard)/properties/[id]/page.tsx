@@ -33,6 +33,7 @@ import {
   PROPERTY_STATUS_COLORS,
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
+  DEAL_TYPE_LABELS,
   USER_ROLE_LABELS,
 } from "@/constants";
 import type { Customer, Property, User } from "@/types";
@@ -52,17 +53,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { formatCurrency, getInitials } from "@/utils/format";
 import { PropertyGallery } from "@/modules/properties/property-gallery";
-import { PropertyForm } from "@/modules/properties/property-form";
 import { PropertyCard } from "@/modules/properties/property-card";
 
 export default function PropertyDetailPage() {
@@ -87,7 +80,6 @@ export default function PropertyDetailPage() {
   const [related, setRelated] = React.useState<Property[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [notFound, setNotFound] = React.useState(false);
-  const [editOpen, setEditOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
 
   const loadProperty = React.useCallback(async () => {
@@ -207,7 +199,10 @@ export default function PropertyDetailPage() {
               بازگشت
             </Button>
             {canUpdate ? (
-              <Button onClick={() => setEditOpen(true)}>
+              <Button
+                nativeButton={false}
+                render={<Link href={`/properties/${property.id}/edit`} />}
+              >
                 <PencilIcon />
                 ویرایش
               </Button>
@@ -239,6 +234,11 @@ export default function PropertyDetailPage() {
                 {property.title}
               </h2>
               <Badge variant="secondary">{property.code}</Badge>
+              {property.dealType ? (
+                <Badge variant="outline">
+                  {DEAL_TYPE_LABELS[property.dealType]}
+                </Badge>
+              ) : null}
             </div>
             <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
               <MapPinIcon className="size-3.5" />
@@ -268,6 +268,15 @@ export default function PropertyDetailPage() {
           {/* Specs */}
           <SectionCard title="مشخصات">
             <dl className="grid grid-cols-2 gap-3 text-sm">
+              <SpecRow
+                icon={Building2Icon}
+                label="نوع معامله"
+                value={
+                  property.dealType
+                    ? DEAL_TYPE_LABELS[property.dealType]
+                    : "—"
+                }
+              />
               <SpecRow icon={Building2Icon} label="نوع" value={PROPERTY_TYPE_LABELS[property.propertyType]} />
               <SpecRow icon={MaximizeIcon} label="متراژ" value={`${property.area} مترمربع`} />
               <SpecRow icon={LayersIcon} label="طبقه" value={String(property.floor ?? 0)} />
@@ -390,6 +399,51 @@ export default function PropertyDetailPage() {
         </SectionCard>
       ) : null}
 
+      {property.amenities && property.amenities.length > 0 ? (
+        <SectionCard title="امکانات">
+          <div className="flex flex-wrap gap-2">
+            {property.amenities.map((item) => (
+              <Badge key={item} variant="secondary">
+                {item}
+              </Badge>
+            ))}
+          </div>
+        </SectionCard>
+      ) : null}
+
+      {property.ownerName || property.province ? (
+        <SectionCard title="جزئیات تکمیلی">
+          <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            {property.province ? (
+              <div>
+                <p className="text-xs text-muted-foreground">استان</p>
+                <p className="font-medium">{property.province}</p>
+              </div>
+            ) : null}
+            {property.ownerName ? (
+              <div>
+                <p className="text-xs text-muted-foreground">نام مالک</p>
+                <p className="font-medium">{property.ownerName}</p>
+              </div>
+            ) : null}
+            {property.ownerMobile && !property.hideOwnerPhone ? (
+              <div>
+                <p className="text-xs text-muted-foreground">موبایل مالک</p>
+                <p className="font-medium" dir="ltr">
+                  {property.ownerMobile}
+                </p>
+              </div>
+            ) : null}
+            {property.fullAddress ? (
+              <div className="sm:col-span-2 lg:col-span-3">
+                <p className="text-xs text-muted-foreground">آدرس کامل</p>
+                <p className="font-medium">{property.fullAddress}</p>
+              </div>
+            ) : null}
+          </dl>
+        </SectionCard>
+      ) : null}
+
       {/* Related properties */}
       <SectionCard title="املاک مشابه" description="آگهی‌های مشابه در همان شهر یا نوع">
         {related.length === 0 ? (
@@ -408,30 +462,7 @@ export default function PropertyDetailPage() {
         )}
       </SectionCard>
 
-      {/* Edit dialog */}
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>ویرایش ملک</DialogTitle>
-            <DialogDescription>
-              جزئیات ملک را در زیر به‌روزرسانی کنید.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[70vh] overflow-y-auto pr-1">
-            <PropertyForm
-              property={property}
-              owners={owner ? [owner] : []}
-              consultants={users}
-              onSuccess={async (updated) => {
-                setEditOpen(false);
-                setProperty(updated);
-                await loadProperty();
-              }}
-            />
-          </div>
-        </DialogContent>
-      </Dialog>
-
+      {/* Edit is a dedicated page */}
       <ConfirmDialog
         open={deleteOpen}
         variant="danger"

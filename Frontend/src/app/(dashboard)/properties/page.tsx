@@ -38,7 +38,6 @@ import {
 } from "@/types";
 import { usePropertyStore } from "@/store/property-store";
 import { useUserStore } from "@/store/user-store";
-import { useCustomerStore } from "@/store/customer-store";
 import { usePermissionStore } from "@/store/permission-store";
 import {
   DataTable,
@@ -52,17 +51,9 @@ import { DataTablePagination } from "@/components/shared/data-table-pagination";
 import { Skeleton } from "@/components/shared/loading-skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { formatCompact, formatCurrency } from "@/utils/format";
 import { PropertyCard } from "@/modules/properties/property-card";
-import { PropertyForm } from "@/modules/properties/property-form";
 import {
   ActivePropertyFilterBadge,
   PropertyFilters,
@@ -88,8 +79,6 @@ export default function PropertiesPage() {
   const users = useUserStore((s) => s.users);
   const fetchUsers = useUserStore((s) => s.fetchUsers);
   const currentUser = useUserStore((s) => s.currentUser);
-  const customers = useCustomerStore((s) => s.customers);
-  const fetchCustomers = useCustomerStore((s) => s.fetchCustomers);
   const fetchPermissions = usePermissionStore((s) => s.fetchPermissions);
   const setRole = usePermissionStore((s) => s.setRole);
   const hasPermission = usePermissionStore((s) => s.hasPermission);
@@ -103,8 +92,7 @@ export default function PropertiesPage() {
   React.useEffect(() => {
     void fetchUsers();
     void fetchPermissions();
-    void fetchCustomers();
-  }, [fetchUsers, fetchPermissions, fetchCustomers]);
+  }, [fetchUsers, fetchPermissions]);
 
   React.useEffect(() => {
     if (currentUser) setRole(currentUser.role);
@@ -125,19 +113,6 @@ export default function PropertiesPage() {
   React.useEffect(() => {
     setSearchBox(search);
   }, [search]);
-
-  // --- Create / Edit dialog ---------------------------------------------
-  const [formOpen, setFormOpen] = React.useState(false);
-  const [editing, setEditing] = React.useState<Property | null>(null);
-
-  const openCreate = () => {
-    setEditing(null);
-    setFormOpen(true);
-  };
-  const openEdit = (property: Property) => {
-    setEditing(property);
-    setFormOpen(true);
-  };
 
   // --- Delete flow ------------------------------------------------------
   const [deleteTarget, setDeleteTarget] = React.useState<Property | null>(null);
@@ -302,7 +277,8 @@ export default function PropertiesPage() {
                   variant="ghost"
                   size="icon-sm"
                   aria-label="ویرایش"
-                  onClick={() => openEdit(p)}
+                  nativeButton={false}
+                  render={<Link href={`/properties/${p.id}/edit`} />}
                 >
                   <PencilIcon />
                 </Button>
@@ -333,7 +309,7 @@ export default function PropertiesPage() {
         breadcrumbs={[{ label: "خانه", href: "/dashboard" }, { label: "املاک" }]}
         actions={
           canCreate ? (
-            <Button onClick={openCreate}>
+            <Button nativeButton={false} render={<Link href="/properties/new" />}>
               <PlusIcon />
               افزودن ملک
             </Button>
@@ -431,7 +407,7 @@ export default function PropertiesPage() {
                 description="جستجو یا فیلترها را تغییر دهید، یا ملک جدیدی افزوده کنید."
                 action={
                   canCreate ? (
-                    <Button onClick={openCreate}>
+                    <Button nativeButton={false} render={<Link href="/properties/new" />}>
                       <PlusIcon />
                       افزودن ملک
                     </Button>
@@ -495,30 +471,6 @@ export default function PropertiesPage() {
           />
         </motion.div>
       )}
-
-      {/* Create / Edit dialog */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>
-              {editing ? "ویرایش ملک" : "افزودن ملک"}
-            </DialogTitle>
-            <DialogDescription>
-              {editing
-                ? "جزئیات ملک را در زیر به‌روزرسانی کنید."
-                : "برای افزودن ملک جدید، اطلاعات را تکمیل کنید."}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[70vh] overflow-y-auto pr-1">
-            <PropertyForm
-              property={editing ?? undefined}
-              owners={customers}
-              consultants={users}
-              onSuccess={() => setFormOpen(false)}
-            />
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {/* Delete confirmation */}
       <ConfirmDialog

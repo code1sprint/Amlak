@@ -1,190 +1,638 @@
 /**
- * AMLAK CRM — Property Form Schema (Zod)
- * --------------------------------------
- * Single source of truth for property create/edit validation. The schema is
- * shared between the form (React Hook Form via zodResolver), the detail page
- * and any programmatic validation.
- *
- * The inferred type is intentionally compatible with `CreatePropertyInput` so
- * a validated payload can be handed straight to the property store.
+ * AMLAK CRM — Property Wizard Form Schema (Zod)
+ * ---------------------------------------------
+ * Validation + mapping for the multi-step property create/edit wizard.
  */
 
 import { z } from "zod";
 
-import { PropertyStatus, PropertyType } from "@/types";
-
-/* ----------------------------------------------------------------------------
- * Regex helpers
- * * -------------------------------------------------------------------------- */
-
-/** Property code format: "P-" followed by at least 3 digits (e.g. P-001). */
-const CODE_REGEX = /^P-\d{3,}$/;
-
-/* ----------------------------------------------------------------------------
- * Enum tuples (kept in sync with the domain enums in @/types)
- * -------------------------------------------------------------------------- */
+import {
+  ArchitectureStyle,
+  BuildingAge,
+  CabinetType,
+  DealType,
+  DeedStatus,
+  DeliveryStatus,
+  FacadeMaterial,
+  FileOwnership,
+  FileScope,
+  FlooringType,
+  GiftSuiteStatus,
+  IntroductionMethod,
+  LandPosition,
+  OwnershipModel,
+  ParkingType,
+  ParticipationContractType,
+  PermitStatus,
+  PropertyCondition,
+  PropertyStatus,
+  PropertyType,
+  UnitPosition,
+  UsageType,
+  type CreatePropertyInput,
+  type ParticipationDetails,
+  type ParticipationOwner,
+  type Property,
+} from "@/types";
 
 export const PROPERTY_TYPE_VALUES = Object.values(PropertyType);
 export const PROPERTY_STATUS_VALUES = Object.values(PropertyStatus);
+export const DEAL_TYPE_VALUES = Object.values(DealType);
 
-/* ----------------------------------------------------------------------------
- * Helpers
- * -------------------------------------------------------------------------- */
-
-/** A number that may be left empty (rendered as undefined) or coerced. */
 const optionalNumber = (
   refine?: (n: number) => boolean,
   message?: string,
 ) =>
   z.preprocess(
-    (value) => (value === "" || value === null || value === undefined ? undefined : value),
+    (value) =>
+      value === "" || value === null || value === undefined ? undefined : value,
     refine
       ? z.coerce
           .number()
-          .refine(refine, message ?? "Invalid number")
+          .refine(refine, message ?? "عدد نامعتبر")
           .optional()
       : z.coerce.number().optional(),
   );
 
-/* ----------------------------------------------------------------------------
- * Schema
- * -------------------------------------------------------------------------- */
+const emptyableEnum = <T extends string>(values: readonly T[]) =>
+  z.union([z.enum(values as [T, ...T[]]), z.literal("")]);
 
-export const propertySchema = z.object({
-  code: z
-    .string({ message: "Code is required" })
-    .trim()
-    .min(1, "Code is required")
-    .regex(CODE_REGEX, "Code must be in the format P-### (e.g. P-001)"),
-  title: z
-    .string({ message: "Title is required" })
-    .trim()
-    .min(3, "Title must be at least 3 characters"),
-  address: z
-    .string({ message: "Address is required" })
-    .trim()
-    .min(1, "Address is required"),
-  city: z
-    .string({ message: "City is required" })
-    .trim()
-    .min(1, "City is required"),
-  district: z.string().trim(),
-  area: z.coerce
-    .number({ message: "Area is required" })
-    .min(0, "Area cannot be negative"),
-  price: z.coerce
-    .number({ message: "Price is required" })
-    .min(0, "Price cannot be negative"),
-  mortgage: optionalNumber((n) => n >= 0, "Mortgage cannot be negative"),
-  rent: optionalNumber((n) => n >= 0, "Rent cannot be negative"),
-  propertyType: z.enum(PROPERTY_TYPE_VALUES),
-  rooms: optionalNumber((n) => n >= 0, "Rooms cannot be negative"),
-  floor: optionalNumber((n) => Number.isInteger(n), "Floor must be a whole number"),
-  parking: z.boolean(),
-  elevator: z.boolean(),
-  warehouse: z.boolean(),
-  status: z.enum(PROPERTY_STATUS_VALUES),
-  ownerId: z.string().trim(),
-  consultantId: z.string().trim(),
-  coordinates: z
-    .object({
-      lat: z.coerce.number().min(-90, "Lat must be between -90 and 90").max(90, "Lat must be between -90 and 90"),
-      lng: z.coerce.number().min(-180, "Lng must be between -180 and 180").max(180, "Lng must be between -180 and 180"),
-    })
-    .nullable()
-    .optional(),
-  description: z.string().trim(),
-  images: z.array(z.string().url("Must be a valid URL")).default([]),
+export const participationOwnerSchema = z.object({
+  name: z.string().trim().min(1, "نام مالک الزامی است"),
+  phone: z.string().trim().min(1, "شماره تماس الزامی است"),
+  shareArea: z.coerce.number().min(0, "متراژ نمی‌تواند منفی باشد").default(0),
+  deedStatus: z.string().trim().default(""),
+  qarzAmount: z.coerce.number().min(0).default(0),
+  paymentTime: z.string().trim().default(""),
+  notes: z.string().trim().default(""),
 });
 
-export type PropertyFormValues = z.infer<typeof propertySchema>;
+export const participationSchema = z.object({
+  fileRange: z.string().trim().default(""),
+  neighborhood: z.string().trim().default(""),
+  street: z.string().trim().default(""),
+  alley: z.string().trim().default(""),
+  plaque: z.string().trim().default(""),
+  landArea: z.coerce.number().min(0).default(0),
+  landFrontage: z.coerce.number().min(0).default(0),
+  landPosition: emptyableEnum(Object.values(LandPosition)),
+  currentUsage: z.string().trim().default(""),
+  ownershipModel: emptyableEnum(Object.values(OwnershipModel)),
+  owners: z.array(participationOwnerSchema).default([]),
+  permitStatus: emptyableEnum(Object.values(PermitStatus)),
+  allowedFloors: z.coerce.number().min(0).default(0),
+  allowedDensity: z.coerce.number().min(0).default(0),
+  occupancyRatio: z.coerce.number().min(0).default(0),
+  buildableUnits: z.coerce.number().min(0).default(0),
+  approxUsefulArea: z.coerce.number().min(0).default(0),
+  ownersSharePercent: z.coerce.number().min(0).max(100).default(0),
+  builderSharePercent: z.coerce.number().min(0).max(100).default(0),
+  totalBlaavaz: z.coerce.number().min(0).default(0),
+  valuationAddendum: z.string().trim().default(""),
+  buildProposalTime: z.string().trim().default(""),
+  expectedMaterialCost: z.coerce.number().min(0).default(0),
+  proposedContractType: emptyableEnum(Object.values(ParticipationContractType)),
+  consultantNotes: z.string().trim().default(""),
+  documents: z.array(z.string()).default([]),
+  giftSuite: emptyableEnum(Object.values(GiftSuiteStatus)),
+});
 
-/** Fresh default values for the create form. */
+export const propertyWizardSchema = z
+  .object({
+    dealType: z.enum(DEAL_TYPE_VALUES),
+    code: z
+      .string({ message: "کد ملک الزامی است" })
+      .trim()
+      .min(1, "کد ملک الزامی است"),
+    title: z
+      .string({ message: "عنوان الزامی است" })
+      .trim()
+      .min(3, "عنوان باید حداقل ۳ کاراکتر باشد"),
+    propertyType: z.enum(PROPERTY_TYPE_VALUES),
+    area: optionalNumber((n) => n >= 0, "متراژ نمی‌تواند منفی باشد"),
+    rooms: optionalNumber((n) => n >= 0, "تعداد خواب نمی‌تواند منفی باشد"),
+    usageType: emptyableEnum(Object.values(UsageType)),
+
+    province: z.string().trim().default(""),
+    city: z.string().trim().default(""),
+    district: z.string().trim().default(""),
+    street: z.string().trim().default(""),
+    alley: z.string().trim().default(""),
+    plaque: z.string().trim().default(""),
+    unitNumber: z.string().trim().default(""),
+    buildingFloors: optionalNumber((n) => n >= 0),
+    unitsPerFloor: z.string().trim().default(""),
+    floor: optionalNumber((n) => Number.isInteger(n), "طبقه باید عدد صحیح باشد"),
+    buildingAge: emptyableEnum(Object.values(BuildingAge)),
+    fullAddress: z.string().trim().default(""),
+    coordinates: z
+      .object({
+        lat: z.coerce.number().min(-90).max(90),
+        lng: z.coerce.number().min(-180).max(180),
+      })
+      .nullable()
+      .optional(),
+
+    pricePerMeter: optionalNumber((n) => n >= 0),
+    price: optionalNumber((n) => n >= 0),
+    priceNegotiable: z.boolean().default(false),
+    mortgage: optionalNumber((n) => n >= 0),
+    rent: optionalNumber((n) => n >= 0),
+    paymentCash: z.boolean().default(false),
+    paymentInstallment: z.boolean().default(false),
+    paymentBarter: z.boolean().default(false),
+    priceNotes: z.string().trim().default(""),
+
+    architectureStyle: emptyableEnum(Object.values(ArchitectureStyle)),
+    parkingType: emptyableEnum(Object.values(ParkingType)),
+    parking: z.boolean().default(false),
+    elevator: z.boolean().default(false),
+    warehouse: z.boolean().default(false),
+    facadeMaterial: emptyableEnum(Object.values(FacadeMaterial)),
+    flooringType: emptyableEnum(Object.values(FlooringType)),
+    cabinetType: emptyableEnum(Object.values(CabinetType)),
+    guardName: z.string().trim().default(""),
+    guardPhone: z.string().trim().default(""),
+    propertyCondition: emptyableEnum(Object.values(PropertyCondition)),
+    unitPosition: emptyableEnum(Object.values(UnitPosition)),
+
+    deedStatuses: z.array(z.enum(Object.values(DeedStatus) as [DeedStatus, ...DeedStatus[]])).default([]),
+    deliveryStatus: emptyableEnum(Object.values(DeliveryStatus)),
+    amenities: z.array(z.string()).default([]),
+
+    ownerId: z.string().trim().default(""),
+    ownerName: z.string().trim().default(""),
+    ownerMobile: z.string().trim().default(""),
+    introductionMethod: emptyableEnum(Object.values(IntroductionMethod)),
+    hideOwnerPhone: z.boolean().default(false),
+    fileOwnership: z.enum(Object.values(FileOwnership) as [FileOwnership, ...FileOwnership[]]).default(FileOwnership.AGENCY),
+    fileScope: emptyableEnum(Object.values(FileScope)),
+    status: z.enum(PROPERTY_STATUS_VALUES).default(PropertyStatus.AVAILABLE),
+    publishNationalNetwork: z.boolean().default(false),
+    isConfidential: z.boolean().default(false),
+    followerIds: z.array(z.string()).default([]),
+    consultantId: z.string().trim().default(""),
+    privateNotes: z.string().trim().default(""),
+    publicNotes: z.string().trim().default(""),
+    description: z.string().trim().default(""),
+    images: z.array(z.string()).default([]),
+    coverImageIndex: z.coerce.number().min(0).default(0),
+
+    participation: participationSchema.optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.dealType === DealType.PARTICIPATION) return;
+
+    if (!data.province?.trim()) {
+      ctx.addIssue({ code: "custom", message: "استان الزامی است", path: ["province"] });
+    }
+    if (!data.city?.trim()) {
+      ctx.addIssue({ code: "custom", message: "شهر الزامی است", path: ["city"] });
+    }
+    if (!data.district?.trim()) {
+      ctx.addIssue({ code: "custom", message: "منطقه الزامی است", path: ["district"] });
+    }
+    if (data.floor === undefined || data.floor === null) {
+      ctx.addIssue({ code: "custom", message: "طبقه الزامی است", path: ["floor"] });
+    }
+    if (!data.buildingAge) {
+      ctx.addIssue({ code: "custom", message: "سن بنا الزامی است", path: ["buildingAge"] });
+    }
+    if (!data.priceNegotiable && (data.price === undefined || data.price === null)) {
+      ctx.addIssue({ code: "custom", message: "قیمت کل الزامی است", path: ["price"] });
+    }
+    if (!data.ownerName?.trim()) {
+      ctx.addIssue({ code: "custom", message: "نام مالک الزامی است", path: ["ownerName"] });
+    }
+    if (!data.ownerMobile?.trim()) {
+      ctx.addIssue({
+        code: "custom",
+        message: "شماره موبایل مالک الزامی است",
+        path: ["ownerMobile"],
+      });
+    }
+  });
+
+export type PropertyFormValues = z.infer<typeof propertyWizardSchema>;
+export type ParticipationFormValues = z.infer<typeof participationSchema>;
+
+/** Fields validated when advancing each standard wizard step. */
+export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
+  ["dealType", "title", "propertyType", "code", "area", "rooms", "usageType"],
+  [
+    "province",
+    "city",
+    "district",
+    "street",
+    "alley",
+    "plaque",
+    "unitNumber",
+    "buildingFloors",
+    "unitsPerFloor",
+    "floor",
+    "buildingAge",
+    "fullAddress",
+    "coordinates",
+  ],
+  [
+    "pricePerMeter",
+    "price",
+    "priceNegotiable",
+    "mortgage",
+    "rent",
+    "paymentCash",
+    "paymentInstallment",
+    "paymentBarter",
+    "priceNotes",
+  ],
+  [
+    "architectureStyle",
+    "parkingType",
+    "parking",
+    "elevator",
+    "warehouse",
+    "facadeMaterial",
+    "flooringType",
+    "cabinetType",
+    "guardName",
+    "guardPhone",
+    "propertyCondition",
+    "unitPosition",
+  ],
+  ["deedStatuses", "deliveryStatus", "amenities"],
+  [
+    "ownerId",
+    "ownerName",
+    "ownerMobile",
+    "introductionMethod",
+    "hideOwnerPhone",
+    "fileOwnership",
+    "fileScope",
+    "status",
+    "publishNationalNetwork",
+    "isConfidential",
+    "followerIds",
+    "consultantId",
+    "privateNotes",
+    "publicNotes",
+    "images",
+    "coverImageIndex",
+  ],
+];
+
+/** Fields validated when advancing each participation wizard step. */
+export const PARTICIPATION_STEP_FIELDS: string[][] = [
+  ["dealType", "title", "code", "propertyType"],
+  [
+    "city",
+    "district",
+    "participation.fileRange",
+    "participation.neighborhood",
+    "participation.street",
+    "participation.alley",
+    "participation.plaque",
+    "participation.landArea",
+    "participation.landFrontage",
+    "participation.landPosition",
+    "participation.currentUsage",
+    "participation.ownershipModel",
+  ],
+  ["participation.owners"],
+  [
+    "participation.permitStatus",
+    "participation.allowedFloors",
+    "participation.allowedDensity",
+    "participation.occupancyRatio",
+    "participation.buildableUnits",
+    "participation.approxUsefulArea",
+    "participation.ownersSharePercent",
+    "participation.builderSharePercent",
+    "participation.totalBlaavaz",
+    "participation.valuationAddendum",
+    "participation.buildProposalTime",
+    "participation.expectedMaterialCost",
+    "participation.proposedContractType",
+  ],
+  [
+    "fileOwnership",
+    "participation.consultantNotes",
+    "participation.documents",
+    "status",
+    "participation.giftSuite",
+    "images",
+  ],
+];
+
+export const STANDARD_STEP_LABELS = [
+  "اطلاعات پایه",
+  "موقعیت و آدرس",
+  "قیمت",
+  "اطلاعات تکمیلی",
+  "امکانات و شرایط",
+  "مالک و گالری",
+] as const;
+
+export const PARTICIPATION_STEP_LABELS = [
+  "اطلاعات پایه",
+  "موقعیت و زمین",
+  "مالکین",
+  "شرایط مشارکت",
+  "مدارک و وضعیت",
+] as const;
+
+const emptyParticipation = (): ParticipationFormValues => ({
+  fileRange: "",
+  neighborhood: "",
+  street: "",
+  alley: "",
+  plaque: "",
+  landArea: 0,
+  landFrontage: 0,
+  landPosition: "",
+  currentUsage: "",
+  ownershipModel: "",
+  owners: [
+    {
+      name: "",
+      phone: "",
+      shareArea: 0,
+      deedStatus: "",
+      qarzAmount: 0,
+      paymentTime: "",
+      notes: "",
+    },
+  ],
+  permitStatus: "",
+  allowedFloors: 0,
+  allowedDensity: 0,
+  occupancyRatio: 0,
+  buildableUnits: 0,
+  approxUsefulArea: 0,
+  ownersSharePercent: 0,
+  builderSharePercent: 0,
+  totalBlaavaz: 0,
+  valuationAddendum: "",
+  buildProposalTime: "",
+  expectedMaterialCost: 0,
+  proposedContractType: "",
+  consultantNotes: "",
+  documents: [],
+  giftSuite: "",
+});
+
+/** Fresh default values for the create wizard. */
 export const propertyDefaultValues: PropertyFormValues = {
-  code: "",
+  dealType: DealType.SALE,
+  code: "P-",
   title: "",
-  address: "",
+  propertyType: PropertyType.APARTMENT,
+  area: undefined,
+  rooms: undefined,
+  usageType: UsageType.RESIDENTIAL,
+  province: "تهران",
   city: "",
   district: "",
-  area: 0,
-  price: 0,
+  street: "",
+  alley: "",
+  plaque: "",
+  unitNumber: "",
+  buildingFloors: undefined,
+  unitsPerFloor: "",
+  floor: undefined,
+  buildingAge: "",
+  fullAddress: "",
+  coordinates: undefined,
+  pricePerMeter: undefined,
+  price: undefined,
+  priceNegotiable: false,
   mortgage: undefined,
   rent: undefined,
-  propertyType: PropertyType.APARTMENT,
-  rooms: undefined,
-  floor: undefined,
+  paymentCash: false,
+  paymentInstallment: false,
+  paymentBarter: false,
+  priceNotes: "",
+  architectureStyle: "",
+  parkingType: "",
   parking: false,
   elevator: false,
   warehouse: false,
-  status: PropertyStatus.AVAILABLE,
+  facadeMaterial: "",
+  flooringType: "",
+  cabinetType: "",
+  guardName: "",
+  guardPhone: "",
+  propertyCondition: "",
+  unitPosition: "",
+  deedStatuses: [],
+  deliveryStatus: "",
+  amenities: [],
   ownerId: "",
+  ownerName: "",
+  ownerMobile: "",
+  introductionMethod: "",
+  hideOwnerPhone: false,
+  fileOwnership: FileOwnership.AGENCY,
+  fileScope: "",
+  status: PropertyStatus.AVAILABLE,
+  publishNationalNetwork: false,
+  isConfidential: false,
+  followerIds: [],
   consultantId: "",
-  coordinates: undefined,
+  privateNotes: "",
+  publicNotes: "",
   description: "",
   images: [],
+  coverImageIndex: 0,
+  participation: emptyParticipation(),
 };
 
-/**
- * Convert a `Property` (or partial input) into form-friendly values for edit
- * mode. Guarantees every field is present (never undefined) where the form
- * expects a controlled value.
- */
 export function propertyToFormValues(
-  property: Partial<
-    Omit<
-      import("@/types").Property,
-      "id" | "createdAt" | "updatedAt"
-    >
-  >,
+  property: Partial<Omit<Property, "id" | "createdAt" | "updatedAt">> & {
+    id?: string;
+  },
 ): PropertyFormValues {
+  const p = property.participation;
   return {
-    code: property.code ?? "",
+    ...propertyDefaultValues,
+    dealType: property.dealType ?? DealType.SALE,
+    code: property.code ?? "P-",
     title: property.title ?? "",
-    address: property.address ?? "",
+    propertyType: property.propertyType ?? PropertyType.APARTMENT,
+    area: property.area,
+    rooms: property.rooms,
+    usageType: property.usageType ?? "",
+    province: property.province ?? "تهران",
     city: property.city ?? "",
     district: property.district ?? "",
-    area: property.area ?? 0,
-    price: property.price ?? 0,
-    mortgage: property.mortgage ?? undefined,
-    rent: property.rent ?? undefined,
-    propertyType: property.propertyType ?? PropertyType.APARTMENT,
-    rooms: property.rooms ?? undefined,
-    floor: property.floor ?? undefined,
+    street: property.street ?? "",
+    alley: property.alley ?? "",
+    plaque: property.plaque ?? "",
+    unitNumber: property.unitNumber ?? "",
+    buildingFloors: property.buildingFloors,
+    unitsPerFloor: property.unitsPerFloor ?? "",
+    floor: property.floor,
+    buildingAge: property.buildingAge ?? "",
+    fullAddress: property.fullAddress ?? property.address ?? "",
+    coordinates: property.coordinates ?? undefined,
+    pricePerMeter: property.pricePerMeter,
+    price: property.price,
+    priceNegotiable: property.priceNegotiable ?? false,
+    mortgage: property.mortgage,
+    rent: property.rent,
+    paymentCash: property.paymentCash ?? false,
+    paymentInstallment: property.paymentInstallment ?? false,
+    paymentBarter: property.paymentBarter ?? false,
+    priceNotes: property.priceNotes ?? "",
+    architectureStyle: property.architectureStyle ?? "",
+    parkingType: property.parkingType ?? "",
     parking: property.parking ?? false,
     elevator: property.elevator ?? false,
     warehouse: property.warehouse ?? false,
-    status: property.status ?? PropertyStatus.AVAILABLE,
+    facadeMaterial: property.facadeMaterial ?? "",
+    flooringType: property.flooringType ?? "",
+    cabinetType: property.cabinetType ?? "",
+    guardName: property.guardName ?? "",
+    guardPhone: property.guardPhone ?? "",
+    propertyCondition: property.propertyCondition ?? "",
+    unitPosition: property.unitPosition ?? "",
+    deedStatuses: property.deedStatuses ?? [],
+    deliveryStatus: property.deliveryStatus ?? "",
+    amenities: property.amenities ?? [],
     ownerId: property.ownerId ?? "",
+    ownerName: property.ownerName ?? "",
+    ownerMobile: property.ownerMobile ?? "",
+    introductionMethod: property.introductionMethod ?? "",
+    hideOwnerPhone: property.hideOwnerPhone ?? false,
+    fileOwnership: property.fileOwnership ?? FileOwnership.AGENCY,
+    fileScope: property.fileScope ?? "",
+    status: property.status ?? PropertyStatus.AVAILABLE,
+    publishNationalNetwork: property.publishNationalNetwork ?? false,
+    isConfidential: property.isConfidential ?? false,
+    followerIds: property.followerIds ?? [],
     consultantId: property.consultantId ?? "",
-    coordinates: property.coordinates ?? undefined,
+    privateNotes: property.privateNotes ?? "",
+    publicNotes: property.publicNotes ?? property.description ?? "",
     description: property.description ?? "",
     images: property.images ?? [],
+    coverImageIndex: property.coverImageIndex ?? 0,
+    participation: p
+      ? {
+          ...emptyParticipation(),
+          ...p,
+          owners:
+            p.owners?.length > 0
+              ? p.owners.map((o) => ({ ...o }))
+              : emptyParticipation().owners,
+        }
+      : emptyParticipation(),
   };
 }
 
-/**
- * Cast a validated form payload to the `CreatePropertyInput` shape expected by
- * the property store. Runtime-safe because the schema guarantees the required
- * fields are present; optional/nullable fields are normalised to the entity
- * defaults (0 / false / "" / {0,0}).
- */
+function buildAddress(values: PropertyFormValues): string {
+  if (values.fullAddress?.trim()) return values.fullAddress.trim();
+  if (values.dealType === DealType.PARTICIPATION && values.participation) {
+    const parts = [
+      values.city,
+      values.district,
+      values.participation.neighborhood,
+      values.participation.street,
+      values.participation.alley,
+      values.participation.plaque,
+    ].filter(Boolean);
+    return parts.join("، ");
+  }
+  const parts = [
+    values.city,
+    values.district,
+    values.street,
+    values.alley,
+    values.plaque,
+    values.unitNumber ? `واحد ${values.unitNumber}` : "",
+  ].filter(Boolean);
+  return parts.join("، ");
+}
+
 export function formValuesToCreateInput(
   values: PropertyFormValues,
-): import("@/types").CreatePropertyInput {
+): CreatePropertyInput {
+  const isParticipation = values.dealType === DealType.PARTICIPATION;
+  const participation = values.participation;
+
+  const landArea = participation?.landArea ?? 0;
+  const area = isParticipation
+    ? landArea || values.area || 0
+    : values.area ?? 0;
+
+  const price =
+    values.priceNegotiable || values.price === undefined
+      ? values.priceNegotiable
+        ? 0
+        : values.price ?? 0
+      : values.price;
+
+  const hasParking =
+    values.parking ||
+    (values.parkingType !== "" && values.parkingType !== ParkingType.NONE);
+
+  const participationPayload: ParticipationDetails | undefined = isParticipation
+    ? {
+        fileRange: participation?.fileRange ?? "",
+        neighborhood: participation?.neighborhood ?? "",
+        street: participation?.street ?? "",
+        alley: participation?.alley ?? "",
+        plaque: participation?.plaque ?? "",
+        landArea: participation?.landArea ?? 0,
+        landFrontage: participation?.landFrontage ?? 0,
+        landPosition: (participation?.landPosition ?? "") as ParticipationDetails["landPosition"],
+        currentUsage: participation?.currentUsage ?? "",
+        ownershipModel: (participation?.ownershipModel ??
+          "") as ParticipationDetails["ownershipModel"],
+        owners: (participation?.owners ?? []) as ParticipationOwner[],
+        permitStatus: (participation?.permitStatus ??
+          "") as ParticipationDetails["permitStatus"],
+        allowedFloors: participation?.allowedFloors ?? 0,
+        allowedDensity: participation?.allowedDensity ?? 0,
+        occupancyRatio: participation?.occupancyRatio ?? 0,
+        buildableUnits: participation?.buildableUnits ?? 0,
+        approxUsefulArea: participation?.approxUsefulArea ?? 0,
+        ownersSharePercent: participation?.ownersSharePercent ?? 0,
+        builderSharePercent: participation?.builderSharePercent ?? 0,
+        totalBlaavaz: participation?.totalBlaavaz ?? 0,
+        valuationAddendum: participation?.valuationAddendum ?? "",
+        buildProposalTime: participation?.buildProposalTime ?? "",
+        expectedMaterialCost: participation?.expectedMaterialCost ?? 0,
+        proposedContractType: (participation?.proposedContractType ??
+          "") as ParticipationDetails["proposedContractType"],
+        consultantNotes: participation?.consultantNotes ?? "",
+        documents: participation?.documents ?? [],
+        giftSuite: (participation?.giftSuite ??
+          "") as ParticipationDetails["giftSuite"],
+      }
+    : undefined;
+
+  const ownerName =
+    values.ownerName ||
+    participation?.owners?.[0]?.name ||
+    "";
+  const ownerMobile =
+    values.ownerMobile ||
+    participation?.owners?.[0]?.phone ||
+    "";
+
   return {
     code: values.code,
     title: values.title,
-    address: values.address,
+    address: buildAddress(values),
     city: values.city,
     district: values.district,
-    area: values.area,
-    price: values.price,
+    area,
+    price: price ?? 0,
     mortgage: values.mortgage ?? 0,
     rent: values.rent ?? 0,
-    propertyType: values.propertyType,
+    propertyType: isParticipation ? PropertyType.LAND : values.propertyType,
     rooms: values.rooms ?? 0,
     floor: values.floor ?? 0,
-    parking: values.parking,
+    parking: hasParking,
     elevator: values.elevator,
     warehouse: values.warehouse,
     images: values.images,
@@ -192,6 +640,51 @@ export function formValuesToCreateInput(
     status: values.status,
     ownerId: values.ownerId,
     consultantId: values.consultantId,
-    description: values.description,
+    description: values.publicNotes || values.description || "",
+    dealType: values.dealType,
+    usageType: values.usageType,
+    province: values.province,
+    street: values.street,
+    alley: values.alley,
+    plaque: values.plaque,
+    unitNumber: values.unitNumber,
+    buildingFloors: values.buildingFloors,
+    unitsPerFloor: values.unitsPerFloor,
+    buildingAge: values.buildingAge,
+    fullAddress: values.fullAddress,
+    pricePerMeter: values.pricePerMeter,
+    priceNegotiable: values.priceNegotiable,
+    paymentCash: values.paymentCash,
+    paymentInstallment: values.paymentInstallment,
+    paymentBarter: values.paymentBarter,
+    priceNotes: values.priceNotes,
+    architectureStyle: values.architectureStyle,
+    parkingType: values.parkingType,
+    facadeMaterial: values.facadeMaterial,
+    flooringType: values.flooringType,
+    cabinetType: values.cabinetType,
+    guardName: values.guardName,
+    guardPhone: values.guardPhone,
+    propertyCondition: values.propertyCondition,
+    unitPosition: values.unitPosition,
+    deedStatuses: values.deedStatuses,
+    deliveryStatus: values.deliveryStatus,
+    amenities: values.amenities,
+    ownerName,
+    ownerMobile,
+    introductionMethod: values.introductionMethod,
+    hideOwnerPhone: values.hideOwnerPhone,
+    fileOwnership: values.fileOwnership,
+    fileScope: values.fileScope,
+    publishNationalNetwork: values.publishNationalNetwork,
+    isConfidential: values.isConfidential,
+    followerIds: values.followerIds,
+    privateNotes: values.privateNotes,
+    publicNotes: values.publicNotes,
+    coverImageIndex: values.coverImageIndex,
+    participation: participationPayload,
   };
 }
+
+/** Legacy alias kept for any remaining imports. */
+export const propertySchema = propertyWizardSchema;

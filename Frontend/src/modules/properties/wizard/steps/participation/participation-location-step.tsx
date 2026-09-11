@@ -1,0 +1,280 @@
+"use client";
+
+import { Controller, type UseFormReturn, useFieldArray } from "react-hook-form";
+import { PlusIcon, Trash2Icon } from "lucide-react";
+
+import {
+  LAND_POSITION_LABELS,
+  OWNERSHIP_MODEL_LABELS,
+  TEHRAN_DISTRICTS,
+  IRANIAN_CITIES,
+} from "@/constants";
+import { LandPosition, OwnershipModel } from "@/types";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { PropertyFormValues } from "@/modules/properties/property-schema";
+import {
+  Field,
+  RHFSelect,
+  SectionTitle,
+  SENTINEL,
+} from "../../wizard-fields";
+
+export function ParticipationLocationStep({
+  form,
+}: {
+  form: UseFormReturn<PropertyFormValues>;
+}) {
+  const {
+    register,
+    control,
+    formState: { errors },
+  } = form;
+  const pErrors = errors.participation;
+
+  return (
+    <div className="space-y-6">
+      <SectionTitle title="نوع فایل و رانج" />
+      <Field
+        label="رانج / محدوده فایل"
+        htmlFor="fileRange"
+        error={pErrors?.fileRange?.message}
+      >
+        <Input id="fileRange" {...register("participation.fileRange")} />
+      </Field>
+
+      <SectionTitle title="اطلاعات موقعیت ملک" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label="شهر" required error={errors.city?.message}>
+          <Controller
+            control={control}
+            name="city"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                placeholder="انتخاب شهر"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...IRANIAN_CITIES.map((c) => ({ value: c, label: c })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+        <Field label="منطقه" required error={errors.district?.message}>
+          <Controller
+            control={control}
+            name="district"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                placeholder="انتخاب منطقه"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...TEHRAN_DISTRICTS.map((d) => ({ value: d, label: d })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+        <Field label="محله" htmlFor="neighborhood" error={pErrors?.neighborhood?.message}>
+          <Input id="neighborhood" {...register("participation.neighborhood")} />
+        </Field>
+        <Field label="خیابان" htmlFor="p-street" error={pErrors?.street?.message}>
+          <Input id="p-street" {...register("participation.street")} />
+        </Field>
+        <Field label="کوچه" htmlFor="p-alley" error={pErrors?.alley?.message}>
+          <Input id="p-alley" {...register("participation.alley")} />
+        </Field>
+        <Field label="پلاک" htmlFor="p-plaque" error={pErrors?.plaque?.message}>
+          <Input id="p-plaque" {...register("participation.plaque")} />
+        </Field>
+      </div>
+
+      <SectionTitle title="اطلاعات کلی ملک" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label="متراژ زمین / عرصه" htmlFor="landArea" error={pErrors?.landArea?.message}>
+          <Input id="landArea" type="number" min={0} {...register("participation.landArea")} />
+        </Field>
+        <Field label="بر زمین / عرض" htmlFor="landFrontage" error={pErrors?.landFrontage?.message}>
+          <Input
+            id="landFrontage"
+            type="number"
+            min={0}
+            {...register("participation.landFrontage")}
+          />
+        </Field>
+        <Field label="موقعیت زمین" error={pErrors?.landPosition?.message}>
+          <Controller
+            control={control}
+            name="participation.landPosition"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                placeholder="انتخاب"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...Object.values(LandPosition).map((v) => ({
+                    value: v,
+                    label: LAND_POSITION_LABELS[v],
+                  })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+        <Field label="کاربری فعلی" htmlFor="currentUsage" error={pErrors?.currentUsage?.message}>
+          <Input id="currentUsage" {...register("participation.currentUsage")} />
+        </Field>
+      </div>
+
+      <SectionTitle title="وضعیت مالکیت" />
+      <Field label="وضعیت مالکیت" error={pErrors?.ownershipModel?.message} className="max-w-md">
+        <Controller
+          control={control}
+          name="participation.ownershipModel"
+          render={({ field }) => (
+            <RHFSelect
+              value={field.value || (SENTINEL as never)}
+              onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+              placeholder="انتخاب"
+              options={[
+                { value: SENTINEL, label: "—" },
+                ...Object.values(OwnershipModel).map((v) => ({
+                  value: v,
+                  label: OWNERSHIP_MODEL_LABELS[v],
+                })),
+              ]}
+            />
+          )}
+        />
+      </Field>
+    </div>
+  );
+}
+
+export function ParticipationOwnersStep({
+  form,
+}: {
+  form: UseFormReturn<PropertyFormValues>;
+}) {
+  const { register, control, watch } = form;
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: "participation.owners",
+  });
+  const owners = watch("participation.owners") ?? [];
+  const totalShare = owners.reduce((sum, o) => sum + (Number(o.shareArea) || 0), 0);
+
+  return (
+    <div className="space-y-6">
+      <SectionTitle
+        title="اطلاعات مالکین"
+        description="برای هر مالک، سهم و اطلاعات تماس را وارد کنید."
+      />
+
+      {fields.map((field, index) => (
+        <div
+          key={field.id}
+          className="space-y-4 rounded-xl border border-border/60 p-4"
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold">مالک {index + 1}</p>
+            {fields.length > 1 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => remove(index)}
+                aria-label="حذف مالک"
+              >
+                <Trash2Icon className="text-destructive" />
+              </Button>
+            ) : null}
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="نام و نام خانوادگی" htmlFor={`owner-name-${index}`} required>
+              <Input
+                id={`owner-name-${index}`}
+                {...register(`participation.owners.${index}.name`)}
+              />
+            </Field>
+            <Field label="شماره تماس" htmlFor={`owner-phone-${index}`} required>
+              <Input
+                id={`owner-phone-${index}`}
+                dir="ltr"
+                className="text-left"
+                {...register(`participation.owners.${index}.phone`)}
+              />
+            </Field>
+            <Field label="متراژ سهم از زمین" htmlFor={`owner-share-${index}`}>
+              <Input
+                id={`owner-share-${index}`}
+                type="number"
+                min={0}
+                {...register(`participation.owners.${index}.shareArea`)}
+              />
+            </Field>
+            <Field label="وضعیت سند" htmlFor={`owner-deed-${index}`}>
+              <Input
+                id={`owner-deed-${index}`}
+                {...register(`participation.owners.${index}.deedStatus`)}
+              />
+            </Field>
+            <Field label="مبلغ قرض‌الحسنه (بلاعوض)" htmlFor={`owner-qarz-${index}`}>
+              <Input
+                id={`owner-qarz-${index}`}
+                type="number"
+                min={0}
+                {...register(`participation.owners.${index}.qarzAmount`)}
+              />
+            </Field>
+            <Field label="زمان پرداخت" htmlFor={`owner-pay-${index}`}>
+              <Input
+                id={`owner-pay-${index}`}
+                {...register(`participation.owners.${index}.paymentTime`)}
+              />
+            </Field>
+            <Field
+              label="توضیحات"
+              htmlFor={`owner-notes-${index}`}
+              className="sm:col-span-2 lg:col-span-3"
+            >
+              <Input
+                id={`owner-notes-${index}`}
+                {...register(`participation.owners.${index}.notes`)}
+              />
+            </Field>
+          </div>
+        </div>
+      ))}
+
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() =>
+          append({
+            name: "",
+            phone: "",
+            shareArea: 0,
+            deedStatus: "",
+            qarzAmount: 0,
+            paymentTime: "",
+            notes: "",
+          })
+        }
+      >
+        <PlusIcon />
+        افزودن مالک
+      </Button>
+
+      <div className="rounded-lg border border-border/60 bg-muted/30 px-4 py-3 text-sm">
+        جمع متراژ سهم مالکین:{" "}
+        <span className="font-semibold text-foreground">{totalShare}</span> متر
+      </div>
+    </div>
+  );
+}

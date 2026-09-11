@@ -28,6 +28,7 @@ export const STATUS_COLORS: Record<PropertyStatus | "INACTIVE", string> = {
   RESERVED: "#f59e0b", // amber-500
   SOLD: "#f43f5e", // rose-500
   RENTED: "#3b82f6", // blue-500
+  ARCHIVED: "#64748b", // slate-500
   INACTIVE: "#94a3b8", // slate-400
 };
 
@@ -37,6 +38,7 @@ export const STATUS_LABELS: Record<PropertyStatus | "INACTIVE", string> = {
   RESERVED: "Reserved",
   SOLD: "Sold",
   RENTED: "Rented",
+  ARCHIVED: "Archived",
   INACTIVE: "Inactive",
 };
 

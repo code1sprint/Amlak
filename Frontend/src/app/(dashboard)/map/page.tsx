@@ -293,6 +293,7 @@ function statusLabel(status: PropertyStatus): string {
     [PropertyStatus.RESERVED]: "رزرو شده",
     [PropertyStatus.SOLD]: "فروخته شده",
     [PropertyStatus.RENTED]: "اجاره داده شده",
+    [PropertyStatus.ARCHIVED]: "آرشیو",
   };
   return map[status];
 }

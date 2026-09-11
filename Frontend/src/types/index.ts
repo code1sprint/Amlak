@@ -44,6 +44,180 @@ export enum PropertyStatus {
   RESERVED = "RESERVED",
   SOLD = "SOLD",
   RENTED = "RENTED",
+  ARCHIVED = "ARCHIVED",
+}
+
+/** Transaction / listing deal type on a property form. */
+export enum DealType {
+  SALE = "SALE",
+  PRE_SALE = "PRE_SALE",
+  RENT = "RENT",
+  PARTICIPATION = "PARTICIPATION",
+}
+
+/** Intended usage of a property. */
+export enum UsageType {
+  RESIDENTIAL = "RESIDENTIAL",
+  COMMERCIAL = "COMMERCIAL",
+  OFFICE = "OFFICE",
+  MIXED = "MIXED",
+  INDUSTRIAL = "INDUSTRIAL",
+  AGRICULTURAL = "AGRICULTURAL",
+}
+
+/** Building age bucket. */
+export enum BuildingAge {
+  NEW = "NEW",
+  UNDER_5 = "UNDER_5",
+  UNDER_10 = "UNDER_10",
+  UNDER_15 = "UNDER_15",
+  UNDER_20 = "UNDER_20",
+  OVER_20 = "OVER_20",
+}
+
+/** Parking capacity / type. */
+export enum ParkingType {
+  NONE = "NONE",
+  ONE = "ONE",
+  TWO = "TWO",
+  THREE_PLUS = "THREE_PLUS",
+  SHARED = "SHARED",
+}
+
+/** Architectural style. */
+export enum ArchitectureStyle {
+  MODERN = "MODERN",
+  CLASSIC = "CLASSIC",
+  MINIMAL = "MINIMAL",
+  NEOCLASSIC = "NEOCLASSIC",
+  INDUSTRIAL = "INDUSTRIAL",
+  OTHER = "OTHER",
+}
+
+/** Facade material. */
+export enum FacadeMaterial {
+  STONE = "STONE",
+  BRICK = "BRICK",
+  COMPOSITE = "COMPOSITE",
+  CEMENT = "CEMENT",
+  GLASS = "GLASS",
+  MIXED = "MIXED",
+}
+
+/** Flooring type. */
+export enum FlooringType {
+  CERAMIC = "CERAMIC",
+  PARQUET = "PARQUET",
+  STONE = "STONE",
+  LAMINATE = "LAMINATE",
+  EPOXY = "EPOXY",
+  OTHER = "OTHER",
+}
+
+/** Kitchen cabinet type. */
+export enum CabinetType {
+  MDF = "MDF",
+  WOOD = "WOOD",
+  HIGH_GLOSS = "HIGH_GLOSS",
+  METAL = "METAL",
+  NONE = "NONE",
+}
+
+/** Overall property condition. */
+export enum PropertyCondition {
+  EXCELLENT = "EXCELLENT",
+  GOOD = "GOOD",
+  AVERAGE = "AVERAGE",
+  NEEDS_RENOVATION = "NEEDS_RENOVATION",
+  UNDER_CONSTRUCTION = "UNDER_CONSTRUCTION",
+}
+
+/** Unit position within the building. */
+export enum UnitPosition {
+  NORTH = "NORTH",
+  SOUTH = "SOUTH",
+  EAST = "EAST",
+  WEST = "WEST",
+  CORNER = "CORNER",
+  CENTER = "CENTER",
+}
+
+/** When the property is ready for delivery / occupancy. */
+export enum DeliveryStatus {
+  IMMEDIATE = "IMMEDIATE",
+  WITHIN_1_MONTH = "WITHIN_1_MONTH",
+  WITHIN_3_MONTHS = "WITHIN_3_MONTHS",
+  WITHIN_6_MONTHS = "WITHIN_6_MONTHS",
+  OVER_6_MONTHS = "OVER_6_MONTHS",
+}
+
+/** Ownership of the listing file in the agency CRM. */
+export enum FileOwnership {
+  AGENCY = "AGENCY",
+  CONSULTANT = "CONSULTANT",
+}
+
+/** Geographic / commercial scope of a listing file. */
+export enum FileScope {
+  LOCAL = "LOCAL",
+  REGIONAL = "REGIONAL",
+  NATIONAL = "NATIONAL",
+}
+
+/** How the property was introduced to the agency. */
+export enum IntroductionMethod {
+  OWNER_WALK_IN = "OWNER_WALK_IN",
+  PHONE = "PHONE",
+  REFERRAL = "REFERRAL",
+  ONLINE = "ONLINE",
+  FIELD = "FIELD",
+  OTHER = "OTHER",
+}
+
+/** Document / deed status flags (multi-select). */
+export enum DeedStatus {
+  SINGLE_SHEET = "SINGLE_SHEET",
+  FIVE_SHEET = "FIVE_SHEET",
+  ABSOLUTE = "ABSOLUTE",
+  ENDOWMENT_ROOT = "ENDOWMENT_ROOT",
+  PROMISSORY = "PROMISSORY",
+  JOINT = "JOINT",
+  UNDER_TRANSFER = "UNDER_TRANSFER",
+}
+
+/** Ownership model for participation / land deals. */
+export enum OwnershipModel {
+  SINGLE = "SINGLE",
+  MULTIPLE = "MULTIPLE",
+}
+
+/** Land position relative to streets. */
+export enum LandPosition {
+  ONE_SIDE = "ONE_SIDE",
+  TWO_SIDE = "TWO_SIDE",
+  THREE_SIDE = "THREE_SIDE",
+  CORNER = "CORNER",
+  DEAD_END = "DEAD_END",
+}
+
+/** Permit / license status for participation projects. */
+export enum PermitStatus {
+  HAS_PERMIT = "HAS_PERMIT",
+  IN_PROGRESS = "IN_PROGRESS",
+  NO_PERMIT = "NO_PERMIT",
+}
+
+/** Proposed contract type for participation. */
+export enum ParticipationContractType {
+  PERCENTAGE = "PERCENTAGE",
+  FIXED = "FIXED",
+  HYBRID = "HYBRID",
+}
+
+/** Gift suite constructability for participation files. */
+export enum GiftSuiteStatus {
+  BUILDABLE = "BUILDABLE",
+  NOT_BUILDABLE = "NOT_BUILDABLE",
 }
 
 /** Staff / system roles driving access control. */
@@ -150,6 +324,48 @@ export interface Customer {
   updatedAt: ISODateString;
 }
 
+/** A single owner share in a participation / land deal. */
+export interface ParticipationOwner {
+  name: string;
+  phone: string;
+  shareArea: number;
+  deedStatus: string;
+  qarzAmount: number;
+  paymentTime: string;
+  notes: string;
+}
+
+/** Participation / land construction deal details. */
+export interface ParticipationDetails {
+  fileRange: string;
+  neighborhood: string;
+  street: string;
+  alley: string;
+  plaque: string;
+  landArea: number;
+  landFrontage: number;
+  landPosition: LandPosition | "";
+  currentUsage: string;
+  ownershipModel: OwnershipModel | "";
+  owners: ParticipationOwner[];
+  permitStatus: PermitStatus | "";
+  allowedFloors: number;
+  allowedDensity: number;
+  occupancyRatio: number;
+  buildableUnits: number;
+  approxUsefulArea: number;
+  ownersSharePercent: number;
+  builderSharePercent: number;
+  totalBlaavaz: number;
+  valuationAddendum: string;
+  buildProposalTime: string;
+  expectedMaterialCost: number;
+  proposedContractType: ParticipationContractType | "";
+  consultantNotes: string;
+  documents: string[];
+  giftSuite: GiftSuiteStatus | "";
+}
+
 /** A real-estate listing. */
 export interface Property {
   id: string;
@@ -176,6 +392,50 @@ export interface Property {
   description: string;
   createdAt: ISODateString;
   updatedAt: ISODateString;
+
+  /** Extended wizard fields (optional for legacy mock records). */
+  dealType?: DealType;
+  usageType?: UsageType | "";
+  province?: string;
+  street?: string;
+  alley?: string;
+  plaque?: string;
+  unitNumber?: string;
+  buildingFloors?: number;
+  unitsPerFloor?: string;
+  buildingAge?: BuildingAge | "";
+  fullAddress?: string;
+  pricePerMeter?: number;
+  priceNegotiable?: boolean;
+  paymentCash?: boolean;
+  paymentInstallment?: boolean;
+  paymentBarter?: boolean;
+  priceNotes?: string;
+  architectureStyle?: ArchitectureStyle | "";
+  parkingType?: ParkingType | "";
+  facadeMaterial?: FacadeMaterial | "";
+  flooringType?: FlooringType | "";
+  cabinetType?: CabinetType | "";
+  guardName?: string;
+  guardPhone?: string;
+  propertyCondition?: PropertyCondition | "";
+  unitPosition?: UnitPosition | "";
+  deedStatuses?: DeedStatus[];
+  deliveryStatus?: DeliveryStatus | "";
+  amenities?: string[];
+  ownerName?: string;
+  ownerMobile?: string;
+  introductionMethod?: IntroductionMethod | "";
+  hideOwnerPhone?: boolean;
+  fileOwnership?: FileOwnership;
+  fileScope?: FileScope | "";
+  publishNationalNetwork?: boolean;
+  isConfidential?: boolean;
+  followerIds?: string[];
+  privateNotes?: string;
+  publicNotes?: string;
+  coverImageIndex?: number;
+  participation?: ParticipationDetails;
 }
 
 /** A staff member (consultant / admin / assistant). */

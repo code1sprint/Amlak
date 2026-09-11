@@ -1,0 +1,243 @@
+"use client";
+
+import { Controller, type UseFormReturn } from "react-hook-form";
+
+import {
+  ARCHITECTURE_STYLE_LABELS,
+  CABINET_TYPE_LABELS,
+  FACADE_MATERIAL_LABELS,
+  FLOORING_TYPE_LABELS,
+  PARKING_TYPE_LABELS,
+  PROPERTY_CONDITION_LABELS,
+  UNIT_POSITION_LABELS,
+} from "@/constants";
+import {
+  ArchitectureStyle,
+  CabinetType,
+  FacadeMaterial,
+  FlooringType,
+  ParkingType,
+  PropertyCondition,
+  UnitPosition,
+} from "@/types";
+import { Input } from "@/components/ui/input";
+import type { PropertyFormValues } from "@/modules/properties/property-schema";
+import {
+  ChoiceButton,
+  Field,
+  RHFSelect,
+  SectionTitle,
+  SENTINEL,
+} from "../wizard-fields";
+
+export function DetailsStep({
+  form,
+}: {
+  form: UseFormReturn<PropertyFormValues>;
+}) {
+  const {
+    register,
+    control,
+    watch,
+    setValue,
+    formState: { errors },
+  } = form;
+  const warehouse = watch("warehouse");
+  const elevator = watch("elevator");
+
+  return (
+    <div className="space-y-6">
+      <SectionTitle title="سبک و پارکینگ" />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="سبک معماری" error={errors.architectureStyle?.message}>
+          <Controller
+            control={control}
+            name="architectureStyle"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                placeholder="انتخاب"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...Object.values(ArchitectureStyle).map((v) => ({
+                    value: v,
+                    label: ARCHITECTURE_STYLE_LABELS[v],
+                  })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+        <Field label="پارکینگ" error={errors.parkingType?.message}>
+          <Controller
+            control={control}
+            name="parkingType"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => {
+                  const next = v === SENTINEL ? "" : v;
+                  field.onChange(next);
+                  setValue(
+                    "parking",
+                    Boolean(next && next !== ParkingType.NONE),
+                    { shouldDirty: true },
+                  );
+                }}
+                placeholder="انتخاب"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...Object.values(ParkingType).map((v) => ({
+                    value: v,
+                    label: PARKING_TYPE_LABELS[v],
+                  })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <ChoiceButton
+          selected={warehouse}
+          onClick={() =>
+            setValue("warehouse", !warehouse, { shouldDirty: true })
+          }
+        >
+          {warehouse ? "انباری دارد" : "انباری ندارد"}
+        </ChoiceButton>
+        <ChoiceButton
+          selected={elevator}
+          onClick={() =>
+            setValue("elevator", !elevator, { shouldDirty: true })
+          }
+        >
+          {elevator ? "آسانسور دارد" : "آسانسور ندارد"}
+        </ChoiceButton>
+      </div>
+
+      <SectionTitle title="نما، کفپوش و کابینت" />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <Field label="متریال نما" error={errors.facadeMaterial?.message}>
+          <Controller
+            control={control}
+            name="facadeMaterial"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                placeholder="انتخاب"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...Object.values(FacadeMaterial).map((v) => ({
+                    value: v,
+                    label: FACADE_MATERIAL_LABELS[v],
+                  })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+        <Field label="کفپوش" error={errors.flooringType?.message}>
+          <Controller
+            control={control}
+            name="flooringType"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                placeholder="انتخاب"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...Object.values(FlooringType).map((v) => ({
+                    value: v,
+                    label: FLOORING_TYPE_LABELS[v],
+                  })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+        <Field label="نوع کابینت آشپزخانه" error={errors.cabinetType?.message}>
+          <Controller
+            control={control}
+            name="cabinetType"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                placeholder="انتخاب"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...Object.values(CabinetType).map((v) => ({
+                    value: v,
+                    label: CABINET_TYPE_LABELS[v],
+                  })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+      </div>
+
+      <SectionTitle title="اطلاعات نگهبان و موقعیت ملک" />
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="نام نگهبان" htmlFor="guardName" error={errors.guardName?.message}>
+          <Input id="guardName" {...register("guardName")} />
+        </Field>
+        <Field
+          label="شماره تماس نگهبان"
+          htmlFor="guardPhone"
+          error={errors.guardPhone?.message}
+        >
+          <Input id="guardPhone" dir="ltr" className="text-left" {...register("guardPhone")} />
+        </Field>
+        <Field label="وضعیت کلی ملک" error={errors.propertyCondition?.message}>
+          <Controller
+            control={control}
+            name="propertyCondition"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                placeholder="انتخاب"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...Object.values(PropertyCondition).map((v) => ({
+                    value: v,
+                    label: PROPERTY_CONDITION_LABELS[v],
+                  })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+        <Field label="موقعیت واحد" error={errors.unitPosition?.message}>
+          <Controller
+            control={control}
+            name="unitPosition"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                placeholder="انتخاب"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...Object.values(UnitPosition).map((v) => ({
+                    value: v,
+                    label: UNIT_POSITION_LABELS[v],
+                  })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+      </div>
+    </div>
+  );
+}
