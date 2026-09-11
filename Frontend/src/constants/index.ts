@@ -11,7 +11,9 @@ import {
   ArchitectureStyle,
   BuildingAge,
   CabinetType,
+  CustomerRole,
   CustomerType,
+  LeadIntent,
   DealType,
   DeedStatus,
   DeliveryStatus,
@@ -45,7 +47,9 @@ export {
   ArchitectureStyle,
   BuildingAge,
   CabinetType,
+  CustomerRole,
   CustomerType,
+  LeadIntent,
   DealType,
   DeedStatus,
   DeliveryStatus,
@@ -419,13 +423,25 @@ export const AMENITY_GROUPS: { title: string; items: string[] }[] = [
   },
 ];
 
-export const CUSTOMER_TYPE_LABELS: Record<CustomerType, string> = {
-  [CustomerType.BUYER]: "خریدار",
-  [CustomerType.SELLER]: "فروشنده",
-  [CustomerType.TENANT]: "مستأجر",
-  [CustomerType.LANDLORD]: "مؤجر",
-  [CustomerType.INVESTOR]: "سرمایه‌گذار",
+export const CUSTOMER_ROLE_LABELS: Record<CustomerRole, string> = {
+  [CustomerRole.BUYER]: "خریدار",
+  [CustomerRole.SELLER]: "فروشنده",
+  [CustomerRole.TENANT]: "مستأجر",
+  [CustomerRole.LANDLORD]: "مؤجر",
+  [CustomerRole.INVESTOR]: "سرمایه‌گذار",
+  [CustomerRole.PARTICIPATION_PARTNER]: "شریک مشارکت",
 };
+
+/** @deprecated Use `CUSTOMER_ROLE_LABELS`. */
+export const CUSTOMER_TYPE_LABELS = CUSTOMER_ROLE_LABELS;
+
+export const LEAD_INTENT_LABELS: Record<LeadIntent, string> = {
+  [LeadIntent.BUY]: "خرید",
+  [LeadIntent.RENT]: "اجاره",
+};
+
+/** Funnel stage labels (same as follow-up status labels). */
+export const LEAD_STAGE_LABELS = FOLLOW_UP_STATUS_LABELS;
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
   [UserRole.SUPER_ADMIN]: "مدیر ارشد",

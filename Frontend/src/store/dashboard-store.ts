@@ -7,10 +7,10 @@
 
 import { create } from "zustand";
 
-import type { Activity, Customer, Property } from "@/types";
+import type { Activity, Customer, Lead, Property } from "@/types";
 import {
   ActivityType,
-  CustomerType,
+  CustomerRole,
   FollowUpStatus,
   PropertyStatus,
   PropertyType,
@@ -18,6 +18,7 @@ import {
 import * as activityService from "@/services/activity-service";
 import * as customerService from "@/services/customer-service";
 import * as followupService from "@/services/followup-service";
+import * as leadService from "@/services/lead-service";
 import * as propertyService from "@/services/property-service";
 
 /** Top-level KPI counts. */
@@ -92,6 +93,23 @@ function groupByValue<T extends object>(
   }));
 }
 
+/** Count multi-role membership (one customer can contribute to multiple buckets). */
+function groupByRoles(
+  customers: Customer[],
+  labelMap: Record<string, string>,
+): ChartSeriesPoint[] {
+  const counts = new Map<string, number>();
+  for (const customer of customers) {
+    for (const role of customer.roles) {
+      counts.set(role, (counts.get(role) ?? 0) + 1);
+    }
+  }
+  return Array.from(counts.entries()).map(([k, value]) => ({
+    label: labelMap[k] ?? k,
+    value,
+  }));
+}
+
 export const useDashboardStore = create<DashboardState>((set) => ({
   metrics: emptyMetrics,
   chartData: emptyChartData,
@@ -111,9 +129,11 @@ export const useDashboardStore = create<DashboardState>((set) => ({
         page: 1,
         limit: 1000,
       });
+      const leadsRes = await leadService.getLeads({ page: 1, limit: 1000 });
       const upcoming = await followupService.getUpcomingFollowUps(new Date(), 1000);
 
       const allProperties = properties.data as Property[];
+      const leads = leadsRes.data as Lead[];
 
       const metrics: DashboardMetrics = {
         totalCustomers: customers.length,
@@ -138,11 +158,7 @@ export const useDashboardStore = create<DashboardState>((set) => ({
       };
 
       const chartData: DashboardChartData = {
-        customersByType: groupByValue(
-          customers as Customer[],
-          "customerType",
-          customerTypeLabels,
-        ),
+        customersByType: groupByRoles(customers, customerRoleLabels),
         propertiesByStatus: groupByValue(
           allProperties,
           "status",
@@ -153,11 +169,7 @@ export const useDashboardStore = create<DashboardState>((set) => ({
           "propertyType",
           propertyTypeLabels,
         ),
-        customersByStatus: groupByValue(
-          customers as Customer[],
-          "followUpStatus",
-          followUpStatusLabels,
-        ),
+        customersByStatus: groupByValue(leads, "stage", followUpStatusLabels),
         activitiesByType: groupByValue(
           activities.data as Activity[],
           "type",
@@ -182,12 +194,13 @@ export const useDashboardStore = create<DashboardState>((set) => ({
 }));
 
 /* Label maps kept local to avoid coupling the store to the constants module. */
-const customerTypeLabels: Record<string, string> = {
-  [CustomerType.BUYER]: "خریدار",
-  [CustomerType.SELLER]: "فروشنده",
-  [CustomerType.TENANT]: "مستأجر",
-  [CustomerType.LANDLORD]: "مؤجر",
-  [CustomerType.INVESTOR]: "سرمایه‌گذار",
+const customerRoleLabels: Record<string, string> = {
+  [CustomerRole.BUYER]: "خریدار",
+  [CustomerRole.SELLER]: "فروشنده",
+  [CustomerRole.TENANT]: "مستأجر",
+  [CustomerRole.LANDLORD]: "مؤجر",
+  [CustomerRole.INVESTOR]: "سرمایه‌گذار",
+  [CustomerRole.PARTICIPATION_PARTNER]: "شریک مشارکت",
 };
 
 const propertyStatusLabels: Record<string, string> = {

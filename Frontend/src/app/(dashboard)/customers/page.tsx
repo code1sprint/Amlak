@@ -25,10 +25,7 @@ import {
 import { toast } from "sonner";
 
 import {
-  CUSTOMER_TYPE_LABELS,
-  FOLLOW_UP_STATUS_COLORS,
-  FOLLOW_UP_STATUS_LABELS,
-  PROPERTY_TYPE_LABELS,
+  CUSTOMER_ROLE_LABELS,
 } from "@/constants";
 import {
   PermissionAction,
@@ -42,7 +39,6 @@ import {
   DataTable,
   PageHeader,
   SearchBar,
-  StatusBadge,
   type DataTablePaginationConfig,
 } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -55,7 +51,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { formatCompact, formatCurrency, getInitials } from "@/utils/format";
+import { getInitials } from "@/utils/format";
 import { cn } from "@/lib/utils";
 import { CustomerForm } from "@/modules/customers/customer-form";
 import {
@@ -241,41 +237,24 @@ export default function CustomersPage() {
         ),
       },
       {
-        accessorKey: "customerType",
-        header: "نوع",
+        accessorKey: "roles",
+        header: "نقش‌ها",
+        enableSorting: false,
         cell: ({ row }) => (
-          <Badge variant="outline">
-            {CUSTOMER_TYPE_LABELS[row.original.customerType]}
-          </Badge>
+          <div className="flex flex-wrap gap-1">
+            {row.original.roles.map((role) => (
+              <Badge key={role} variant="outline">
+                {CUSTOMER_ROLE_LABELS[role]}
+              </Badge>
+            ))}
+          </div>
         ),
       },
       {
-        accessorKey: "budget",
-        header: "بودجه",
+        accessorKey: "mobile",
+        header: "موبایل",
         cell: ({ row }) => (
-          <span title={formatCurrency(row.original.budget, false)}>
-            {formatCompact(row.original.budget)}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "propertyType",
-        header: "ملک",
-        cell: ({ row }) => (
-          <span className="text-muted-foreground">
-            {PROPERTY_TYPE_LABELS[row.original.propertyType]}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "followUpStatus",
-        header: "وضعیت",
-        cell: ({ row }) => (
-          <StatusBadge
-            status={row.original.followUpStatus}
-            label={FOLLOW_UP_STATUS_LABELS[row.original.followUpStatus]}
-            colorClassName={FOLLOW_UP_STATUS_COLORS[row.original.followUpStatus]}
-          />
+          <span className="tabular-nums">{row.original.mobile || "—"}</span>
         ),
       },
       {
@@ -288,15 +267,31 @@ export default function CustomersPage() {
         ),
       },
       {
+        accessorKey: "tags",
+        header: "برچسب",
+        enableSorting: false,
+        cell: ({ row }) =>
+          row.original.tags.length > 0 ? (
+            <div className="flex flex-wrap gap-1">
+              {row.original.tags.slice(0, 2).map((tag) => (
+                <Badge key={tag} variant="secondary">
+                  {tag}
+                </Badge>
+              ))}
+              {row.original.tags.length > 2 ? (
+                <Badge variant="secondary">+{row.original.tags.length - 2}</Badge>
+              ) : null}
+            </div>
+          ) : (
+            <span className="text-muted-foreground">—</span>
+          ),
+      },
+      {
         accessorKey: "createdAt",
         header: "تاریخ ثبت",
         cell: ({ row }) => (
           <span className="text-muted-foreground">
-            {new Date(row.original.createdAt).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })}
+            {new Date(row.original.createdAt).toLocaleDateString("fa-IR")}
           </span>
         ),
       },

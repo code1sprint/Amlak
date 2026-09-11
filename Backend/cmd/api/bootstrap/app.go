@@ -6,7 +6,10 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/soheil/amlak/backend/internal/auth"
+	"github.com/soheil/amlak/backend/internal/customer"
+	"github.com/soheil/amlak/backend/internal/lead"
 	"github.com/soheil/amlak/backend/internal/permission"
+	"github.com/soheil/amlak/backend/internal/property"
 	"github.com/soheil/amlak/backend/internal/seed"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/config"
@@ -29,6 +32,9 @@ type App struct {
 	AuthHandler       *auth.Handler
 	AuthService       auth.Service
 	UserHandler       *user.Handler
+	CustomerHandler   *customer.Handler
+	LeadHandler       *lead.Handler
+	PropertyHandler   *property.Handler
 	PermissionHandler *permission.Handler
 	PermissionService permission.Service
 }
@@ -67,6 +73,18 @@ func NewApp(ctx context.Context) (*App, error) {
 	userService := user.NewService(userRepo, localStore)
 	userHandler := user.NewHandler(userService)
 
+	customerRepo := customer.NewRepository(mongoDB)
+	customerService := customer.NewService(customerRepo)
+	customerHandler := customer.NewHandler(customerService)
+
+	leadRepo := lead.NewRepository(mongoDB)
+	leadService := lead.NewService(leadRepo, customerService)
+	leadHandler := lead.NewHandler(leadService)
+
+	propertyRepo := property.NewRepository(mongoDB)
+	propertyService := property.NewService(propertyRepo, customerService)
+	propertyHandler := property.NewHandler(propertyService)
+
 	permRepo := permission.NewRepository(mongoDB)
 	permService := permission.NewService(permRepo)
 	permHandler := permission.NewHandler(permService)
@@ -78,6 +96,15 @@ func NewApp(ctx context.Context) (*App, error) {
 	if mongoDB != nil {
 		if err := userService.EnsureIndexes(ctx); err != nil {
 			log.Warn("user indexes", zap.Error(err))
+		}
+		if err := customerService.EnsureIndexes(ctx); err != nil {
+			log.Warn("customer indexes", zap.Error(err))
+		}
+		if err := leadService.EnsureIndexes(ctx); err != nil {
+			log.Warn("lead indexes", zap.Error(err))
+		}
+		if err := propertyService.EnsureIndexes(ctx); err != nil {
+			log.Warn("property indexes", zap.Error(err))
 		}
 		if err := permService.EnsureIndexes(ctx); err != nil {
 			log.Warn("permission indexes", zap.Error(err))
@@ -109,6 +136,9 @@ func NewApp(ctx context.Context) (*App, error) {
 		AuthHandler:       authHandler,
 		AuthService:       authService,
 		UserHandler:       userHandler,
+		CustomerHandler:   customerHandler,
+		LeadHandler:       leadHandler,
+		PropertyHandler:   propertyHandler,
 		PermissionHandler: permHandler,
 		PermissionService: permService,
 	}

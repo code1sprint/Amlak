@@ -15,27 +15,26 @@ import {
   ArrowRightIcon,
   Building2Icon,
   CalendarDaysIcon,
+  KanbanIcon,
   MailIcon,
-  MapPinIcon,
   PencilIcon,
   PhoneIcon,
+  PlusIcon,
   SmartphoneIcon,
   Trash2Icon,
   UserIcon,
-  WalletIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
-  CUSTOMER_TYPE_LABELS,
+  CUSTOMER_ROLE_LABELS,
   FOLLOW_UP_STATUS_COLORS,
   FOLLOW_UP_STATUS_LABELS,
+  LEAD_INTENT_LABELS,
   PROPERTY_STATUS_COLORS,
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
   USER_ROLE_LABELS,
-} from "@/constants";
-import {
   ActivityStatus,
   ActivityType,
   ACTIVITY_STATUS_COLORS as ACTIVITY_STATUS_COLOR_MAP,
@@ -45,8 +44,9 @@ import {
   PermissionAction,
   PermissionModule,
 } from "@/constants";
-import type { Activity, Customer, Property, User } from "@/types";
+import type { Activity, Customer, Lead, Property, User } from "@/types";
 import * as customerService from "@/services/customer-service";
+import * as leadService from "@/services/lead-service";
 import * as propertyService from "@/services/property-service";
 import { useCustomerStore } from "@/store/customer-store";
 import { useUserStore } from "@/store/user-store";
@@ -87,6 +87,7 @@ import {
 import { CustomerForm } from "@/modules/customers/customer-form";
 import { CustomerNotes } from "@/modules/customers/customer-notes";
 import { CustomerTimeline } from "@/modules/customers/customer-timeline";
+import { LeadForm } from "@/modules/leads/lead-form";
 
 export default function CustomerDetailPage() {
   const params = useParams<{ id: string }>();
@@ -104,11 +105,14 @@ export default function CustomerDetailPage() {
 
   const canUpdate = hasPermission(PermissionModule.CUSTOMERS, PermissionAction.UPDATE);
   const canDelete = hasPermission(PermissionModule.CUSTOMERS, PermissionAction.DELETE);
+  const canCreateLead = hasPermission(PermissionModule.LEADS, PermissionAction.CREATE);
 
   const [customer, setCustomer] = React.useState<Customer | null>(null);
+  const [leads, setLeads] = React.useState<Lead[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [notFound, setNotFound] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
+  const [leadOpen, setLeadOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
 
@@ -121,6 +125,8 @@ export default function CustomerDetailPage() {
       } else {
         setCustomer(result);
         setNotFound(false);
+        const customerLeads = await leadService.getLeadsByCustomerId(id);
+        setLeads(customerLeads);
       }
     } catch {
       setNotFound(true);
@@ -190,7 +196,7 @@ export default function CustomerDetailPage() {
     <div className="space-y-6">
       <PageHeader
         title={customer.name}
-        description={CUSTOMER_TYPE_LABELS[customer.customerType]}
+        description={customer.roles.map((r) => CUSTOMER_ROLE_LABELS[r]).join(" · ")}
         breadcrumbs={[
           { label: "خانه", href: "/dashboard" },
           { label: "مشتریان", href: "/customers" },
@@ -233,14 +239,11 @@ export default function CustomerDetailPage() {
           <p className="text-sm text-muted-foreground">{customer.email || "بدون ایمیل"}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">
-            {CUSTOMER_TYPE_LABELS[customer.customerType]}
-          </Badge>
-          <StatusBadge
-            status={customer.followUpStatus}
-            label={FOLLOW_UP_STATUS_LABELS[customer.followUpStatus]}
-            colorClassName={FOLLOW_UP_STATUS_COLORS[customer.followUpStatus]}
-          />
+          {customer.roles.map((role) => (
+            <Badge key={role} variant="outline">
+              {CUSTOMER_ROLE_LABELS[role]}
+            </Badge>
+          ))}
         </div>
       </motion.div>
 
@@ -248,6 +251,7 @@ export default function CustomerDetailPage() {
       <Tabs defaultValue="overview">
         <TabsList>
           <TabsTrigger value="overview">اطلاعات کلی</TabsTrigger>
+          <TabsTrigger value="leads">لیدها / قیف</TabsTrigger>
           <TabsTrigger value="timeline">خط زمانی</TabsTrigger>
           <TabsTrigger value="notes">یادداشت‌ها</TabsTrigger>
           <TabsTrigger value="activities">فعالیت‌ها</TabsTrigger>
@@ -278,30 +282,17 @@ export default function CustomerDetailPage() {
               </dl>
             </SectionCard>
 
-            <SectionCard title="ترجیحات">
-              <dl className="space-y-3 text-sm">
-                <InfoRow
-                  icon={WalletIcon}
-                  label="بودجه"
-                  value={formatCurrency(customer.budget, false)}
-                  hint={formatCompact(customer.budget)}
-                />
-                <InfoRow
-                  icon={Building2Icon}
-                  label="نوع ملک"
-                  value={PROPERTY_TYPE_LABELS[customer.propertyType]}
-                />
-                <InfoRow
-                  icon={MapPinIcon}
-                  label="منطقه موردنظر"
-                  value={customer.preferredArea || "—"}
-                />
-                <InfoRow
-                  icon={UserIcon}
-                  label="نوع مشتری"
-                  value={CUSTOMER_TYPE_LABELS[customer.customerType]}
-                />
-              </dl>
+            <SectionCard title="نقش‌ها">
+              <div className="flex flex-wrap gap-2">
+                {customer.roles.map((role) => (
+                  <Badge key={role} variant="secondary">
+                    {CUSTOMER_ROLE_LABELS[role]}
+                  </Badge>
+                ))}
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                بودجه و محله در تب «لیدها / قیف» برای هر قصد جداگانه ثبت می‌شود.
+              </p>
             </SectionCard>
 
             <SectionCard title="مسئول پیگیری">
@@ -356,6 +347,76 @@ export default function CustomerDetailPage() {
           </div>
         </TabsContent>
 
+        <TabsContent value="leads">
+          <div className="mb-3 flex justify-end">
+            {canCreateLead ? (
+              <Button size="sm" onClick={() => setLeadOpen(true)}>
+                <PlusIcon />
+                لید جدید برای این مشتری
+              </Button>
+            ) : null}
+          </div>
+          {leads.length === 0 ? (
+            <EmptyState
+              icon={KanbanIcon}
+              title="لیدی ثبت نشده"
+              description="برای قصد خرید یا اجاره، یک لید جدید ثبت کنید."
+              action={
+                canCreateLead ? (
+                  <Button onClick={() => setLeadOpen(true)}>
+                    <PlusIcon />
+                    لید جدید
+                  </Button>
+                ) : (
+                  <Button nativeButton={false} render={<Link href="/leads" />}>
+                    رفتن به قیف و لید
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <div className="grid gap-3">
+              {leads.map((lead) => (
+                <div
+                  key={lead.id}
+                  className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline">{LEAD_INTENT_LABELS[lead.intent]}</Badge>
+                      <StatusBadge
+                        status={lead.stage}
+                        label={FOLLOW_UP_STATUS_LABELS[lead.stage]}
+                        colorClassName={FOLLOW_UP_STATUS_COLORS[lead.stage]}
+                      />
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {lead.preferredAreas.join("، ") || "محله نامشخص"}
+                      {lead.propertyTypes[0]
+                        ? ` · ${PROPERTY_TYPE_LABELS[lead.propertyTypes[0]]}`
+                        : ""}
+                    </p>
+                    <p className="text-sm font-medium">
+                      {lead.intent === "RENT"
+                        ? lead.rentMax
+                          ? `سقف اجاره: ${formatCompact(lead.rentMax)}`
+                          : lead.mortgageMax
+                            ? `سقف رهن: ${formatCompact(lead.mortgageMax)}`
+                            : "بودجه نامشخص"
+                        : lead.budgetMax
+                          ? `سقف بودجه: ${formatCompact(lead.budgetMax)}`
+                          : "بودجه نامشخص"}
+                    </p>
+                  </div>
+                  <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/leads" />}>
+                    مشاهده در قیف
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
         <TabsContent value="timeline">
           <SectionCard title="خط زمانی فعالیت‌ها">
             <CustomerTimeline customerId={customer.id} />
@@ -391,6 +452,29 @@ export default function CustomerDetailPage() {
               onSuccess={async (updated) => {
                 setEditOpen(false);
                 setCustomer(updated);
+                await loadCustomer();
+              }}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={leadOpen} onOpenChange={setLeadOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>لید جدید برای {customer.name}</DialogTitle>
+            <DialogDescription>
+              قصد خرید یا اجاره را به همین مشتری وصل کنید.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[70vh] overflow-y-auto pr-1">
+            <LeadForm
+              customers={[customer]}
+              consultants={users}
+              defaultCustomerId={customer.id}
+              defaultConsultantId={customer.assignedConsultantId || currentUser?.id}
+              onSuccess={async () => {
+                setLeadOpen(false);
                 await loadCustomer();
               }}
             />

@@ -9,13 +9,27 @@
  * Enums (string-based for readability & JSON serialization safety)
  * ========================================================================== */
 
-/** Identifies the role a customer plays in a real-estate transaction. */
-export enum CustomerType {
+/**
+ * Active roles a customer may hold simultaneously.
+ * Replaces the old single-value `CustomerType`.
+ */
+export enum CustomerRole {
   BUYER = "BUYER",
   SELLER = "SELLER",
   TENANT = "TENANT",
   LANDLORD = "LANDLORD",
   INVESTOR = "INVESTOR",
+  PARTICIPATION_PARTNER = "PARTICIPATION_PARTNER",
+}
+
+/** @deprecated Use `CustomerRole`. Kept as alias during migration. */
+export const CustomerType = CustomerRole;
+export type CustomerType = CustomerRole;
+
+/** Demand-side intent on a Lead (funnel item). */
+export enum LeadIntent {
+  BUY = "BUY",
+  RENT = "RENT",
 }
 
 /** Physical / legal category of a real-estate listing. */
@@ -28,7 +42,11 @@ export enum PropertyType {
   LAND = "LAND",
 }
 
-/** Lifecycle stage of a customer's follow-up pipeline. */
+/**
+ * Lifecycle stage of a follow-up task OR a Lead funnel (`Lead.stage`).
+ * Lead stages reuse these values for a smooth migration from the old
+ * `Customer.followUpStatus` field.
+ */
 export enum FollowUpStatus {
   NEW = "NEW",
   CONTACTED = "CONTACTED",
@@ -37,6 +55,10 @@ export enum FollowUpStatus {
   CLOSED = "CLOSED",
   LOST = "LOST",
 }
+
+/** Alias for Lead funnel stage (same values as `FollowUpStatus`). */
+export type LeadStage = FollowUpStatus;
+export const LeadStage = FollowUpStatus;
 
 /** Availability of a property on the market. */
 export enum PropertyStatus {
@@ -306,7 +328,7 @@ export interface Coordinates {
  * Entities
  * ========================================================================== */
 
-/** A customer / lead tracked in the CRM. */
+/** A customer identity card in the CRM (not a staff user). */
 export interface Customer {
   id: string;
   name: string;
@@ -314,16 +336,41 @@ export interface Customer {
   mobile: string;
   email: string;
   nationalCode: string;
-  customerType: CustomerType;
-  budget: number;
-  propertyType: PropertyType;
-  preferredArea: string;
+  /** One person may hold multiple roles at once. */
+  roles: CustomerRole[];
   notes: string;
-  followUpStatus: FollowUpStatus;
   assignedConsultantId: string;
   tags: string[];
+  isActive: boolean;
   createdAt: ISODateString;
   updatedAt: ISODateString;
+}
+
+/**
+ * A demand-side intent in the sales funnel.
+ * Specs (budget, area, …) + pipeline stage live here — not on Customer.
+ */
+export interface Lead {
+  id: string;
+  customerId: string;
+  intent: LeadIntent;
+  stage: LeadStage;
+  source?: string;
+  budgetMin?: number;
+  budgetMax?: number;
+  mortgageMax?: number;
+  rentMax?: number;
+  propertyTypes: PropertyType[];
+  preferredAreas: string[];
+  areaMin?: number;
+  areaMax?: number;
+  roomsMin?: number;
+  notes: string;
+  assignedConsultantId: string;
+  matchedPropertyIds?: string[];
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+  closedAt?: ISODateString | null;
 }
 
 /** A single owner share in a participation / land deal. */
@@ -562,6 +609,9 @@ export interface QueryParams {
 
 export type CreateCustomerInput = Omit<Customer, "id" | "createdAt" | "updatedAt">;
 export type UpdateCustomerInput = Partial<CreateCustomerInput>;
+
+export type CreateLeadInput = Omit<Lead, "id" | "createdAt" | "updatedAt">;
+export type UpdateLeadInput = Partial<CreateLeadInput>;
 
 export type CreatePropertyInput = Omit<Property, "id" | "createdAt" | "updatedAt">;
 export type UpdatePropertyInput = Partial<CreatePropertyInput>;

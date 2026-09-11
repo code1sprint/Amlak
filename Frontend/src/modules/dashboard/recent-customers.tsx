@@ -1,23 +1,18 @@
 "use client";
 
 /**
- * RecentCustomers — Compact list of the 5 most recently added customers.
- * Each row shows initials avatar, name, type badge, follow-up status, and
- * budget, linking through to the customer detail page.
+ * RecentCustomers — Compact list of recently added customers.
  */
 
 import * as React from "react";
 import Link from "next/link";
 import { ChevronRightIcon } from "lucide-react";
 
-import { SectionCard, StatusBadge, ListSkeleton, EmptyState } from "@/components/shared";
-import {
-  CUSTOMER_TYPE_LABELS,
-  FOLLOW_UP_STATUS_COLORS,
-  FOLLOW_UP_STATUS_LABELS,
-} from "@/constants";
+import { SectionCard, ListSkeleton, EmptyState } from "@/components/shared";
+import { CUSTOMER_ROLE_LABELS } from "@/constants";
 import type { Customer } from "@/types";
-import { formatCompact, getInitials } from "@/utils/format";
+import { getInitials } from "@/utils/format";
+import { Badge } from "@/components/ui/badge";
 
 export interface RecentCustomersProps {
   customers: Customer[];
@@ -36,7 +31,7 @@ export function RecentCustomers({ customers, loading }: RecentCustomersProps) {
   return (
     <SectionCard
       title="مشتریان اخیر"
-      description="جدیدترین سرنخ‌های افزوده‌شده به سامانه"
+      description="جدیدترین مشتریان افزوده‌شده به سامانه"
       contentClassName="p-0"
     >
       {loading ? (
@@ -63,18 +58,15 @@ export function RecentCustomers({ customers, loading }: RecentCustomersProps) {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-foreground">{customer.name}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {CUSTOMER_TYPE_LABELS[customer.customerType]}
+                    {customer.roles.map((r) => CUSTOMER_ROLE_LABELS[r]).join(" · ")}
                   </p>
                 </div>
-                <div className="hidden text-right sm:block">
-                  <StatusBadge
-                    status={customer.followUpStatus}
-                    label={FOLLOW_UP_STATUS_LABELS[customer.followUpStatus]}
-                    colorClassName={FOLLOW_UP_STATUS_COLORS[customer.followUpStatus]}
-                  />
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    {formatCompact(customer.budget)}
-                  </p>
+                <div className="hidden flex-wrap justify-end gap-1 sm:flex">
+                  {customer.roles.slice(0, 2).map((role) => (
+                    <Badge key={role} variant="outline" className="text-[10px]">
+                      {CUSTOMER_ROLE_LABELS[role]}
+                    </Badge>
+                  ))}
                 </div>
                 <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
               </Link>

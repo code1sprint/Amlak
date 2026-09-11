@@ -1,47 +1,20 @@
 /**
  * AMLAK CRM — Customer Form Schema (Zod)
  * --------------------------------------
- * Single source of truth for customer create/edit validation.
- * The schema is shared between the form (React Hook Form via zodResolver),
- * the detail page and any programmatic validation.
- *
- * The inferred type is intentionally compatible with `CreateCustomerInput`
- * so a validated payload can be handed straight to the customer store.
+ * Identity + multi-role validation. Demand fields (budget, area, …) live on Lead.
  */
 
 import { z } from "zod";
 
-import {
-  CustomerType,
-  FollowUpStatus,
-  PropertyType,
-} from "@/types";
+import { CustomerRole } from "@/types";
 
-/* ----------------------------------------------------------------------------
- * Regex helpers (Iranian formats)
- * -------------------------------------------------------------------------- */
-
-/** Iranian landline / phone: 11 digits starting with 0 (e.g. 02122001001). */
 const PHONE_REGEX = /^0\d{10}$/;
-
-/** Iranian mobile: 11 digits starting with 09 (e.g. 09121001001). */
 const MOBILE_REGEX = /^09\d{9}$/;
-
-/** Iranian national code: exactly 10 digits. */
 const NATIONAL_CODE_REGEX = /^\d{10}$/;
-
-/** Permissive-but-safe email check (avoids zod's stricter RFC edge cases). */
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/* ----------------------------------------------------------------------------
- * Enum tuples (kept in sync with the domain enums in @/types)
- * -------------------------------------------------------------------------- */
+export const CUSTOMER_ROLE_VALUES = Object.values(CustomerRole);
 
-export const CUSTOMER_TYPE_VALUES = Object.values(CustomerType);
-export const PROPERTY_TYPE_VALUES = Object.values(PropertyType);
-export const FOLLOW_UP_STATUS_VALUES = Object.values(FollowUpStatus);
-
-/** A string that may be empty OR match the supplied regex. */
 function optionalString(regex: RegExp, message: string) {
   return z
     .string()
@@ -49,77 +22,55 @@ function optionalString(regex: RegExp, message: string) {
     .refine((value) => value === "" || regex.test(value), message);
 }
 
-/* ----------------------------------------------------------------------------
- * Schema
- * -------------------------------------------------------------------------- */
-
 export const customerSchema = z.object({
   name: z
-    .string({ message: "Name is required" })
+    .string({ message: "نام الزامی است" })
     .trim()
-    .min(2, "Name must be at least 2 characters"),
+    .min(2, "نام باید حداقل ۲ کاراکتر باشد"),
   phone: z
-    .string({ message: "Phone is required" })
+    .string({ message: "تلفن الزامی است" })
     .trim()
-    .min(1, "Phone is required")
-    .regex(PHONE_REGEX, "Enter a valid phone (11 digits starting with 0)"),
+    .min(1, "تلفن الزامی است")
+    .regex(PHONE_REGEX, "تلفن معتبر وارد کنید (۱۱ رقم، شروع با ۰)"),
   mobile: z
-    .string()
+    .string({ message: "موبایل الزامی است" })
     .trim()
-    .refine(
-      (value) => value === "" || MOBILE_REGEX.test(value),
-      "Enter a valid mobile (11 digits starting with 09)",
-    ),
-  email: optionalString(
-    EMAIL_REGEX,
-    "Enter a valid email address",
-  ),
+    .regex(MOBILE_REGEX, "موبایل معتبر وارد کنید (۱۱ رقم، شروع با ۰۹)"),
+  email: optionalString(EMAIL_REGEX, "ایمیل معتبر وارد کنید"),
   nationalCode: optionalString(
     NATIONAL_CODE_REGEX,
-    "National code must be exactly 10 digits",
+    "کد ملی باید دقیقاً ۱۰ رقم باشد",
   ),
-  customerType: z.enum(CUSTOMER_TYPE_VALUES),
-  budget: z.coerce.number().min(0, "Budget cannot be negative"),
-  propertyType: z.enum(PROPERTY_TYPE_VALUES),
-  preferredArea: z.string().trim(),
+  roles: z
+    .array(z.enum(CUSTOMER_ROLE_VALUES))
+    .min(1, "حداقل یک نقش انتخاب کنید"),
   notes: z.string().trim(),
-  followUpStatus: z.enum(FOLLOW_UP_STATUS_VALUES),
   assignedConsultantId: z
-    .string({ message: "Assigned consultant is required" })
+    .string({ message: "مشاور مسئول الزامی است" })
     .trim()
-    .min(1, "Assigned consultant is required"),
+    .min(1, "مشاور مسئول الزامی است"),
   tags: z.array(z.string()).default([]),
+  isActive: z.boolean().default(true),
 });
 
 export type CustomerFormValues = z.infer<typeof customerSchema>;
 
-/** Fresh default values for the create form. */
 export const customerDefaultValues: CustomerFormValues = {
   name: "",
   phone: "",
   mobile: "",
   email: "",
   nationalCode: "",
-  customerType: CustomerType.BUYER,
-  budget: 0,
-  propertyType: PropertyType.APARTMENT,
-  preferredArea: "",
+  roles: [CustomerRole.BUYER],
   notes: "",
-  followUpStatus: FollowUpStatus.NEW,
   assignedConsultantId: "",
   tags: [],
+  isActive: true,
 };
 
-/**
- * Convert a `Customer` entity into form-friendly values for edit mode.
- * Guarantees every field is present (never undefined).
- */
 export function customerToFormValues(
   customer: Partial<
-    Omit<
-      import("@/types").Customer,
-      "id" | "createdAt" | "updatedAt"
-    >
+    Omit<import("@/types").Customer, "id" | "createdAt" | "updatedAt">
   >,
 ): CustomerFormValues {
   return {
@@ -128,22 +79,17 @@ export function customerToFormValues(
     mobile: customer.mobile ?? "",
     email: customer.email ?? "",
     nationalCode: customer.nationalCode ?? "",
-    customerType: customer.customerType ?? CustomerType.BUYER,
-    budget: customer.budget ?? 0,
-    propertyType: customer.propertyType ?? PropertyType.APARTMENT,
-    preferredArea: customer.preferredArea ?? "",
+    roles:
+      customer.roles && customer.roles.length > 0
+        ? customer.roles
+        : [CustomerRole.BUYER],
     notes: customer.notes ?? "",
-    followUpStatus: customer.followUpStatus ?? FollowUpStatus.NEW,
     assignedConsultantId: customer.assignedConsultantId ?? "",
     tags: customer.tags ?? [],
+    isActive: customer.isActive ?? true,
   };
 }
 
-/**
- * Cast a validated form payload to the `CreateCustomerInput` shape expected
- * by the customer store. Runtime-safe because the schema guarantees every
- * required field is present and correctly typed.
- */
 export function formValuesToCreateInput(
   values: CustomerFormValues,
 ): import("@/types").CreateCustomerInput {

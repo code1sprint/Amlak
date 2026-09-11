@@ -1,0 +1,202 @@
+package customer
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/soheil/amlak/backend/pkg/errormap"
+)
+
+type Service interface {
+	Create(ctx context.Context, req CreateCustomerRequest) (*CustomerResponse, error)
+	GetByID(ctx context.Context, id string) (*CustomerResponse, error)
+	Update(ctx context.Context, id string, req UpdateCustomerRequest) (*CustomerResponse, error)
+	UpdateStatus(ctx context.Context, id string, isActive bool) (*CustomerResponse, error)
+	List(ctx context.Context, q ListCustomersQuery) (*PaginatedCustomersResponse, error)
+	EnsureIndexes(ctx context.Context) error
+}
+
+type service struct {
+	repo Repository
+}
+
+func NewService(repo Repository) Service {
+	return &service{repo: repo}
+}
+
+func (s *service) EnsureIndexes(ctx context.Context) error {
+	return s.repo.EnsureIndexes(ctx)
+}
+
+func (s *service) Create(ctx context.Context, req CreateCustomerRequest) (*CustomerResponse, error) {
+	mobile := strings.TrimSpace(req.Mobile)
+	if mobile == "" {
+		return nil, errormap.New(400, "mobile is required", errormap.ErrValidation)
+	}
+
+	if existing, err := s.repo.FindByMobile(ctx, mobile); err == nil && existing != nil {
+		return nil, errormap.New(409, "mobile already exists", errormap.ErrConflict)
+	} else if err != nil && err != errormap.ErrNotFound {
+		return nil, err
+	}
+
+	nationalCode := strings.TrimSpace(req.NationalCode)
+	if nationalCode != "" {
+		if existing, err := s.repo.FindByNationalCode(ctx, nationalCode); err == nil && existing != nil {
+			return nil, errormap.New(409, "nationalCode already exists", errormap.ErrConflict)
+		} else if err != nil && err != errormap.ErrNotFound {
+			return nil, err
+		}
+	}
+
+	roles := NormalizeRoles(req.Roles)
+	if len(roles) == 0 {
+		return nil, errormap.New(400, "at least one valid role is required", errormap.ErrValidation)
+	}
+
+	isActive := true
+	if req.IsActive != nil {
+		isActive = *req.IsActive
+	}
+
+	now := time.Now().UTC()
+	tags := req.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+
+	c := &Customer{
+		Name:                 strings.TrimSpace(req.Name),
+		Phone:                strings.TrimSpace(req.Phone),
+		Mobile:               mobile,
+		Email:                strings.ToLower(strings.TrimSpace(req.Email)),
+		NationalCode:         nationalCode,
+		Roles:                roles,
+		Notes:                strings.TrimSpace(req.Notes),
+		AssignedConsultantID: strings.TrimSpace(req.AssignedConsultantID),
+		Tags:                 tags,
+		IsActive:             isActive,
+		CreatedAt:            now,
+		UpdatedAt:            now,
+	}
+
+	if err := s.repo.Create(ctx, c); err != nil {
+		if err == errormap.ErrConflict {
+			return nil, errormap.New(409, "customer already exists (mobile or nationalCode)", err)
+		}
+		return nil, err
+	}
+	return ToResponse(c), nil
+}
+
+func (s *service) GetByID(ctx context.Context, id string) (*CustomerResponse, error) {
+	c, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return ToResponse(c), nil
+}
+
+func (s *service) Update(ctx context.Context, id string, req UpdateCustomerRequest) (*CustomerResponse, error) {
+	c, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	if req.Name != nil {
+		c.Name = strings.TrimSpace(*req.Name)
+	}
+	if req.Phone != nil {
+		c.Phone = strings.TrimSpace(*req.Phone)
+	}
+	if req.Mobile != nil {
+		mobile := strings.TrimSpace(*req.Mobile)
+		if mobile == "" {
+			return nil, errormap.New(400, "mobile cannot be empty", errormap.ErrValidation)
+		}
+		if mobile != c.Mobile {
+			if existing, err := s.repo.FindByMobile(ctx, mobile); err == nil && existing != nil && existing.ID != id {
+				return nil, errormap.New(409, "mobile already exists", errormap.ErrConflict)
+			} else if err != nil && err != errormap.ErrNotFound {
+				return nil, err
+			}
+		}
+		c.Mobile = mobile
+	}
+	if req.Email != nil {
+		c.Email = strings.ToLower(strings.TrimSpace(*req.Email))
+	}
+	if req.NationalCode != nil {
+		code := strings.TrimSpace(*req.NationalCode)
+		if code != "" && code != c.NationalCode {
+			if existing, err := s.repo.FindByNationalCode(ctx, code); err == nil && existing != nil && existing.ID != id {
+				return nil, errormap.New(409, "nationalCode already exists", errormap.ErrConflict)
+			} else if err != nil && err != errormap.ErrNotFound {
+				return nil, err
+			}
+		}
+		c.NationalCode = code
+	}
+	if req.Roles != nil {
+		roles := NormalizeRoles(req.Roles)
+		if len(roles) == 0 {
+			return nil, errormap.New(400, "at least one valid role is required", errormap.ErrValidation)
+		}
+		c.Roles = roles
+	}
+	if req.Notes != nil {
+		c.Notes = strings.TrimSpace(*req.Notes)
+	}
+	if req.AssignedConsultantID != nil {
+		c.AssignedConsultantID = strings.TrimSpace(*req.AssignedConsultantID)
+	}
+	if req.Tags != nil {
+		c.Tags = req.Tags
+	}
+	if req.IsActive != nil {
+		c.IsActive = *req.IsActive
+	}
+
+	if err := s.repo.Update(ctx, c); err != nil {
+		if err == errormap.ErrConflict {
+			return nil, errormap.New(409, "customer already exists (mobile or nationalCode)", err)
+		}
+		return nil, err
+	}
+	return ToResponse(c), nil
+}
+
+func (s *service) UpdateStatus(ctx context.Context, id string, isActive bool) (*CustomerResponse, error) {
+	c, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	c.IsActive = isActive
+	if err := s.repo.Update(ctx, c); err != nil {
+		return nil, err
+	}
+	return ToResponse(c), nil
+}
+
+func (s *service) List(ctx context.Context, q ListCustomersQuery) (*PaginatedCustomersResponse, error) {
+	if q.Role != "" && !IsValidRole(q.Role) {
+		return nil, errormap.New(400, "invalid role filter", errormap.ErrValidation)
+	}
+	items, total, err := s.repo.List(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	page := q.Page
+	if page < 1 {
+		page = 1
+	}
+	limit := q.Limit
+	if limit < 1 {
+		limit = 10
+	}
+	return &PaginatedCustomersResponse{
+		Data:       ToResponseList(items),
+		Pagination: BuildPagination(page, limit, total),
+	}, nil
+}

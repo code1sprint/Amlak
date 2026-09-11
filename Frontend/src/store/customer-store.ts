@@ -19,9 +19,10 @@ import * as customerService from "@/services/customer-service";
 
 /** Filters specific to the customer list view. */
 export interface CustomerFilters {
-  customerType?: Customer["customerType"];
-  followUpStatus?: Customer["followUpStatus"];
+  /** Matches if the customer `roles` array contains this value. */
+  roles?: Customer["roles"][number];
   assignedConsultantId?: string;
+  isActive?: boolean;
 }
 
 /** Shape of the customer store. */

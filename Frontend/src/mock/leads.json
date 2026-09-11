@@ -1,0 +1,302 @@
+[
+  {
+    "id": "l-001",
+    "customerId": "c-001",
+    "intent": "BUY",
+    "stage": "INTERESTED",
+    "source": "MIGRATED",
+    "budgetMax": 8500000000,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "سعادت‌آباد"
+    ],
+    "notes": "به دنبال آپارتمان ۳ خواب نوساز.",
+    "assignedConsultantId": "u-003",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-05-01T09:00:00.000Z",
+    "updatedAt": "2026-06-20T14:30:00.000Z",
+    "closedAt": null
+  },
+  {
+    "id": "l-002",
+    "customerId": "c-002",
+    "intent": "RENT",
+    "stage": "CONTACTED",
+    "source": "MIGRATED",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "الهیه"
+    ],
+    "notes": "اجاره آپارتمان مبله.",
+    "assignedConsultantId": "u-004",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-05-03T09:30:00.000Z",
+    "updatedAt": "2026-06-18T11:00:00.000Z",
+    "closedAt": null,
+    "rentMax": 250000000
+  },
+  {
+    "id": "l-003",
+    "customerId": "c-004",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "MIGRATED",
+    "budgetMax": 30000000000,
+    "propertyTypes": [
+      "LAND"
+    ],
+    "preferredAreas": [
+      "لواسان"
+    ],
+    "notes": "سرمایه‌گذاری روی زمین.",
+    "assignedConsultantId": "u-006",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-05-10T08:15:00.000Z",
+    "updatedAt": "2026-06-01T09:00:00.000Z",
+    "closedAt": null
+  },
+  {
+    "id": "l-004",
+    "customerId": "c-005",
+    "intent": "BUY",
+    "stage": "CLOSED",
+    "source": "MIGRATED",
+    "budgetMax": 6000000000,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "جردن"
+    ],
+    "notes": "خرید آپارتمان ۲ خواب.",
+    "assignedConsultantId": "u-003",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-04-15T12:00:00.000Z",
+    "updatedAt": "2026-06-28T16:00:00.000Z",
+    "closedAt": "2026-06-28T16:00:00.000Z"
+  },
+  {
+    "id": "l-005",
+    "customerId": "c-007",
+    "intent": "BUY",
+    "stage": "CONTACTED",
+    "source": "MIGRATED",
+    "budgetMax": 15000000000,
+    "propertyTypes": [
+      "HOUSE"
+    ],
+    "preferredAreas": [
+      "زراع"
+    ],
+    "notes": "خرید خانه ویلایی با پارکینگ.",
+    "assignedConsultantId": "u-005",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-05-14T11:30:00.000Z",
+    "updatedAt": "2026-06-19T10:10:00.000Z",
+    "closedAt": null
+  },
+  {
+    "id": "l-006",
+    "customerId": "c-008",
+    "intent": "RENT",
+    "stage": "NEW",
+    "source": "MIGRATED",
+    "propertyTypes": [
+      "OFFICE"
+    ],
+    "preferredAreas": [
+      "میرداماد"
+    ],
+    "notes": "اجاره دفتر کار ۸۰ متری.",
+    "assignedConsultantId": "u-006",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-05-18T08:50:00.000Z",
+    "updatedAt": "2026-05-30T09:30:00.000Z",
+    "closedAt": null,
+    "rentMax": 180000000
+  },
+  {
+    "id": "l-007",
+    "customerId": "c-009",
+    "intent": "BUY",
+    "stage": "NEGOTIATION",
+    "source": "MIGRATED",
+    "budgetMax": 45000000000,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "الهیه"
+    ],
+    "notes": "سرمایه‌گذاری روی آپارتمان لوکس.",
+    "assignedConsultantId": "u-006",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-05-20T10:15:00.000Z",
+    "updatedAt": "2026-06-27T14:00:00.000Z",
+    "closedAt": null
+  },
+  {
+    "id": "l-008",
+    "customerId": "c-010",
+    "intent": "BUY",
+    "stage": "LOST",
+    "source": "MIGRATED",
+    "budgetMax": 9000000000,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "ولنجک"
+    ],
+    "notes": "خرید آپارتمان با نمای خوب.",
+    "assignedConsultantId": "u-003",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-03-10T09:00:00.000Z",
+    "updatedAt": "2026-05-05T12:00:00.000Z",
+    "closedAt": "2026-05-05T12:00:00.000Z"
+  },
+  {
+    "id": "l-009",
+    "customerId": "c-012",
+    "intent": "RENT",
+    "stage": "NEW",
+    "source": "MIGRATED",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "سعادت‌آباد"
+    ],
+    "notes": "اجاره آپارتمان ۳ خواب.",
+    "assignedConsultantId": "u-004",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-05-25T08:40:00.000Z",
+    "updatedAt": "2026-06-02T09:00:00.000Z",
+    "closedAt": null,
+    "rentMax": 320000000
+  },
+  {
+    "id": "l-010",
+    "customerId": "c-013",
+    "intent": "BUY",
+    "stage": "CONTACTED",
+    "source": "MIGRATED",
+    "budgetMax": 7000000000,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "پاسداران"
+    ],
+    "notes": "خرید آپارتمان ۲ خواب نوساز.",
+    "assignedConsultantId": "u-003",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-05-27T10:25:00.000Z",
+    "updatedAt": "2026-06-21T13:10:00.000Z",
+    "closedAt": null
+  },
+  {
+    "id": "l-011",
+    "customerId": "c-014",
+    "intent": "BUY",
+    "stage": "NEGOTIATION",
+    "source": "MIGRATED",
+    "budgetMax": 38000000000,
+    "propertyTypes": [
+      "OFFICE"
+    ],
+    "preferredAreas": [
+      "عباس‌آباد"
+    ],
+    "notes": "سرمایه‌گذاری روی واحدهای اداری.",
+    "assignedConsultantId": "u-006",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-05-29T09:10:00.000Z",
+    "updatedAt": "2026-06-26T14:50:00.000Z",
+    "closedAt": null
+  },
+  {
+    "id": "l-012",
+    "customerId": "c-015",
+    "intent": "BUY",
+    "stage": "INTERESTED",
+    "source": "MIGRATED",
+    "budgetMax": 5500000000,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "تجریش"
+    ],
+    "notes": "خرید آپارتمان نزدیک مترو.",
+    "assignedConsultantId": "u-005",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-05-31T11:35:00.000Z",
+    "updatedAt": "2026-06-24T12:40:00.000Z",
+    "closedAt": null
+  },
+  {
+    "id": "l-013",
+    "customerId": "c-017",
+    "intent": "BUY",
+    "stage": "CONTACTED",
+    "source": "MIGRATED",
+    "budgetMax": 11000000000,
+    "propertyTypes": [
+      "VILLA"
+    ],
+    "preferredAreas": [
+      "اقدسیه"
+    ],
+    "notes": "خرید ویلای بزرگ با استخر.",
+    "assignedConsultantId": "u-005",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-06-03T10:05:00.000Z",
+    "updatedAt": "2026-06-29T15:00:00.000Z",
+    "closedAt": null
+  },
+  {
+    "id": "l-014",
+    "customerId": "c-018",
+    "intent": "RENT",
+    "stage": "NEW",
+    "source": "MIGRATED",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "پونک"
+    ],
+    "notes": "اجاره آپارتمان اقتصادی.",
+    "assignedConsultantId": "u-004",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-06-05T09:50:00.000Z",
+    "updatedAt": "2026-06-10T10:30:00.000Z",
+    "closedAt": null,
+    "rentMax": 150000000
+  },
+  {
+    "id": "l-015",
+    "customerId": "c-020",
+    "intent": "BUY",
+    "stage": "NEGOTIATION",
+    "source": "MIGRATED",
+    "budgetMax": 60000000000,
+    "propertyTypes": [
+      "LAND"
+    ],
+    "preferredAreas": [
+      "لواسان"
+    ],
+    "notes": "سرمایه‌گذاری کلان روی زمین.",
+    "assignedConsultantId": "u-006",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-06-10T08:30:00.000Z",
+    "updatedAt": "2026-06-30T16:00:00.000Z",
+    "closedAt": null
+  }
+]

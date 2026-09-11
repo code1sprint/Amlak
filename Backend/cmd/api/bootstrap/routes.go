@@ -63,6 +63,25 @@ func (a *App) registerRoutes() {
 	users.PUT("/:id", a.UserHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionUpdate))
 	users.PATCH("/:id/status", a.UserHandler.UpdateStatus, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionUpdate))
 
+	customers := protected.Group("/customers")
+	customers.GET("", a.CustomerHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleCustomers, permission.ActionView))
+	customers.GET("/:id", a.CustomerHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleCustomers, permission.ActionView))
+	customers.POST("", a.CustomerHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleCustomers, permission.ActionCreate))
+	customers.PUT("/:id", a.CustomerHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleCustomers, permission.ActionUpdate))
+	customers.PATCH("/:id/status", a.CustomerHandler.UpdateStatus, middleware.RequirePermission(a.PermissionService, permission.ModuleCustomers, permission.ActionUpdate))
+
+	leads := protected.Group("/leads")
+	leads.GET("", a.LeadHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionView))
+	leads.GET("/:id", a.LeadHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionView))
+	leads.POST("", a.LeadHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionCreate))
+	leads.PUT("/:id", a.LeadHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionUpdate))
+
+	properties := protected.Group("/properties")
+	properties.GET("", a.PropertyHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))
+	properties.GET("/:id", a.PropertyHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))
+	properties.POST("", a.PropertyHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionCreate))
+	properties.PUT("/:id", a.PropertyHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionUpdate))
+
 	// Mutations are SUPER_ADMIN-only inside the permission service.
 	perms := protected.Group("/permissions")
 	perms.GET("/me", a.PermissionHandler.Me)

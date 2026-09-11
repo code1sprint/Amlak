@@ -1,0 +1,86 @@
+package lead
+
+type CreateLeadRequest struct {
+	CustomerID           string   `json:"customerId" validate:"required"`
+	Intent               string   `json:"intent" validate:"required,oneof=BUY RENT"`
+	Stage                string   `json:"stage" validate:"omitempty,oneof=NEW CONTACTED INTERESTED NEGOTIATION CLOSED LOST"`
+	Source               string   `json:"source" validate:"omitempty"`
+	BudgetMin            *float64 `json:"budgetMin" validate:"omitempty"`
+	BudgetMax            *float64 `json:"budgetMax" validate:"omitempty"`
+	MortgageMax          *float64 `json:"mortgageMax" validate:"omitempty"`
+	RentMax              *float64 `json:"rentMax" validate:"omitempty"`
+	PropertyTypes        []string `json:"propertyTypes" validate:"omitempty"`
+	PreferredAreas       []string `json:"preferredAreas" validate:"omitempty"`
+	AreaMin              *float64 `json:"areaMin" validate:"omitempty"`
+	AreaMax              *float64 `json:"areaMax" validate:"omitempty"`
+	RoomsMin             *int     `json:"roomsMin" validate:"omitempty"`
+	Notes                string   `json:"notes" validate:"omitempty"`
+	AssignedConsultantID string   `json:"assignedConsultantId" validate:"required"`
+}
+
+type UpdateLeadRequest struct {
+	Intent               *string  `json:"intent" validate:"omitempty,oneof=BUY RENT"`
+	Stage                *string  `json:"stage" validate:"omitempty,oneof=NEW CONTACTED INTERESTED NEGOTIATION CLOSED LOST"`
+	Source               *string  `json:"source" validate:"omitempty"`
+	BudgetMin            *float64 `json:"budgetMin" validate:"omitempty"`
+	BudgetMax            *float64 `json:"budgetMax" validate:"omitempty"`
+	MortgageMax          *float64 `json:"mortgageMax" validate:"omitempty"`
+	RentMax              *float64 `json:"rentMax" validate:"omitempty"`
+	PropertyTypes        []string `json:"propertyTypes" validate:"omitempty"`
+	PreferredAreas       []string `json:"preferredAreas" validate:"omitempty"`
+	AreaMin              *float64 `json:"areaMin" validate:"omitempty"`
+	AreaMax              *float64 `json:"areaMax" validate:"omitempty"`
+	RoomsMin             *int     `json:"roomsMin" validate:"omitempty"`
+	Notes                *string  `json:"notes" validate:"omitempty"`
+	AssignedConsultantID *string  `json:"assignedConsultantId" validate:"omitempty"`
+	MatchedPropertyIDs   []string `json:"matchedPropertyIds" validate:"omitempty"`
+}
+
+type ListLeadsQuery struct {
+	Page                 int
+	Limit                int
+	Search               string
+	SortBy               string
+	SortOrder            string
+	Intent               string
+	Stage                string
+	CustomerID           string
+	AssignedConsultantID string
+}
+
+type LeadResponse struct {
+	ID                   string    `json:"id"`
+	CustomerID           string    `json:"customerId"`
+	Intent               string    `json:"intent"`
+	Stage                string    `json:"stage"`
+	Source               string    `json:"source,omitempty"`
+	BudgetMin            *float64  `json:"budgetMin,omitempty"`
+	BudgetMax            *float64  `json:"budgetMax,omitempty"`
+	MortgageMax          *float64  `json:"mortgageMax,omitempty"`
+	RentMax              *float64  `json:"rentMax,omitempty"`
+	PropertyTypes        []string  `json:"propertyTypes"`
+	PreferredAreas       []string  `json:"preferredAreas"`
+	AreaMin              *float64  `json:"areaMin,omitempty"`
+	AreaMax              *float64  `json:"areaMax,omitempty"`
+	RoomsMin             *int      `json:"roomsMin,omitempty"`
+	Notes                string    `json:"notes"`
+	AssignedConsultantID string    `json:"assignedConsultantId"`
+	MatchedPropertyIDs   []string  `json:"matchedPropertyIds"`
+	CreatedAt            string    `json:"createdAt"`
+	UpdatedAt            string    `json:"updatedAt"`
+	ClosedAt             *string   `json:"closedAt"`
+}
+
+type PaginationMeta struct {
+	Page        int   `json:"page"`
+	Limit       int   `json:"limit"`
+	Total       int64 `json:"total"`
+	TotalPages  int   `json:"totalPages"`
+	HasNextPage bool  `json:"hasNextPage"`
+	HasPrevPage bool  `json:"hasPrevPage"`
+}
+
+type PaginatedLeadsResponse struct {
+	Data       []*LeadResponse `json:"data"`
+	Pagination PaginationMeta  `json:"pagination"`
+}

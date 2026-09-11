@@ -12,16 +12,17 @@ import * as React from "react";
 
 import * as activityService from "@/services/activity-service";
 import * as customerService from "@/services/customer-service";
+import * as leadService from "@/services/lead-service";
 import * as propertyService from "@/services/property-service";
 import * as userService from "@/services/user-service";
 import {
   ActivityStatus,
   ActivityType,
-  CustomerType,
+  CustomerRole,
   FollowUpStatus,
   PropertyStatus,
 } from "@/types";
-import type { Activity, Customer, Property, User } from "@/types";
+import type { Activity, Customer, Lead, Property, User } from "@/types";
 
 /* ----------------------------------------------------------------------------
  * Derived data shapes
@@ -137,37 +138,40 @@ function lastNMonthKeys(now: Date, count: number): { key: string; label: string 
  * -------------------------------------------------------------------------- */
 
 function computeSalesTrend(
-  customers: Customer[],
+  leads: Lead[],
   now: Date,
   months = 6,
 ): SalesTrendPoint[] {
   const keys = lastNMonthKeys(now, months);
   return keys.map(({ key, label }) => {
-    const leads = customers.filter((c) => {
-      const d = new Date(c.createdAt);
+    const monthLeads = leads.filter((l) => {
+      const d = new Date(l.createdAt);
       return `${d.getFullYear()}-${d.getMonth()}` === key;
     }).length;
-    const sales = customers.filter((c) => {
-      if (c.followUpStatus !== FollowUpStatus.CLOSED) return false;
-      const d = new Date(c.updatedAt);
+    const sales = leads.filter((l) => {
+      if (l.stage !== FollowUpStatus.CLOSED) return false;
+      const d = new Date(l.closedAt ?? l.updatedAt);
       return `${d.getFullYear()}-${d.getMonth()}` === key;
     }).length;
-    return { month: label, leads, sales };
+    return { month: label, leads: monthLeads, sales };
   });
 }
 
 function computeCustomerTypeDistribution(customers: Customer[]): CategoryDatum[] {
-  const order: CustomerType[] = [
-    CustomerType.BUYER,
-    CustomerType.SELLER,
-    CustomerType.TENANT,
-    CustomerType.LANDLORD,
-    CustomerType.INVESTOR,
+  const order: CustomerRole[] = [
+    CustomerRole.BUYER,
+    CustomerRole.SELLER,
+    CustomerRole.TENANT,
+    CustomerRole.LANDLORD,
+    CustomerRole.INVESTOR,
+    CustomerRole.PARTICIPATION_PARTNER,
   ];
-  return order.map((type) => ({
-    name: type,
-    value: customers.filter((c) => c.customerType === type).length,
-  })).filter((d) => d.value > 0);
+  return order
+    .map((type) => ({
+      name: type,
+      value: customers.filter((c) => c.roles.includes(type)).length,
+    }))
+    .filter((d) => d.value > 0);
 }
 
 function computePropertyStatusDistribution(properties: Property[]): CategoryDatum[] {
@@ -233,6 +237,7 @@ function computeLeaderboard(
   customers: Customer[],
   properties: Property[],
   activities: Activity[],
+  leads: Lead[],
 ): ConsultantRanking[] {
   const consultants = users.filter(
     (u) => u.isActive && (u.role === "CONSULTANT" || u.role === "MANAGER"),
@@ -240,12 +245,12 @@ function computeLeaderboard(
 
   const rows = consultants.map((u) => {
     const assignedCustomers = customers.filter((c) => c.assignedConsultantId === u.id);
-    const closedDeals = assignedCustomers.filter(
-      (c) => c.followUpStatus === FollowUpStatus.CLOSED,
+    const closedDeals = leads.filter(
+      (l) => l.assignedConsultantId === u.id && l.stage === FollowUpStatus.CLOSED,
     ).length;
     const registeredProperties = properties.filter((p) => p.consultantId === u.id).length;
     const conversionRate = assignedCustomers.length
-      ? (closedDeals / assignedCustomers.length) * 100
+      ? (closedDeals / Math.max(assignedCustomers.length, 1)) * 100
       : 0;
 
     // Trend heuristic: did closed deals grow in the last 30 days vs prior 30?
@@ -294,10 +299,11 @@ export function useDashboardData(): DashboardData {
       setLoading(true);
       setError(null);
       try {
-        const [customersRes, propertiesRes, activitiesRes, users] = await Promise.all([
+        const [customersRes, propertiesRes, activitiesRes, leadsRes, users] = await Promise.all([
           customerService.getCustomers({ page: 1, limit: 1000, sortBy: "createdAt", sortOrder: "desc" }),
           propertyService.getProperties({ page: 1, limit: 1000, sortBy: "createdAt", sortOrder: "desc" }),
           activityService.getActivities({ page: 1, limit: 1000, sortBy: "scheduledAt", sortOrder: "desc" }),
+          leadService.getLeads({ page: 1, limit: 1000, sortBy: "createdAt", sortOrder: "desc" }),
           userService
             .getUsers({ page: 1, limit: 1000, sortBy: "name", sortOrder: "asc" })
             .then((res) => res.data)
@@ -309,16 +315,17 @@ export function useDashboardData(): DashboardData {
         const customers = customersRes.data;
         const properties = propertiesRes.data;
         const activities = activitiesRes.data;
+        const leads = leadsRes.data;
         const now = new Date();
 
         const customerNameById: Record<string, string> = {};
         for (const c of customers) customerNameById[c.id] = c.name;
 
-        const closedCustomers = customers.filter(
-          (c) => c.followUpStatus === FollowUpStatus.CLOSED,
+        const closedLeads = leads.filter(
+          (l) => l.stage === FollowUpStatus.CLOSED,
         ).length;
-        const conversionRate = customers.length
-          ? (closedCustomers / customers.length) * 100
+        const conversionRate = leads.length
+          ? (closedLeads / leads.length) * 100
           : 0;
 
         const todaysVisits = activities.filter(
@@ -345,12 +352,12 @@ export function useDashboardData(): DashboardData {
             meetingsThisWeek,
             conversionRate,
           },
-          salesTrend: computeSalesTrend(customers, now),
+          salesTrend: computeSalesTrend(leads, now),
           customerTypeDistribution: computeCustomerTypeDistribution(customers),
           propertyStatusDistribution: computePropertyStatusDistribution(properties),
           monthlyActivity: computeMonthlyActivity(activities, now),
           heatmap: computeHeatmap(activities, now),
-          leaderboard: computeLeaderboard(users, customers, properties, activities),
+          leaderboard: computeLeaderboard(users, customers, properties, activities, leads),
           recentActivities: activities.slice(0, 8),
           recentCustomers: customers.slice(0, 5),
           recentProperties: properties.slice(0, 4),

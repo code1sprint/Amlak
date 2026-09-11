@@ -26,8 +26,8 @@ import {
 import { toast } from "sonner";
 
 import {
-  CUSTOMER_TYPE_LABELS,
-  CustomerType,
+  CUSTOMER_ROLE_LABELS,
+  CustomerRole,
   PROPERTY_TYPE_LABELS,
   PropertyType,
   UserRole,
@@ -146,8 +146,8 @@ export default function ReportsPage() {
 
   const customerTypeData = React.useMemo(
     () =>
-      Object.values(CustomerType).map((t, i) => ({
-        name: CUSTOMER_TYPE_LABELS[t],
+      Object.values(CustomerRole).map((t, i) => ({
+        name: CUSTOMER_ROLE_LABELS[t],
         value: 12 + ((i * 7) % 23),
       })),
     [],

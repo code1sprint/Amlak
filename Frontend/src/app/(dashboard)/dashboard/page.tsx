@@ -19,7 +19,7 @@ import {
   Heatmap,
 } from "@/components/analytics";
 import type { ChartColor } from "@/components/analytics/types/analytics";
-import { CUSTOMER_TYPE_LABELS, PROPERTY_STATUS_LABELS } from "@/constants";
+import { CUSTOMER_ROLE_LABELS, PROPERTY_STATUS_LABELS } from "@/constants";
 import { PropertyStatus } from "@/types";
 
 const STATUS_COLORS: Record<string, ChartColor> = {
@@ -48,7 +48,7 @@ export default function DashboardPage() {
 
   // Transform customer type data for DonutChart
   const customerTypeData = customerTypeDistribution.map((d) => ({
-    name: CUSTOMER_TYPE_LABELS[d.name as keyof typeof CUSTOMER_TYPE_LABELS] ?? d.name,
+    name: CUSTOMER_ROLE_LABELS[d.name as keyof typeof CUSTOMER_ROLE_LABELS] ?? d.name,
     value: d.value,
   }));
   const customerTypeColors = customerTypeDistribution.map((_, i) => {

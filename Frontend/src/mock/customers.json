@@ -6,14 +6,16 @@
     "mobile": "09121001001",
     "email": "hossein.abbasi@gmail.com",
     "nationalCode": "0012345001",
-    "customerType": "BUYER",
-    "budget": 8500000000,
-    "propertyType": "APARTMENT",
-    "preferredArea": "سعادت‌آباد",
+    "roles": [
+      "BUYER"
+    ],
     "notes": "به دنبال آپارتمان ۳ خواب نوساز.",
-    "followUpStatus": "INTERESTED",
     "assignedConsultantId": "u-003",
-    "tags": ["فوری", "نقد"],
+    "tags": [
+      "فوری",
+      "نقد"
+    ],
+    "isActive": true,
     "createdAt": "2026-05-01T09:00:00.000Z",
     "updatedAt": "2026-06-20T14:30:00.000Z"
   },
@@ -24,14 +26,16 @@
     "mobile": "09121001002",
     "email": "maryam.hosseini@yahoo.com",
     "nationalCode": "0012345002",
-    "customerType": "TENANT",
-    "budget": 250000000,
-    "propertyType": "APARTMENT",
-    "preferredArea": "الهیه",
+    "roles": [
+      "TENANT"
+    ],
     "notes": "اجاره آپارتمان مبله.",
-    "followUpStatus": "CONTACTED",
     "assignedConsultantId": "u-004",
-    "tags": ["اجاره", "مبله"],
+    "tags": [
+      "اجاره",
+      "مبله"
+    ],
+    "isActive": true,
     "createdAt": "2026-05-03T09:30:00.000Z",
     "updatedAt": "2026-06-18T11:00:00.000Z"
   },
@@ -42,14 +46,16 @@
     "mobile": "09121001003",
     "email": "ali.ghafari@gmail.com",
     "nationalCode": "0012345003",
-    "customerType": "SELLER",
-    "budget": 12000000000,
-    "propertyType": "VILLA",
-    "preferredArea": "نیاوران",
+    "roles": [
+      "SELLER"
+    ],
     "notes": "فروش ویلا ۵۰۰ متری با حیاط.",
-    "followUpStatus": "NEGOTIATION",
     "assignedConsultantId": "u-005",
-    "tags": ["فروش", "ویلا"],
+    "tags": [
+      "فروش",
+      "ویلا"
+    ],
+    "isActive": true,
     "createdAt": "2026-05-06T10:00:00.000Z",
     "updatedAt": "2026-06-25T15:45:00.000Z"
   },
@@ -60,14 +66,16 @@
     "mobile": "09121001004",
     "email": "zahra.mousavi@gmail.com",
     "nationalCode": "0012345004",
-    "customerType": "INVESTOR",
-    "budget": 30000000000,
-    "propertyType": "LAND",
-    "preferredArea": "لواسان",
+    "roles": [
+      "INVESTOR"
+    ],
     "notes": "سرمایه‌گذاری روی زمین.",
-    "followUpStatus": "NEW",
     "assignedConsultantId": "u-006",
-    "tags": ["سرمایه‌گذاری", "زمین"],
+    "tags": [
+      "سرمایه‌گذاری",
+      "زمین"
+    ],
+    "isActive": true,
     "createdAt": "2026-05-10T08:15:00.000Z",
     "updatedAt": "2026-06-01T09:00:00.000Z"
   },
@@ -78,14 +86,16 @@
     "mobile": "09121001005",
     "email": "mohammad.nouri@yahoo.com",
     "nationalCode": "0012345005",
-    "customerType": "BUYER",
-    "budget": 6000000000,
-    "propertyType": "APARTMENT",
-    "preferredArea": "جردن",
+    "roles": [
+      "BUYER"
+    ],
     "notes": "خرید آپارتمان ۲ خواب.",
-    "followUpStatus": "CLOSED",
     "assignedConsultantId": "u-003",
-    "tags": ["خرید", "تکمیل شده"],
+    "tags": [
+      "خرید",
+      "تکمیل شده"
+    ],
+    "isActive": true,
     "createdAt": "2026-04-15T12:00:00.000Z",
     "updatedAt": "2026-06-28T16:00:00.000Z"
   },
@@ -96,14 +106,16 @@
     "mobile": "09121001006",
     "email": "fateme.ghasemi@gmail.com",
     "nationalCode": "0012345006",
-    "customerType": "LANDLORD",
-    "budget": 0,
-    "propertyType": "APARTMENT",
-    "preferredArea": "فرمانیه",
+    "roles": [
+      "LANDLORD"
+    ],
     "notes": "مؤجر آپارتمان ۱۲۰ متری.",
-    "followUpStatus": "INTERESTED",
     "assignedConsultantId": "u-004",
-    "tags": ["مؤجر", "اجاره"],
+    "tags": [
+      "مؤجر",
+      "اجاره"
+    ],
+    "isActive": true,
     "createdAt": "2026-05-12T09:45:00.000Z",
     "updatedAt": "2026-06-22T13:20:00.000Z"
   },
@@ -114,14 +126,16 @@
     "mobile": "09121001007",
     "email": "saeed.akbari@gmail.com",
     "nationalCode": "0012345007",
-    "customerType": "BUYER",
-    "budget": 15000000000,
-    "propertyType": "HOUSE",
-    "preferredArea": "زراع",
+    "roles": [
+      "BUYER"
+    ],
     "notes": "خرید خانه ویلایی با پارکینگ.",
-    "followUpStatus": "CONTACTED",
     "assignedConsultantId": "u-005",
-    "tags": ["خرید", "ویلایی"],
+    "tags": [
+      "خرید",
+      "ویلایی"
+    ],
+    "isActive": true,
     "createdAt": "2026-05-14T11:30:00.000Z",
     "updatedAt": "2026-06-19T10:10:00.000Z"
   },
@@ -132,14 +146,16 @@
     "mobile": "09121001008",
     "email": "negar.sadeghi@gmail.com",
     "nationalCode": "0012345008",
-    "customerType": "TENANT",
-    "budget": 180000000,
-    "propertyType": "OFFICE",
-    "preferredArea": "میرداماد",
+    "roles": [
+      "TENANT"
+    ],
     "notes": "اجاره دفتر کار ۸۰ متری.",
-    "followUpStatus": "NEW",
     "assignedConsultantId": "u-006",
-    "tags": ["اجاره", "اداری"],
+    "tags": [
+      "اجاره",
+      "اداری"
+    ],
+    "isActive": true,
     "createdAt": "2026-05-18T08:50:00.000Z",
     "updatedAt": "2026-05-30T09:30:00.000Z"
   },
@@ -150,14 +166,16 @@
     "mobile": "09121001009",
     "email": "amir.sharifi@yahoo.com",
     "nationalCode": "0012345009",
-    "customerType": "INVESTOR",
-    "budget": 45000000000,
-    "propertyType": "APARTMENT",
-    "preferredArea": "الهیه",
+    "roles": [
+      "INVESTOR"
+    ],
     "notes": "سرمایه‌گذاری روی آپارتمان لوکس.",
-    "followUpStatus": "NEGOTIATION",
     "assignedConsultantId": "u-006",
-    "tags": ["سرمایه‌گذاری", "لوکس"],
+    "tags": [
+      "سرمایه‌گذاری",
+      "لوکس"
+    ],
+    "isActive": true,
     "createdAt": "2026-05-20T10:15:00.000Z",
     "updatedAt": "2026-06-27T14:00:00.000Z"
   },
@@ -168,14 +186,16 @@
     "mobile": "09121001010",
     "email": "elaham.rahimi@gmail.com",
     "nationalCode": "0012345010",
-    "customerType": "BUYER",
-    "budget": 9000000000,
-    "propertyType": "APARTMENT",
-    "preferredArea": "ولنجک",
+    "roles": [
+      "BUYER"
+    ],
     "notes": "خرید آپارتمان با نمای خوب.",
-    "followUpStatus": "LOST",
     "assignedConsultantId": "u-003",
-    "tags": ["خرید", "رها شده"],
+    "tags": [
+      "خرید",
+      "رها شده"
+    ],
+    "isActive": true,
     "createdAt": "2026-03-10T09:00:00.000Z",
     "updatedAt": "2026-05-05T12:00:00.000Z"
   },
@@ -186,14 +206,16 @@
     "mobile": "09121001011",
     "email": "kaveh.jafari@gmail.com",
     "nationalCode": "0012345011",
-    "customerType": "SELLER",
-    "budget": 20000000000,
-    "propertyType": "VILLA",
-    "preferredArea": "نیاوران",
+    "roles": [
+      "SELLER"
+    ],
     "notes": "فروش ویلا نوساز.",
-    "followUpStatus": "INTERESTED",
     "assignedConsultantId": "u-005",
-    "tags": ["فروش", "ویلا"],
+    "tags": [
+      "فروش",
+      "ویلا"
+    ],
+    "isActive": true,
     "createdAt": "2026-05-22T11:00:00.000Z",
     "updatedAt": "2026-06-23T15:30:00.000Z"
   },
@@ -204,14 +226,15 @@
     "mobile": "09121001012",
     "email": "sara.kazemi@yahoo.com",
     "nationalCode": "0012345012",
-    "customerType": "TENANT",
-    "budget": 320000000,
-    "propertyType": "APARTMENT",
-    "preferredArea": "سعادت‌آباد",
+    "roles": [
+      "TENANT"
+    ],
     "notes": "اجاره آپارتمان ۳ خواب.",
-    "followUpStatus": "NEW",
     "assignedConsultantId": "u-004",
-    "tags": ["اجاره"],
+    "tags": [
+      "اجاره"
+    ],
+    "isActive": true,
     "createdAt": "2026-05-25T08:40:00.000Z",
     "updatedAt": "2026-06-02T09:00:00.000Z"
   },
@@ -222,14 +245,16 @@
     "mobile": "09121001013",
     "email": "babak.fallah@gmail.com",
     "nationalCode": "0012345013",
-    "customerType": "BUYER",
-    "budget": 7000000000,
-    "propertyType": "APARTMENT",
-    "preferredArea": "پاسداران",
+    "roles": [
+      "BUYER"
+    ],
     "notes": "خرید آپارتمان ۲ خواب نوساز.",
-    "followUpStatus": "CONTACTED",
     "assignedConsultantId": "u-003",
-    "tags": ["خرید", "نوساز"],
+    "tags": [
+      "خرید",
+      "نوساز"
+    ],
+    "isActive": true,
     "createdAt": "2026-05-27T10:25:00.000Z",
     "updatedAt": "2026-06-21T13:10:00.000Z"
   },
@@ -240,14 +265,16 @@
     "mobile": "09121001014",
     "email": "parisa.yousefi@gmail.com",
     "nationalCode": "0012345014",
-    "customerType": "INVESTOR",
-    "budget": 38000000000,
-    "propertyType": "OFFICE",
-    "preferredArea": "عباس‌آباد",
+    "roles": [
+      "INVESTOR"
+    ],
     "notes": "سرمایه‌گذاری روی واحدهای اداری.",
-    "followUpStatus": "NEGOTIATION",
     "assignedConsultantId": "u-006",
-    "tags": ["سرمایه‌گذاری", "اداری"],
+    "tags": [
+      "سرمایه‌گذاری",
+      "اداری"
+    ],
+    "isActive": true,
     "createdAt": "2026-05-29T09:10:00.000Z",
     "updatedAt": "2026-06-26T14:50:00.000Z"
   },
@@ -258,14 +285,15 @@
     "mobile": "09121001015",
     "email": "milad.heydari@yahoo.com",
     "nationalCode": "0012345015",
-    "customerType": "BUYER",
-    "budget": 5500000000,
-    "propertyType": "APARTMENT",
-    "preferredArea": "تجریش",
+    "roles": [
+      "BUYER"
+    ],
     "notes": "خرید آپارتمان نزدیک مترو.",
-    "followUpStatus": "INTERESTED",
     "assignedConsultantId": "u-005",
-    "tags": ["خرید"],
+    "tags": [
+      "خرید"
+    ],
+    "isActive": true,
     "createdAt": "2026-05-31T11:35:00.000Z",
     "updatedAt": "2026-06-24T12:40:00.000Z"
   },
@@ -276,14 +304,16 @@
     "mobile": "09121001016",
     "email": "anahita.shojaei@gmail.com",
     "nationalCode": "0012345016",
-    "customerType": "LANDLORD",
-    "budget": 0,
-    "propertyType": "SHOP",
-    "preferredArea": "میرداماد",
+    "roles": [
+      "LANDLORD"
+    ],
     "notes": "مؤجر مغازه تجاری.",
-    "followUpStatus": "NEW",
     "assignedConsultantId": "u-004",
-    "tags": ["مؤجر", "تجاری"],
+    "tags": [
+      "مؤجر",
+      "تجاری"
+    ],
+    "isActive": true,
     "createdAt": "2026-06-01T08:20:00.000Z",
     "updatedAt": "2026-06-15T09:00:00.000Z"
   },
@@ -294,14 +324,17 @@
     "mobile": "09121001017",
     "email": "vahid.abedi@gmail.com",
     "nationalCode": "0012345017",
-    "customerType": "BUYER",
-    "budget": 11000000000,
-    "propertyType": "VILLA",
-    "preferredArea": "اقدسیه",
+    "roles": [
+      "BUYER"
+    ],
     "notes": "خرید ویلای بزرگ با استخر.",
-    "followUpStatus": "CONTACTED",
     "assignedConsultantId": "u-005",
-    "tags": ["خرید", "ویلا", "لوکس"],
+    "tags": [
+      "خرید",
+      "ویلا",
+      "لوکس"
+    ],
+    "isActive": true,
     "createdAt": "2026-06-03T10:05:00.000Z",
     "updatedAt": "2026-06-29T15:00:00.000Z"
   },
@@ -312,14 +345,16 @@
     "mobile": "09121001018",
     "email": "neda.barati@gmail.com",
     "nationalCode": "0012345018",
-    "customerType": "TENANT",
-    "budget": 150000000,
-    "propertyType": "APARTMENT",
-    "preferredArea": "پونک",
+    "roles": [
+      "TENANT"
+    ],
     "notes": "اجاره آپارتمان اقتصادی.",
-    "followUpStatus": "NEW",
     "assignedConsultantId": "u-004",
-    "tags": ["اجاره", "اقتصادی"],
+    "tags": [
+      "اجاره",
+      "اقتصادی"
+    ],
+    "isActive": true,
     "createdAt": "2026-06-05T09:50:00.000Z",
     "updatedAt": "2026-06-10T10:30:00.000Z"
   },
@@ -330,14 +365,15 @@
     "mobile": "09121001019",
     "email": "pouya.arian@yahoo.com",
     "nationalCode": "0012345019",
-    "customerType": "SELLER",
-    "budget": 9500000000,
-    "propertyType": "APARTMENT",
-    "preferredArea": "ماژار",
+    "roles": [
+      "SELLER"
+    ],
     "notes": "فروش آپارتمان ۱۸۰ متری.",
-    "followUpStatus": "INTERESTED",
     "assignedConsultantId": "u-003",
-    "tags": ["فروش"],
+    "tags": [
+      "فروش"
+    ],
+    "isActive": true,
     "createdAt": "2026-06-07T11:15:00.000Z",
     "updatedAt": "2026-06-28T14:25:00.000Z"
   },
@@ -348,14 +384,17 @@
     "mobile": "09121001020",
     "email": "rozhin.salehi@gmail.com",
     "nationalCode": "0012345020",
-    "customerType": "INVESTOR",
-    "budget": 60000000000,
-    "propertyType": "LAND",
-    "preferredArea": "لواسان",
+    "roles": [
+      "INVESTOR"
+    ],
     "notes": "سرمایه‌گذاری کلان روی زمین.",
-    "followUpStatus": "NEGOTIATION",
     "assignedConsultantId": "u-006",
-    "tags": ["سرمایه‌گذاری", "زمین", "کلان"],
+    "tags": [
+      "سرمایه‌گذاری",
+      "زمین",
+      "کلان"
+    ],
+    "isActive": true,
     "createdAt": "2026-06-10T08:30:00.000Z",
     "updatedAt": "2026-06-30T16:00:00.000Z"
   }
