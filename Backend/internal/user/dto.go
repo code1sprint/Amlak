@@ -26,6 +26,13 @@ type UpdateStatusRequest struct {
 	IsActive bool `json:"isActive"`
 }
 
+// UpdateMeRequest is for the authenticated user updating their own profile.
+type UpdateMeRequest struct {
+	Name  *string `json:"name" validate:"omitempty,min=2"`
+	Email *string `json:"email" validate:"omitempty,email"`
+	Phone *string `json:"phone" validate:"omitempty"`
+}
+
 type ListUsersQuery struct {
 	Page      int
 	Limit     int

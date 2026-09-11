@@ -81,11 +81,12 @@ func CORS() echo.MiddlewareFunc {
 			echo.HeaderAccept,
 			echo.HeaderAuthorization,
 			echo.HeaderXRequestID,
+			"X-Refresh-Token",
 		},
 	})
 }
 
-func JWTAuth(manager *jwt.Manager) echo.MiddlewareFunc {
+func JWTAuth(manager *jwt.Manager, sessions SessionValidator) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
 			header := c.Request().Header.Get(echo.HeaderAuthorization)
@@ -103,6 +104,19 @@ func JWTAuth(manager *jwt.Manager) echo.MiddlewareFunc {
 				return echo.NewHTTPError(http.StatusUnauthorized, err.Error())
 			}
 
+			if claims.SessionID == "" {
+				return echo.NewHTTPError(http.StatusUnauthorized, "session revoked")
+			}
+			if sessions != nil {
+				ok, err := sessions.SessionActive(c.Request().Context(), claims.SessionID, claims.UserID)
+				if err != nil {
+					return echo.NewHTTPError(http.StatusInternalServerError, "session check failed")
+				}
+				if !ok {
+					return echo.NewHTTPError(http.StatusUnauthorized, "session revoked")
+				}
+			}
+
 			ctx := requestctx.WithUserID(c.Request().Context(), claims.UserID)
 			ctx = requestctx.WithUserRole(ctx, claims.Role)
 			requestctx.SetEchoContext(c, ctx)
@@ -110,6 +124,11 @@ func JWTAuth(manager *jwt.Manager) echo.MiddlewareFunc {
 			return next(c)
 		}
 	}
+}
+
+// SessionValidator checks whether a JWT-bound session is still active.
+type SessionValidator interface {
+	SessionActive(ctx context.Context, sessionID, userID string) (bool, error)
 }
 
 // PermissionChecker looks up whether a role has a module/action grant.

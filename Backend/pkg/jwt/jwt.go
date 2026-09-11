@@ -15,8 +15,9 @@ var (
 )
 
 type Claims struct {
-	UserID string `json:"user_id"`
-	Role   string `json:"role"`
+	UserID    string `json:"user_id"`
+	Role      string `json:"role"`
+	SessionID string `json:"sid,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -34,23 +35,25 @@ func NewManager(cfg config.JWTConfig) *Manager {
 	}
 }
 
-func (m *Manager) GenerateAccessToken(userID, role string) (string, time.Time, error) {
-	return m.generate(userID, role, m.accessTTL)
+func (m *Manager) GenerateAccessToken(userID, role, sessionID string) (string, time.Time, error) {
+	return m.generate(userID, role, sessionID, m.accessTTL)
 }
 
-func (m *Manager) GenerateRefreshToken(userID, role string) (string, time.Time, error) {
-	return m.generate(userID, role, m.refreshTTL)
+func (m *Manager) GenerateRefreshToken(userID, role, sessionID string) (string, time.Time, error) {
+	return m.generate(userID, role, sessionID, m.refreshTTL)
 }
 
-func (m *Manager) generate(userID, role string, ttl time.Duration) (string, time.Time, error) {
+func (m *Manager) generate(userID, role, sessionID string, ttl time.Duration) (string, time.Time, error) {
 	expiresAt := time.Now().Add(ttl)
 	claims := Claims{
-		UserID: userID,
-		Role:   role,
+		UserID:    userID,
+		Role:      role,
+		SessionID: sessionID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(expiresAt),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 			Subject:   userID,
+			ID:        sessionID,
 		},
 	}
 

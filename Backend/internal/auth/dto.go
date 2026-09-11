@@ -17,3 +17,31 @@ type TokenResponse struct {
 type RefreshRequest struct {
 	RefreshToken string `json:"refreshToken" validate:"required"`
 }
+
+type LogoutRequest struct {
+	RefreshToken string `json:"refreshToken" validate:"omitempty"`
+}
+
+type LogoutResponse struct {
+	OK      bool   `json:"ok"`
+	Message string `json:"message"`
+}
+
+type ChangePasswordRequest struct {
+	CurrentPassword string `json:"currentPassword" validate:"required,min=1"`
+	NewPassword     string `json:"newPassword" validate:"required,min=8"`
+}
+
+type SessionResponse struct {
+	ID         string `json:"id"`
+	UserAgent  string `json:"userAgent"`
+	IP         string `json:"ip"`
+	CreatedAt  string `json:"createdAt"`
+	LastSeenAt string `json:"lastSeenAt"`
+	ExpiresAt  string `json:"expiresAt"`
+	IsCurrent  bool   `json:"isCurrent"`
+}
+
+type SessionsListResponse struct {
+	Sessions []*SessionResponse `json:"sessions"`
+}

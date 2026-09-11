@@ -1,0 +1,150 @@
+package storage
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/soheil/amlak/backend/pkg/config"
+)
+
+type LocalStore struct {
+	dir        string
+	publicPath string
+	maxBytes   int64
+}
+
+func NewLocal(cfg config.UploadConfig) (*LocalStore, error) {
+	dir := cfg.Dir
+	if dir == "" {
+		dir = "./uploads"
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "avatars"), 0o755); err != nil {
+		return nil, fmt.Errorf("create upload dir: %w", err)
+	}
+	public := cfg.PublicPath
+	if public == "" {
+		public = "/uploads"
+	}
+	return &LocalStore{
+		dir:        dir,
+		publicPath: strings.TrimRight(public, "/"),
+		maxBytes:   cfg.MaxBytes,
+	}, nil
+}
+
+func (s *LocalStore) Dir() string {
+	return s.dir
+}
+
+func (s *LocalStore) PublicPath() string {
+	return s.publicPath
+}
+
+func (s *LocalStore) MaxBytes() int64 {
+	return s.maxBytes
+}
+
+// SaveAvatar writes avatar bytes for a user and returns the public URL path.
+// contentTypeOrExt may be a MIME type (image/jpeg) or an extension (.jpg).
+func (s *LocalStore) SaveAvatar(userID, contentTypeOrExt string, r io.Reader) (string, error) {
+	ext := ExtFromContentType(contentTypeOrExt)
+	if ext == "" {
+		ext = normalizeExt(contentTypeOrExt)
+	}
+	filename := userID + ext
+	rel := filepath.ToSlash(filepath.Join("avatars", filename))
+	abs := filepath.Join(s.dir, "avatars", filename)
+
+	// Remove previous extensions for this user.
+	_ = s.RemoveAvatarFiles(userID)
+
+	f, err := os.Create(abs)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+
+	limited := r
+	if s.maxBytes > 0 {
+		limited = io.LimitReader(r, s.maxBytes+1)
+	}
+	n, err := io.Copy(f, limited)
+	if err != nil {
+		_ = os.Remove(abs)
+		return "", err
+	}
+	if s.maxBytes > 0 && n > s.maxBytes {
+		_ = os.Remove(abs)
+		return "", fmt.Errorf("file too large")
+	}
+
+	return s.publicPath + "/" + rel, nil
+}
+
+// RemoveByPublicPath deletes a file given its public URL path (e.g. /uploads/avatars/id.jpg).
+func (s *LocalStore) RemoveByPublicPath(public string) error {
+	public = strings.TrimSpace(public)
+	if public == "" {
+		return nil
+	}
+	prefix := s.publicPath + "/"
+	if !strings.HasPrefix(public, prefix) {
+		return nil
+	}
+	rel := strings.TrimPrefix(public, prefix)
+	rel = filepath.Clean("/" + rel)
+	rel = strings.TrimPrefix(rel, "/")
+	if rel == "" || strings.Contains(rel, "..") {
+		return nil
+	}
+	abs := filepath.Join(s.dir, filepath.FromSlash(rel))
+	return os.Remove(abs)
+}
+
+func (s *LocalStore) RemoveAvatarFiles(userID string) error {
+	pattern := filepath.Join(s.dir, "avatars", userID+".*")
+	matches, err := filepath.Glob(pattern)
+	if err != nil {
+		return err
+	}
+	for _, m := range matches {
+		_ = os.Remove(m)
+	}
+	return nil
+}
+
+func normalizeExt(ext string) string {
+	ext = strings.ToLower(strings.TrimSpace(ext))
+	if ext == "" {
+		return ".jpg"
+	}
+	if !strings.HasPrefix(ext, ".") {
+		ext = "." + ext
+	}
+	switch ext {
+	case ".jpeg":
+		return ".jpg"
+	case ".jpg", ".png", ".webp", ".gif":
+		return ext
+	default:
+		return ".jpg"
+	}
+}
+
+func ExtFromContentType(ct string) string {
+	switch strings.ToLower(ct) {
+	case "image/jpeg", "image/jpg":
+		return ".jpg"
+	case "image/png":
+		return ".png"
+	case "image/webp":
+		return ".webp"
+	case "image/gif":
+		return ".gif"
+	default:
+		return ""
+	}
+}

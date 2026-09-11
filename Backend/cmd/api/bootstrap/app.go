@@ -13,6 +13,7 @@ import (
 	"github.com/soheil/amlak/backend/pkg/database"
 	"github.com/soheil/amlak/backend/pkg/jwt"
 	"github.com/soheil/amlak/backend/pkg/logger"
+	"github.com/soheil/amlak/backend/pkg/storage"
 	"github.com/soheil/amlak/backend/pkg/validator"
 	"go.uber.org/zap"
 )
@@ -26,6 +27,7 @@ type App struct {
 	JWT    *jwt.Manager
 
 	AuthHandler       *auth.Handler
+	AuthService       auth.Service
 	UserHandler       *user.Handler
 	PermissionHandler *permission.Handler
 	PermissionService permission.Service
@@ -56,8 +58,13 @@ func NewApp(ctx context.Context) (*App, error) {
 
 	jwtManager := jwt.NewManager(cfg.JWT)
 
+	localStore, err := storage.NewLocal(cfg.Upload)
+	if err != nil {
+		return nil, fmt.Errorf("init upload storage: %w", err)
+	}
+
 	userRepo := user.NewRepository(mongoDB)
-	userService := user.NewService(userRepo)
+	userService := user.NewService(userRepo, localStore)
 	userHandler := user.NewHandler(userService)
 
 	permRepo := permission.NewRepository(mongoDB)
@@ -100,6 +107,7 @@ func NewApp(ctx context.Context) (*App, error) {
 		Redis:             redisDB,
 		JWT:               jwtManager,
 		AuthHandler:       authHandler,
+		AuthService:       authService,
 		UserHandler:       userHandler,
 		PermissionHandler: permHandler,
 		PermissionService: permService,

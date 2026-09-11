@@ -10,11 +10,12 @@ import (
 )
 
 type Config struct {
-	App   AppConfig
-	Mongo MongoConfig
-	Redis RedisConfig
-	JWT   JWTConfig
-	Log   LogConfig
+	App    AppConfig
+	Mongo  MongoConfig
+	Redis  RedisConfig
+	JWT    JWTConfig
+	Log    LogConfig
+	Upload UploadConfig
 }
 
 type AppConfig struct {
@@ -50,6 +51,12 @@ type LogConfig struct {
 	Format string
 }
 
+type UploadConfig struct {
+	Dir        string
+	MaxBytes   int64
+	PublicPath string
+}
+
 func Load(envFiles ...string) (*Config, error) {
 	_ = godotenv.Load(envFiles...)
 
@@ -66,6 +73,11 @@ func Load(envFiles ...string) (*Config, error) {
 	redisDB, err := strconv.Atoi(getEnv("REDIS_DB", "0"))
 	if err != nil {
 		return nil, fmt.Errorf("invalid REDIS_DB: %w", err)
+	}
+
+	maxUploadMB, err := strconv.ParseInt(getEnv("UPLOAD_MAX_MB", "5"), 10, 64)
+	if err != nil {
+		return nil, fmt.Errorf("invalid UPLOAD_MAX_MB: %w", err)
 	}
 
 	cfg := &Config{
@@ -92,6 +104,11 @@ func Load(envFiles ...string) (*Config, error) {
 		Log: LogConfig{
 			Level:  getEnv("LOG_LEVEL", "debug"),
 			Format: getEnv("LOG_FORMAT", "console"),
+		},
+		Upload: UploadConfig{
+			Dir:        getEnv("UPLOAD_DIR", "./uploads"),
+			MaxBytes:   maxUploadMB * 1024 * 1024,
+			PublicPath: getEnv("UPLOAD_PUBLIC_PATH", "/uploads"),
 		},
 	}
 

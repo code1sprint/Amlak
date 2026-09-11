@@ -27,15 +27,35 @@ func (a *App) registerRoutes() {
 		return c.JSON(http.StatusOK, status)
 	})
 
+	// Public static uploads (avatars, etc.)
+	uploadDir := a.Config.Upload.Dir
+	if uploadDir == "" {
+		uploadDir = "./uploads"
+	}
+	publicPath := a.Config.Upload.PublicPath
+	if publicPath == "" {
+		publicPath = "/uploads"
+	}
+	a.Echo.Static(publicPath, uploadDir)
+
 	api := a.Echo.Group("/api/v1")
 
 	authGroup := api.Group("/auth")
 	a.AuthHandler.RegisterRoutes(authGroup)
 
 	protected := api.Group("")
-	protected.Use(middleware.JWTAuth(a.JWT))
+	protected.Use(middleware.JWTAuth(a.JWT, a.AuthService))
+
+	authProtected := protected.Group("/auth")
+	a.AuthHandler.RegisterProtectedRoutes(authProtected)
 
 	users := protected.Group("/users")
+	// Self-service profile / avatar (any authenticated user)
+	users.GET("/me", a.UserHandler.GetMe)
+	users.PUT("/me", a.UserHandler.UpdateMe)
+	users.POST("/me/avatar", a.UserHandler.UploadAvatar)
+	users.DELETE("/me/avatar", a.UserHandler.DeleteAvatar)
+
 	users.GET("/active", a.UserHandler.ListActive)
 	users.GET("", a.UserHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionView))
 	users.GET("/:id", a.UserHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionView))

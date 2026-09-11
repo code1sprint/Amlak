@@ -2,22 +2,28 @@ package user
 
 import (
 	"context"
+	"io"
 	"strings"
 	"time"
 
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
+	"github.com/soheil/amlak/backend/pkg/storage"
 	"golang.org/x/crypto/bcrypt"
 )
 
 type Service interface {
 	Create(ctx context.Context, req CreateUserRequest) (*UserResponse, error)
 	GetByID(ctx context.Context, id string) (*UserResponse, error)
+	GetMe(ctx context.Context) (*UserResponse, error)
 	Update(ctx context.Context, id string, req UpdateUserRequest) (*UserResponse, error)
+	UpdateMe(ctx context.Context, req UpdateMeRequest) (*UserResponse, error)
 	UpdateStatus(ctx context.Context, id string, isActive bool) (*UserResponse, error)
+	UploadAvatar(ctx context.Context, userID string, contentType string, r io.Reader) (*UserResponse, error)
+	DeleteAvatar(ctx context.Context, userID string) (*UserResponse, error)
+	ChangePassword(ctx context.Context, userID, currentPassword, newPassword string) error
 	List(ctx context.Context, q ListUsersQuery) (*PaginatedUsersResponse, error)
 	ListActive(ctx context.Context) ([]*UserResponse, error)
-	// Used by auth package
 	FindEntityByEmail(ctx context.Context, email string) (*User, error)
 	FindEntityByID(ctx context.Context, id string) (*User, error)
 	VerifyPassword(u *User, password string) bool
@@ -26,11 +32,12 @@ type Service interface {
 }
 
 type service struct {
-	repo Repository
+	repo  Repository
+	store *storage.LocalStore
 }
 
-func NewService(repo Repository) Service {
-	return &service{repo: repo}
+func NewService(repo Repository, store *storage.LocalStore) Service {
+	return &service{repo: repo, store: store}
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
@@ -233,6 +240,43 @@ func (s *service) VerifyPassword(u *User, password string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)) == nil
 }
 
+// ChangePassword verifies the current password and stores a new bcrypt hash.
+func (s *service) ChangePassword(ctx context.Context, userID, currentPassword, newPassword string) error {
+	if userID == "" {
+		return errormap.New(401, "unauthorized", errormap.ErrUnauthorized)
+	}
+	currentPassword = strings.TrimSpace(currentPassword)
+	newPassword = strings.TrimSpace(newPassword)
+	if currentPassword == "" || newPassword == "" {
+		return errormap.New(400, "currentPassword and newPassword are required", errormap.ErrValidation)
+	}
+	if len(newPassword) < 8 {
+		return errormap.New(400, "new password must be at least 8 characters", errormap.ErrValidation)
+	}
+	if currentPassword == newPassword {
+		return errormap.New(400, "new password must be different from current password", errormap.ErrValidation)
+	}
+
+	u, err := s.repo.FindByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !u.IsActive {
+		return errormap.New(401, "account is inactive", errormap.ErrUnauthorized)
+	}
+	if !s.VerifyPassword(u, currentPassword) {
+		return errormap.New(401, "current password is incorrect", errormap.ErrUnauthorized)
+	}
+
+	hash, err := hashPassword(newPassword)
+	if err != nil {
+		return err
+	}
+	u.PasswordHash = hash
+	u.UpdatedAt = time.Now().UTC()
+	return s.repo.Update(ctx, u)
+}
+
 func (s *service) validateRoleChange(ctx context.Context, callerRole string, target *User, newRole string) error {
 	if !IsValidRole(newRole) {
 		return errormap.ErrValidation
@@ -266,6 +310,100 @@ func (s *service) validateStatusChange(ctx context.Context, callerID string, tar
 		}
 	}
 	return nil
+}
+
+func (s *service) GetMe(ctx context.Context) (*UserResponse, error) {
+	id := requestctx.UserID(ctx)
+	if id == "" {
+		return nil, errormap.New(401, "unauthorized", errormap.ErrUnauthorized)
+	}
+	return s.GetByID(ctx, id)
+}
+
+func (s *service) UpdateMe(ctx context.Context, req UpdateMeRequest) (*UserResponse, error) {
+	id := requestctx.UserID(ctx)
+	if id == "" {
+		return nil, errormap.New(401, "unauthorized", errormap.ErrUnauthorized)
+	}
+	u, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+
+	if req.Name != nil {
+		name := strings.TrimSpace(*req.Name)
+		if name == "" {
+			return nil, errormap.New(400, "name is required", errormap.ErrValidation)
+		}
+		u.Name = name
+	}
+	if req.Email != nil {
+		email := strings.ToLower(strings.TrimSpace(*req.Email))
+		if email == "" {
+			return nil, errormap.New(400, "email is required", errormap.ErrValidation)
+		}
+		existing, err := s.repo.FindByEmail(ctx, email)
+		if err == nil && existing.ID != u.ID {
+			return nil, errormap.New(409, "email already registered", errormap.ErrConflict)
+		}
+		if err != nil && err != errormap.ErrNotFound {
+			return nil, err
+		}
+		u.Email = email
+	}
+	if req.Phone != nil {
+		u.Phone = strings.TrimSpace(*req.Phone)
+	}
+
+	u.UpdatedAt = time.Now().UTC()
+	if err := s.repo.Update(ctx, u); err != nil {
+		return nil, err
+	}
+	return ToResponse(u), nil
+}
+
+func (s *service) UploadAvatar(ctx context.Context, userID string, contentType string, r io.Reader) (*UserResponse, error) {
+	if s.store == nil {
+		return nil, errormap.New(500, "upload storage is not configured", errormap.ErrInternal)
+	}
+	u, err := s.repo.FindByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	publicPath, err := s.store.SaveAvatar(userID, contentType, r)
+	if err != nil {
+		return nil, err
+	}
+
+	old := u.Avatar
+	u.Avatar = publicPath
+	u.UpdatedAt = time.Now().UTC()
+	if err := s.repo.Update(ctx, u); err != nil {
+		_ = s.store.RemoveByPublicPath(publicPath)
+		return nil, err
+	}
+	if old != "" && old != publicPath {
+		_ = s.store.RemoveByPublicPath(old)
+	}
+	return ToResponse(u), nil
+}
+
+func (s *service) DeleteAvatar(ctx context.Context, userID string) (*UserResponse, error) {
+	u, err := s.repo.FindByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	old := u.Avatar
+	u.Avatar = ""
+	u.UpdatedAt = time.Now().UTC()
+	if err := s.repo.Update(ctx, u); err != nil {
+		return nil, err
+	}
+	if old != "" && s.store != nil {
+		_ = s.store.RemoveByPublicPath(old)
+	}
+	return ToResponse(u), nil
 }
 
 func hashPassword(password string) (string, error) {

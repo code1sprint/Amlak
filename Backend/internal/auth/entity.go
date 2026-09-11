@@ -13,10 +13,19 @@ type TokenPair struct {
 	ExpiresAt    time.Time
 }
 
+// SessionMeta is captured from the HTTP request when issuing a session.
+type SessionMeta struct {
+	UserAgent string
+	IP        string
+}
+
 type Session struct {
 	ID           string
 	UserID       string
 	RefreshToken string
+	UserAgent    string
+	IP           string
 	ExpiresAt    time.Time
 	CreatedAt    time.Time
+	LastSeenAt   time.Time
 }
