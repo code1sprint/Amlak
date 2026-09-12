@@ -259,17 +259,6 @@ export function OwnerGalleryStep({
         <div className="space-y-2">
           <label className="flex items-center gap-2 text-sm">
             <Checkbox
-              checked={watch("publishNationalNetwork")}
-              onCheckedChange={(v) =>
-                setValue("publishNationalNetwork", Boolean(v), {
-                  shouldDirty: true,
-                })
-              }
-            />
-            <span>انتشار این ملک در نتورک ملی</span>
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox
               checked={watch("isConfidential")}
               onCheckedChange={(v) =>
                 setValue("isConfidential", Boolean(v), { shouldDirty: true })

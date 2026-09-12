@@ -1,6 +1,6 @@
 "use client";
 
-import { type UseFormReturn } from "react-hook-form";
+import { Controller, type Path, type UseFormReturn } from "react-hook-form";
 
 import { DealType } from "@/types";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,12 +10,62 @@ import { Textarea } from "@/components/ui/textarea";
 import type { PropertyFormValues } from "@/modules/properties/property-schema";
 import { Field, SectionTitle } from "../wizard-fields";
 
+type MoneyFieldName = Extract<
+  Path<PropertyFormValues>,
+  "price" | "pricePerMeter" | "mortgage" | "rent"
+>;
+
+function toLatinDigits(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - "۰".charCodeAt(0)))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - "٠".charCodeAt(0)));
+}
+
+/** Parse a grouped money string into a non-negative integer (or undefined). */
+function parseMoneyInput(raw: string): number | undefined {
+  const digits = toLatinDigits(raw).replace(/\D/g, "");
+  if (!digits) return undefined;
+  const n = Number(digits);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/** Format a number with thousand separators (e.g. 1,250,000). */
+function formatMoneyInput(value: number | undefined | null): string {
+  if (value === undefined || value === null || Number.isNaN(value)) return "";
+  return Math.trunc(value).toLocaleString("en-US");
+}
+
+function MoneyInput({
+  id,
+  value,
+  onChange,
+  disabled,
+}: {
+  id: string;
+  value: number | undefined | null;
+  onChange: (next: number | undefined) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Input
+      id={id}
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      disabled={disabled}
+      value={formatMoneyInput(value)}
+      onChange={(e) => onChange(parseMoneyInput(e.target.value))}
+    />
+  );
+}
+
 export function PricingStep({
   form,
 }: {
   form: UseFormReturn<PropertyFormValues>;
 }) {
   const {
+    control,
     register,
     watch,
     setValue,
@@ -25,6 +75,21 @@ export function PricingStep({
   const priceNegotiable = watch("priceNegotiable");
   const isRent = dealType === DealType.RENT;
 
+  const moneyField = (name: MoneyFieldName, id: string, disabled?: boolean) => (
+    <Controller
+      name={name}
+      control={control}
+      render={({ field }) => (
+        <MoneyInput
+          id={id}
+          value={field.value as number | undefined}
+          onChange={(next) => field.onChange(next)}
+          disabled={disabled}
+        />
+      )}
+    />
+  );
+
   return (
     <div className="space-y-6">
       {isRent ? (
@@ -32,15 +97,10 @@ export function PricingStep({
           <SectionTitle title="رهن و اجاره" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="رهن (تومان)" htmlFor="mortgage" error={errors.mortgage?.message}>
-              <Input
-                id="mortgage"
-                type="number"
-                min={0}
-                {...register("mortgage")}
-              />
+              {moneyField("mortgage", "mortgage")}
             </Field>
             <Field label="اجاره ماهانه (تومان)" htmlFor="rent" error={errors.rent?.message}>
-              <Input id="rent" type="number" min={0} {...register("rent")} />
+              {moneyField("rent", "rent")}
             </Field>
           </div>
         </>
@@ -53,13 +113,7 @@ export function PricingStep({
               htmlFor="pricePerMeter"
               error={errors.pricePerMeter?.message}
             >
-              <Input
-                id="pricePerMeter"
-                type="number"
-                min={0}
-                disabled={priceNegotiable}
-                {...register("pricePerMeter")}
-              />
+              {moneyField("pricePerMeter", "pricePerMeter", priceNegotiable)}
             </Field>
             <Field
               label="قیمت کل (تومان)"
@@ -67,13 +121,7 @@ export function PricingStep({
               required={!priceNegotiable}
               error={errors.price?.message}
             >
-              <Input
-                id="price"
-                type="number"
-                min={0}
-                disabled={priceNegotiable}
-                {...register("price")}
-              />
+              {moneyField("price", "price", priceNegotiable)}
             </Field>
           </div>
           <label className="flex items-center gap-2 text-sm">
