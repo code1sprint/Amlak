@@ -98,9 +98,16 @@ export async function getMe(): Promise<User> {
   return apiRequest<User>("/api/v1/users/me");
 }
 
-/** Update own profile (name / email / phone). */
+/** Update own profile (name / email / phone / security prefs). */
 export async function updateMe(
-  data: Pick<UpdateUserInput, "name" | "email" | "phone">,
+  data: Pick<
+    UpdateUserInput,
+    | "name"
+    | "email"
+    | "phone"
+    | "twoFactorEnabled"
+    | "securityEmailAlerts"
+  >,
 ): Promise<User> {
   return apiRequest<User>("/api/v1/users/me", {
     method: "PUT",

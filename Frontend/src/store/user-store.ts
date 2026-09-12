@@ -48,7 +48,14 @@ interface UserState {
 
   /** Update own profile via /users/me. */
   updateMe: (
-    data: Pick<UpdateUserInput, "name" | "email" | "phone">,
+    data: Pick<
+      UpdateUserInput,
+      | "name"
+      | "email"
+      | "phone"
+      | "twoFactorEnabled"
+      | "securityEmailAlerts"
+    >,
   ) => Promise<User>;
   uploadAvatar: (file: Blob, filename?: string) => Promise<User>;
   deleteAvatar: () => Promise<User>;

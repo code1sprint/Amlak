@@ -29,6 +29,7 @@ import {
   RefreshCwIcon,
   SettingsIcon,
   ShieldCheckIcon,
+  ShieldIcon,
   Trash2Icon,
   UserIcon,
   Building2Icon,
@@ -88,6 +89,9 @@ import { SettingForm } from "@/modules/settings/setting-form";
 import { AvatarCropDialog } from "@/modules/settings/avatar-crop-dialog";
 import { AgencyIdentityForm } from "@/modules/settings/agency-identity-form";
 import { LandingContentForm } from "@/modules/settings/landing-content-form";
+import { OrgSecurityForm } from "@/modules/settings/org-security-form";
+import * as securityPolicyService from "@/services/security-policy-service";
+import type { SecurityPolicy } from "@/types";
 
 function describeDevice(userAgent: string): string {
   const ua = userAgent.trim();
@@ -116,6 +120,7 @@ const ALL_TABS = [
   { value: "agency", label: "هویت آژانس", icon: Building2Icon },
   { value: "landing", label: "محتوای سایت", icon: FileTextIcon },
   { value: "system", label: "تنظیمات سیستم", icon: SettingsIcon },
+  { value: "org-security", label: "امنیت سازمانی", icon: ShieldIcon },
   { value: "security", label: "امنیت", icon: ShieldCheckIcon },
 ] as const;
 
@@ -135,13 +140,15 @@ export default function SettingsPage() {
     (tab) =>
       (tab.value !== "system" &&
         tab.value !== "agency" &&
-        tab.value !== "landing") ||
+        tab.value !== "landing" &&
+        tab.value !== "org-security") ||
       canViewSystemSettings,
   );
 
   const requestedTab: SettingsTab =
     tabParam === "system" ||
     tabParam === "security" ||
+    tabParam === "org-security" ||
     tabParam === "profile" ||
     tabParam === "agency" ||
     tabParam === "landing"
@@ -151,7 +158,8 @@ export default function SettingsPage() {
   const activeTab: SettingsTab =
     (requestedTab === "system" ||
       requestedTab === "agency" ||
-      requestedTab === "landing") &&
+      requestedTab === "landing" ||
+      requestedTab === "org-security") &&
     !canViewSystemSettings
       ? "profile"
       : requestedTab;
@@ -160,7 +168,8 @@ export default function SettingsPage() {
     if (
       (requestedTab === "system" ||
         requestedTab === "agency" ||
-        requestedTab === "landing") &&
+        requestedTab === "landing" ||
+        requestedTab === "org-security") &&
       !canViewSystemSettings
     ) {
       router.replace("/settings?tab=profile");
@@ -176,7 +185,7 @@ export default function SettingsPage() {
     <div className="space-y-6 p-4 md:p-6">
       <PageHeader
         title="تنظیمات"
-        description="مدیریت پروفایل کاربری، هویت آژانس، محتوای سایت، تنظیمات سیستم و امنیت حساب"
+        description="مدیریت پروفایل کاربری، هویت آژانس، محتوای سایت، امنیت سازمانی و امنیت حساب"
         breadcrumbs={breadcrumbs}
       />
 
@@ -212,6 +221,12 @@ export default function SettingsPage() {
         {canViewSystemSettings ? (
           <TabsContent value="system" className="pt-6">
             <SystemTab />
+          </TabsContent>
+        ) : null}
+
+        {canViewSystemSettings ? (
+          <TabsContent value="org-security" className="pt-6">
+            <OrgSecurityForm />
           </TabsContent>
         ) : null}
 
@@ -648,6 +663,8 @@ function SettingValuePreview({ setting }: { setting: Setting }) {
 
 function SecurityTab() {
   const router = useRouter();
+  const currentUser = useUserStore((s) => s.currentUser);
+  const updateMe = useUserStore((s) => s.updateMe);
   const logout = useUserStore((s) => s.logout);
   const logoutAll = useUserStore((s) => s.logoutAll);
   const changePassword = useUserStore((s) => s.changePassword);
@@ -657,12 +674,14 @@ function SecurityTab() {
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  const [prefSaving, setPrefSaving] = React.useState<
+    null | "twoFactor" | "emailAlerts"
+  >(null);
   const [logoutConfirm, setLogoutConfirm] = React.useState<
     null | "current" | "all"
   >(null);
 
-  const [twoFactor, setTwoFactor] = React.useState(false);
-  const [emailAlerts, setEmailAlerts] = React.useState(true);
+  const [policy, setPolicy] = React.useState<SecurityPolicy | null>(null);
 
   const [sessions, setSessions] = React.useState<AuthSession[]>([]);
   const [sessionsLoading, setSessionsLoading] = React.useState(true);
@@ -671,6 +690,29 @@ function SecurityTab() {
   const [revokeTarget, setRevokeTarget] = React.useState<AuthSession | null>(
     null,
   );
+
+  const twoFactor = currentUser?.twoFactorEnabled ?? false;
+  const emailAlerts = currentUser?.securityEmailAlerts ?? true;
+  const twoFactorRequired = currentUser?.twoFactorRequired ?? false;
+
+  React.useEffect(() => {
+    void securityPolicyService
+      .getSecurityPolicy()
+      .then(setPolicy)
+      .catch(() => setPolicy(null));
+  }, []);
+
+  const passwordHint = React.useMemo(() => {
+    if (!policy) {
+      return "حداقل ۸ نویسه شامل حروف و اعداد توصیه می‌شود.";
+    }
+    const parts = [`حداقل ${policy.passwordMinLength} نویسه`];
+    if (policy.passwordRequireLetter) parts.push("حرف");
+    if (policy.passwordRequireNumber) parts.push("عدد");
+    if (policy.passwordRequireSpecial) parts.push("نویسهٔ ویژه");
+    if (parts.length === 1) return parts[0];
+    return `${parts[0]}؛ الزام: ${parts.slice(1).join("، ")}.`;
+  }, [policy]);
 
   const loadSessions = React.useCallback(async () => {
     setSessionsLoading(true);
@@ -699,8 +741,9 @@ function SecurityTab() {
       toast.error("تمام فیلدها را پر کنید");
       return;
     }
-    if (newPassword.length < 8) {
-      toast.error("رمز عبور جدید باید حداقل ۸ نویسه باشد");
+    const minLen = policy?.passwordMinLength ?? 8;
+    if (newPassword.length < minLen) {
+      toast.error(`رمز عبور جدید باید حداقل ${minLen} نویسه باشد`);
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -731,21 +774,41 @@ function SecurityTab() {
   }
 
   async function handleToggleTwoFactor(checked: boolean) {
-    setTwoFactor(checked);
-    toast.success(
-      checked
-        ? "احراز هویت دو مرحله‌ای فعال شد"
-        : "احراز هویت دو مرحله‌ای غیرفعال شد",
-    );
+    setPrefSaving("twoFactor");
+    try {
+      await updateMe({ twoFactorEnabled: checked });
+      toast.success(
+        checked
+          ? "ترجیح ۲FA ذخیره شد (تأیید OTP در فاز بعد فعال می‌شود)"
+          : "ترجیح ۲FA غیرفعال شد",
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError ? err.message : "ذخیره ترجیح ۲FA ناموفق بود",
+      );
+    } finally {
+      setPrefSaving(null);
+    }
   }
 
   async function handleToggleEmailAlerts(checked: boolean) {
-    setEmailAlerts(checked);
-    toast.success(
-      checked
-        ? "اعلان‌های امنیتی ایمیل فعال شد"
-        : "اعلان‌های امنیتی ایمیل غیرفعال شد",
-    );
+    setPrefSaving("emailAlerts");
+    try {
+      await updateMe({ securityEmailAlerts: checked });
+      toast.success(
+        checked
+          ? "اعلان‌های امنیتی ایمیل فعال شد"
+          : "اعلان‌های امنیتی ایمیل غیرفعال شد",
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "ذخیره ترجیح اعلان ناموفق بود",
+      );
+    } finally {
+      setPrefSaving(null);
+    }
   }
 
   async function handleConfirmLogout() {
@@ -812,9 +875,7 @@ function SecurityTab() {
               onChange={(e) => setNewPassword(e.target.value)}
               autoComplete="new-password"
             />
-            <p className="text-xs text-muted-foreground">
-              حداقل ۸ نویسه شامل حروف و اعداد توصیه می‌شود.
-            </p>
+            <p className="text-xs text-muted-foreground">{passwordHint}</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="confirm-pw">تکرار رمز عبور جدید</Label>
@@ -839,18 +900,26 @@ function SecurityTab() {
           <ShieldCheckIcon className="h-5 w-5 text-primary" />
           <h3 className="text-lg font-semibold">ترجیحات امنیتی</h3>
         </div>
+        {twoFactorRequired ? (
+          <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-100">
+            سیاست سازمانی برای نقش شما ۲FA را الزامی کرده است. فعلاً فقط ترجیح
+            ذخیره می‌شود؛ چالش OTP در فاز بعد پیاده می‌شود.
+          </p>
+        ) : null}
         <div className="space-y-4">
           <SecurityToggle
-            title="احراز هویت دو مرحله‌ای"
-            description="برای ورود، علاوه بر رمز عبور یک کد یکبارمصرف نیز الزامی می‌شود."
+            title="احراز هویت دو مرحله‌ای (ترجیح)"
+            description="ترجیح شما ذخیره می‌شود. تأیید کد یکبارمصرف هنوز در ورود اعمال نمی‌شود."
             checked={twoFactor}
-            onCheckedChange={handleToggleTwoFactor}
+            disabled={prefSaving === "twoFactor"}
+            onCheckedChange={(v) => void handleToggleTwoFactor(v)}
           />
           <SecurityToggle
             title="اعلان‌های امنیتی ایمیل"
-            description="هنگام ورود به حساب یا تغییر اطلاعات حساس، ایمیلی دریافت کنید."
+            description="در صورت فعال بودن سیاست سازمانی، رویدادها ثبت/ارسال می‌شوند (فعلاً لاگ سرور)."
             checked={emailAlerts}
-            onCheckedChange={handleToggleEmailAlerts}
+            disabled={prefSaving === "emailAlerts"}
+            onCheckedChange={(v) => void handleToggleEmailAlerts(v)}
           />
         </div>
       </div>
@@ -1005,11 +1074,13 @@ function SecurityToggle({
   description,
   checked,
   onCheckedChange,
+  disabled,
 }: {
   title: string;
   description: string;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex items-center justify-between rounded-lg border p-3">
@@ -1017,7 +1088,11 @@ function SecurityToggle({
         <p className="text-sm font-medium">{title}</p>
         <p className="text-xs text-muted-foreground">{description}</p>
       </div>
-      <Switch checked={checked} onCheckedChange={onCheckedChange} />
+      <Switch
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onCheckedChange}
+      />
     </div>
   );
 }

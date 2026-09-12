@@ -500,6 +500,12 @@ export interface User {
   createdAt: ISODateString;
   /** Present when returned from the real API. */
   updatedAt?: ISODateString;
+  /** Persisted preference — OTP challenge is phase-2. */
+  twoFactorEnabled?: boolean;
+  /** Prefer security emails (subject to org notify policy). */
+  securityEmailAlerts?: boolean;
+  /** True when org policy requires 2FA for this role. */
+  twoFactorRequired?: boolean;
 }
 
 /** A timeline / follow-up activity attached to a customer. */
@@ -590,6 +596,30 @@ export interface AgencyProfile {
 
 export type UpdateAgencyInput = Partial<
   Omit<AgencyProfile, "id" | "createdAt" | "updatedAt">
+>;
+
+/** Agency-level organizational security policy (singleton). */
+export interface SecurityPolicy {
+  id: string;
+  passwordMinLength: number;
+  passwordRequireNumber: boolean;
+  passwordRequireLetter: boolean;
+  passwordRequireSpecial: boolean;
+  sessionIdleTimeoutMinutes: number;
+  sessionMaxAgeMinutes: number;
+  maxConcurrentSessions: number;
+  require2FAGlobal: boolean;
+  require2FARoles: UserRole[];
+  notifyOnNewLogin: boolean;
+  notifyOnPasswordChange: boolean;
+  /** Env-based JWT access TTL — read-only. */
+  accessTokenTTLMinutes: number;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}
+
+export type UpdateSecurityPolicyInput = Partial<
+  Omit<SecurityPolicy, "id" | "createdAt" | "updatedAt" | "accessTokenTTLMinutes">
 >;
 
 /* ============================================================================
