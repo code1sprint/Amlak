@@ -78,9 +78,19 @@ func (a *App) registerRoutes() {
 
 	properties := protected.Group("/properties")
 	properties.GET("", a.PropertyHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))
+	properties.POST("/images", a.PropertyHandler.UploadImages, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionCreate))
+	properties.GET("/check-code", a.PropertyHandler.CheckCode, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))
 	properties.GET("/:id", a.PropertyHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))
 	properties.POST("", a.PropertyHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionCreate))
 	properties.PUT("/:id", a.PropertyHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionUpdate))
+	properties.DELETE("/:id", a.PropertyHandler.Delete, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionDelete))
+
+	locations := protected.Group("/locations")
+	locations.GET("", a.LocationHandler.All)
+	locations.GET("/provinces", a.LocationHandler.ListProvinces)
+	locations.GET("/provinces/:province/cities", a.LocationHandler.ListCities)
+	locations.GET("/cities", a.LocationHandler.ListCities)
+	locations.GET("/geocode", a.LocationHandler.Geocode)
 
 	// Mutations are SUPER_ADMIN-only inside the permission service.
 	perms := protected.Group("/permissions")

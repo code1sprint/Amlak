@@ -2,11 +2,15 @@ package property
 
 import (
 	"context"
+	"fmt"
+	"io"
 	"strings"
 	"time"
 
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/phone"
+	"github.com/soheil/amlak/backend/pkg/storage"
 )
 
 type CustomerChecker interface {
@@ -17,30 +21,149 @@ type Service interface {
 	Create(ctx context.Context, req CreatePropertyRequest) (*PropertyResponse, error)
 	GetByID(ctx context.Context, id string) (*PropertyResponse, error)
 	Update(ctx context.Context, id string, req UpdatePropertyRequest) (*PropertyResponse, error)
+	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPropertiesResponse, error)
+	CheckCode(ctx context.Context, code, excludeID string) (*CheckCodeResponse, error)
+	UploadImages(ctx context.Context, files []UploadedFile) (*UploadImagesResponse, error)
 	EnsureIndexes(ctx context.Context) error
+}
+
+type UploadedFile struct {
+	ContentType string
+	Reader      io.Reader
 }
 
 type service struct {
 	repo      Repository
 	customers CustomerChecker
+	store     *storage.LocalStore
 }
 
-func NewService(repo Repository, customers CustomerChecker) Service {
-	return &service{repo: repo, customers: customers}
+func NewService(repo Repository, customers CustomerChecker, store *storage.LocalStore) Service {
+	return &service{repo: repo, customers: customers, store: store}
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
+	// Assign publicIds before creating the unique index (legacy docs).
+	if _, err := s.repo.BackfillPublicIDs(ctx); err != nil {
+		return err
+	}
 	return s.repo.EnsureIndexes(ctx)
 }
 
-func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*PropertyResponse, error) {
+func (s *service) resolveOwnerID(ctx context.Context, req CreatePropertyRequest) (string, error) {
 	ownerID := strings.TrimSpace(req.OwnerCustomerID)
-	c, err := s.customers.GetByID(ctx, ownerID)
-	if err != nil {
+	if ownerID == "" {
+		ownerID = strings.TrimSpace(req.OwnerID)
+	}
+	if ownerID == "" {
+		return "", nil
+	}
+	if _, err := s.customers.GetByID(ctx, ownerID); err != nil {
 		if err == errormap.ErrNotFound {
-			return nil, errormap.New(400, "owner customer not found", errormap.ErrValidation)
+			return "", errormap.New(400, "owner customer not found", errormap.ErrValidation)
 		}
+		return "", err
+	}
+	return ownerID, nil
+}
+
+func normalizeOptionalMobile(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	if !phone.IsValidIranMobile(raw) {
+		return "", errormap.New(400, "invalid mobile number", errormap.ErrValidation)
+	}
+	return phone.NormalizeIranMobile(raw), nil
+}
+
+func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
+	if strings.TrimSpace(req.Title) == "" {
+		return errormap.New(400, "title is required", errormap.ErrValidation)
+	}
+	if strings.TrimSpace(req.PropertyType) == "" {
+		return errormap.New(400, "propertyType is required", errormap.ErrValidation)
+	}
+	if strings.TrimSpace(req.DealType) == "" {
+		return errormap.New(400, "dealType is required", errormap.ErrValidation)
+	}
+
+	if req.DealType == DealParticipation {
+		if strings.TrimSpace(req.City) == "" {
+			return errormap.New(400, "city is required", errormap.ErrValidation)
+		}
+		if req.Participation == nil || len(req.Participation.Owners) == 0 {
+			return errormap.New(400, "at least one participation owner is required", errormap.ErrValidation)
+		}
+		for i, o := range req.Participation.Owners {
+			if strings.TrimSpace(o.Name) == "" {
+				return errormap.New(400, "participation owner name is required", errormap.ErrValidation)
+			}
+			if strings.TrimSpace(o.Phone) == "" {
+				return errormap.New(400, "participation owner phone is required", errormap.ErrValidation)
+			}
+			if !phone.IsValidIranMobile(o.Phone) {
+				return errormap.New(400, "invalid participation owner phone", errormap.ErrValidation)
+			}
+			req.Participation.Owners[i].Phone = phone.NormalizeIranMobile(o.Phone)
+		}
+		return nil
+	}
+
+	if strings.TrimSpace(req.Province) == "" {
+		return errormap.New(400, "province is required", errormap.ErrValidation)
+	}
+	if strings.TrimSpace(req.City) == "" {
+		return errormap.New(400, "city is required", errormap.ErrValidation)
+	}
+	if strings.TrimSpace(req.BuildingAge) == "" {
+		return errormap.New(400, "buildingAge is required", errormap.ErrValidation)
+	}
+	if strings.TrimSpace(req.OwnerName) == "" {
+		return errormap.New(400, "ownerName is required", errormap.ErrValidation)
+	}
+	if strings.TrimSpace(req.OwnerMobile) == "" {
+		return errormap.New(400, "ownerMobile is required", errormap.ErrValidation)
+	}
+	if req.DealType != DealRent && !req.PriceNegotiable && req.Price <= 0 {
+		return errormap.New(400, "price is required", errormap.ErrValidation)
+	}
+	return nil
+}
+
+func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*PropertyResponse, error) {
+	if err := s.validateCreateRequired(req); err != nil {
+		return nil, err
+	}
+
+	ownerMobile, err := normalizeOptionalMobile(req.OwnerMobile)
+	if err != nil {
+		return nil, err
+	}
+	req.OwnerMobile = ownerMobile
+
+	guardPhone, err := normalizeOptionalMobile(req.GuardPhone)
+	if err != nil {
+		return nil, err
+	}
+	req.GuardPhone = guardPhone
+
+	if req.Participation != nil {
+		for i, o := range req.Participation.Owners {
+			if strings.TrimSpace(o.Phone) == "" {
+				continue
+			}
+			if !phone.IsValidIranMobile(o.Phone) {
+				return nil, errormap.New(400, "invalid participation owner phone", errormap.ErrValidation)
+			}
+			req.Participation.Owners[i].Phone = phone.NormalizeIranMobile(o.Phone)
+		}
+	}
+
+	ownerID, err := s.resolveOwnerID(ctx, req)
+	if err != nil {
 		return nil, err
 	}
 
@@ -50,7 +173,7 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 	}
 
 	code := strings.TrimSpace(req.Code)
-	if code == "" {
+	if code == "" || code == "P-" {
 		n, err := s.repo.Count(ctx)
 		if err != nil {
 			return nil, err
@@ -62,40 +185,89 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		return nil, err
 	}
 
-	images := req.Images
-	if images == nil {
-		images = []string{}
+	fileOwnership := strings.TrimSpace(req.FileOwnership)
+	if fileOwnership == "" {
+		fileOwnership = "AGENCY"
 	}
 
-	// Ensure owner has supply-side role for deal type.
-	_ = c
+	desc := strings.TrimSpace(req.Description)
+	if desc == "" {
+		desc = strings.TrimSpace(req.PublicNotes)
+	}
 
 	now := time.Now().UTC()
+	publicID, err := NewPublicID()
+	if err != nil {
+		return nil, err
+	}
 	p := &Property{
-		Code:            code,
-		Title:           strings.TrimSpace(req.Title),
-		Address:         strings.TrimSpace(req.Address),
-		City:            strings.TrimSpace(req.City),
-		District:        strings.TrimSpace(req.District),
-		Area:            req.Area,
-		Price:           req.Price,
-		Mortgage:        req.Mortgage,
-		Rent:            req.Rent,
-		PropertyType:    req.PropertyType,
-		Rooms:           req.Rooms,
-		Floor:           req.Floor,
-		Parking:         req.Parking,
-		Elevator:        req.Elevator,
-		Warehouse:       req.Warehouse,
-		Images:          images,
-		Coordinates:     req.Coordinates,
-		Status:          status,
-		OwnerCustomerID: ownerID,
-		ConsultantID:    strings.TrimSpace(req.ConsultantID),
-		Description:     strings.TrimSpace(req.Description),
-		DealType:        req.DealType,
-		CreatedAt:       now,
-		UpdatedAt:       now,
+		ID:                     publicID,
+		Code:                   code,
+		Title:                  strings.TrimSpace(req.Title),
+		Address:                strings.TrimSpace(req.Address),
+		City:                   strings.TrimSpace(req.City),
+		District:               strings.TrimSpace(req.District),
+		Suburb:                 strings.TrimSpace(req.Suburb),
+		Area:                   req.Area,
+		Price:                  req.Price,
+		Mortgage:               req.Mortgage,
+		Rent:                   req.Rent,
+		PropertyType:           req.PropertyType,
+		Rooms:                  req.Rooms,
+		Floor:                  req.Floor,
+		Parking:                req.Parking,
+		Elevator:               req.Elevator,
+		Warehouse:              req.Warehouse,
+		Images:                 stringSlicesOrEmpty(req.Images),
+		Coordinates:            req.Coordinates,
+		Status:                 status,
+		OwnerCustomerID:        ownerID,
+		ConsultantID:           strings.TrimSpace(req.ConsultantID),
+		Description:            desc,
+		DealType:               req.DealType,
+		UsageType:              strings.TrimSpace(req.UsageType),
+		Province:               strings.TrimSpace(req.Province),
+		Street:                 strings.TrimSpace(req.Street),
+		Alley:                  strings.TrimSpace(req.Alley),
+		Plaque:                 strings.TrimSpace(req.Plaque),
+		UnitNumber:             strings.TrimSpace(req.UnitNumber),
+		BuildingFloors:         req.BuildingFloors,
+		UnitsPerFloor:          strings.TrimSpace(req.UnitsPerFloor),
+		BuildingAge:            strings.TrimSpace(req.BuildingAge),
+		FullAddress:            strings.TrimSpace(req.FullAddress),
+		PricePerMeter:          req.PricePerMeter,
+		PriceNegotiable:        req.PriceNegotiable,
+		PaymentCash:            req.PaymentCash,
+		PaymentInstallment:     req.PaymentInstallment,
+		PaymentBarter:          req.PaymentBarter,
+		PriceNotes:             strings.TrimSpace(req.PriceNotes),
+		ArchitectureStyle:      strings.TrimSpace(req.ArchitectureStyle),
+		ParkingType:            strings.TrimSpace(req.ParkingType),
+		FacadeMaterial:         strings.TrimSpace(req.FacadeMaterial),
+		FlooringType:           strings.TrimSpace(req.FlooringType),
+		CabinetType:            strings.TrimSpace(req.CabinetType),
+		GuardName:              strings.TrimSpace(req.GuardName),
+		GuardPhone:             strings.TrimSpace(req.GuardPhone),
+		PropertyCondition:      strings.TrimSpace(req.PropertyCondition),
+		UnitPosition:           strings.TrimSpace(req.UnitPosition),
+		DeedStatuses:           stringSlicesOrEmpty(req.DeedStatuses),
+		DeliveryStatus:         strings.TrimSpace(req.DeliveryStatus),
+		Amenities:              stringSlicesOrEmpty(req.Amenities),
+		OwnerName:              strings.TrimSpace(req.OwnerName),
+		OwnerMobile:            strings.TrimSpace(req.OwnerMobile),
+		IntroductionMethod:     strings.TrimSpace(req.IntroductionMethod),
+		HideOwnerPhone:         req.HideOwnerPhone,
+		FileOwnership:          fileOwnership,
+		FileScope:              strings.TrimSpace(req.FileScope),
+		PublishNationalNetwork: req.PublishNationalNetwork,
+		IsConfidential:         req.IsConfidential,
+		FollowerIDs:            stringSlicesOrEmpty(req.FollowerIDs),
+		PrivateNotes:           strings.TrimSpace(req.PrivateNotes),
+		PublicNotes:            strings.TrimSpace(req.PublicNotes),
+		CoverImageIndex:        req.CoverImageIndex,
+		Participation:          cloneParticipation(req.Participation),
+		CreatedAt:              now,
+		UpdatedAt:              now,
 	}
 
 	if err := s.repo.Create(ctx, p); err != nil {
@@ -115,6 +287,69 @@ func (s *service) GetByID(ctx context.Context, id string) (*PropertyResponse, er
 	return ToResponse(p), nil
 }
 
+func (s *service) CheckCode(ctx context.Context, code, excludeID string) (*CheckCodeResponse, error) {
+	code = strings.TrimSpace(code)
+	if code == "" || code == "P-" {
+		return &CheckCodeResponse{Available: true, Code: code}, nil
+	}
+	existing, err := s.repo.FindByCode(ctx, code)
+	if err != nil {
+		if err == errormap.ErrNotFound {
+			return &CheckCodeResponse{Available: true, Code: code}, nil
+		}
+		return nil, err
+	}
+	excludeID = strings.TrimSpace(excludeID)
+	if excludeID != "" && existing.ID == excludeID {
+		return &CheckCodeResponse{Available: true, Code: code}, nil
+	}
+
+	suggestion, sugErr := s.suggestUniqueCode(ctx, code)
+	if sugErr != nil {
+		return &CheckCodeResponse{Available: false, Code: code}, nil
+	}
+	return &CheckCodeResponse{Available: false, Code: code, Suggestion: suggestion}, nil
+}
+
+func (s *service) suggestUniqueCode(ctx context.Context, preferred string) (string, error) {
+	n, err := s.repo.Count(ctx)
+	if err != nil {
+		return "", err
+	}
+	start := n + 1
+	for i := int64(0); i < 100; i++ {
+		candidate := NextCode(start + i - 1)
+		if candidate == preferred {
+			continue
+		}
+		existing, findErr := s.repo.FindByCode(ctx, candidate)
+		if findErr == errormap.ErrNotFound {
+			return candidate, nil
+		}
+		if findErr != nil {
+			return "", findErr
+		}
+		_ = existing
+	}
+	return fmt.Sprintf("P-%d", time.Now().Unix()%1_000_000), nil
+}
+
+func (s *service) Delete(ctx context.Context, id string) error {
+	p, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := s.repo.Delete(ctx, id); err != nil {
+		return err
+	}
+	if s.store != nil {
+		for _, img := range p.Images {
+			_ = s.store.RemoveByPublicPath(img)
+		}
+	}
+	return nil
+}
+
 func (s *service) Update(ctx context.Context, id string, req UpdatePropertyRequest) (*PropertyResponse, error) {
 	p, err := s.repo.FindByID(ctx, id)
 	if err != nil {
@@ -132,75 +367,142 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 		}
 		p.Code = code
 	}
-	if req.Title != nil {
-		p.Title = strings.TrimSpace(*req.Title)
+	setStr := func(dst *string, src *string) {
+		if src != nil {
+			*dst = strings.TrimSpace(*src)
+		}
 	}
-	if req.Address != nil {
-		p.Address = strings.TrimSpace(*req.Address)
+	setFloat := func(dst *float64, src *float64) {
+		if src != nil {
+			*dst = *src
+		}
 	}
-	if req.City != nil {
-		p.City = strings.TrimSpace(*req.City)
+	setInt := func(dst *int, src *int) {
+		if src != nil {
+			*dst = *src
+		}
 	}
-	if req.District != nil {
-		p.District = strings.TrimSpace(*req.District)
+	setBool := func(dst *bool, src *bool) {
+		if src != nil {
+			*dst = *src
+		}
 	}
-	if req.Area != nil {
-		p.Area = *req.Area
-	}
-	if req.Price != nil {
-		p.Price = *req.Price
-	}
-	if req.Mortgage != nil {
-		p.Mortgage = *req.Mortgage
-	}
-	if req.Rent != nil {
-		p.Rent = *req.Rent
-	}
-	if req.PropertyType != nil {
-		p.PropertyType = *req.PropertyType
-	}
-	if req.Rooms != nil {
-		p.Rooms = *req.Rooms
-	}
-	if req.Floor != nil {
-		p.Floor = *req.Floor
-	}
-	if req.Parking != nil {
-		p.Parking = *req.Parking
-	}
-	if req.Elevator != nil {
-		p.Elevator = *req.Elevator
-	}
-	if req.Warehouse != nil {
-		p.Warehouse = *req.Warehouse
-	}
+
+	setStr(&p.Title, req.Title)
+	setStr(&p.Address, req.Address)
+	setStr(&p.City, req.City)
+	setStr(&p.District, req.District)
+	setStr(&p.Suburb, req.Suburb)
+	setFloat(&p.Area, req.Area)
+	setFloat(&p.Price, req.Price)
+	setFloat(&p.Mortgage, req.Mortgage)
+	setFloat(&p.Rent, req.Rent)
+	setStr(&p.PropertyType, req.PropertyType)
+	setInt(&p.Rooms, req.Rooms)
+	setInt(&p.Floor, req.Floor)
+	setBool(&p.Parking, req.Parking)
+	setBool(&p.Elevator, req.Elevator)
+	setBool(&p.Warehouse, req.Warehouse)
 	if req.Images != nil {
 		p.Images = req.Images
 	}
 	if req.Coordinates != nil {
 		p.Coordinates = *req.Coordinates
 	}
-	if req.Status != nil {
-		p.Status = *req.Status
+	setStr(&p.Status, req.Status)
+
+	ownerPtr := req.OwnerCustomerID
+	if ownerPtr == nil {
+		ownerPtr = req.OwnerID
 	}
-	if req.OwnerCustomerID != nil {
-		ownerID := strings.TrimSpace(*req.OwnerCustomerID)
-		if _, err := s.customers.GetByID(ctx, ownerID); err != nil {
-			if err == errormap.ErrNotFound {
-				return nil, errormap.New(400, "owner customer not found", errormap.ErrValidation)
+	if ownerPtr != nil {
+		ownerID := strings.TrimSpace(*ownerPtr)
+		if ownerID != "" {
+			if _, err := s.customers.GetByID(ctx, ownerID); err != nil {
+				if err == errormap.ErrNotFound {
+					return nil, errormap.New(400, "owner customer not found", errormap.ErrValidation)
+				}
+				return nil, err
 			}
-			return nil, err
 		}
 		p.OwnerCustomerID = ownerID
 	}
-	if req.ConsultantID != nil {
-		p.ConsultantID = strings.TrimSpace(*req.ConsultantID)
+
+	setStr(&p.ConsultantID, req.ConsultantID)
+	setStr(&p.Description, req.Description)
+	setStr(&p.DealType, req.DealType)
+	setStr(&p.UsageType, req.UsageType)
+	setStr(&p.Province, req.Province)
+	setStr(&p.Street, req.Street)
+	setStr(&p.Alley, req.Alley)
+	setStr(&p.Plaque, req.Plaque)
+	setStr(&p.UnitNumber, req.UnitNumber)
+	setInt(&p.BuildingFloors, req.BuildingFloors)
+	setStr(&p.UnitsPerFloor, req.UnitsPerFloor)
+	setStr(&p.BuildingAge, req.BuildingAge)
+	setStr(&p.FullAddress, req.FullAddress)
+	setFloat(&p.PricePerMeter, req.PricePerMeter)
+	setBool(&p.PriceNegotiable, req.PriceNegotiable)
+	setBool(&p.PaymentCash, req.PaymentCash)
+	setBool(&p.PaymentInstallment, req.PaymentInstallment)
+	setBool(&p.PaymentBarter, req.PaymentBarter)
+	setStr(&p.PriceNotes, req.PriceNotes)
+	setStr(&p.ArchitectureStyle, req.ArchitectureStyle)
+	setStr(&p.ParkingType, req.ParkingType)
+	setStr(&p.FacadeMaterial, req.FacadeMaterial)
+	setStr(&p.FlooringType, req.FlooringType)
+	setStr(&p.CabinetType, req.CabinetType)
+	setStr(&p.GuardName, req.GuardName)
+	setStr(&p.GuardPhone, req.GuardPhone)
+	setStr(&p.PropertyCondition, req.PropertyCondition)
+	setStr(&p.UnitPosition, req.UnitPosition)
+	if req.DeedStatuses != nil {
+		p.DeedStatuses = req.DeedStatuses
 	}
-	if req.Description != nil {
-		p.Description = strings.TrimSpace(*req.Description)
+	setStr(&p.DeliveryStatus, req.DeliveryStatus)
+	if req.Amenities != nil {
+		p.Amenities = req.Amenities
 	}
-	if req.DealType != nil {
-		p.DealType = *req.DealType
+	setStr(&p.OwnerName, req.OwnerName)
+	if req.OwnerMobile != nil {
+		mobile, err := normalizeOptionalMobile(*req.OwnerMobile)
+		if err != nil {
+			return nil, err
+		}
+		p.OwnerMobile = mobile
+	}
+	setStr(&p.IntroductionMethod, req.IntroductionMethod)
+	setBool(&p.HideOwnerPhone, req.HideOwnerPhone)
+	setStr(&p.FileOwnership, req.FileOwnership)
+	setStr(&p.FileScope, req.FileScope)
+	setBool(&p.PublishNationalNetwork, req.PublishNationalNetwork)
+	setBool(&p.IsConfidential, req.IsConfidential)
+	if req.FollowerIDs != nil {
+		p.FollowerIDs = req.FollowerIDs
+	}
+	setStr(&p.PrivateNotes, req.PrivateNotes)
+	setStr(&p.PublicNotes, req.PublicNotes)
+	setInt(&p.CoverImageIndex, req.CoverImageIndex)
+	if req.Participation != nil {
+		part := cloneParticipation(req.Participation)
+		for i, o := range part.Owners {
+			if strings.TrimSpace(o.Phone) == "" {
+				continue
+			}
+			if !phone.IsValidIranMobile(o.Phone) {
+				return nil, errormap.New(400, "invalid participation owner phone", errormap.ErrValidation)
+			}
+			part.Owners[i].Phone = phone.NormalizeIranMobile(o.Phone)
+		}
+		p.Participation = part
+	}
+
+	if req.GuardPhone != nil {
+		gp, err := normalizeOptionalMobile(*req.GuardPhone)
+		if err != nil {
+			return nil, err
+		}
+		p.GuardPhone = gp
 	}
 
 	if err := s.repo.Update(ctx, p); err != nil {
@@ -235,4 +537,30 @@ func (s *service) List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPr
 		Data:       ToResponseList(items),
 		Pagination: BuildPagination(page, limit, total),
 	}, nil
+}
+
+func (s *service) UploadImages(ctx context.Context, files []UploadedFile) (*UploadImagesResponse, error) {
+	_ = ctx
+	if s.store == nil {
+		return nil, errormap.ErrInternal
+	}
+	if len(files) == 0 {
+		return nil, errormap.New(400, "at least one image is required (multipart field: images)", errormap.ErrValidation)
+	}
+	urls := make([]string, 0, len(files))
+	for _, f := range files {
+		publicPath, err := s.store.SavePropertyImage(f.ContentType, f.Reader)
+		if err != nil {
+			msg := err.Error()
+			if strings.Contains(msg, "file too large") {
+				return nil, errormap.New(400, "file too large", errormap.ErrValidation)
+			}
+			if strings.Contains(msg, "unsupported") {
+				return nil, errormap.New(400, "unsupported image type (jpeg, png, webp, gif)", errormap.ErrValidation)
+			}
+			return nil, err
+		}
+		urls = append(urls, publicPath)
+	}
+	return &UploadImagesResponse{URLs: urls}, nil
 }

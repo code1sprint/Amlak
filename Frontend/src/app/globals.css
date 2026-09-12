@@ -443,8 +443,13 @@
   /* ==================== Custom Map Markers ==================== */
   .amlak-marker {
     --marker-color: var(--chart-slate);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     cursor: pointer;
     will-change: transform;
+    z-index: 1;
   }
 
   .amlak-marker__dot {
@@ -456,8 +461,8 @@
   }
 
   .amlak-marker__circle {
-    width: 36px;
-    height: 36px;
+    width: 28px;
+    height: 28px;
     display: grid;
     place-items: center;
     border-radius: 9999px;
@@ -468,8 +473,8 @@
   }
 
   .amlak-marker__center {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
     border-radius: 9999px;
     background: var(--marker-color);
     transition: transform 0.18s ease;
@@ -486,7 +491,73 @@
     pointer-events: none;
   }
 
+  /* Always-visible price label */
+  .amlak-marker__price {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background: var(--background);
+    color: var(--foreground);
+    border: 1px solid color-mix(in oklab, var(--marker-color) 45%, var(--border));
+    border-radius: 9999px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.4;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    pointer-events: none;
+  }
+
+  /* Hover tip with extra details (above the price pill) */
+  .amlak-marker__tip {
+    position: absolute;
+    bottom: calc(100% + 32px);
+    left: 50%;
+    z-index: 3;
+    width: max-content;
+    max-width: 200px;
+    padding: 6px 10px;
+    border-radius: 0.75rem;
+    background: var(--background);
+    color: var(--foreground);
+    border: 1px solid var(--border);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(-50%) translateY(4px) scale(0.96);
+    transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+    pointer-events: none;
+    text-align: right;
+    direction: rtl;
+  }
+
+  .amlak-marker__tip-title {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .amlak-marker__tip-meta {
+    margin-top: 2px;
+    font-size: 10px;
+    color: var(--muted-foreground);
+    line-height: 1.3;
+  }
+
   /* Hover state */
+  .amlak-marker:hover {
+    z-index: 50;
+  }
   .amlak-marker:hover .amlak-marker__dot {
     transform: scale(1.1);
   }
@@ -497,14 +568,27 @@
     opacity: 0.3;
     transform: scale(1.4);
   }
+  .amlak-marker:hover .amlak-marker__tip,
+  .amlak-marker.is-selected .amlak-marker__tip {
+    opacity: 1;
+    visibility: visible;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  .amlak-marker:hover .amlak-marker__price,
+  .amlak-marker.is-selected .amlak-marker__price {
+    border-color: var(--marker-color);
+    box-shadow: 0 2px 10px color-mix(in oklab, var(--marker-color) 28%, transparent);
+  }
 
   /* Selected/active state */
+  .amlak-marker.is-selected {
+    z-index: 60;
+  }
   .amlak-marker.is-selected .amlak-marker__dot {
-    transform: scale(1.2);
-    z-index: 100;
+    transform: scale(1.15);
   }
   .amlak-marker.is-selected .amlak-marker__circle {
-    border-width: 3.5px;
+    border-width: 3px;
     box-shadow: 0 0 0 4px color-mix(in oklab, var(--marker-color) 25%, transparent),
                 0 4px 14px rgba(0, 0, 0, 0.2);
     animation: amlak-marker-pulse 2s ease-in-out infinite;
@@ -515,43 +599,9 @@
     animation: amlak-marker-pulse-ring 2s ease-out infinite;
   }
 
-  /* Floating badge (selected) */
+  /* Legacy badge selectors kept for any residual markup */
   .amlak-marker__badge {
     display: none;
-    flex-direction: column;
-    align-items: center;
-    position: absolute;
-    bottom: calc(100% + 8px);
-    left: 50%;
-    transform: translateX(-50%);
-    animation: amlak-badge-enter 0.22s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-  }
-
-  .amlak-marker__badge-text {
-    white-space: nowrap;
-    background: var(--background);
-    color: var(--foreground);
-    border: 1px solid var(--border);
-    border-radius: 0.75rem;
-    padding: 3px 10px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  }
-
-  .amlak-marker__badge-arrow {
-    width: 0;
-    height: 0;
-    margin-top: -1px;
-    border-left: 5px solid transparent;
-    border-right: 5px solid transparent;
-    border-top: 6px solid var(--border);
-    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.05));
-  }
-
-  .amlak-marker.is-selected .amlak-marker__badge {
-    display: flex;
   }
 
   /* ==================== Location Picker Pin ==================== */
@@ -652,6 +702,7 @@
   @media (prefers-reduced-motion: reduce) {
     .amlak-marker__dot,
     .amlak-marker__circle,
+    .amlak-marker__tip,
     .amlak-cluster-marker,
     .amlak-marker.is-selected .amlak-marker__circle {
       animation: none !important;

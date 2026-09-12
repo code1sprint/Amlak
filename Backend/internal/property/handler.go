@@ -1,12 +1,15 @@
 package property
 
 import (
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/labstack/echo/v4"
 	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/requestctx"
+	"github.com/soheil/amlak/backend/pkg/storage"
 )
 
 type Handler struct {
@@ -25,6 +28,9 @@ func (h *Handler) Create(c echo.Context) error {
 	if err := c.Validate(&req); err != nil {
 		return err
 	}
+	if strings.TrimSpace(req.ConsultantID) == "" {
+		req.ConsultantID = requestctx.UserID(c.Request().Context())
+	}
 	res, err := h.service.Create(c.Request().Context(), req)
 	if err != nil {
 		return errormap.Map(err)
@@ -33,6 +39,7 @@ func (h *Handler) Create(c echo.Context) error {
 }
 
 func (h *Handler) List(c echo.Context) error {
+	rooms, roomsMin := parseRoomsFilter(c.QueryParam("rooms"))
 	q := ListPropertiesQuery{
 		Page:            parseIntDefault(c.QueryParam("page"), 1),
 		Limit:           parseIntDefault(c.QueryParam("limit"), 10),
@@ -45,6 +52,19 @@ func (h *Handler) List(c echo.Context) error {
 		OwnerCustomerID: strings.TrimSpace(firstNonEmpty(c.QueryParam("ownerCustomerId"), c.QueryParam("ownerId"))),
 		ConsultantID:    strings.TrimSpace(c.QueryParam("consultantId")),
 		City:            strings.TrimSpace(c.QueryParam("city")),
+		Province:        strings.TrimSpace(c.QueryParam("province")),
+		District:        strings.TrimSpace(c.QueryParam("district")),
+		Suburb:          strings.TrimSpace(c.QueryParam("suburb")),
+		Code:            strings.TrimSpace(c.QueryParam("code")),
+		MinPrice:        parseOptionalFloat(c.QueryParam("minPrice")),
+		MaxPrice:        parseOptionalFloat(c.QueryParam("maxPrice")),
+		MinArea:         parseOptionalFloat(c.QueryParam("minArea")),
+		MaxArea:         parseOptionalFloat(c.QueryParam("maxArea")),
+		Rooms:           rooms,
+		RoomsMin:        roomsMin,
+		Parking:         parseOptionalBool(c.QueryParam("parking")),
+		Elevator:        parseOptionalBool(c.QueryParam("elevator")),
+		Warehouse:       parseOptionalBool(c.QueryParam("warehouse")),
 	}
 	res, err := h.service.List(c.Request().Context(), q)
 	if err != nil {
@@ -55,6 +75,18 @@ func (h *Handler) List(c echo.Context) error {
 
 func (h *Handler) GetByID(c echo.Context) error {
 	res, err := h.service.GetByID(c.Request().Context(), c.Param("id"))
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) CheckCode(c echo.Context) error {
+	res, err := h.service.CheckCode(
+		c.Request().Context(),
+		c.QueryParam("code"),
+		c.QueryParam("excludeId"),
+	)
 	if err != nil {
 		return errormap.Map(err)
 	}
@@ -76,6 +108,68 @@ func (h *Handler) Update(c echo.Context) error {
 	return c.JSON(http.StatusOK, res)
 }
 
+func (h *Handler) Delete(c echo.Context) error {
+	if err := h.service.Delete(c.Request().Context(), c.Param("id")); err != nil {
+		return errormap.Map(err)
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
+func (h *Handler) UploadImages(c echo.Context) error {
+	form, err := c.MultipartForm()
+	if err != nil {
+		return errormap.Map(errormap.New(400, "multipart form required", errormap.ErrValidation))
+	}
+
+	headers := form.File["images"]
+	if len(headers) == 0 {
+		// single-file alias
+		headers = form.File["image"]
+	}
+	if len(headers) == 0 {
+		return errormap.Map(errormap.New(400, "image file is required (multipart field: images)", errormap.ErrValidation))
+	}
+
+	files := make([]UploadedFile, 0, len(headers))
+	closers := make([]io.Closer, 0, len(headers))
+	defer func() {
+		for _, cl := range closers {
+			_ = cl.Close()
+		}
+	}()
+
+	for _, fh := range headers {
+		ct := fh.Header.Get("Content-Type")
+		if storage.ExtFromContentType(ct) == "" {
+			name := strings.ToLower(fh.Filename)
+			switch {
+			case strings.HasSuffix(name, ".jpg"), strings.HasSuffix(name, ".jpeg"):
+				ct = "image/jpeg"
+			case strings.HasSuffix(name, ".png"):
+				ct = "image/png"
+			case strings.HasSuffix(name, ".webp"):
+				ct = "image/webp"
+			case strings.HasSuffix(name, ".gif"):
+				ct = "image/gif"
+			default:
+				return errormap.Map(errormap.New(400, "unsupported image type (jpeg, png, webp, gif)", errormap.ErrValidation))
+			}
+		}
+		src, err := fh.Open()
+		if err != nil {
+			return errormap.Map(err)
+		}
+		closers = append(closers, src)
+		files = append(files, UploadedFile{ContentType: ct, Reader: src})
+	}
+
+	res, err := h.service.UploadImages(c.Request().Context(), files)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusCreated, res)
+}
+
 func parseIntDefault(raw string, fallback int) int {
 	if raw == "" {
 		return fallback
@@ -85,6 +179,53 @@ func parseIntDefault(raw string, fallback int) int {
 		return fallback
 	}
 	return v
+}
+
+func parseOptionalFloat(raw string) *float64 {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	v, err := strconv.ParseFloat(raw, 64)
+	if err != nil {
+		return nil
+	}
+	return &v
+}
+
+func parseOptionalBool(raw string) *bool {
+	raw = strings.TrimSpace(strings.ToLower(raw))
+	if raw == "" {
+		return nil
+	}
+	switch raw {
+	case "1", "true", "yes":
+		t := true
+		return &t
+	case "0", "false", "no":
+		f := false
+		return &f
+	default:
+		return nil
+	}
+}
+
+// parseRoomsFilter: "4" (or "4+") means rooms >= 4; other positive ints are exact.
+func parseRoomsFilter(raw string) (*int, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, false
+	}
+	minMode := strings.HasSuffix(raw, "+")
+	raw = strings.TrimSuffix(raw, "+")
+	v, err := strconv.Atoi(raw)
+	if err != nil || v < 0 {
+		return nil, false
+	}
+	if v >= 4 {
+		minMode = true
+	}
+	return &v, minMode
 }
 
 func firstNonEmpty(values ...string) string {

@@ -8,6 +8,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/auth"
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/internal/lead"
+	"github.com/soheil/amlak/backend/internal/location"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/internal/property"
 	"github.com/soheil/amlak/backend/internal/seed"
@@ -35,6 +36,7 @@ type App struct {
 	CustomerHandler   *customer.Handler
 	LeadHandler       *lead.Handler
 	PropertyHandler   *property.Handler
+	LocationHandler   *location.Handler
 	PermissionHandler *permission.Handler
 	PermissionService permission.Service
 }
@@ -82,8 +84,13 @@ func NewApp(ctx context.Context) (*App, error) {
 	leadHandler := lead.NewHandler(leadService)
 
 	propertyRepo := property.NewRepository(mongoDB)
-	propertyService := property.NewService(propertyRepo, customerService)
+	propertyService := property.NewService(propertyRepo, customerService, localStore)
 	propertyHandler := property.NewHandler(propertyService)
+
+	locationHandler, err := location.NewHandler()
+	if err != nil {
+		return nil, fmt.Errorf("init location data: %w", err)
+	}
 
 	permRepo := permission.NewRepository(mongoDB)
 	permService := permission.NewService(permRepo)
@@ -139,6 +146,7 @@ func NewApp(ctx context.Context) (*App, error) {
 		CustomerHandler:   customerHandler,
 		LeadHandler:       leadHandler,
 		PropertyHandler:   propertyHandler,
+		LocationHandler:   locationHandler,
 		PermissionHandler: permHandler,
 		PermissionService: permService,
 	}

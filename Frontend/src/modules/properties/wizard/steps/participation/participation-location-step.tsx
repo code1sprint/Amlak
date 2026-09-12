@@ -12,6 +12,7 @@ import {
 import { LandPosition, OwnershipModel } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import type { PropertyFormValues } from "@/modules/properties/property-schema";
 import {
   Field,
@@ -62,7 +63,7 @@ export function ParticipationLocationStep({
             )}
           />
         </Field>
-        <Field label="منطقه" required error={errors.district?.message}>
+        <Field label="منطقه" error={errors.district?.message}>
           <Controller
             control={control}
             name="district"
@@ -203,11 +204,18 @@ export function ParticipationOwnersStep({
               />
             </Field>
             <Field label="شماره تماس" htmlFor={`owner-phone-${index}`} required>
-              <Input
-                id={`owner-phone-${index}`}
-                dir="ltr"
-                className="text-left"
-                {...register(`participation.owners.${index}.phone`)}
+              <Controller
+                control={control}
+                name={`participation.owners.${index}.phone`}
+                render={({ field }) => (
+                  <PhoneInput
+                    id={`owner-phone-${index}`}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    name={field.name}
+                  />
+                )}
               />
             </Field>
             <Field label="متراژ سهم از زمین" htmlFor={`owner-share-${index}`}>

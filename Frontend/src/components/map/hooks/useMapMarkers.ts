@@ -25,11 +25,15 @@ export type ClusterPoint = {
  * - Indexes all markers with Supercluster on data change
  * - On map move/zoom, queries the viewport for visible points
  * - Returns the rendered set of clusters + individual markers
+ *
+ * `ready` must flip true after MapLibre has initialized; otherwise the first
+ * update runs while `mapRef.current` is still null and never retries.
  */
 export function useMapMarkers(
   mapRef: React.MutableRefObject<maplibregl.Map | null>,
   markers: MapMarkerData[],
   enabled: boolean = true,
+  ready: boolean = false,
 ) {
   const [points, setPoints] = React.useState<ClusterPoint[]>([]);
   const indexRef = React.useRef<Supercluster<MapFeatureProperties, MapFeatureProperties> | null>(null);
@@ -96,6 +100,8 @@ export function useMapMarkers(
 
   // Build the supercluster index when markers change, then render initial points.
   React.useEffect(() => {
+    if (!ready) return;
+
     if (!enabled) {
       indexRef.current = null;
       updatePoints();
@@ -117,22 +123,25 @@ export function useMapMarkers(
     indexRef.current = index;
 
     updatePoints();
-  }, [markers, enabled, updatePoints]);
+  }, [markers, enabled, updatePoints, ready]);
 
-  // Listen for map movement to re-query visible points
+  // Listen for map movement to re-query visible points (reattach once map is ready).
   React.useEffect(() => {
+    if (!ready) return;
     const map = mapRef.current;
     if (!map) return;
 
     const handler = () => updatePoints();
     map.on("moveend", handler);
-    map.on("load", handler);
+    map.on("zoomend", handler);
+    // Map may already be past the "load" event when this effect runs.
+    updatePoints();
 
     return () => {
       map.off("moveend", handler);
-      map.off("load", handler);
+      map.off("zoomend", handler);
     };
-  }, [mapRef, updatePoints]);
+  }, [mapRef, updatePoints, ready]);
 
   /** Expand a cluster by flying to its expansion zoom level. */
   const expandCluster = React.useCallback(

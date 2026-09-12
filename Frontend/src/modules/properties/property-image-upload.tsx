@@ -18,6 +18,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { resolveMediaUrl } from "@/utils/media";
 
 /** A single selected/uploaded image with enough metadata for archiving. */
 export interface PropertyImage {
@@ -31,6 +32,8 @@ export interface PropertyImage {
   fileType: string;
   /** True when the image was added during the current editing session. */
   isNew?: boolean;
+  /** Original File for API upload (only for newly picked images). */
+  file?: File;
 }
 
 export interface PropertyImageUploadProps {
@@ -181,6 +184,7 @@ export function PropertyImageUpload({
             size: processed.size,
             fileType: processed.fileType,
             isNew: true,
+            file,
           });
         }
         if (next.length > 0) {
@@ -300,7 +304,7 @@ export function PropertyImageUpload({
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={image.url}
+                src={resolveMediaUrl(image.url) ?? image.url}
                 alt={image.name}
                 className="size-full object-cover"
                 loading="lazy"

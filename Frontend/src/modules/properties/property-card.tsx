@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { formatCompact, formatCurrency, getInitials } from "@/utils/format";
+import { resolveMediaUrl } from "@/utils/media";
 import { propertyGradient, propertyIcon } from "./property-visuals";
 
 export interface PropertyCardProps {
@@ -47,10 +48,13 @@ export function PropertyCard({
 }: PropertyCardProps) {
   const Icon = propertyIcon(property.propertyType);
   const gradient = propertyGradient(property.propertyType);
-  const cover = property.images[0];
+  const coverIndex = property.coverImageIndex ?? 0;
+  const cover =
+    resolveMediaUrl(property.images[coverIndex] ?? property.images[0]) ??
+    undefined;
   const hasRental = property.mortgage > 0 || property.rent > 0;
 
-  const location = [property.district, property.city]
+  const location = [property.suburb, property.district, property.city]
     .filter(Boolean)
     .join("، ");
 

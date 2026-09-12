@@ -242,7 +242,9 @@ export default function PropertyDetailPage() {
             </div>
             <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
               <MapPinIcon className="size-3.5" />
-              {[property.city, property.district].filter(Boolean).join("، ")}
+              {[property.city, property.district, property.suburb]
+                .filter(Boolean)
+                .join("، ")}
             </p>
           </div>
         </div>
@@ -292,6 +294,11 @@ export default function PropertyDetailPage() {
             <dl className="space-y-3 text-sm">
               <SpecRow icon={MapPinIcon} label="شهر" value={property.city} />
               <SpecRow icon={MapPinIcon} label="منطقه" value={property.district || "—"} />
+              <SpecRow
+                icon={MapPinIcon}
+                label="حومه / روستا"
+                value={property.suburb || "—"}
+              />
               <div>
                 <p className="text-xs text-muted-foreground">آدرس</p>
                 <p className="text-sm font-medium">{property.address}</p>

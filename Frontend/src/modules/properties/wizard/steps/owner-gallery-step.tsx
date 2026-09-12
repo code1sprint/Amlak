@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { PhoneInput } from "@/components/ui/phone-input";
 import {
   Dialog,
   DialogContent,
@@ -40,6 +41,8 @@ import {
   PROPERTY_STATUS_VALUES,
   type PropertyFormValues,
 } from "@/modules/properties/property-schema";
+import { sanitizePhoneInput } from "@/utils/phone";
+import { resolveMediaUrl } from "@/utils/media";
 import {
   ChoiceButton,
   Field,
@@ -86,7 +89,7 @@ export function OwnerGalleryStep({
     );
     setValue("ownerId", customer.id, { shouldDirty: true });
     setValue("ownerName", customer.name, { shouldDirty: true, shouldValidate: true });
-    setValue("ownerMobile", customer.mobile || customer.phone, {
+    setValue("ownerMobile", sanitizePhoneInput(customer.mobile || customer.phone || ""), {
       shouldDirty: true,
       shouldValidate: true,
     });
@@ -96,7 +99,7 @@ export function OwnerGalleryStep({
   const pickContact = (customer: Customer) => {
     setValue("ownerId", customer.id, { shouldDirty: true });
     setValue("ownerName", customer.name, { shouldDirty: true, shouldValidate: true });
-    setValue("ownerMobile", customer.mobile || customer.phone, {
+    setValue("ownerMobile", sanitizePhoneInput(customer.mobile || customer.phone || ""), {
       shouldDirty: true,
       shouldValidate: true,
     });
@@ -151,14 +154,20 @@ export function OwnerGalleryStep({
             required
             error={errors.ownerMobile?.message}
           >
-            <Input
-              id="ownerMobile"
-              dir="ltr"
-              className="text-left"
-              {...register("ownerMobile")}
+            <Controller
+              control={control}
+              name="ownerMobile"
+              render={({ field }) => (
+                <PhoneInput
+                  id="ownerMobile"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  name={field.name}
+                />
+              )}
             />
-          </Field>
-          <Field label="طریقه معرفی ملک" error={errors.introductionMethod?.message}>
+          </Field>          <Field label="طریقه معرفی ملک" error={errors.introductionMethod?.message}>
             <Controller
               control={control}
               name="introductionMethod"
@@ -321,7 +330,7 @@ export function OwnerGalleryStep({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={img.url}
+                  src={resolveMediaUrl(img.url) ?? img.url}
                   alt={img.name}
                   className="aspect-[4/3] w-full object-cover"
                 />

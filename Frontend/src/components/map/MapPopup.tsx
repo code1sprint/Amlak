@@ -28,6 +28,8 @@ export interface MapPopupContentProps {
   priceLabel?: string;
   status: PropertyStatus;
   statusColor: string;
+  /** Optional cover image shown above the header. */
+  imageUrl?: string;
   address?: string;
   area?: number;
   rooms?: number;
@@ -68,6 +70,7 @@ export function MapPopupContent({
   priceLabel,
   status,
   statusColor,
+  imageUrl,
   address,
   area,
   rooms,
@@ -99,6 +102,17 @@ export function MapPopupContent({
       dir="rtl"
       className="w-72 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl"
     >
+      {imageUrl ? (
+        <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={imageUrl}
+            alt={title || code}
+            className="h-full w-full object-cover"
+          />
+        </div>
+      ) : null}
+
       {/* Header strip — Property ID + Availability badge (compact, 8px padding) */}
       <div
         className="flex items-center justify-between gap-2 px-3 py-2"

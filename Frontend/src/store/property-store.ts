@@ -16,6 +16,7 @@ import type {
 } from "@/types";
 import type { PropertySearchFilters } from "@/services/property-service";
 import * as propertyService from "@/services/property-service";
+import { SUBURB_URBAN_FILTER } from "@/constants";
 
 /** Display mode for the property grid. */
 export type PropertyViewMode = "card" | "table";
@@ -65,12 +66,12 @@ export const usePropertyStore = create<PropertyState>((set, get) => {
     const { advancedFilters } = get();
     set({ loading: true, error: null });
     try {
-      const hasAdvanced = Object.values(advancedFilters).some(
-        (v) => v !== undefined && v !== "",
+      // Always go through searchProperties so text search and advanced filters
+      // combine on the same API request.
+      const result = await propertyService.searchProperties(
+        advancedFilters,
+        buildParams(),
       );
-      const result = hasAdvanced
-        ? await propertyService.searchProperties(advancedFilters, buildParams())
-        : await propertyService.getProperties(buildParams());
       set({ properties: result.data, pagination: result.pagination, loading: false });
     } catch (err) {
       set({
@@ -86,7 +87,7 @@ export const usePropertyStore = create<PropertyState>((set, get) => {
     error: null,
     pagination: initialPagination,
     search: "",
-    advancedFilters: {},
+    advancedFilters: { suburb: SUBURB_URBAN_FILTER },
     page: 1,
     limit: 12,
     sortBy: "createdAt",
@@ -99,7 +100,11 @@ export const usePropertyStore = create<PropertyState>((set, get) => {
       set({ loading: true, error: null });
       try {
         const created = await propertyService.createProperty(data);
-        await fetchProperties();
+        try {
+          await fetchProperties();
+        } catch {
+          set({ loading: false });
+        }
         return created;
       } catch (err) {
         set({

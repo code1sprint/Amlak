@@ -13,6 +13,10 @@ export interface MapMarkerData {
   priceLabel?: string;
   /** Full title for tooltip. */
   title?: string;
+  /** Short meta line for hover tip, e.g. "آپارتمان · ۱۲۰ م² · ۳ خواب". */
+  metaLabel?: string;
+  /** Cover image URL for popup / side panel. */
+  imageUrl?: string;
   /** Property status for legend filtering. */
   status?: PropertyStatus;
 }

@@ -1,11 +1,7 @@
 /**
- * AMLAK CRM — Property Service
- * ----------------------------
- * Simulated async data-access layer for the Property entity, including
- * a rich multi-field search helper.
+ * AMLAK CRM — Property Service (real API)
  */
 
-import propertiesData from "@/mock/properties.json";
 import type {
   CreatePropertyInput,
   PaginatedResponse,
@@ -15,14 +11,13 @@ import type {
   QueryParams,
   UpdatePropertyInput,
 } from "@/types";
-import { applySort, runQuery, simulateDelay } from "./api-client";
-
-const store: Property[] = propertiesData as unknown as Property[];
+import { apiRequest, apiUpload } from "@/services/http-client";
 
 /** Shape of the advanced property search filters. */
 export interface PropertySearchFilters {
   city?: string;
   district?: string;
+  suburb?: string;
   propertyType?: PropertyType;
   status?: PropertyStatus;
   minPrice?: number;
@@ -34,6 +29,23 @@ export interface PropertySearchFilters {
   elevator?: boolean;
   warehouse?: boolean;
   consultantId?: string;
+  province?: string;
+  dealType?: string;
+}
+
+function suburbQueryParam(suburb?: string): string | undefined {
+  if (!suburb || suburb === "__all__") return undefined;
+  return suburb;
+}
+
+function toApiBody(data: CreatePropertyInput | UpdatePropertyInput) {
+  const ownerId =
+    "ownerId" in data && data.ownerId ? data.ownerId : undefined;
+  return {
+    ...data,
+    ownerCustomerId: ownerId || undefined,
+    ownerId: ownerId || undefined,
+  };
 }
 
 /**
@@ -42,23 +54,71 @@ export interface PropertySearchFilters {
 export async function getProperties(
   params?: QueryParams,
 ): Promise<PaginatedResponse<Property>> {
-  await simulateDelay();
-  return runQuery(store, params);
+  return apiRequest<PaginatedResponse<Property>>("/api/v1/properties", {
+    query: {
+      page: params?.page,
+      limit: params?.limit,
+      search: params?.search,
+      sortBy: params?.sortBy,
+      sortOrder: params?.sortOrder,
+      status: params?.filters?.status as string | undefined,
+      dealType: params?.filters?.dealType as string | undefined,
+      propertyType: params?.filters?.propertyType as string | undefined,
+      city: params?.filters?.city as string | undefined,
+      province: params?.filters?.province as string | undefined,
+      consultantId: params?.filters?.consultantId as string | undefined,
+      ownerCustomerId: params?.filters?.ownerId as string | undefined,
+    },
+  });
+}
+
+/**
+ * Load every property across pages (API max page size is 100).
+ * Used by the map so «همه» shows the full inventory, not just the first page.
+ */
+export async function getAllProperties(
+  params?: Omit<QueryParams, "page" | "limit">,
+): Promise<Property[]> {
+  const pageSize = 100;
+  const first = await getProperties({ ...params, page: 1, limit: pageSize });
+  const total = first.pagination?.total ?? first.data.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  if (totalPages <= 1) return first.data;
+
+  const rest = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, i) =>
+      getProperties({ ...params, page: i + 2, limit: pageSize }),
+    ),
+  );
+  return first.data.concat(...rest.map((r) => r.data));
 }
 
 /** Get a single property by id (or `null`). */
 export async function getPropertyById(id: string): Promise<Property | null> {
-  await simulateDelay();
-  return store.find((p) => p.id === id) ?? null;
+  try {
+    return await apiRequest<Property>(`/api/v1/properties/${id}`);
+  } catch {
+    return null;
+  }
+}
+
+/** Upload property gallery images; returns public URL paths. */
+export async function uploadPropertyImages(files: File[]): Promise<string[]> {
+  if (files.length === 0) return [];
+  const form = new FormData();
+  for (const file of files) {
+    form.append("images", file);
+  }
+  const res = await apiUpload<{ urls: string[] }>("/api/v1/properties/images", form);
+  return res.urls ?? [];
 }
 
 /** Create a new property. */
 export async function createProperty(data: CreatePropertyInput): Promise<Property> {
-  await simulateDelay();
-  const ts = new Date().toISOString();
-  const record: Property = { ...data, id: `p-${Date.now()}`, createdAt: ts, updatedAt: ts };
-  store.push(record);
-  return record;
+  return apiRequest<Property>("/api/v1/properties", {
+    method: "POST",
+    body: toApiBody(data),
+  });
 }
 
 /** Update an existing property. */
@@ -66,68 +126,197 @@ export async function updateProperty(
   id: string,
   data: UpdatePropertyInput,
 ): Promise<Property> {
-  await simulateDelay();
-  const index = store.findIndex((p) => p.id === id);
-  if (index === -1) throw new Error(`Property "${id}" not found.`);
-  const updated: Property = { ...store[index], ...data, updatedAt: new Date().toISOString() };
-  store[index] = updated;
-  return updated;
+  return apiRequest<Property>(`/api/v1/properties/${id}`, {
+    method: "PUT",
+    body: toApiBody(data),
+  });
 }
 
-/** Delete a property. */
+/** Hard-delete a property from the database. */
 export async function deleteProperty(id: string): Promise<boolean> {
-  await simulateDelay();
-  const index = store.findIndex((p) => p.id === id);
-  if (index === -1) return false;
-  store.splice(index, 1);
+  await apiRequest<null>(`/api/v1/properties/${id}`, {
+    method: "DELETE",
+  });
   return true;
 }
 
 /**
  * Advanced property search with structured filters and optional pagination.
- * @param filters - structured search criteria.
- * @param params  - pagination/sort overrides (defaults to page 1, limit 10).
  */
 export async function searchProperties(
   filters: PropertySearchFilters,
   params: QueryParams = {},
 ): Promise<PaginatedResponse<Property>> {
-  await simulateDelay();
-  const { page = 1, limit = 10, sortBy, sortOrder } = params;
-
-  const results = store.filter((p) => {
-    if (filters.city && p.city !== filters.city) return false;
-    if (filters.district && p.district !== filters.district) return false;
-    if (filters.propertyType && p.propertyType !== filters.propertyType) return false;
-    if (filters.status && p.status !== filters.status) return false;
-    if (filters.minPrice !== undefined && p.price < filters.minPrice) return false;
-    if (filters.maxPrice !== undefined && p.price > filters.maxPrice) return false;
-    if (filters.minArea !== undefined && p.area < filters.minArea) return false;
-    if (filters.maxArea !== undefined && p.area > filters.maxArea) return false;
-    if (filters.rooms !== undefined && p.rooms !== filters.rooms) return false;
-    if (filters.parking !== undefined && p.parking !== filters.parking) return false;
-    if (filters.elevator !== undefined && p.elevator !== filters.elevator) return false;
-    if (filters.warehouse !== undefined && p.warehouse !== filters.warehouse) return false;
-    if (filters.consultantId && p.consultantId !== filters.consultantId) return false;
-    return true;
-  });
-
-  const sorted = applySort(results, sortBy, sortOrder);
-  const total = sorted.length;
-  const totalPages = Math.max(1, Math.ceil(total / limit));
-  const currentPage = Math.min(Math.max(1, page), totalPages);
-  const start = (currentPage - 1) * limit;
-  const data = sorted.slice(start, start + limit);
-
-  return {
-    data,
-    pagination: {
-      page: currentPage,
-      limit,
-      total,
-      totalPages,
-      hasNextPage: currentPage < totalPages,
-      hasPrevPage: currentPage > 1,
+  return apiRequest<PaginatedResponse<Property>>("/api/v1/properties", {
+    query: {
+      page: params.page ?? 1,
+      limit: params.limit ?? 10,
+      search: params.search,
+      sortBy: params.sortBy,
+      sortOrder: params.sortOrder,
+      status: filters.status,
+      dealType: filters.dealType,
+      propertyType: filters.propertyType,
+      city: filters.city,
+      province: filters.province,
+      district: filters.district,
+      suburb: suburbQueryParam(filters.suburb),
+      consultantId: filters.consultantId,
+      minPrice: filters.minPrice,
+      maxPrice: filters.maxPrice,
+      minArea: filters.minArea,
+      maxArea: filters.maxArea,
+      rooms: filters.rooms,
+      parking: filters.parking,
+      elevator: filters.elevator,
+      warehouse: filters.warehouse,
     },
+  });
+}
+
+/** Result of a property-code uniqueness check. */
+export type PropertyCodeCheckResult = {
+  available: boolean;
+  suggestion?: string;
+};
+
+async function isCodeTaken(code: string, excludeId?: string): Promise<boolean> {
+  const trimmed = code.trim();
+
+  // Prefer exact `code` query when the API supports it.
+  const exact = await apiRequest<PaginatedResponse<Property>>("/api/v1/properties", {
+    query: { code: trimmed, limit: 10 },
+  });
+  const exactMatches = (exact.data ?? []).filter(
+    (p) => p.code.trim() === trimmed && (!excludeId || p.id !== excludeId),
+  );
+  if (exactMatches.length > 0) return true;
+
+  // If every returned row has this exact code (or none), the filter is applied.
+  const looksFiltered =
+    (exact.data?.length ?? 0) === 0 ||
+    (exact.data ?? []).every((p) => p.code.trim() === trimmed);
+  if (looksFiltered) return false;
+
+  // Older API ignored `code` → fall back to text search + exact compare.
+  const searched = await apiRequest<PaginatedResponse<Property>>(
+    "/api/v1/properties",
+    { query: { search: trimmed, limit: 100 } },
+  );
+  return (searched.data ?? []).some(
+    (p) => p.code.trim() === trimmed && (!excludeId || p.id !== excludeId),
+  );
+}
+
+async function suggestUniquePropertyCode(
+  preferred: string,
+  excludeId?: string,
+): Promise<string> {
+  const page = await apiRequest<PaginatedResponse<Property>>("/api/v1/properties", {
+    query: { limit: 1 },
+  });
+  let n = (page.pagination?.total ?? 0) + 1;
+
+  const bumpFromPreferred = (base: string, attempt: number): string => {
+    const m = base.match(/^(.*?)(\d+)$/);
+    if (m) {
+      const next = Number(m[2]) + attempt;
+      return `${m[1]}${String(next).padStart(m[2].length, "0")}`;
+    }
+    return attempt === 1 ? `${base}-2` : `${base}-${attempt + 1}`;
   };
+
+  for (let i = 0; i < 40; i++) {
+    const candidate =
+      i < 10
+        ? bumpFromPreferred(preferred, i + 1)
+        : `P-${String(n + (i - 10)).padStart(4, "0")}`;
+    if (candidate === preferred.trim()) continue;
+    const taken = await isCodeTaken(candidate, excludeId);
+    if (!taken) return candidate;
+  }
+  return `P-${Date.now().toString().slice(-6)}`;
+}
+
+/**
+ * Check whether a property code is available (unique).
+ * Uses list/search so it works even if `/check-code` is not deployed yet.
+ * On conflict, returns a free suggestion.
+ */
+export async function checkPropertyCodeAvailable(
+  code: string,
+  excludeId?: string,
+): Promise<PropertyCodeCheckResult> {
+  const trimmed = code.trim();
+  if (!trimmed || trimmed === "P-") {
+    return { available: true };
+  }
+
+  try {
+    const res = await apiRequest<{
+      available: boolean;
+      code: string;
+      suggestion?: string;
+    }>("/api/v1/properties/check-code", {
+      query: {
+        code: trimmed,
+        excludeId: excludeId || undefined,
+      },
+    });
+    if (res.available) return { available: true };
+    return {
+      available: false,
+      suggestion:
+        res.suggestion?.trim() ||
+        (await suggestUniquePropertyCode(trimmed, excludeId)),
+    };
+  } catch {
+    // Endpoint missing/old server → use list API.
+    const taken = await isCodeTaken(trimmed, excludeId);
+    if (!taken) return { available: true };
+    return {
+      available: false,
+      suggestion: await suggestUniquePropertyCode(trimmed, excludeId),
+    };
+  }
+}
+
+export async function getProvinces(): Promise<{ name: string; cityCount: number }[]> {
+  const res = await apiRequest<{ data: { name: string; cityCount: number }[] }>(
+    "/api/v1/locations/provinces",
+  );
+  return res.data;
+}
+
+export async function getCitiesByProvince(province: string): Promise<string[]> {
+  const res = await apiRequest<{ data: string[] }>(
+    `/api/v1/locations/provinces/${encodeURIComponent(province)}/cities`,
+  );
+  return res.data;
+}
+
+/** Resolve approximate city center as MapLibre `[lng, lat]`. */
+export async function geocodeCity(
+  city: string,
+  province?: string,
+): Promise<[number, number] | null> {
+  try {
+    const res = await apiRequest<{ lng: number; lat: number }>(
+      "/api/v1/locations/geocode",
+      {
+        query: { city, province },
+      },
+    );
+    if (
+      typeof res.lng === "number" &&
+      typeof res.lat === "number" &&
+      Number.isFinite(res.lng) &&
+      Number.isFinite(res.lat)
+    ) {
+      return [res.lng, res.lat];
+    }
+    return null;
+  } catch {
+    return null;
+  }
 }

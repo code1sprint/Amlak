@@ -50,7 +50,47 @@ type Coordinates struct {
 	Lng float64 `json:"lng" bson:"lng"`
 }
 
-// Property is the listing / supply file (core fields for phase 1ب).
+type ParticipationOwner struct {
+	Name        string  `json:"name" bson:"name"`
+	Phone       string  `json:"phone" bson:"phone"`
+	ShareArea   float64 `json:"shareArea" bson:"shareArea"`
+	DeedStatus  string  `json:"deedStatus" bson:"deedStatus"`
+	QarzAmount  float64 `json:"qarzAmount" bson:"qarzAmount"`
+	PaymentTime string  `json:"paymentTime" bson:"paymentTime"`
+	Notes       string  `json:"notes" bson:"notes"`
+}
+
+type ParticipationDetails struct {
+	FileRange             string               `json:"fileRange" bson:"fileRange"`
+	Neighborhood          string               `json:"neighborhood" bson:"neighborhood"`
+	Street                string               `json:"street" bson:"street"`
+	Alley                 string               `json:"alley" bson:"alley"`
+	Plaque                string               `json:"plaque" bson:"plaque"`
+	LandArea              float64              `json:"landArea" bson:"landArea"`
+	LandFrontage          float64              `json:"landFrontage" bson:"landFrontage"`
+	LandPosition          string               `json:"landPosition" bson:"landPosition"`
+	CurrentUsage          string               `json:"currentUsage" bson:"currentUsage"`
+	OwnershipModel        string               `json:"ownershipModel" bson:"ownershipModel"`
+	Owners                []ParticipationOwner `json:"owners" bson:"owners"`
+	PermitStatus          string               `json:"permitStatus" bson:"permitStatus"`
+	AllowedFloors         float64              `json:"allowedFloors" bson:"allowedFloors"`
+	AllowedDensity        float64              `json:"allowedDensity" bson:"allowedDensity"`
+	OccupancyRatio        float64              `json:"occupancyRatio" bson:"occupancyRatio"`
+	BuildableUnits        float64              `json:"buildableUnits" bson:"buildableUnits"`
+	ApproxUsefulArea      float64              `json:"approxUsefulArea" bson:"approxUsefulArea"`
+	OwnersSharePercent    float64              `json:"ownersSharePercent" bson:"ownersSharePercent"`
+	BuilderSharePercent   float64              `json:"builderSharePercent" bson:"builderSharePercent"`
+	TotalBlaavaz          float64              `json:"totalBlaavaz" bson:"totalBlaavaz"`
+	ValuationAddendum     string               `json:"valuationAddendum" bson:"valuationAddendum"`
+	BuildProposalTime     string               `json:"buildProposalTime" bson:"buildProposalTime"`
+	ExpectedMaterialCost  float64              `json:"expectedMaterialCost" bson:"expectedMaterialCost"`
+	ProposedContractType  string               `json:"proposedContractType" bson:"proposedContractType"`
+	ConsultantNotes       string               `json:"consultantNotes" bson:"consultantNotes"`
+	Documents             []string             `json:"documents" bson:"documents"`
+	GiftSuite             string               `json:"giftSuite" bson:"giftSuite"`
+}
+
+// Property is the listing / supply file (full wizard fields).
 type Property struct {
 	ID              string
 	Code            string
@@ -58,6 +98,7 @@ type Property struct {
 	Address         string
 	City            string
 	District        string
+	Suburb          string
 	Area            float64
 	Price           float64
 	Mortgage        float64
@@ -75,8 +116,56 @@ type Property struct {
 	ConsultantID    string
 	Description     string
 	DealType        string
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+
+	UsageType      string
+	Province       string
+	Street         string
+	Alley          string
+	Plaque         string
+	UnitNumber     string
+	BuildingFloors int
+	UnitsPerFloor  string
+	BuildingAge    string
+	FullAddress    string
+
+	PricePerMeter      float64
+	PriceNegotiable    bool
+	PaymentCash        bool
+	PaymentInstallment bool
+	PaymentBarter      bool
+	PriceNotes         string
+
+	ArchitectureStyle string
+	ParkingType       string
+	FacadeMaterial    string
+	FlooringType      string
+	CabinetType       string
+	GuardName         string
+	GuardPhone        string
+	PropertyCondition string
+	UnitPosition      string
+
+	DeedStatuses   []string
+	DeliveryStatus string
+	Amenities      []string
+
+	OwnerName           string
+	OwnerMobile         string
+	IntroductionMethod  string
+	HideOwnerPhone      bool
+	FileOwnership       string
+	FileScope           string
+	PublishNationalNetwork bool
+	IsConfidential      bool
+	FollowerIDs         []string
+	PrivateNotes        string
+	PublicNotes         string
+	CoverImageIndex     int
+
+	Participation *ParticipationDetails
+
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 func IsValidDealType(v string) bool {

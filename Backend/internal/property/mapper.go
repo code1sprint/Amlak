@@ -10,33 +10,88 @@ func ToResponse(p *Property) *PropertyResponse {
 	if images == nil {
 		images = []string{}
 	}
+	deed := p.DeedStatuses
+	if deed == nil {
+		deed = []string{}
+	}
+	amenities := p.Amenities
+	if amenities == nil {
+		amenities = []string{}
+	}
+	followers := p.FollowerIDs
+	if followers == nil {
+		followers = []string{}
+	}
+
 	return &PropertyResponse{
-		ID:              p.ID,
-		Code:            p.Code,
-		Title:           p.Title,
-		Address:         p.Address,
-		City:            p.City,
-		District:        p.District,
-		Area:            p.Area,
-		Price:           p.Price,
-		Mortgage:        p.Mortgage,
-		Rent:            p.Rent,
-		PropertyType:    p.PropertyType,
-		Rooms:           p.Rooms,
-		Floor:           p.Floor,
-		Parking:         p.Parking,
-		Elevator:        p.Elevator,
-		Warehouse:       p.Warehouse,
-		Images:          images,
-		Coordinates:     p.Coordinates,
-		Status:          p.Status,
-		OwnerCustomerID: p.OwnerCustomerID,
-		OwnerID:         p.OwnerCustomerID,
-		ConsultantID:    p.ConsultantID,
-		Description:     p.Description,
-		DealType:        p.DealType,
-		CreatedAt:       p.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt:       p.UpdatedAt.UTC().Format(time.RFC3339),
+		ID:                     p.ID,
+		Code:                   p.Code,
+		Title:                  p.Title,
+		Address:                p.Address,
+		City:                   p.City,
+		District:               p.District,
+		Suburb:                 p.Suburb,
+		Area:                   p.Area,
+		Price:                  p.Price,
+		Mortgage:               p.Mortgage,
+		Rent:                   p.Rent,
+		PropertyType:           p.PropertyType,
+		Rooms:                  p.Rooms,
+		Floor:                  p.Floor,
+		Parking:                p.Parking,
+		Elevator:               p.Elevator,
+		Warehouse:              p.Warehouse,
+		Images:                 images,
+		Coordinates:            p.Coordinates,
+		Status:                 p.Status,
+		OwnerCustomerID:        p.OwnerCustomerID,
+		OwnerID:                p.OwnerCustomerID,
+		ConsultantID:           p.ConsultantID,
+		Description:            p.Description,
+		DealType:               p.DealType,
+		UsageType:              p.UsageType,
+		Province:               p.Province,
+		Street:                 p.Street,
+		Alley:                  p.Alley,
+		Plaque:                 p.Plaque,
+		UnitNumber:             p.UnitNumber,
+		BuildingFloors:         p.BuildingFloors,
+		UnitsPerFloor:          p.UnitsPerFloor,
+		BuildingAge:            p.BuildingAge,
+		FullAddress:            p.FullAddress,
+		PricePerMeter:          p.PricePerMeter,
+		PriceNegotiable:        p.PriceNegotiable,
+		PaymentCash:            p.PaymentCash,
+		PaymentInstallment:     p.PaymentInstallment,
+		PaymentBarter:          p.PaymentBarter,
+		PriceNotes:             p.PriceNotes,
+		ArchitectureStyle:      p.ArchitectureStyle,
+		ParkingType:            p.ParkingType,
+		FacadeMaterial:         p.FacadeMaterial,
+		FlooringType:           p.FlooringType,
+		CabinetType:            p.CabinetType,
+		GuardName:              p.GuardName,
+		GuardPhone:             p.GuardPhone,
+		PropertyCondition:      p.PropertyCondition,
+		UnitPosition:           p.UnitPosition,
+		DeedStatuses:           deed,
+		DeliveryStatus:         p.DeliveryStatus,
+		Amenities:              amenities,
+		OwnerName:              p.OwnerName,
+		OwnerMobile:            p.OwnerMobile,
+		IntroductionMethod:     p.IntroductionMethod,
+		HideOwnerPhone:         p.HideOwnerPhone,
+		FileOwnership:          p.FileOwnership,
+		FileScope:              p.FileScope,
+		PublishNationalNetwork: p.PublishNationalNetwork,
+		IsConfidential:         p.IsConfidential,
+		FollowerIDs:            followers,
+		PrivateNotes:           p.PrivateNotes,
+		PublicNotes:            p.PublicNotes,
+		CoverImageIndex:        p.CoverImageIndex,
+		Participation:          cloneParticipation(p.Participation),
+		CreatedAt:              p.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:              p.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }
 
@@ -70,4 +125,29 @@ func BuildPagination(page, limit int, total int64) PaginationMeta {
 		HasNextPage: page < totalPages,
 		HasPrevPage: page > 1 && totalPages > 0,
 	}
+}
+
+func cloneParticipation(p *ParticipationDetails) *ParticipationDetails {
+	if p == nil {
+		return nil
+	}
+	cp := *p
+	if p.Owners != nil {
+		cp.Owners = append([]ParticipationOwner(nil), p.Owners...)
+	} else {
+		cp.Owners = []ParticipationOwner{}
+	}
+	if p.Documents != nil {
+		cp.Documents = append([]string(nil), p.Documents...)
+	} else {
+		cp.Documents = []string{}
+	}
+	return &cp
+}
+
+func stringSlicesOrEmpty(in []string) []string {
+	if in == nil {
+		return []string{}
+	}
+	return in
 }

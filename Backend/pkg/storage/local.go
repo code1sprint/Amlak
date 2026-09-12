@@ -1,11 +1,14 @@
 package storage
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/soheil/amlak/backend/pkg/config"
 )
@@ -23,6 +26,9 @@ func NewLocal(cfg config.UploadConfig) (*LocalStore, error) {
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "avatars"), 0o755); err != nil {
 		return nil, fmt.Errorf("create upload dir: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "properties"), 0o755); err != nil {
+		return nil, fmt.Errorf("create property upload dir: %w", err)
 	}
 	public := cfg.PublicPath
 	if public == "" {
@@ -147,4 +153,51 @@ func ExtFromContentType(ct string) string {
 	default:
 		return ""
 	}
+}
+
+func randomHex(n int) string {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		return fmt.Sprintf("%d", time.Now().UnixNano())
+	}
+	return hex.EncodeToString(b)
+}
+
+// SavePropertyImage writes a property gallery image and returns the public URL path.
+func (s *LocalStore) SavePropertyImage(contentTypeOrExt string, r io.Reader) (string, error) {
+	ext := ExtFromContentType(contentTypeOrExt)
+	if ext == "" {
+		ext = normalizeExt(contentTypeOrExt)
+	}
+	switch ext {
+	case ".jpg", ".png", ".webp", ".gif":
+	default:
+		return "", fmt.Errorf("unsupported image type")
+	}
+
+	filename := fmt.Sprintf("%d_%s%s", time.Now().UnixNano(), randomHex(6), ext)
+	rel := filepath.ToSlash(filepath.Join("properties", filename))
+	abs := filepath.Join(s.dir, "properties", filename)
+
+	f, err := os.Create(abs)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+
+	limited := r
+	if s.maxBytes > 0 {
+		limited = io.LimitReader(r, s.maxBytes+1)
+	}
+	n, err := io.Copy(f, limited)
+	if err != nil {
+		_ = os.Remove(abs)
+		return "", err
+	}
+	if s.maxBytes > 0 && n > s.maxBytes {
+		_ = os.Remove(abs)
+		return "", fmt.Errorf("file too large")
+	}
+
+	return s.publicPath + "/" + rel, nil
 }

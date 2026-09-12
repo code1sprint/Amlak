@@ -7,11 +7,20 @@ import { MapPinIcon } from "lucide-react";
 
 import {
   BUILDING_AGE_LABELS,
-  IRANIAN_CITIES,
-  IRANIAN_PROVINCES,
+  IRAN_PROVINCE_NAMES,
+  SUBURB_KIND_VALUES,
   TEHRAN_DISTRICTS,
   UNITS_PER_FLOOR_OPTIONS,
+  getCitiesForProvince,
 } from "@/constants";
+import {
+  getMapZoomForLocation,
+  lookupCityCenter,
+  lookupProvinceCenter,
+  resolveMapCenterForLocation,
+} from "@/components/map/lib/iran-city-centers";
+import { DEFAULT_CENTER } from "@/components/map/lib/map-config";
+import { geocodeCity } from "@/services/property-service";
 import { BuildingAge } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,15 +58,88 @@ export function LocationStep({
     setValue,
     formState: { errors },
   } = form;
+  const province = watch("province");
   const city = watch("city");
+  const suburb = watch("suburb");
   const coordinates = watch("coordinates");
   const [pickerOpen, setPickerOpen] = React.useState(false);
+  const [showSuburbNotice, setShowSuburbNotice] = React.useState(false);
+  const cities = React.useMemo(
+    () => getCitiesForProvince(province || ""),
+    [province],
+  );
+
+  React.useEffect(() => {
+    if (suburb !== "حومه" && suburb !== "روستا") {
+      setShowSuburbNotice(false);
+      return;
+    }
+    setShowSuburbNotice(true);
+    const timer = window.setTimeout(() => setShowSuburbNotice(false), 10_000);
+    return () => window.clearTimeout(timer);
+  }, [suburb]);
+
+  // Prefer the selected city's lat/lng — never open on province capital when
+  // the city itself can be resolved (local dataset or geocode API).
+  const [mapCenter, setMapCenter] = React.useState<[number, number]>(
+    () =>
+      lookupCityCenter(city) ??
+      lookupProvinceCenter(province) ??
+      DEFAULT_CENTER,
+  );
+  const [mapReadyCenter, setMapReadyCenter] = React.useState(
+    () => Boolean(lookupCityCenter(city)),
+  );
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const known = lookupCityCenter(city);
+    if (known) {
+      setMapCenter(known);
+      setMapReadyCenter(true);
+      return;
+    }
+
+    // Interim: province while geocoding (only if no city yet / unknown city).
+    setMapCenter(lookupProvinceCenter(province) ?? DEFAULT_CENTER);
+    setMapReadyCenter(false);
+
+    if (!city?.trim()) {
+      setMapReadyCenter(true);
+      return;
+    }
+
+    void resolveMapCenterForLocation(city, province, geocodeCity).then(
+      (center) => {
+        if (cancelled) return;
+        setMapCenter(center);
+        setMapReadyCenter(true);
+      },
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [city, province]);
+
+  const mapZoom = getMapZoomForLocation(city);
+
+  const clearMapPin = React.useCallback(() => {
+    setValue("coordinates", undefined, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  }, [setValue]);
+
+  const openPicker = () => {
+    setPickerOpen(true);
+  };
 
   return (
     <div className="space-y-6">
       <SectionTitle title="موقعیت جغرافیایی" />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="استان" required error={errors.province?.message}>
           <Controller
             control={control}
@@ -65,11 +147,16 @@ export function LocationStep({
             render={({ field }) => (
               <RHFSelect
                 value={field.value || (SENTINEL as never)}
-                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                onChange={(v) => {
+                  const next = v === SENTINEL ? "" : v;
+                  field.onChange(next);
+                  setValue("city", "", { shouldDirty: true, shouldValidate: true });
+                  clearMapPin();
+                }}
                 placeholder="انتخاب استان"
                 options={[
                   { value: SENTINEL, label: "—" },
-                  ...IRANIAN_PROVINCES.map((p) => ({ value: p, label: p })),
+                  ...IRAN_PROVINCE_NAMES.map((p) => ({ value: p, label: p })),
                 ]}
               />
             )}
@@ -82,37 +169,69 @@ export function LocationStep({
             render={({ field }) => (
               <RHFSelect
                 value={field.value || (SENTINEL as never)}
-                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-                placeholder="انتخاب شهر"
+                onChange={(v) => {
+                  field.onChange(v === SENTINEL ? "" : v);
+                  clearMapPin();
+                }}
+                placeholder={province ? "انتخاب شهر" : "ابتدا استان را انتخاب کنید"}
                 options={[
                   { value: SENTINEL, label: "—" },
-                  ...IRANIAN_CITIES.map((c) => ({ value: c, label: c })),
+                  ...cities.map((c) => ({ value: c, label: c })),
                 ]}
               />
             )}
           />
         </Field>
-        <Field label="محدوده / منطقه" required error={errors.district?.message}>
-          <Controller
-            control={control}
-            name="district"
-            render={({ field }) => (
-              <RHFSelect
-                value={field.value || (SENTINEL as never)}
-                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-                placeholder="انتخاب منطقه"
-                options={[
-                  { value: SENTINEL, label: "—" },
-                  ...TEHRAN_DISTRICTS.map((d) => ({ value: d, label: d })),
-                ]}
-              />
-            )}
-          />
-          {city && city !== "تهران" ? (
-            <p className="text-[11px] text-muted-foreground">
-              مناطق نمایش‌داده‌شده مربوط به تهران هستند.
-            </p>
-          ) : null}
+        <Field label="محدوده / منطقه" error={errors.district?.message}>
+          {city === "تهران" ? (
+            <Controller
+              control={control}
+              name="district"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب منطقه"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...TEHRAN_DISTRICTS.map((d) => ({ value: d, label: d })),
+                  ]}
+                />
+              )}
+            />
+          ) : (
+            <Input
+              placeholder="نام محدوده / محله"
+              {...register("district")}
+            />
+          )}
+        </Field>
+        <Field label="حومه / روستا" error={errors.suburb?.message}>
+          <div className="space-y-2">
+            <Controller
+              control={control}
+              name="suburb"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...SUBURB_KIND_VALUES.map((v) => ({ value: v, label: v })),
+                  ]}
+                />
+              )}
+            />
+            {showSuburbNotice ? (
+              <p
+                role="note"
+                className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
+              >
+                حتماً اطلاعات تکمیلی {suburb} را در توضیحات ملک بنویسید.
+              </p>
+            ) : null}
+          </div>
         </Field>
       </div>
 
@@ -227,23 +346,43 @@ export function LocationStep({
             type="button"
             variant={pickerOpen ? "secondary" : "outline"}
             size="sm"
-            onClick={() => setPickerOpen((v) => !v)}
+            disabled={!pickerOpen && Boolean(city?.trim()) && !mapReadyCenter}
+            onClick={() => {
+              if (pickerOpen) {
+                setPickerOpen(false);
+                return;
+              }
+              openPicker();
+            }}
           >
             <MapPinIcon />
-            {pickerOpen ? "بستن نقشه" : "انتخاب موقعیت"}
+            {pickerOpen
+              ? "بستن نقشه"
+              : city?.trim() && !mapReadyCenter
+                ? "در حال یافتن موقعیت شهر…"
+                : "انتخاب موقعیت"}
           </Button>
         </div>
         {pickerOpen ? (
           <div className="h-72 w-full overflow-hidden rounded-lg border border-border/60">
-            <LocationPicker
-              value={coordinates ?? null}
-              onChange={(coords) =>
-                setValue("coordinates", coords, {
-                  shouldDirty: true,
-                  shouldValidate: true,
-                })
-              }
-            />
+            {city?.trim() && !mapReadyCenter ? (
+              <div className="flex h-full w-full items-center justify-center">
+                <div className="h-8 w-8 animate-spin rounded-full border-4 border-muted border-t-primary" />
+              </div>
+            ) : (
+              <LocationPicker
+                key={`${province ?? ""}:${city ?? ""}:${mapCenter[0]}:${mapCenter[1]}`}
+                value={coordinates ?? null}
+                center={mapCenter}
+                zoom={mapZoom}
+                onChange={(coords) =>
+                  setValue("coordinates", coords, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+              />
+            )}
           </div>
         ) : null}
         {coordinates ? (

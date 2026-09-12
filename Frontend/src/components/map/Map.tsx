@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { useMap } from "./hooks/useMap";
 import { useMapMarkers, type ClusterPoint } from "./hooks/useMapMarkers";
 import { useFlyTo } from "./hooks/useFlyTo";
-import { buildMarkerElement } from "./MapMarker";
+import { buildMarkerElement, refreshMarkerElement } from "./MapMarker";
 import { buildClusterElement } from "./MapCluster";
 import { createPopupContent, type MapPopupContentProps } from "./MapPopup";
 import { MapControls } from "./MapControls";
@@ -46,7 +46,7 @@ export interface MapProps {
   resolvePopup?: (
     id: string,
     data: MapMarkerData,
-  ) => Partial<Pick<MapPopupContentProps, "address" | "area" | "rooms" | "onViewDetails" | "onNavigate" | "onCopyLocation">> | undefined;
+  ) => Partial<Pick<MapPopupContentProps, "address" | "area" | "rooms" | "imageUrl" | "onViewDetails" | "onNavigate" | "onCopyLocation">> | undefined;
 }
 
 /** Imperative API exposed to parents via a ref. */
@@ -96,7 +96,7 @@ export const Map = React.forwardRef<MapRef, MapProps>(function Map(props, ref) {
   } = props;
 
   const { containerRef, map, ready } = useMap({ center, zoom, interactive, onMapClick });
-  const { points, expandCluster } = useMapMarkers(map, markers, clustering);
+  const { points, expandCluster } = useMapMarkers(map, markers, clustering, ready);
   const { flyTo, fitBounds } = useFlyTo(map);
 
   const markersRef = React.useRef<MarkerRegistry>(new globalThis.Map());
@@ -131,6 +131,7 @@ export const Map = React.forwardRef<MapRef, MapProps>(function Map(props, ref) {
         priceLabel: data.priceLabel,
         status: data.status ?? ("AVAILABLE" as MapPopupContentProps["status"]),
         statusColor: data.color,
+        imageUrl: extra?.imageUrl ?? data.imageUrl,
         address: extra?.address,
         area: extra?.area,
         rooms: extra?.rooms,
@@ -143,7 +144,7 @@ export const Map = React.forwardRef<MapRef, MapProps>(function Map(props, ref) {
         closeButton: false,
         className: "amlak-popup",
         maxWidth: "320px",
-        offset: 26,
+        offset: 48,
         anchor: "bottom",
       });
       popup.setDOMContent(handle.element);
@@ -201,11 +202,8 @@ export const Map = React.forwardRef<MapRef, MapProps>(function Map(props, ref) {
         existing.point = point;
         if (point.isCluster) {
           existing.element.textContent = String(point.count ?? 0);
-        } else {
-          // refresh color + badge text
-          existing.element.style.setProperty("--marker-color", point.data?.color ?? "#6E6366");
-          const badgeText = existing.element.querySelector<HTMLElement>(".amlak-marker__badge-text");
-          if (badgeText) badgeText.textContent = point.data?.priceLabel || point.data?.code || "";
+        } else if (point.data) {
+          refreshMarkerElement(existing.element, point.data);
         }
         continue;
       }

@@ -15,11 +15,12 @@ import { FilterXIcon } from "lucide-react";
 import {
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
+  SUBURB_KIND_VALUES,
+  SUBURB_URBAN_FILTER,
+  SUBURB_URBAN_LABEL,
   USER_ROLE_LABELS,
-} from "@/constants";
-import {
-  IRANIAN_CITIES,
-  TEHRAN_DISTRICTS,
+  IRAN_PROVINCE_NAMES,
+  getCitiesForProvince,
 } from "@/constants";
 import {
   PropertyStatus,
@@ -68,13 +69,20 @@ export function PropertyFilters({
   const update = (patch: Partial<PropertySearchFilters>) =>
     setDraft((prev) => ({ ...prev, ...patch }));
 
+  const cities = React.useMemo(
+    () => (draft.province ? getCitiesForProvince(draft.province) : []),
+    [draft.province],
+  );
+
   const handleApply = () => {
     setAdvancedFilters(draft);
     onClose();
   };
 
   const handleReset = () => {
-    const cleared: PropertySearchFilters = {};
+    const cleared: PropertySearchFilters = {
+      suburb: SUBURB_URBAN_FILTER,
+    };
     setDraft(cleared);
     setAdvancedFilters(cleared);
   };
@@ -90,23 +98,61 @@ export function PropertyFilters({
           className="overflow-hidden"
         >
           <div className="grid grid-cols-1 gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10 md:grid-cols-3 lg:grid-cols-4">
+            <FilterField label="استان">
+              <Select
+                value={draft.province ?? SENTINEL}
+                onValueChange={(v) =>
+                  update({
+                    province: v === SENTINEL || v == null ? undefined : v,
+                    city: undefined,
+                  })
+                }
+                items={[
+                  { value: SENTINEL, label: "همه استان‌ها" },
+                  ...IRAN_PROVINCE_NAMES.map((p) => ({ value: p, label: p })),
+                ]}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="همه استان‌ها" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={SENTINEL}>همه استان‌ها</SelectItem>
+                  {IRAN_PROVINCE_NAMES.map((p) => (
+                    <SelectItem key={p} value={p}>
+                      {p}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FilterField>
+
             <FilterField label="شهر">
               <Select
                 value={draft.city ?? SENTINEL}
                 onValueChange={(v) =>
                   update({ city: v === SENTINEL || v == null ? undefined : v })
                 }
+                disabled={!draft.province}
                 items={[
-                  { value: SENTINEL, label: "همه شهرها" },
-                  ...IRANIAN_CITIES.map((c) => ({ value: c, label: c })),
+                  {
+                    value: SENTINEL,
+                    label: draft.province ? "همه شهرها" : "ابتدا استان را انتخاب کنید",
+                  },
+                  ...cities.map((c) => ({ value: c, label: c })),
                 ]}
               >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="همه شهرها" />
+                <SelectTrigger className="w-full" disabled={!draft.province}>
+                  <SelectValue
+                    placeholder={
+                      draft.province ? "همه شهرها" : "ابتدا استان را انتخاب کنید"
+                    }
+                  />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={SENTINEL}>همه شهرها</SelectItem>
-                  {IRANIAN_CITIES.map((c) => (
+                  <SelectItem value={SENTINEL}>
+                    {draft.province ? "همه شهرها" : "ابتدا استان را انتخاب کنید"}
+                  </SelectItem>
+                  {cities.map((c) => (
                     <SelectItem key={c} value={c}>
                       {c}
                     </SelectItem>
@@ -116,24 +162,42 @@ export function PropertyFilters({
             </FilterField>
 
             <FilterField label="منطقه">
+              <Input
+                placeholder="نام منطقه / محله"
+                value={draft.district ?? ""}
+                onChange={(e) =>
+                  update({
+                    district: e.target.value.trim() === "" ? undefined : e.target.value,
+                  })
+                }
+              />
+            </FilterField>
+
+            <FilterField label="حومه / روستا">
               <Select
-                value={draft.district ?? SENTINEL}
+                value={draft.suburb ?? SUBURB_URBAN_FILTER}
                 onValueChange={(v) =>
-                  update({ district: v === SENTINEL || v == null ? undefined : v })
+                  update({
+                    suburb: v == null ? SUBURB_URBAN_FILTER : v,
+                  })
                 }
                 items={[
-                  { value: SENTINEL, label: "همه مناطق" },
-                  ...TEHRAN_DISTRICTS.map((d) => ({ value: d, label: d })),
+                  { value: SENTINEL, label: "همه" },
+                  { value: SUBURB_URBAN_FILTER, label: SUBURB_URBAN_LABEL },
+                  ...SUBURB_KIND_VALUES.map((v) => ({ value: v, label: v })),
                 ]}
               >
                 <SelectTrigger className="w-full">
-                  <SelectValue placeholder="همه مناطق" />
+                  <SelectValue placeholder={SUBURB_URBAN_LABEL} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={SENTINEL}>همه مناطق</SelectItem>
-                  {TEHRAN_DISTRICTS.map((d) => (
-                    <SelectItem key={d} value={d}>
-                      {d}
+                  <SelectItem value={SENTINEL}>همه</SelectItem>
+                  <SelectItem value={SUBURB_URBAN_FILTER}>
+                    {SUBURB_URBAN_LABEL}
+                  </SelectItem>
+                  {SUBURB_KIND_VALUES.map((v) => (
+                    <SelectItem key={v} value={v}>
+                      {v}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -399,9 +463,14 @@ function FilterField({
 export function countActivePropertyFilters(
   filters: PropertySearchFilters,
 ): number {
-  return Object.values(filters).filter(
-    (v) => v !== undefined && v !== null && v !== "",
-  ).length;
+  return Object.entries(filters).filter(([key, v]) => {
+    if (v === undefined || v === null || v === "") return false;
+    // Baseline defaults — not counted as “active”.
+    if (key === "suburb" && (v === SUBURB_URBAN_FILTER || v === SENTINEL)) {
+      return false;
+    }
+    return true;
+  }).length;
 }
 
 /** Small badge rendering the active-filter count (or nothing when zero). */

@@ -40,6 +40,7 @@ import {
   UsageType,
   UserRole,
 } from "@/types";
+import iranCitiesMap from "@/constants/iran-cities.json";
 
 export {
   ActivityStatus,
@@ -192,6 +193,18 @@ export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
   [PropertyType.SHOP]: "مغازه",
   [PropertyType.LAND]: "زمین",
 };
+
+/** Optional out-of-city location kind on a listing. */
+export const SUBURB_KIND_VALUES = ["حومه", "روستا"] as const;
+export type SuburbKind = (typeof SUBURB_KIND_VALUES)[number];
+
+/**
+ * Filter value for listings inside the selected city
+ * (neither حومه nor روستا). Stored suburb field is empty string.
+ */
+export const SUBURB_URBAN_FILTER = "__urban__";
+/** UI label for «no suburb/village» — same meaning as form "—". */
+export const SUBURB_URBAN_LABEL = "—";
 
 export const DEAL_TYPE_LABELS: Record<DealType, string> = {
   [DealType.SALE]: "فروش",
@@ -380,6 +393,25 @@ export const IRANIAN_PROVINCES: string[] = [
   "خراسان شمالی",
   "خراسان جنوبی",
 ];
+
+/** Province → cities map sourced from city.txt */
+export const IRAN_PROVINCE_CITIES: Record<string, string[]> =
+  iranCitiesMap as Record<string, string[]>;
+
+/** All provinces from city.txt (sorted). */
+export const IRAN_PROVINCE_NAMES: string[] = Object.keys(IRAN_PROVINCE_CITIES).sort(
+  (a, b) => a.localeCompare(b, "fa"),
+);
+
+export function getCitiesForProvince(province: string): string[] {
+  if (!province) return [];
+  const exact = IRAN_PROVINCE_CITIES[province];
+  if (exact) return exact;
+  const key = Object.keys(IRAN_PROVINCE_CITIES).find(
+    (k) => k.trim() === province.trim(),
+  );
+  return key ? IRAN_PROVINCE_CITIES[key] : [];
+}
 
 export const UNITS_PER_FLOOR_OPTIONS: string[] = [
   "۱",

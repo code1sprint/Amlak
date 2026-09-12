@@ -21,7 +21,7 @@ import { CrosshairIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMap } from "./hooks/useMap";
 import { MapControls } from "./MapControls";
-import { DEFAULT_CENTER, DEFAULT_ZOOM } from "./lib/map-config";
+import { ANIMATION, DEFAULT_CENTER, DEFAULT_ZOOM } from "./lib/map-config";
 
 export interface LatLng {
   lat: number;
@@ -94,6 +94,20 @@ export function LocationPicker({
   });
 
   const markerRef = React.useRef<maplibregl.Marker | null>(null);
+
+  // When the parent changes the preferred center (e.g. city selected) and there
+  // is no pin yet, fly the camera there instead of staying on Tehran.
+  React.useEffect(() => {
+    const mapInstance = map.current;
+    if (!mapInstance || !ready) return;
+    if (value) return;
+    if (!center) return;
+    mapInstance.flyTo({
+      center,
+      zoom: zoom ?? 12,
+      duration: ANIMATION.flyToFast,
+    });
+  }, [center, ready, value, zoom, map]);
 
   // Create / move / remove the draggable pin based on `value`.
   React.useEffect(() => {

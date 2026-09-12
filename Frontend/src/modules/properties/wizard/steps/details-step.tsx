@@ -21,6 +21,7 @@ import {
   UnitPosition,
 } from "@/types";
 import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import type { PropertyFormValues } from "@/modules/properties/property-schema";
 import {
   ChoiceButton,
@@ -195,7 +196,19 @@ export function DetailsStep({
           htmlFor="guardPhone"
           error={errors.guardPhone?.message}
         >
-          <Input id="guardPhone" dir="ltr" className="text-left" {...register("guardPhone")} />
+          <Controller
+            control={control}
+            name="guardPhone"
+            render={({ field }) => (
+              <PhoneInput
+                id="guardPhone"
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                name={field.name}
+              />
+            )}
+          />
         </Field>
         <Field label="وضعیت کلی ملک" error={errors.propertyCondition?.message}>
           <Controller

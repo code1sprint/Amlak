@@ -19,10 +19,12 @@ const collectionName = "properties"
 
 type Repository interface {
 	EnsureIndexes(ctx context.Context) error
+	BackfillPublicIDs(ctx context.Context) (int, error)
 	Create(ctx context.Context, p *Property) error
 	FindByID(ctx context.Context, id string) (*Property, error)
 	FindByCode(ctx context.Context, code string) (*Property, error)
 	Update(ctx context.Context, p *Property) error
+	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, q ListPropertiesQuery) ([]*Property, int64, error)
 	Count(ctx context.Context) (int64, error)
 }
@@ -32,12 +34,14 @@ type mongoRepository struct {
 }
 
 type propertyDoc struct {
-	ID              primitive.ObjectID `bson:"_id,omitempty"`
+	OID             primitive.ObjectID `bson:"_id,omitempty"`
+	PublicID        string             `bson:"publicId"`
 	Code            string             `bson:"code"`
 	Title           string             `bson:"title"`
 	Address         string             `bson:"address"`
 	City            string             `bson:"city"`
 	District        string             `bson:"district"`
+	Suburb          string             `bson:"suburb"`
 	Area            float64            `bson:"area"`
 	Price           float64            `bson:"price"`
 	Mortgage        float64            `bson:"mortgage"`
@@ -55,8 +59,56 @@ type propertyDoc struct {
 	ConsultantID    string             `bson:"consultantId"`
 	Description     string             `bson:"description"`
 	DealType        string             `bson:"dealType"`
-	CreatedAt       time.Time          `bson:"createdAt"`
-	UpdatedAt       time.Time          `bson:"updatedAt"`
+
+	UsageType      string `bson:"usageType"`
+	Province       string `bson:"province"`
+	Street         string `bson:"street"`
+	Alley          string `bson:"alley"`
+	Plaque         string `bson:"plaque"`
+	UnitNumber     string `bson:"unitNumber"`
+	BuildingFloors int    `bson:"buildingFloors"`
+	UnitsPerFloor  string `bson:"unitsPerFloor"`
+	BuildingAge    string `bson:"buildingAge"`
+	FullAddress    string `bson:"fullAddress"`
+
+	PricePerMeter      float64 `bson:"pricePerMeter"`
+	PriceNegotiable    bool    `bson:"priceNegotiable"`
+	PaymentCash        bool    `bson:"paymentCash"`
+	PaymentInstallment bool    `bson:"paymentInstallment"`
+	PaymentBarter      bool    `bson:"paymentBarter"`
+	PriceNotes         string  `bson:"priceNotes"`
+
+	ArchitectureStyle string `bson:"architectureStyle"`
+	ParkingType       string `bson:"parkingType"`
+	FacadeMaterial    string `bson:"facadeMaterial"`
+	FlooringType      string `bson:"flooringType"`
+	CabinetType       string `bson:"cabinetType"`
+	GuardName         string `bson:"guardName"`
+	GuardPhone        string `bson:"guardPhone"`
+	PropertyCondition string `bson:"propertyCondition"`
+	UnitPosition      string `bson:"unitPosition"`
+
+	DeedStatuses   []string `bson:"deedStatuses"`
+	DeliveryStatus string   `bson:"deliveryStatus"`
+	Amenities      []string `bson:"amenities"`
+
+	OwnerName              string   `bson:"ownerName"`
+	OwnerMobile            string   `bson:"ownerMobile"`
+	IntroductionMethod     string   `bson:"introductionMethod"`
+	HideOwnerPhone         bool     `bson:"hideOwnerPhone"`
+	FileOwnership          string   `bson:"fileOwnership"`
+	FileScope              string   `bson:"fileScope"`
+	PublishNationalNetwork bool     `bson:"publishNationalNetwork"`
+	IsConfidential         bool     `bson:"isConfidential"`
+	FollowerIDs            []string `bson:"followerIds"`
+	PrivateNotes           string   `bson:"privateNotes"`
+	PublicNotes            string   `bson:"publicNotes"`
+	CoverImageIndex        int      `bson:"coverImageIndex"`
+
+	Participation *ParticipationDetails `bson:"participation,omitempty"`
+
+	CreatedAt time.Time `bson:"createdAt"`
+	UpdatedAt time.Time `bson:"updatedAt"`
 }
 
 func NewRepository(db *database.Mongo) Repository {
@@ -72,6 +124,10 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 	}
 	_, err := r.col.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{
+			Keys:    bson.D{{Key: "publicId", Value: 1}},
+			Options: options.Index().SetUnique(true),
+		},
+		{
 			Keys:    bson.D{{Key: "code", Value: 1}},
 			Options: options.Index().SetUnique(true),
 		},
@@ -80,19 +136,71 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 		{Keys: bson.D{{Key: "propertyType", Value: 1}}},
 		{Keys: bson.D{{Key: "ownerCustomerId", Value: 1}}},
 		{Keys: bson.D{{Key: "consultantId", Value: 1}}},
+		{Keys: bson.D{{Key: "province", Value: 1}}},
+		{Keys: bson.D{{Key: "city", Value: 1}}},
 		{Keys: bson.D{{Key: "createdAt", Value: -1}}},
 	})
 	return err
+}
+
+// BackfillPublicIDs assigns crypto publicId to legacy documents that lack one.
+func (r *mongoRepository) BackfillPublicIDs(ctx context.Context) (int, error) {
+	if r.col == nil {
+		return 0, nil
+	}
+	filter := bson.M{
+		"$or": []bson.M{
+			{"publicId": bson.M{"$exists": false}},
+			{"publicId": ""},
+			{"publicId": nil},
+		},
+	}
+	cur, err := r.col.Find(ctx, filter)
+	if err != nil {
+		return 0, err
+	}
+	defer cur.Close(ctx)
+
+	updated := 0
+	for cur.Next(ctx) {
+		var doc propertyDoc
+		if err := cur.Decode(&doc); err != nil {
+			return updated, err
+		}
+		pid, err := NewPublicID()
+		if err != nil {
+			return updated, err
+		}
+		res, err := r.col.UpdateOne(ctx,
+			bson.M{"_id": doc.OID},
+			bson.M{"$set": bson.M{"publicId": pid}},
+		)
+		if err != nil {
+			return updated, err
+		}
+		if res.ModifiedCount > 0 {
+			updated++
+		}
+	}
+	return updated, cur.Err()
 }
 
 func (r *mongoRepository) Create(ctx context.Context, p *Property) error {
 	if r.col == nil {
 		return errormap.ErrInternal
 	}
-	doc := toDoc(p)
-	if doc.ID.IsZero() {
-		doc.ID = primitive.NewObjectID()
+	if strings.TrimSpace(p.ID) == "" {
+		pid, err := NewPublicID()
+		if err != nil {
+			return err
+		}
+		p.ID = pid
 	}
+	doc := toDoc(p)
+	if doc.OID.IsZero() {
+		doc.OID = primitive.NewObjectID()
+	}
+	doc.PublicID = p.ID
 	_, err := r.col.InsertOne(ctx, doc)
 	if err != nil {
 		if mongo.IsDuplicateKeyError(err) {
@@ -100,7 +208,6 @@ func (r *mongoRepository) Create(ctx context.Context, p *Property) error {
 		}
 		return err
 	}
-	p.ID = doc.ID.Hex()
 	return nil
 }
 
@@ -108,12 +215,12 @@ func (r *mongoRepository) FindByID(ctx context.Context, id string) (*Property, e
 	if r.col == nil {
 		return nil, errormap.ErrInternal
 	}
-	oid, err := primitive.ObjectIDFromHex(id)
-	if err != nil {
+	id = strings.TrimSpace(id)
+	if id == "" {
 		return nil, errormap.ErrNotFound
 	}
 	var doc propertyDoc
-	err = r.col.FindOne(ctx, bson.M{"_id": oid}).Decode(&doc)
+	err := r.col.FindOne(ctx, bson.M{"publicId": id}).Decode(&doc)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, errormap.ErrNotFound
@@ -142,14 +249,23 @@ func (r *mongoRepository) Update(ctx context.Context, p *Property) error {
 	if r.col == nil {
 		return errormap.ErrInternal
 	}
-	oid, err := primitive.ObjectIDFromHex(p.ID)
-	if err != nil {
+	publicID := strings.TrimSpace(p.ID)
+	if publicID == "" {
 		return errormap.ErrNotFound
+	}
+	var existing propertyDoc
+	err := r.col.FindOne(ctx, bson.M{"publicId": publicID}).Decode(&existing)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return errormap.ErrNotFound
+		}
+		return err
 	}
 	p.UpdatedAt = time.Now().UTC()
 	doc := toDoc(p)
-	doc.ID = oid
-	res, err := r.col.ReplaceOne(ctx, bson.M{"_id": oid}, doc)
+	doc.OID = existing.OID
+	doc.PublicID = publicID
+	res, err := r.col.ReplaceOne(ctx, bson.M{"_id": existing.OID}, doc)
 	if err != nil {
 		if mongo.IsDuplicateKeyError(err) {
 			return errormap.ErrConflict
@@ -157,6 +273,24 @@ func (r *mongoRepository) Update(ctx context.Context, p *Property) error {
 		return err
 	}
 	if res.MatchedCount == 0 {
+		return errormap.ErrNotFound
+	}
+	return nil
+}
+
+func (r *mongoRepository) Delete(ctx context.Context, id string) error {
+	if r.col == nil {
+		return errormap.ErrInternal
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return errormap.ErrNotFound
+	}
+	res, err := r.col.DeleteOne(ctx, bson.M{"publicId": id})
+	if err != nil {
+		return err
+	}
+	if res.DeletedCount == 0 {
 		return errormap.ErrNotFound
 	}
 	return nil
@@ -180,8 +314,13 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 			{"title": bson.M{"$regex": term, "$options": "i"}},
 			{"code": bson.M{"$regex": term, "$options": "i"}},
 			{"address": bson.M{"$regex": term, "$options": "i"}},
+			{"fullAddress": bson.M{"$regex": term, "$options": "i"}},
 			{"city": bson.M{"$regex": term, "$options": "i"}},
 			{"district": bson.M{"$regex": term, "$options": "i"}},
+			{"suburb": bson.M{"$regex": term, "$options": "i"}},
+			{"province": bson.M{"$regex": term, "$options": "i"}},
+			{"ownerName": bson.M{"$regex": term, "$options": "i"}},
+			{"ownerMobile": bson.M{"$regex": term, "$options": "i"}},
 		}
 	}
 	if q.Status != "" {
@@ -201,6 +340,62 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 	}
 	if q.City != "" {
 		filter["city"] = q.City
+	}
+	if q.Province != "" {
+		filter["province"] = q.Province
+	}
+	if q.District != "" {
+		filter["district"] = bson.M{"$regex": q.District, "$options": "i"}
+	}
+	if q.Suburb != "" {
+		if q.Suburb == "__urban__" {
+			// Inside city: suburb is empty / missing (not حومه or روستا).
+			filter["suburb"] = bson.M{"$nin": []string{"حومه", "روستا"}}
+		} else {
+			filter["suburb"] = q.Suburb
+		}
+	}
+	if q.Code != "" {
+		filter["code"] = q.Code
+	}
+
+	priceFilter := bson.M{}
+	if q.MinPrice != nil {
+		priceFilter["$gte"] = *q.MinPrice
+	}
+	if q.MaxPrice != nil {
+		priceFilter["$lte"] = *q.MaxPrice
+	}
+	if len(priceFilter) > 0 {
+		filter["price"] = priceFilter
+	}
+
+	areaFilter := bson.M{}
+	if q.MinArea != nil {
+		areaFilter["$gte"] = *q.MinArea
+	}
+	if q.MaxArea != nil {
+		areaFilter["$lte"] = *q.MaxArea
+	}
+	if len(areaFilter) > 0 {
+		filter["area"] = areaFilter
+	}
+
+	if q.Rooms != nil {
+		if q.RoomsMin {
+			filter["rooms"] = bson.M{"$gte": *q.Rooms}
+		} else {
+			filter["rooms"] = *q.Rooms
+		}
+	}
+	if q.Parking != nil {
+		filter["parking"] = *q.Parking
+	}
+	if q.Elevator != nil {
+		filter["elevator"] = *q.Elevator
+	}
+	if q.Warehouse != nil {
+		filter["warehouse"] = *q.Warehouse
 	}
 
 	total, err := r.col.CountDocuments(ctx, filter)
@@ -254,75 +449,147 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 }
 
 func toDoc(p *Property) *propertyDoc {
-	images := p.Images
-	if images == nil {
-		images = []string{}
-	}
 	doc := &propertyDoc{
-		Code:            strings.TrimSpace(p.Code),
-		Title:           strings.TrimSpace(p.Title),
-		Address:         strings.TrimSpace(p.Address),
-		City:            strings.TrimSpace(p.City),
-		District:        strings.TrimSpace(p.District),
-		Area:            p.Area,
-		Price:           p.Price,
-		Mortgage:        p.Mortgage,
-		Rent:            p.Rent,
-		PropertyType:    p.PropertyType,
-		Rooms:           p.Rooms,
-		Floor:           p.Floor,
-		Parking:         p.Parking,
-		Elevator:        p.Elevator,
-		Warehouse:       p.Warehouse,
-		Images:          images,
-		Coordinates:     p.Coordinates,
-		Status:          p.Status,
-		OwnerCustomerID: strings.TrimSpace(p.OwnerCustomerID),
-		ConsultantID:    strings.TrimSpace(p.ConsultantID),
-		Description:     p.Description,
-		DealType:        p.DealType,
-		CreatedAt:       p.CreatedAt,
-		UpdatedAt:       p.UpdatedAt,
-	}
-	if p.ID != "" {
-		if oid, err := primitive.ObjectIDFromHex(p.ID); err == nil {
-			doc.ID = oid
-		}
+		PublicID:               strings.TrimSpace(p.ID),
+		Code:                   strings.TrimSpace(p.Code),
+		Title:                  strings.TrimSpace(p.Title),
+		Address:                strings.TrimSpace(p.Address),
+		City:                   strings.TrimSpace(p.City),
+		District:               strings.TrimSpace(p.District),
+		Suburb:                 strings.TrimSpace(p.Suburb),
+		Area:                   p.Area,
+		Price:                  p.Price,
+		Mortgage:               p.Mortgage,
+		Rent:                   p.Rent,
+		PropertyType:           p.PropertyType,
+		Rooms:                  p.Rooms,
+		Floor:                  p.Floor,
+		Parking:                p.Parking,
+		Elevator:               p.Elevator,
+		Warehouse:              p.Warehouse,
+		Images:                 stringSlicesOrEmpty(p.Images),
+		Coordinates:            p.Coordinates,
+		Status:                 p.Status,
+		OwnerCustomerID:        strings.TrimSpace(p.OwnerCustomerID),
+		ConsultantID:           strings.TrimSpace(p.ConsultantID),
+		Description:            p.Description,
+		DealType:               p.DealType,
+		UsageType:              strings.TrimSpace(p.UsageType),
+		Province:               strings.TrimSpace(p.Province),
+		Street:                 strings.TrimSpace(p.Street),
+		Alley:                  strings.TrimSpace(p.Alley),
+		Plaque:                 strings.TrimSpace(p.Plaque),
+		UnitNumber:             strings.TrimSpace(p.UnitNumber),
+		BuildingFloors:         p.BuildingFloors,
+		UnitsPerFloor:          strings.TrimSpace(p.UnitsPerFloor),
+		BuildingAge:            strings.TrimSpace(p.BuildingAge),
+		FullAddress:            strings.TrimSpace(p.FullAddress),
+		PricePerMeter:          p.PricePerMeter,
+		PriceNegotiable:        p.PriceNegotiable,
+		PaymentCash:            p.PaymentCash,
+		PaymentInstallment:     p.PaymentInstallment,
+		PaymentBarter:          p.PaymentBarter,
+		PriceNotes:             p.PriceNotes,
+		ArchitectureStyle:      strings.TrimSpace(p.ArchitectureStyle),
+		ParkingType:            strings.TrimSpace(p.ParkingType),
+		FacadeMaterial:         strings.TrimSpace(p.FacadeMaterial),
+		FlooringType:           strings.TrimSpace(p.FlooringType),
+		CabinetType:            strings.TrimSpace(p.CabinetType),
+		GuardName:              strings.TrimSpace(p.GuardName),
+		GuardPhone:             strings.TrimSpace(p.GuardPhone),
+		PropertyCondition:      strings.TrimSpace(p.PropertyCondition),
+		UnitPosition:           strings.TrimSpace(p.UnitPosition),
+		DeedStatuses:           stringSlicesOrEmpty(p.DeedStatuses),
+		DeliveryStatus:         strings.TrimSpace(p.DeliveryStatus),
+		Amenities:              stringSlicesOrEmpty(p.Amenities),
+		OwnerName:              strings.TrimSpace(p.OwnerName),
+		OwnerMobile:            strings.TrimSpace(p.OwnerMobile),
+		IntroductionMethod:     strings.TrimSpace(p.IntroductionMethod),
+		HideOwnerPhone:         p.HideOwnerPhone,
+		FileOwnership:          strings.TrimSpace(p.FileOwnership),
+		FileScope:              strings.TrimSpace(p.FileScope),
+		PublishNationalNetwork: p.PublishNationalNetwork,
+		IsConfidential:         p.IsConfidential,
+		FollowerIDs:            stringSlicesOrEmpty(p.FollowerIDs),
+		PrivateNotes:           p.PrivateNotes,
+		PublicNotes:            p.PublicNotes,
+		CoverImageIndex:        p.CoverImageIndex,
+		Participation:          cloneParticipation(p.Participation),
+		CreatedAt:              p.CreatedAt,
+		UpdatedAt:              p.UpdatedAt,
 	}
 	return doc
 }
 
 func fromDoc(doc *propertyDoc) *Property {
-	images := doc.Images
-	if images == nil {
-		images = []string{}
-	}
 	return &Property{
-		ID:              doc.ID.Hex(),
-		Code:            doc.Code,
-		Title:           doc.Title,
-		Address:         doc.Address,
-		City:            doc.City,
-		District:        doc.District,
-		Area:            doc.Area,
-		Price:           doc.Price,
-		Mortgage:        doc.Mortgage,
-		Rent:            doc.Rent,
-		PropertyType:    doc.PropertyType,
-		Rooms:           doc.Rooms,
-		Floor:           doc.Floor,
-		Parking:         doc.Parking,
-		Elevator:        doc.Elevator,
-		Warehouse:       doc.Warehouse,
-		Images:          images,
-		Coordinates:     doc.Coordinates,
-		Status:          doc.Status,
-		OwnerCustomerID: doc.OwnerCustomerID,
-		ConsultantID:    doc.ConsultantID,
-		Description:     doc.Description,
-		DealType:        doc.DealType,
-		CreatedAt:       doc.CreatedAt,
-		UpdatedAt:       doc.UpdatedAt,
+		ID:                     doc.PublicID,
+		Code:                   doc.Code,
+		Title:                  doc.Title,
+		Address:                doc.Address,
+		City:                   doc.City,
+		District:               doc.District,
+		Suburb:                 doc.Suburb,
+		Area:                   doc.Area,
+		Price:                  doc.Price,
+		Mortgage:               doc.Mortgage,
+		Rent:                   doc.Rent,
+		PropertyType:           doc.PropertyType,
+		Rooms:                  doc.Rooms,
+		Floor:                  doc.Floor,
+		Parking:                doc.Parking,
+		Elevator:               doc.Elevator,
+		Warehouse:              doc.Warehouse,
+		Images:                 stringSlicesOrEmpty(doc.Images),
+		Coordinates:            doc.Coordinates,
+		Status:                 doc.Status,
+		OwnerCustomerID:        doc.OwnerCustomerID,
+		ConsultantID:           doc.ConsultantID,
+		Description:            doc.Description,
+		DealType:               doc.DealType,
+		UsageType:              doc.UsageType,
+		Province:               doc.Province,
+		Street:                 doc.Street,
+		Alley:                  doc.Alley,
+		Plaque:                 doc.Plaque,
+		UnitNumber:             doc.UnitNumber,
+		BuildingFloors:         doc.BuildingFloors,
+		UnitsPerFloor:          doc.UnitsPerFloor,
+		BuildingAge:            doc.BuildingAge,
+		FullAddress:            doc.FullAddress,
+		PricePerMeter:          doc.PricePerMeter,
+		PriceNegotiable:        doc.PriceNegotiable,
+		PaymentCash:            doc.PaymentCash,
+		PaymentInstallment:     doc.PaymentInstallment,
+		PaymentBarter:          doc.PaymentBarter,
+		PriceNotes:             doc.PriceNotes,
+		ArchitectureStyle:      doc.ArchitectureStyle,
+		ParkingType:            doc.ParkingType,
+		FacadeMaterial:         doc.FacadeMaterial,
+		FlooringType:           doc.FlooringType,
+		CabinetType:            doc.CabinetType,
+		GuardName:              doc.GuardName,
+		GuardPhone:             doc.GuardPhone,
+		PropertyCondition:      doc.PropertyCondition,
+		UnitPosition:           doc.UnitPosition,
+		DeedStatuses:           stringSlicesOrEmpty(doc.DeedStatuses),
+		DeliveryStatus:         doc.DeliveryStatus,
+		Amenities:              stringSlicesOrEmpty(doc.Amenities),
+		OwnerName:              doc.OwnerName,
+		OwnerMobile:            doc.OwnerMobile,
+		IntroductionMethod:     doc.IntroductionMethod,
+		HideOwnerPhone:         doc.HideOwnerPhone,
+		FileOwnership:          doc.FileOwnership,
+		FileScope:              doc.FileScope,
+		PublishNationalNetwork: doc.PublishNationalNetwork,
+		IsConfidential:         doc.IsConfidential,
+		FollowerIDs:            stringSlicesOrEmpty(doc.FollowerIDs),
+		PrivateNotes:           doc.PrivateNotes,
+		PublicNotes:            doc.PublicNotes,
+		CoverImageIndex:        doc.CoverImageIndex,
+		Participation:          cloneParticipation(doc.Participation),
+		CreatedAt:              doc.CreatedAt,
+		UpdatedAt:              doc.UpdatedAt,
 	}
 }
 

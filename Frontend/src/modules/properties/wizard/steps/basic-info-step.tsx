@@ -19,6 +19,7 @@ import {
   Field,
   RHFSelect,
   SectionTitle,
+  SENTINEL,
 } from "../wizard-fields";
 
 export function BasicInfoStep({
@@ -99,12 +100,18 @@ export function BasicInfoStep({
                 name="propertyType"
                 render={({ field }) => (
                   <RHFSelect
-                    value={field.value}
-                    onChange={field.onChange}
-                    options={PROPERTY_TYPE_VALUES.map((v) => ({
-                      value: v as PropertyType,
-                      label: PROPERTY_TYPE_LABELS[v as PropertyType],
-                    }))}
+                    value={field.value || (SENTINEL as never)}
+                    onChange={(v) =>
+                      field.onChange(v === SENTINEL ? "" : v)
+                    }
+                    placeholder="انتخاب نوع ملک"
+                    options={[
+                      { value: SENTINEL, label: "—" },
+                      ...PROPERTY_TYPE_VALUES.map((v) => ({
+                        value: v as PropertyType,
+                        label: PROPERTY_TYPE_LABELS[v as PropertyType],
+                      })),
+                    ]}
                   />
                 )}
               />

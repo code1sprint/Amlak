@@ -15,18 +15,46 @@ export interface MapMarkerProps {
  * Builds the imperative HTML element tree for a property marker.
  * Structure:
  *   .amlak-marker [--marker-color]
+ *     .amlak-marker__price          (always visible)
+ *     .amlak-marker__tip            (hover details)
  *     .amlak-marker__dot
  *       .amlak-marker__ring
  *       .amlak-marker__circle
  *         .amlak-marker__center
- *     .amlak-marker__badge
- *       .amlak-marker__badge-text
- *       .amlak-marker__badge-arrow
  */
 export function buildMarkerElement(marker: MapMarkerData): HTMLDivElement {
   const root = document.createElement("div");
   root.className = "amlak-marker";
   root.style.setProperty("--marker-color", marker.color || "#6E6366");
+  root.setAttribute("role", "button");
+  root.setAttribute(
+    "aria-label",
+    [marker.title, marker.priceLabel].filter(Boolean).join(" — ") || "ملک",
+  );
+
+  // --- Always-visible price pill ---
+  const price = document.createElement("div");
+  price.className = "amlak-marker__price";
+  price.textContent = marker.priceLabel || marker.code || "";
+  root.appendChild(price);
+
+  // --- Hover tip with title + meta ---
+  const tip = document.createElement("div");
+  tip.className = "amlak-marker__tip";
+
+  const tipTitle = document.createElement("div");
+  tipTitle.className = "amlak-marker__tip-title";
+  tipTitle.textContent = marker.title || marker.code || "";
+  tip.appendChild(tipTitle);
+
+  if (marker.metaLabel) {
+    const tipMeta = document.createElement("div");
+    tipMeta.className = "amlak-marker__tip-meta";
+    tipMeta.textContent = marker.metaLabel;
+    tip.appendChild(tipMeta);
+  }
+
+  root.appendChild(tip);
 
   // --- Dot state ---
   const dot = document.createElement("div");
@@ -46,22 +74,39 @@ export function buildMarkerElement(marker: MapMarkerData): HTMLDivElement {
   dot.appendChild(circle);
   root.appendChild(dot);
 
-  // --- Floating badge (visible only when selected) ---
-  const badge = document.createElement("div");
-  badge.className = "amlak-marker__badge";
-
-  const badgeText = document.createElement("span");
-  badgeText.className = "amlak-marker__badge-text";
-  badgeText.textContent = marker.priceLabel || marker.code || "";
-  badge.appendChild(badgeText);
-
-  const arrow = document.createElement("div");
-  arrow.className = "amlak-marker__badge-arrow";
-  badge.appendChild(arrow);
-
-  root.appendChild(badge);
-
   return root;
+}
+
+/** Refresh text nodes on an existing marker element when data changes. */
+export function refreshMarkerElement(
+  el: HTMLElement,
+  marker: MapMarkerData,
+): void {
+  el.style.setProperty("--marker-color", marker.color || "#6E6366");
+
+  const price = el.querySelector<HTMLElement>(".amlak-marker__price");
+  if (price) price.textContent = marker.priceLabel || marker.code || "";
+
+  const tipTitle = el.querySelector<HTMLElement>(".amlak-marker__tip-title");
+  if (tipTitle) tipTitle.textContent = marker.title || marker.code || "";
+
+  let tipMeta = el.querySelector<HTMLElement>(".amlak-marker__tip-meta");
+  const tip = el.querySelector<HTMLElement>(".amlak-marker__tip");
+  if (marker.metaLabel) {
+    if (!tipMeta && tip) {
+      tipMeta = document.createElement("div");
+      tipMeta.className = "amlak-marker__tip-meta";
+      tip.appendChild(tipMeta);
+    }
+    if (tipMeta) tipMeta.textContent = marker.metaLabel;
+  } else if (tipMeta) {
+    tipMeta.remove();
+  }
+
+  el.setAttribute(
+    "aria-label",
+    [marker.title, marker.priceLabel].filter(Boolean).join(" — ") || "ملک",
+  );
 }
 
 /**
@@ -115,23 +160,13 @@ export const MapMarker = React.memo(function MapMarker({
     if (m) m.setLngLat([marker.lng, marker.lat]);
   }, [marker.lng, marker.lat]);
 
-  // Toggle selected state + refresh badge text
+  // Toggle selected state + refresh labels
   React.useEffect(() => {
     const el = elementRef.current;
     if (!el) return;
     el.classList.toggle("is-selected", selected);
-
-    const badgeText = el.querySelector<HTMLElement>(".amlak-marker__badge-text");
-    if (badgeText) {
-      badgeText.textContent = marker.priceLabel || marker.code || "";
-    }
-  }, [selected, marker.priceLabel, marker.code]);
-
-  // Update color when it changes
-  React.useEffect(() => {
-    const el = elementRef.current;
-    if (el) el.style.setProperty("--marker-color", marker.color || "#6E6366");
-  }, [marker.color]);
+    refreshMarkerElement(el, marker);
+  }, [selected, marker]);
 
   return null;
 });

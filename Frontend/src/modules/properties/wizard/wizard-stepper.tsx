@@ -6,19 +6,28 @@ import { cn } from "@/lib/utils";
 export interface WizardStepperProps {
   steps: readonly string[];
   current: number;
+  /** When set, steps become clickable (used in edit mode). */
+  onStepSelect?: (index: number) => void;
   className?: string;
 }
 
-export function WizardStepper({ steps, current, className }: WizardStepperProps) {
+export function WizardStepper({
+  steps,
+  current,
+  onStepSelect,
+  className,
+}: WizardStepperProps) {
+  const clickable = typeof onStepSelect === "function";
+
   return (
     <nav aria-label="مراحل فرم" className={cn("w-full", className)}>
       <ol className="flex flex-wrap items-center gap-2">
         {steps.map((label, index) => {
           const done = index < current;
           const active = index === current;
-          return (
-            <li key={label} className="flex min-w-0 items-center gap-2">
-              <div
+          const content = (
+            <>
+              <span
                 className={cn(
                   "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors",
                   done && "bg-primary text-primary-foreground",
@@ -27,17 +36,43 @@ export function WizardStepper({ steps, current, className }: WizardStepperProps)
                 )}
               >
                 {done ? <CheckIcon className="size-4" /> : index + 1}
-              </div>
+              </span>
               <span
                 className={cn(
                   "hidden text-sm sm:inline",
-                  active ? "font-semibold text-foreground" : "text-muted-foreground",
+                  active
+                    ? "font-semibold text-foreground"
+                    : "text-muted-foreground",
                 )}
               >
                 {label}
               </span>
+            </>
+          );
+
+          return (
+            <li key={label} className="flex min-w-0 items-center gap-2">
+              {clickable ? (
+                <button
+                  type="button"
+                  onClick={() => onStepSelect(index)}
+                  aria-current={active ? "step" : undefined}
+                  className={cn(
+                    "flex min-w-0 items-center gap-2 rounded-lg px-1 py-0.5 text-start transition-colors",
+                    "hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                    active && "cursor-default",
+                  )}
+                >
+                  {content}
+                </button>
+              ) : (
+                <div className="flex min-w-0 items-center gap-2">{content}</div>
+              )}
               {index < steps.length - 1 ? (
-                <span className="mx-1 hidden h-px w-6 bg-border sm:block" aria-hidden />
+                <span
+                  className="mx-1 hidden h-px w-6 bg-border sm:block"
+                  aria-hidden
+                />
               ) : null}
             </li>
           );
@@ -45,6 +80,11 @@ export function WizardStepper({ steps, current, className }: WizardStepperProps)
       </ol>
       <p className="mt-3 text-sm font-medium text-foreground sm:hidden">
         مرحله {current + 1}: {steps[current]}
+        {clickable ? (
+          <span className="mt-1 block text-xs font-normal text-muted-foreground">
+            برای پرش مستقیم، روی مراحل بالا بزنید
+          </span>
+        ) : null}
       </p>
     </nav>
   );

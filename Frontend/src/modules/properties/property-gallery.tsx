@@ -21,6 +21,7 @@ import { PROPERTY_TYPE_LABELS } from "@/constants";
 import type { PropertyType } from "@/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { resolveMediaUrl } from "@/utils/media";
 import { propertyGradient, propertyIcon } from "./property-visuals";
 
 export interface PropertyGalleryProps {
@@ -41,7 +42,15 @@ export function PropertyGallery({
   const Icon = propertyIcon(propertyType);
   const gradient = propertyGradient(propertyType);
 
-  const count = images.length;
+  const resolved = React.useMemo(
+    () =>
+      images
+        .map((src) => resolveMediaUrl(src))
+        .filter((src): src is string => Boolean(src)),
+    [images],
+  );
+
+  const count = resolved.length;
   const clamp = (i: number) => (count === 0 ? 0 : (i + count) % count);
 
   const go = React.useCallback(
@@ -53,7 +62,7 @@ export function PropertyGallery({
   // Reset selection when the image set changes.
   React.useEffect(() => {
     setActive(0);
-  }, [images]);
+  }, [resolved]);
 
   // Keyboard nav inside the lightbox.
   React.useEffect(() => {
@@ -75,7 +84,7 @@ export function PropertyGallery({
           <AnimatePresence mode="wait">
             <motion.img
               key={active}
-              src={images[active]}
+              src={resolved[active]}
               alt={`${title} — image ${active + 1}`}
               initial={{ opacity: 0, scale: 1.02 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -146,7 +155,7 @@ export function PropertyGallery({
       {/* Thumbnails */}
       {count > 1 ? (
         <div className="flex gap-2 overflow-x-auto pb-1">
-          {images.map((src, i) => (
+          {resolved.map((src, i) => (
             <button
               key={`${src}-${i}`}
               type="button"
@@ -220,7 +229,7 @@ export function PropertyGallery({
             ) : null}
             <motion.img
               key={active}
-              src={images[active]}
+              src={resolved[active]}
               alt={`${title} — image ${active + 1}`}
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}

@@ -34,6 +34,11 @@ import {
   type ParticipationOwner,
   type Property,
 } from "@/types";
+import {
+  isValidIranMobile,
+  normalizeIranMobile,
+} from "@/utils/phone";
+import { SUBURB_KIND_VALUES } from "@/constants";
 
 export const PROPERTY_TYPE_VALUES = Object.values(PropertyType);
 export const PROPERTY_STATUS_VALUES = Object.values(PropertyStatus);
@@ -57,9 +62,19 @@ const optionalNumber = (
 const emptyableEnum = <T extends string>(values: readonly T[]) =>
   z.union([z.enum(values as [T, ...T[]]), z.literal("")]);
 
+/** Optional mobile: empty OK; otherwise must match Iran mobile formats. */
+const optionalIranMobile = z
+  .string()
+  .trim()
+  .default("")
+  .refine((v) => !v || isValidIranMobile(v), {
+    message: "شماره موبایل معتبر نیست",
+  });
+
 export const participationOwnerSchema = z.object({
-  name: z.string().trim().min(1, "نام مالک الزامی است"),
-  phone: z.string().trim().min(1, "شماره تماس الزامی است"),
+  // Soft at schema level — enforced in superRefine only for PARTICIPATION
+  name: z.string().trim().default(""),
+  phone: optionalIranMobile,
   shareArea: z.coerce.number().min(0, "متراژ نمی‌تواند منفی باشد").default(0),
   deedStatus: z.string().trim().default(""),
   qarzAmount: z.coerce.number().min(0).default(0),
@@ -108,7 +123,7 @@ export const propertyWizardSchema = z
       .string({ message: "عنوان الزامی است" })
       .trim()
       .min(3, "عنوان باید حداقل ۳ کاراکتر باشد"),
-    propertyType: z.enum(PROPERTY_TYPE_VALUES),
+    propertyType: emptyableEnum(PROPERTY_TYPE_VALUES),
     area: optionalNumber((n) => n >= 0, "متراژ نمی‌تواند منفی باشد"),
     rooms: optionalNumber((n) => n >= 0, "تعداد خواب نمی‌تواند منفی باشد"),
     usageType: emptyableEnum(Object.values(UsageType)),
@@ -116,6 +131,7 @@ export const propertyWizardSchema = z
     province: z.string().trim().default(""),
     city: z.string().trim().default(""),
     district: z.string().trim().default(""),
+    suburb: emptyableEnum(SUBURB_KIND_VALUES),
     street: z.string().trim().default(""),
     alley: z.string().trim().default(""),
     plaque: z.string().trim().default(""),
@@ -152,7 +168,7 @@ export const propertyWizardSchema = z
     flooringType: emptyableEnum(Object.values(FlooringType)),
     cabinetType: emptyableEnum(Object.values(CabinetType)),
     guardName: z.string().trim().default(""),
-    guardPhone: z.string().trim().default(""),
+    guardPhone: optionalIranMobile,
     propertyCondition: emptyableEnum(Object.values(PropertyCondition)),
     unitPosition: emptyableEnum(Object.values(UnitPosition)),
 
@@ -181,16 +197,55 @@ export const propertyWizardSchema = z
     participation: participationSchema.optional(),
   })
   .superRefine((data, ctx) => {
-    if (data.dealType === DealType.PARTICIPATION) return;
+    if (data.dealType === DealType.PARTICIPATION) {
+      if (!data.city?.trim()) {
+        ctx.addIssue({ code: "custom", message: "شهر الزامی است", path: ["city"] });
+      }
+      const owners = data.participation?.owners ?? [];
+      if (owners.length === 0) {
+        ctx.addIssue({
+          code: "custom",
+          message: "حداقل یک مالک الزامی است",
+          path: ["participation", "owners"],
+        });
+      }
+      owners.forEach((o, i) => {
+        if (!o.name?.trim()) {
+          ctx.addIssue({
+            code: "custom",
+            message: "نام مالک الزامی است",
+            path: ["participation", "owners", i, "name"],
+          });
+        }
+        if (!o.phone?.trim()) {
+          ctx.addIssue({
+            code: "custom",
+            message: "شماره موبایل الزامی است",
+            path: ["participation", "owners", i, "phone"],
+          });
+        } else if (!isValidIranMobile(o.phone)) {
+          ctx.addIssue({
+            code: "custom",
+            message: "شماره موبایل معتبر نیست",
+            path: ["participation", "owners", i, "phone"],
+          });
+        }
+      });
+      return;
+    }
 
+    if (!data.propertyType) {
+      ctx.addIssue({
+        code: "custom",
+        message: "نوع ملک الزامی است",
+        path: ["propertyType"],
+      });
+    }
     if (!data.province?.trim()) {
       ctx.addIssue({ code: "custom", message: "استان الزامی است", path: ["province"] });
     }
     if (!data.city?.trim()) {
       ctx.addIssue({ code: "custom", message: "شهر الزامی است", path: ["city"] });
-    }
-    if (!data.district?.trim()) {
-      ctx.addIssue({ code: "custom", message: "منطقه الزامی است", path: ["district"] });
     }
     if (data.floor === undefined || data.floor === null) {
       ctx.addIssue({ code: "custom", message: "طبقه الزامی است", path: ["floor"] });
@@ -198,7 +253,11 @@ export const propertyWizardSchema = z
     if (!data.buildingAge) {
       ctx.addIssue({ code: "custom", message: "سن بنا الزامی است", path: ["buildingAge"] });
     }
-    if (!data.priceNegotiable && (data.price === undefined || data.price === null)) {
+    if (
+      data.dealType !== DealType.RENT &&
+      !data.priceNegotiable &&
+      (data.price === undefined || data.price === null)
+    ) {
       ctx.addIssue({ code: "custom", message: "قیمت کل الزامی است", path: ["price"] });
     }
     if (!data.ownerName?.trim()) {
@@ -208,6 +267,12 @@ export const propertyWizardSchema = z
       ctx.addIssue({
         code: "custom",
         message: "شماره موبایل مالک الزامی است",
+        path: ["ownerMobile"],
+      });
+    } else if (!isValidIranMobile(data.ownerMobile)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "شماره موبایل معتبر نیست (مثال: ۰۹۱۴۹۰۰۸۰۰۰)",
         path: ["ownerMobile"],
       });
     }
@@ -223,6 +288,7 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
     "province",
     "city",
     "district",
+    "suburb",
     "street",
     "alley",
     "plaque",
@@ -385,13 +451,14 @@ export const propertyDefaultValues: PropertyFormValues = {
   dealType: DealType.SALE,
   code: "P-",
   title: "",
-  propertyType: PropertyType.APARTMENT,
+  propertyType: "",
   area: undefined,
   rooms: undefined,
   usageType: UsageType.RESIDENTIAL,
   province: "تهران",
   city: "",
   district: "",
+  suburb: "",
   street: "",
   alley: "",
   plaque: "",
@@ -457,13 +524,17 @@ export function propertyToFormValues(
     dealType: property.dealType ?? DealType.SALE,
     code: property.code ?? "P-",
     title: property.title ?? "",
-    propertyType: property.propertyType ?? PropertyType.APARTMENT,
+    propertyType: property.propertyType ?? "",
     area: property.area,
     rooms: property.rooms,
     usageType: property.usageType ?? "",
     province: property.province ?? "تهران",
     city: property.city ?? "",
     district: property.district ?? "",
+    suburb:
+      property.suburb === "حومه" || property.suburb === "روستا"
+        ? property.suburb
+        : "",
     street: property.street ?? "",
     alley: property.alley ?? "",
     plaque: property.plaque ?? "",
@@ -534,6 +605,7 @@ function buildAddress(values: PropertyFormValues): string {
     const parts = [
       values.city,
       values.district,
+      values.suburb,
       values.participation.neighborhood,
       values.participation.street,
       values.participation.alley,
@@ -544,6 +616,7 @@ function buildAddress(values: PropertyFormValues): string {
   const parts = [
     values.city,
     values.district,
+    values.suburb,
     values.street,
     values.alley,
     values.plaque,
@@ -587,7 +660,10 @@ export function formValuesToCreateInput(
         currentUsage: participation?.currentUsage ?? "",
         ownershipModel: (participation?.ownershipModel ??
           "") as ParticipationDetails["ownershipModel"],
-        owners: (participation?.owners ?? []) as ParticipationOwner[],
+        owners: (participation?.owners ?? []).map((o) => ({
+          ...o,
+          phone: normalizeIranMobile(o.phone) || o.phone,
+        })) as ParticipationOwner[],
         permitStatus: (participation?.permitStatus ??
           "") as ParticipationDetails["permitStatus"],
         allowedFloors: participation?.allowedFloors ?? 0,
@@ -614,10 +690,14 @@ export function formValuesToCreateInput(
     values.ownerName ||
     participation?.owners?.[0]?.name ||
     "";
-  const ownerMobile =
+  const ownerMobileRaw =
     values.ownerMobile ||
     participation?.owners?.[0]?.phone ||
     "";
+  const ownerMobile = normalizeIranMobile(ownerMobileRaw) || ownerMobileRaw;
+  const guardPhone = values.guardPhone
+    ? normalizeIranMobile(values.guardPhone) || values.guardPhone
+    : "";
 
   return {
     code: values.code,
@@ -625,11 +705,14 @@ export function formValuesToCreateInput(
     address: buildAddress(values),
     city: values.city,
     district: values.district,
+    suburb: values.suburb,
     area,
     price: price ?? 0,
     mortgage: values.mortgage ?? 0,
     rent: values.rent ?? 0,
-    propertyType: isParticipation ? PropertyType.LAND : values.propertyType,
+    propertyType: isParticipation
+      ? PropertyType.LAND
+      : (values.propertyType as PropertyType),
     rooms: values.rooms ?? 0,
     floor: values.floor ?? 0,
     parking: hasParking,
@@ -664,7 +747,7 @@ export function formValuesToCreateInput(
     flooringType: values.flooringType,
     cabinetType: values.cabinetType,
     guardName: values.guardName,
-    guardPhone: values.guardPhone,
+    guardPhone,
     propertyCondition: values.propertyCondition,
     unitPosition: values.unitPosition,
     deedStatuses: values.deedStatuses,

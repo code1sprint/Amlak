@@ -40,6 +40,7 @@ import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { ConfirmDialog } from "@/components/shared";
 import { cn } from "@/lib/utils";
 import { resolveMediaUrl } from "@/utils/media";
+import { getPropertyById } from "@/services/property-service";
 
 /** Mock notification list shown inside the bell dropdown. */
 const MOCK_NOTIFICATIONS = [
@@ -48,20 +49,71 @@ const MOCK_NOTIFICATIONS = [
   { id: "3", title: "به‌روزرسانی وضعیت ملک", description: "ویلای الهیه به‌عنوان رزرو شده علامت‌گذاری شد.", time: "۳ ساعت پیش" },
 ];
 
+const PATH_SEGMENT_LABELS: Record<string, string> = {
+  new: "جدید",
+  edit: "ویرایش",
+  search: "جستجو",
+  archive: "آرشیو",
+  reports: "گزارش‌ها",
+  settings: "تنظیمات",
+  support: "پشتیبانی",
+  map: "نقشه",
+  permissions: "دسترسی‌ها",
+  customers: "مشتریان",
+  leads: "سرنخ‌ها",
+  users: "کاربران",
+  dashboard: "داشبورد",
+};
+
 /** Build a breadcrumb trail from the current pathname using NAV_ITEMS. */
 function useBreadcrumbs() {
   const pathname = usePathname();
+  const [propertyCode, setPropertyCode] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    const match = pathname.match(/^\/properties\/([^/]+)(?:\/edit)?\/?$/);
+    const id = match?.[1];
+    if (!id || id === "new") {
+      setPropertyCode(null);
+      return;
+    }
+    let cancelled = false;
+    void getPropertyById(id).then((p) => {
+      if (!cancelled) setPropertyCode(p?.code?.trim() || null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
   return React.useMemo(() => {
     const segments = pathname.split("/").filter(Boolean);
-    const trail: { label: string; href?: string }[] = [{ label: "خانه", href: "/dashboard" }];
+    const trail: { label: string; href?: string }[] = [
+      { label: "خانه", href: "/dashboard" },
+    ];
     let acc = "";
-    for (const segment of segments) {
+    for (let i = 0; i < segments.length; i++) {
+      const segment = segments[i]!;
       acc += `/${segment}`;
-      const match = NAV_ITEMS.find((item) => item.href === acc);
-      trail.push({ label: match?.label ?? segment.charAt(0).toUpperCase() + segment.slice(1), href: acc });
+      const navMatch = NAV_ITEMS.find((item) => item.href === acc);
+      let label =
+        navMatch?.label ??
+        PATH_SEGMENT_LABELS[segment] ??
+        segment.charAt(0).toUpperCase() + segment.slice(1);
+
+      // /properties/:id → show property code instead of raw id
+      if (
+        segments[i - 1] === "properties" &&
+        segment !== "new" &&
+        propertyCode
+      ) {
+        label = propertyCode;
+      }
+
+      trail.push({ label, href: acc });
     }
     return trail;
-  }, [pathname]);
+  }, [pathname, propertyCode]);
 }
 
 /** Expandable global search input. */
