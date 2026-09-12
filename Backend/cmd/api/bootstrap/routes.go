@@ -43,6 +43,11 @@ func (a *App) registerRoutes() {
 	authGroup := api.Group("/auth")
 	a.AuthHandler.RegisterRoutes(authGroup)
 
+	// Public agency brand profile (landing / login — safe identity fields).
+	api.GET("/agency", a.AgencyHandler.Get)
+	// Public landing CMS payload (marketing site content).
+	api.GET("/landing", a.LandingHandler.Get)
+
 	protected := api.Group("")
 	protected.Use(middleware.JWTAuth(a.JWT, a.AuthService))
 
@@ -89,4 +94,12 @@ func (a *App) registerRoutes() {
 	perms.GET("/roles/:role", a.PermissionHandler.ListByRole, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionView))
 	perms.PATCH("", a.PermissionHandler.Toggle)
 	perms.POST("/roles/:role/reset", a.PermissionHandler.ResetRole)
+
+	agency := protected.Group("/agency")
+	agency.PUT("", a.AgencyHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleSettings, permission.ActionUpdate))
+	agency.POST("/logo", a.AgencyHandler.UploadLogo, middleware.RequirePermission(a.PermissionService, permission.ModuleSettings, permission.ActionUpdate))
+
+	landingGroup := protected.Group("/landing")
+	landingGroup.PUT("", a.LandingHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleSettings, permission.ActionUpdate))
+	landingGroup.POST("/media", a.LandingHandler.UploadMedia, middleware.RequirePermission(a.PermissionService, permission.ModuleSettings, permission.ActionUpdate))
 }

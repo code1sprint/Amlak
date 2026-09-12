@@ -8,13 +8,8 @@ import { cn } from "@/lib/utils";
 import { SectionHeading } from "@/components/landing/ui/blocks";
 import { Reveal, StaggerGroup, StaggerItem } from "@/components/landing/motion/primitives";
 import { CTAButton } from "@/components/landing/ui/blocks";
-import {
-  SEARCH_TABS,
-  SEARCH_FIELDS,
-  SEARCH_FACILITIES,
-  RECENT_SEARCHES,
-  POPULAR_SEARCHES,
-} from "@/components/landing/data/content";
+import { useLandingContent } from "@/components/landing-content-provider";
+import { HighlightTitle, resolveLandingIcon } from "@/lib/landing-icons";
 
 /** Lightweight animated dropdown (search field). */
 function SearchDropdown({
@@ -90,7 +85,10 @@ function SearchDropdown({
 }
 
 export function SmartSearchSection() {
-  const [tab, setTab] = React.useState<(typeof SEARCH_TABS)[number]["id"]>("buy");
+  const { content } = useLandingContent();
+  const search = content.smartSearch;
+  const tabs = search.tabs?.length ? search.tabs : [{ id: "buy", label: "خرید" }];
+  const [tab, setTab] = React.useState(tabs[0]?.id ?? "buy");
   const [facilities, setFacilities] = React.useState<string[]>([]);
 
   const toggleFacility = (f: string) =>
@@ -106,24 +104,24 @@ export function SmartSearchSection() {
       <div className="mx-auto max-w-6xl px-4">
         <Reveal>
           <SectionHeading
-            eyebrow="جستجوی هوشمند"
+            eyebrow={search.eyebrow}
             eyebrowAccent="var(--chart-blue)"
             title={
-              <>
-                ملک ایده‌آل را{" "}
-                <span className="text-gradient-accent [--accent:var(--chart-blue)]">دقیق پیدا کنید</span>
-              </>
+              <HighlightTitle
+                  title={search.title}
+                  highlight={search.titleHighlight}
+                  accent="var(--chart-blue)"
+                />
             }
-            description="با فیلترهای پیشرفته، پیشنهادهای هوشمند و جستجوی روی نقشه، در میان هزاران ملک تأییدشده جستجو کنید."
+            description={search.description}
           />
         </Reveal>
 
         <Reveal delay={0.1} className="mt-12">
           <div className="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-xl shadow-black/5">
-            {/* Buy / Rent tabs */}
             <div className="flex items-center gap-1 border-b border-border/60 bg-muted/30 p-2">
               <div className="flex gap-1 rounded-xl bg-background p-1">
-                {SEARCH_TABS.map((t) => (
+                {tabs.map((t) => (
                   <button
                     key={t.id}
                     type="button"
@@ -149,23 +147,21 @@ export function SmartSearchSection() {
               </span>
             </div>
 
-            {/* grid of fields */}
             <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
-              {SEARCH_FIELDS.map((f) => (
+              {search.fields.map((f) => (
                 <SearchDropdown
                   key={f.id}
                   label={f.label}
-                  icon={f.icon}
+                  icon={resolveLandingIcon(f.icon)}
                   placeholder={f.placeholder}
                   options={f.options}
                 />
               ))}
             </div>
 
-            {/* facilities chips */}
             <div className="flex flex-wrap items-center gap-2 px-5 pb-2">
-              <span className="text-xs font-medium text-muted-foreground">امکانات:</span>
-              {SEARCH_FACILITIES.map((f) => {
+              <span className="text-xs font-medium text-muted-foreground">{search.facilitiesLabel}:</span>
+              {search.facilities.map((f) => {
                 const active = facilities.includes(f);
                 return (
                   <button
@@ -195,7 +191,6 @@ export function SmartSearchSection() {
               ) : null}
             </div>
 
-            {/* action bar */}
             <div className="flex flex-col items-center justify-between gap-3 border-t border-border/60 bg-muted/20 px-5 py-4 sm:flex-row">
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
@@ -206,21 +201,20 @@ export function SmartSearchSection() {
                 </span>
               </div>
               <CTAButton href="#featured" icon={false}>
-                <Search className="size-4" /> نمایش نتایج
+                <Search className="size-4" /> {search.submitLabel}
               </CTAButton>
             </div>
           </div>
         </Reveal>
 
-        {/* recent + popular */}
         <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
           <Reveal delay={0.1}>
             <div className="rounded-2xl border border-border/60 bg-card p-5">
               <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
-                <Clock className="size-4 text-muted-foreground" /> جستجوهای اخیر شما
+                <Clock className="size-4 text-muted-foreground" /> {search.recentLabel}
               </p>
               <div className="flex flex-wrap gap-2">
-                {RECENT_SEARCHES.map((s) => (
+                {search.recentSearches.map((s) => (
                   <span
                     key={s}
                     className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/40 px-3 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
@@ -237,7 +231,7 @@ export function SmartSearchSection() {
                 <Sparkles className="size-4 text-[var(--chart-amber)]" /> جستجوهای پرطرفدار
               </p>
               <StaggerGroup className="flex flex-wrap gap-2" stagger={0.05}>
-                {POPULAR_SEARCHES.map((s) => (
+                {content.hero.popularSearches.map((s) => (
                   <StaggerItem key={s}>
                     <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/40 px-3 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
                       <Search className="size-3" /> {s}

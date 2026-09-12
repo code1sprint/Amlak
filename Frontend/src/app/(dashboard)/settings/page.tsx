@@ -31,6 +31,8 @@ import {
   ShieldCheckIcon,
   Trash2Icon,
   UserIcon,
+  Building2Icon,
+  FileTextIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -84,6 +86,8 @@ import { formatDate, formatRelativeTime, getInitials } from "@/utils/format";
 import { resolveMediaUrl } from "@/utils/media";
 import { SettingForm } from "@/modules/settings/setting-form";
 import { AvatarCropDialog } from "@/modules/settings/avatar-crop-dialog";
+import { AgencyIdentityForm } from "@/modules/settings/agency-identity-form";
+import { LandingContentForm } from "@/modules/settings/landing-content-form";
 
 function describeDevice(userAgent: string): string {
   const ua = userAgent.trim();
@@ -109,6 +113,8 @@ function describeDevice(userAgent: string): string {
 
 const ALL_TABS = [
   { value: "profile", label: "اطلاعات پروفایل", icon: UserIcon },
+  { value: "agency", label: "هویت آژانس", icon: Building2Icon },
+  { value: "landing", label: "محتوای سایت", icon: FileTextIcon },
   { value: "system", label: "تنظیمات سیستم", icon: SettingsIcon },
   { value: "security", label: "امنیت", icon: ShieldCheckIcon },
 ] as const;
@@ -126,21 +132,37 @@ export default function SettingsPage() {
   );
 
   const visibleTabs = ALL_TABS.filter(
-    (tab) => tab.value !== "system" || canViewSystemSettings,
+    (tab) =>
+      (tab.value !== "system" &&
+        tab.value !== "agency" &&
+        tab.value !== "landing") ||
+      canViewSystemSettings,
   );
 
   const requestedTab: SettingsTab =
-    tabParam === "system" || tabParam === "security" || tabParam === "profile"
+    tabParam === "system" ||
+    tabParam === "security" ||
+    tabParam === "profile" ||
+    tabParam === "agency" ||
+    tabParam === "landing"
       ? tabParam
       : "profile";
 
   const activeTab: SettingsTab =
-    requestedTab === "system" && !canViewSystemSettings
+    (requestedTab === "system" ||
+      requestedTab === "agency" ||
+      requestedTab === "landing") &&
+    !canViewSystemSettings
       ? "profile"
       : requestedTab;
 
   React.useEffect(() => {
-    if (requestedTab === "system" && !canViewSystemSettings) {
+    if (
+      (requestedTab === "system" ||
+        requestedTab === "agency" ||
+        requestedTab === "landing") &&
+      !canViewSystemSettings
+    ) {
       router.replace("/settings?tab=profile");
     }
   }, [requestedTab, canViewSystemSettings, router]);
@@ -154,7 +176,7 @@ export default function SettingsPage() {
     <div className="space-y-6 p-4 md:p-6">
       <PageHeader
         title="تنظیمات"
-        description="مدیریت پروفایل کاربری، تنظیمات سیستم و امنیت حساب"
+        description="مدیریت پروفایل کاربری، هویت آژانس، محتوای سایت، تنظیمات سیستم و امنیت حساب"
         breadcrumbs={breadcrumbs}
       />
 
@@ -174,6 +196,18 @@ export default function SettingsPage() {
         <TabsContent value="profile" className="pt-6">
           <ProfileTab />
         </TabsContent>
+
+        {canViewSystemSettings ? (
+          <TabsContent value="agency" className="pt-6">
+            <AgencyIdentityForm />
+          </TabsContent>
+        ) : null}
+
+        {canViewSystemSettings ? (
+          <TabsContent value="landing" className="pt-6">
+            <LandingContentForm />
+          </TabsContent>
+        ) : null}
 
         {canViewSystemSettings ? (
           <TabsContent value="system" className="pt-6">

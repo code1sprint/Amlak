@@ -7,9 +7,12 @@ import { PlusIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SectionHeading } from "@/components/landing/ui/blocks";
 import { Reveal } from "@/components/landing/motion/primitives";
-import { FAQ } from "@/components/landing/data/content";
+import { useLandingContent } from "@/components/landing-content-provider";
+import { HighlightTitle } from "@/lib/landing-icons";
 
 export function FaqSection() {
+  const { content } = useLandingContent();
+  const faq = content.faq;
   const [open, setOpen] = React.useState<number | null>(0);
 
   return (
@@ -17,21 +20,22 @@ export function FaqSection() {
       <div className="mx-auto max-w-3xl px-4">
         <Reveal>
           <SectionHeading
-            eyebrow="سؤالات متداول"
+            eyebrow={faq.eyebrow}
             eyebrowAccent="var(--chart-blue)"
             title={
-              <>
-                هر آنچه پیش از{" "}
-                <span className="text-gradient-accent [--accent:var(--chart-blue)]">انتخاب</span> باید بدانید
-              </>
+              <HighlightTitle
+                  title={faq.title}
+                  highlight={faq.titleHighlight}
+                  accent="var(--chart-blue)"
+                />
             }
-            description="پاسخ پرسش‌های رایج دربارهٔ جستجو، بازدید، معامله و ثبت ملک در املاک پالیز را اینجا بیابید."
+            description={faq.description}
           />
         </Reveal>
 
         <Reveal delay={0.1} className="mt-12">
           <div className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-card">
-            {FAQ.map((item, i) => {
+            {faq.items.map((item, i) => {
               const isOpen = open === i;
               return (
                 <div key={i}>

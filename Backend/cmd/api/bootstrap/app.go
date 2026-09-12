@@ -5,8 +5,10 @@ import (
 	"fmt"
 
 	"github.com/labstack/echo/v4"
+	"github.com/soheil/amlak/backend/internal/agency"
 	"github.com/soheil/amlak/backend/internal/auth"
 	"github.com/soheil/amlak/backend/internal/customer"
+	"github.com/soheil/amlak/backend/internal/landing"
 	"github.com/soheil/amlak/backend/internal/lead"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/internal/property"
@@ -37,6 +39,10 @@ type App struct {
 	PropertyHandler   *property.Handler
 	PermissionHandler *permission.Handler
 	PermissionService permission.Service
+	AgencyHandler     *agency.Handler
+	AgencyService     agency.Service
+	LandingHandler    *landing.Handler
+	LandingService    landing.Service
 }
 
 func NewApp(ctx context.Context) (*App, error) {
@@ -89,6 +95,14 @@ func NewApp(ctx context.Context) (*App, error) {
 	permService := permission.NewService(permRepo)
 	permHandler := permission.NewHandler(permService)
 
+	agencyRepo := agency.NewRepository(mongoDB)
+	agencyService := agency.NewService(agencyRepo, localStore)
+	agencyHandler := agency.NewHandler(agencyService)
+
+	landingRepo := landing.NewRepository(mongoDB)
+	landingService := landing.NewService(landingRepo, localStore)
+	landingHandler := landing.NewHandler(landingService)
+
 	authRepo := auth.NewRepository(mongoDB)
 	authService := auth.NewService(userService, authRepo, jwtManager)
 	authHandler := auth.NewHandler(authService)
@@ -109,8 +123,20 @@ func NewApp(ctx context.Context) (*App, error) {
 		if err := permService.EnsureIndexes(ctx); err != nil {
 			log.Warn("permission indexes", zap.Error(err))
 		}
+		if err := agencyService.EnsureIndexes(ctx); err != nil {
+			log.Warn("agency indexes", zap.Error(err))
+		}
+		if err := landingService.EnsureIndexes(ctx); err != nil {
+			log.Warn("landing indexes", zap.Error(err))
+		}
 		if err := authRepo.EnsureIndexes(ctx); err != nil {
 			log.Warn("session indexes", zap.Error(err))
+		}
+		if err := agencyService.EnsureDefault(ctx); err != nil {
+			log.Warn("agency default seed", zap.Error(err))
+		}
+		if err := landingService.EnsureDefault(ctx); err != nil {
+			log.Warn("landing default seed", zap.Error(err))
 		}
 		if cfg.App.Env == "development" {
 			if err := seed.Run(ctx, userService, permService); err != nil {
@@ -141,6 +167,10 @@ func NewApp(ctx context.Context) (*App, error) {
 		PropertyHandler:   propertyHandler,
 		PermissionHandler: permHandler,
 		PermissionService: permService,
+		AgencyHandler:     agencyHandler,
+		AgencyService:     agencyService,
+		LandingHandler:    landingHandler,
+		LandingService:    landingService,
 	}
 
 	app.registerMiddleware()

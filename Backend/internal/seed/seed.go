@@ -63,7 +63,7 @@ func DefaultPermissions() []*permission.Permission {
 		{user.RoleManager, permission.ModuleLeads, all},
 		{user.RoleManager, permission.ModuleReports, []string{permission.ActionView, permission.ActionExport, permission.ActionDownload, permission.ActionPrint}},
 		{user.RoleManager, permission.ModuleUsers, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate}},
-		{user.RoleManager, permission.ModuleSettings, []string{permission.ActionView}},
+		{user.RoleManager, permission.ModuleSettings, []string{permission.ActionView, permission.ActionUpdate}},
 
 		{user.RoleConsultant, permission.ModuleCustomers, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionCopy, permission.ActionPrint}},
 		{user.RoleConsultant, permission.ModuleProperties, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionCopy, permission.ActionPrint}},

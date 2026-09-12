@@ -7,8 +7,9 @@ import { MenuIcon, XIcon, GlobeIcon, ArrowLeftIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
-import { NAV_LINKS, BRAND } from "@/components/landing/data/content";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { useAgency } from "@/components/agency-provider";
+import { useLandingContent } from "@/components/landing-content-provider";
 
 /** Track which section id is currently centered in the viewport. */
 function useActiveSection(ids: string[]) {
@@ -33,6 +34,7 @@ function useActiveSection(ids: string[]) {
 }
 
 function Brand({ onClick }: { onClick?: () => void }) {
+  const { agency } = useAgency();
   return (
     <a
       href="#hero"
@@ -45,7 +47,7 @@ function Brand({ onClick }: { onClick?: () => void }) {
     >
       <BrandLogo size={40} priority className="transition-transform duration-300 group-hover:scale-105" />
       <span className="font-heading text-base font-bold tracking-tight text-foreground">
-        {BRAND.name}
+        {agency.name}
       </span>
     </a>
   );
@@ -54,7 +56,31 @@ function Brand({ onClick }: { onClick?: () => void }) {
 export function SiteNav() {
   const [scrolled, setScrolled] = React.useState(false);
   const [open, setOpen] = React.useState(false);
-  const ids = React.useMemo(() => NAV_LINKS.map((l) => l.href.replace("#", "")), []);
+  const { content } = useLandingContent();
+  const navLinks = React.useMemo(() => {
+    const vis = content.visibility;
+    return (content.navLinks ?? []).filter((link) => {
+      const key = (link.section || "").trim();
+      if (!key) return true; // featured / map always
+      const map: Record<string, boolean | undefined> = {
+        categories: vis.categories,
+        agents: vis.agents,
+        blog: vis.blog,
+        faq: vis.faq,
+        why: vis.why,
+        workflow: vis.workflow,
+        analytics: vis.analytics,
+        testimonials: vis.testimonials,
+        mobile: vis.mobile,
+        cta: vis.cta,
+        smartSearch: vis.smartSearch,
+        trustedBy: vis.trustedBy,
+        hero: vis.hero,
+      };
+      return map[key] !== false;
+    });
+  }, [content.navLinks, content.visibility]);
+  const ids = React.useMemo(() => navLinks.map((l) => l.href.replace("#", "")), [navLinks]);
   const active = useActiveSection(ids);
 
   React.useEffect(() => {
@@ -83,7 +109,7 @@ export function SiteNav() {
 
         {/* Desktop links */}
         <div className="hidden items-center gap-1 lg:flex">
-          {NAV_LINKS.map((link) => {
+          {navLinks.map((link) => {
             const isActive = active === link.href.replace("#", "");
             return (
               <a
@@ -151,7 +177,7 @@ export function SiteNav() {
             className="absolute inset-x-4 top-[4.5rem] z-40 rounded-2xl border border-border/60 bg-background/95 p-3 shadow-xl backdrop-blur-xl lg:hidden"
           >
             <div className="flex flex-col">
-              {NAV_LINKS.map((link) => (
+              {navLinks.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}

@@ -27,12 +27,14 @@ import {
 } from "@/components/ui/tooltip";
 import { resolveNavIcon } from "@/components/layout/nav-icons";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { useAgency } from "@/components/agency-provider";
 import { ConfirmDialog } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { resolveMediaUrl } from "@/utils/media";
 
 /** Shared brand/logo block rendered at the top of the sidebar. */
 function Brand({ collapsed }: { collapsed: boolean }) {
+  const { agency } = useAgency();
   return (
     <Link
       href="/dashboard"
@@ -48,7 +50,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
             transition={{ duration: 0.18 }}
             className="overflow-hidden whitespace-nowrap font-heading text-base font-bold tracking-tight text-sidebar-foreground"
           >
-            املاک پالیز{" "}
+            {agency.name}{" "}
             <span className="font-light text-muted-foreground">CRM</span>
           </motion.span>
         ) : null}

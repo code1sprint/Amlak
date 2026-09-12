@@ -7,15 +7,16 @@ import { Star, Quote, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SectionHeading, Marquee } from "@/components/landing/ui/blocks";
 import { Reveal } from "@/components/landing/motion/primitives";
-import { TESTIMONIALS } from "@/components/landing/data/content";
+import { useLandingContent } from "@/components/landing-content-provider";
+import { HighlightTitle } from "@/lib/landing-icons";
+import type { LandingTestimonial } from "@/types";
 
 const COLORS = ["var(--chart-blue)", "var(--chart-violet)", "var(--chart-emerald)", "var(--chart-amber)", "var(--chart-rose)"];
 
-/** Large auto-sliding featured testimonial. */
-function FeaturedSlider() {
+function FeaturedSlider({ items }: { items: LandingTestimonial[] }) {
   const [index, setIndex] = React.useState(0);
   const [dir, setDir] = React.useState(1);
-  const count = TESTIMONIALS.length;
+  const count = items.length || 1;
 
   const go = React.useCallback(
     (next: number) => {
@@ -26,11 +27,13 @@ function FeaturedSlider() {
   );
 
   React.useEffect(() => {
+    if (items.length < 2) return;
     const id = setInterval(() => setIndex((i) => (i + 1) % count), 5500);
     return () => clearInterval(id);
-  }, [count]);
+  }, [count, items.length]);
 
-  const t = TESTIMONIALS[index];
+  const t = items[index];
+  if (!t) return null;
   const color = COLORS[index % COLORS.length];
 
   return (
@@ -74,10 +77,9 @@ function FeaturedSlider() {
           </AnimatePresence>
         </div>
 
-        {/* controls */}
         <div className="mt-8 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
-            {TESTIMONIALS.map((_, i) => (
+            {items.map((_, i) => (
               <button
                 key={i}
                 type="button"
@@ -138,30 +140,34 @@ function MiniCard({ quote, name, role, index }: { quote: string; name: string; r
 }
 
 export function TestimonialsSection() {
-  const half = Math.ceil(TESTIMONIALS.length / 2);
-  const row1 = TESTIMONIALS.slice(0, half);
-  const row2 = TESTIMONIALS.slice(half).concat(TESTIMONIALS.slice(0, 1));
+  const { content } = useLandingContent();
+  const section = content.testimonials;
+  const items = section.items ?? [];
+  const half = Math.ceil(items.length / 2) || 1;
+  const row1 = items.slice(0, half);
+  const row2 = items.slice(half).concat(items.slice(0, 1));
 
   return (
     <section className="relative overflow-hidden py-24 sm:py-32">
       <div className="mx-auto max-w-6xl px-4">
         <Reveal>
           <SectionHeading
-            eyebrow="نظر مشتریان"
+            eyebrow={section.eyebrow}
             eyebrowAccent="var(--chart-amber)"
             title={
-              <>
-                مشتریان ما{" "}
-                <span className="text-gradient-accent [--accent:var(--chart-amber)]">راضی</span> هستند
-              </>
+              <HighlightTitle
+                  title={section.title}
+                  highlight={section.titleHighlight}
+                  accent="var(--chart-amber)"
+                />
             }
-            description="هزاران خانواده و سرمایه‌گذار، خانه و محل کار خود را با املاک پالیز پیدا کرده‌اند."
+            description={section.description}
           />
         </Reveal>
       </div>
 
       <Reveal delay={0.1} className="mt-14">
-        <FeaturedSlider />
+        <FeaturedSlider items={items} />
       </Reveal>
 
       <div className="mt-14 space-y-4">

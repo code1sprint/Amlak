@@ -1,0 +1,197 @@
+package agency
+
+import (
+	"context"
+	"io"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/storage"
+)
+
+var hexColorRe = regexp.MustCompile(`^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$`)
+
+type Service interface {
+	Get(ctx context.Context) (*AgencyResponse, error)
+	Update(ctx context.Context, req UpdateAgencyRequest) (*AgencyResponse, error)
+	UploadLogo(ctx context.Context, variant string, contentType string, r io.Reader) (*AgencyResponse, error)
+	EnsureIndexes(ctx context.Context) error
+	EnsureDefault(ctx context.Context) error
+}
+
+type service struct {
+	repo  Repository
+	store *storage.LocalStore
+}
+
+func NewService(repo Repository, store *storage.LocalStore) Service {
+	return &service{repo: repo, store: store}
+}
+
+func (s *service) EnsureIndexes(ctx context.Context) error {
+	return s.repo.EnsureIndexes(ctx)
+}
+
+func (s *service) EnsureDefault(ctx context.Context) error {
+	_, err := s.repo.Get(ctx)
+	if err == nil {
+		return nil
+	}
+	if err != errormap.ErrNotFound {
+		return err
+	}
+	def := DefaultPaliz()
+	return s.repo.Upsert(ctx, def)
+}
+
+func (s *service) Get(ctx context.Context) (*AgencyResponse, error) {
+	a, err := s.getOrDefault(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return ToResponse(a), nil
+}
+
+func (s *service) getOrDefault(ctx context.Context) (*Agency, error) {
+	a, err := s.repo.Get(ctx)
+	if err == nil {
+		return a, nil
+	}
+	def := DefaultPaliz()
+	if err != errormap.ErrNotFound {
+		// Mongo unavailable — still serve defaults in-memory.
+		return def, nil
+	}
+	if upsertErr := s.repo.Upsert(ctx, def); upsertErr != nil {
+		return def, nil
+	}
+	return def, nil
+}
+
+func (s *service) Update(ctx context.Context, req UpdateAgencyRequest) (*AgencyResponse, error) {
+	a, err := s.getOrDefault(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if req.Name != nil {
+		a.Name = strings.TrimSpace(*req.Name)
+		if a.Name == "" {
+			return nil, errormap.New(400, "name is required", errormap.ErrValidation)
+		}
+	}
+	if req.ShortName != nil {
+		a.ShortName = strings.TrimSpace(*req.ShortName)
+	}
+	if req.EnglishName != nil {
+		a.EnglishName = strings.TrimSpace(*req.EnglishName)
+	}
+	if req.Suffix != nil {
+		a.Suffix = strings.TrimSpace(*req.Suffix)
+	}
+	if req.Tagline != nil {
+		a.Tagline = strings.TrimSpace(*req.Tagline)
+	}
+	if req.LogoLightURL != nil {
+		a.LogoLightURL = strings.TrimSpace(*req.LogoLightURL)
+	}
+	if req.LogoDarkURL != nil {
+		a.LogoDarkURL = strings.TrimSpace(*req.LogoDarkURL)
+	}
+	if req.PrimaryColor != nil {
+		color := strings.TrimSpace(*req.PrimaryColor)
+		if color != "" && !hexColorRe.MatchString(color) {
+			return nil, errormap.New(400, "primaryColor must be a hex color (e.g. #480010)", errormap.ErrValidation)
+		}
+		a.PrimaryColor = color
+	}
+	if req.Phone != nil {
+		a.Phone = strings.TrimSpace(*req.Phone)
+	}
+	if req.Mobile != nil {
+		a.Mobile = strings.TrimSpace(*req.Mobile)
+	}
+	if req.WhatsApp != nil {
+		a.WhatsApp = strings.TrimSpace(*req.WhatsApp)
+	}
+	if req.Email != nil {
+		a.Email = strings.ToLower(strings.TrimSpace(*req.Email))
+	}
+	if req.SupportEmail != nil {
+		a.SupportEmail = strings.ToLower(strings.TrimSpace(*req.SupportEmail))
+	} else if req.Email != nil && a.SupportEmail == "" {
+		a.SupportEmail = a.Email
+	}
+	if req.Address != nil {
+		a.Address = strings.TrimSpace(*req.Address)
+	}
+	if req.Website != nil {
+		a.Website = strings.TrimSpace(*req.Website)
+	}
+	if req.Instagram != nil {
+		a.Instagram = strings.TrimSpace(*req.Instagram)
+	}
+	if req.Telegram != nil {
+		a.Telegram = strings.TrimSpace(*req.Telegram)
+	}
+	if req.LinkedIn != nil {
+		a.LinkedIn = strings.TrimSpace(*req.LinkedIn)
+	}
+	if req.WelcomeMessage != nil {
+		a.WelcomeMessage = strings.TrimSpace(*req.WelcomeMessage)
+	}
+
+	a.UpdatedAt = time.Now().UTC()
+	if a.CreatedAt.IsZero() {
+		a.CreatedAt = a.UpdatedAt
+	}
+	if a.Key == "" {
+		a.Key = SingletonKey
+	}
+
+	if err := s.repo.Upsert(ctx, a); err != nil {
+		return nil, err
+	}
+	return ToResponse(a), nil
+}
+
+func (s *service) UploadLogo(ctx context.Context, variant string, contentType string, r io.Reader) (*AgencyResponse, error) {
+	if s.store == nil {
+		return nil, errormap.New(500, "upload storage is not configured", errormap.ErrInternal)
+	}
+	variant = strings.ToLower(strings.TrimSpace(variant))
+	if variant != "light" && variant != "dark" {
+		return nil, errormap.New(400, "variant must be light or dark", errormap.ErrValidation)
+	}
+
+	a, err := s.getOrDefault(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	publicPath, err := s.store.SaveLogo(variant, contentType, r)
+	if err != nil {
+		return nil, err
+	}
+
+	var old string
+	if variant == "light" {
+		old = a.LogoLightURL
+		a.LogoLightURL = publicPath
+	} else {
+		old = a.LogoDarkURL
+		a.LogoDarkURL = publicPath
+	}
+	a.UpdatedAt = time.Now().UTC()
+
+	if err := s.repo.Upsert(ctx, a); err != nil {
+		_ = s.store.RemoveByPublicPath(publicPath)
+		return nil, err
+	}
+	if old != "" && old != publicPath && strings.HasPrefix(old, s.store.PublicPath()+"/") {
+		_ = s.store.RemoveByPublicPath(old)
+	}
+	return ToResponse(a), nil
+}

@@ -24,6 +24,12 @@ func NewLocal(cfg config.UploadConfig) (*LocalStore, error) {
 	if err := os.MkdirAll(filepath.Join(dir, "avatars"), 0o755); err != nil {
 		return nil, fmt.Errorf("create upload dir: %w", err)
 	}
+	if err := os.MkdirAll(filepath.Join(dir, "logos"), 0o755); err != nil {
+		return nil, fmt.Errorf("create logos dir: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, "landing"), 0o755); err != nil {
+		return nil, fmt.Errorf("create landing dir: %w", err)
+	}
 	public := cfg.PublicPath
 	if public == "" {
 		public = "/uploads"
@@ -102,6 +108,102 @@ func (s *LocalStore) RemoveByPublicPath(public string) error {
 	}
 	abs := filepath.Join(s.dir, filepath.FromSlash(rel))
 	return os.Remove(abs)
+}
+
+// SaveLogo writes a brand logo (light or dark) and returns the public URL path.
+func (s *LocalStore) SaveLogo(variant, contentTypeOrExt string, r io.Reader) (string, error) {
+	variant = strings.ToLower(strings.TrimSpace(variant))
+	if variant != "light" && variant != "dark" {
+		return "", fmt.Errorf("invalid logo variant")
+	}
+	ext := ExtFromContentType(contentTypeOrExt)
+	if ext == "" {
+		ext = normalizeExt(contentTypeOrExt)
+	}
+	filename := "logo-" + variant + ext
+	rel := filepath.ToSlash(filepath.Join("logos", filename))
+	abs := filepath.Join(s.dir, "logos", filename)
+
+	_ = s.RemoveLogoFiles(variant)
+
+	f, err := os.Create(abs)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+
+	limited := r
+	if s.maxBytes > 0 {
+		limited = io.LimitReader(r, s.maxBytes+1)
+	}
+	n, err := io.Copy(f, limited)
+	if err != nil {
+		_ = os.Remove(abs)
+		return "", err
+	}
+	if s.maxBytes > 0 && n > s.maxBytes {
+		_ = os.Remove(abs)
+		return "", fmt.Errorf("file too large")
+	}
+
+	return s.publicPath + "/" + rel, nil
+}
+
+// SaveLandingMedia writes a landing CMS image and returns the public URL path.
+func (s *LocalStore) SaveLandingMedia(kind, id, contentTypeOrExt string, r io.Reader) (string, error) {
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	if kind == "" {
+		kind = "general"
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return "", fmt.Errorf("id is required")
+	}
+	ext := ExtFromContentType(contentTypeOrExt)
+	if ext == "" {
+		ext = normalizeExt(contentTypeOrExt)
+	}
+	subdir := filepath.Join("landing", kind)
+	if err := os.MkdirAll(filepath.Join(s.dir, subdir), 0o755); err != nil {
+		return "", err
+	}
+	filename := id + ext
+	rel := filepath.ToSlash(filepath.Join(subdir, filename))
+	abs := filepath.Join(s.dir, subdir, filename)
+
+	f, err := os.Create(abs)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+
+	limited := r
+	if s.maxBytes > 0 {
+		limited = io.LimitReader(r, s.maxBytes+1)
+	}
+	n, err := io.Copy(f, limited)
+	if err != nil {
+		_ = os.Remove(abs)
+		return "", err
+	}
+	if s.maxBytes > 0 && n > s.maxBytes {
+		_ = os.Remove(abs)
+		return "", fmt.Errorf("file too large")
+	}
+
+	return s.publicPath + "/" + rel, nil
+}
+
+func (s *LocalStore) RemoveLogoFiles(variant string) error {
+	pattern := filepath.Join(s.dir, "logos", "logo-"+variant+".*")
+	matches, err := filepath.Glob(pattern)
+	if err != nil {
+		return err
+	}
+	for _, m := range matches {
+		_ = os.Remove(m)
+	}
+	return nil
 }
 
 func (s *LocalStore) RemoveAvatarFiles(userID string) error {

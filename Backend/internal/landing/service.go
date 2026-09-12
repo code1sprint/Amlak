@@ -1,0 +1,168 @@
+package landing
+
+import (
+	"context"
+	"io"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/storage"
+)
+
+type Service interface {
+	Get(ctx context.Context) (*LandingResponse, error)
+	Update(ctx context.Context, req UpdateLandingRequest) (*LandingResponse, error)
+	UploadMedia(ctx context.Context, kind string, contentType string, r io.Reader) (*MediaUploadResponse, error)
+	EnsureIndexes(ctx context.Context) error
+	EnsureDefault(ctx context.Context) error
+}
+
+type service struct {
+	repo  Repository
+	store *storage.LocalStore
+}
+
+func NewService(repo Repository, store *storage.LocalStore) Service {
+	return &service{repo: repo, store: store}
+}
+
+func (s *service) EnsureIndexes(ctx context.Context) error {
+	return s.repo.EnsureIndexes(ctx)
+}
+
+func (s *service) EnsureDefault(ctx context.Context) error {
+	_, err := s.repo.Get(ctx)
+	if err == nil {
+		return nil
+	}
+	if err != errormap.ErrNotFound {
+		return err
+	}
+	return s.repo.Upsert(ctx, DefaultPalizLanding())
+}
+
+func (s *service) Get(ctx context.Context) (*LandingResponse, error) {
+	l, err := s.getOrDefault(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return ToResponse(l), nil
+}
+
+func (s *service) getOrDefault(ctx context.Context) (*Landing, error) {
+	l, err := s.repo.Get(ctx)
+	if err == nil {
+		mergeSectionHeadings(l)
+		return l, nil
+	}
+	def := DefaultPalizLanding()
+	if err != errormap.ErrNotFound {
+		return def, nil
+	}
+	if upsertErr := s.repo.Upsert(ctx, def); upsertErr != nil {
+		return def, nil
+	}
+	return def, nil
+}
+
+func (s *service) Update(ctx context.Context, req UpdateLandingRequest) (*LandingResponse, error) {
+	l, err := s.getOrDefault(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	if req.SEO != nil {
+		l.SEO = *req.SEO
+		l.SEO.Title = strings.TrimSpace(l.SEO.Title)
+		l.SEO.Description = strings.TrimSpace(l.SEO.Description)
+		l.SEO.OgImage = strings.TrimSpace(l.SEO.OgImage)
+	}
+	if req.NavLinks != nil {
+		l.NavLinks = req.NavLinks
+	}
+	if req.Visibility != nil {
+		l.Visibility = *req.Visibility
+	}
+	if req.Hero != nil {
+		l.Hero = *req.Hero
+	}
+	if req.TrustedBy != nil {
+		l.TrustedBy = *req.TrustedBy
+	}
+	if req.SmartSearch != nil {
+		l.SmartSearch = *req.SmartSearch
+	}
+	if req.Categories != nil {
+		l.Categories = *req.Categories
+	}
+	if req.Why != nil {
+		l.Why = *req.Why
+	}
+	if req.Workflow != nil {
+		l.Workflow = *req.Workflow
+	}
+	if req.Analytics != nil {
+		l.Analytics = *req.Analytics
+	}
+	if req.Testimonials != nil {
+		l.Testimonials = *req.Testimonials
+	}
+	if req.Agents != nil {
+		l.Agents = *req.Agents
+	}
+	if req.Mobile != nil {
+		l.Mobile = *req.Mobile
+	}
+	if req.Blog != nil {
+		l.Blog = *req.Blog
+	}
+	if req.FAQ != nil {
+		l.FAQ = *req.FAQ
+	}
+	if req.CTA != nil {
+		l.CTA = *req.CTA
+	}
+	if req.Footer != nil {
+		l.Footer = *req.Footer
+	}
+
+	l.UpdatedAt = time.Now().UTC()
+	if l.CreatedAt.IsZero() {
+		l.CreatedAt = l.UpdatedAt
+	}
+	if l.Key == "" {
+		l.Key = SingletonKey
+	}
+
+	if err := s.repo.Upsert(ctx, l); err != nil {
+		return nil, err
+	}
+	return ToResponse(l), nil
+}
+
+func (s *service) UploadMedia(ctx context.Context, kind string, contentType string, r io.Reader) (*MediaUploadResponse, error) {
+	if s.store == nil {
+		return nil, errormap.New(500, "upload storage is not configured", errormap.ErrInternal)
+	}
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	switch kind {
+	case "hero", "agent", "blog", "og", "general":
+	case "":
+		kind = "general"
+	default:
+		return nil, errormap.New(400, "kind must be hero, agent, blog, og, or general", errormap.ErrValidation)
+	}
+
+	id := uuid.NewString()
+	publicPath, err := s.store.SaveLandingMedia(kind, id, contentType, r)
+	if err != nil {
+		msg := err.Error()
+		if strings.Contains(msg, "file too large") {
+			return nil, errormap.New(400, "file too large", errormap.ErrValidation)
+		}
+		return nil, err
+	}
+	return &MediaUploadResponse{URL: publicPath}, nil
+}

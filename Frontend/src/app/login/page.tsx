@@ -6,6 +6,7 @@ import { ShieldCheckIcon, SparklesIcon } from "lucide-react";
 import { LoginForm } from "@/modules/auth/login-form";
 import { Card, CardContent } from "@/components/ui/card";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { useAgency } from "@/components/agency-provider";
 
 const HIGHLIGHTS = [
   "مدیریت یکپارچهٔ مشتریان و املاک",
@@ -15,11 +16,13 @@ const HIGHLIGHTS = [
 ];
 
 /**
- * Login Page — املاک پالیز CRM
+ * Login Page — agency-branded CRM
  * ---------------------------
  * Split-screen layout: branded marketing panel + login form.
  */
 export default function LoginPage() {
+  const { agency } = useAgency();
+
   return (
     <div className="grid min-h-screen w-full lg:grid-cols-2">
       {/* Brand / marketing panel (hidden on small screens) */}
@@ -48,7 +51,7 @@ export default function LoginPage() {
         <div className="relative z-10 flex items-center gap-3">
           <BrandLogo size={48} priority inverted />
           <div>
-            <p className="text-lg font-bold">املاک پالیز</p>
+            <p className="text-lg font-bold">{agency.name}</p>
             <p className="text-xs text-primary-foreground/70">سیستم مدیریت ارتباط مشتریان</p>
           </div>
         </div>
@@ -57,11 +60,11 @@ export default function LoginPage() {
           <h1 className="text-3xl font-bold leading-tight">
             پلتفرم هوشمند مدیریت
             <br />
-            آژانس املاک پالیز
+            {agency.name}
           </h1>
           <p className="max-w-md text-sm leading-7 text-primary-foreground/80">
-            مشتریان، املاک، پیگیری‌ها و گزارش‌های خود را در یک سامانهٔ یکپارچه
-            و قدرتمند مدیریت کنید و بهره‌وری تیم فروش خود را چند برابر کنید.
+            {agency.welcomeMessage ||
+              "مشتریان، املاک، پیگیری‌ها و گزارش‌های خود را در یک سامانهٔ یکپارچه و قدرتمند مدیریت کنید."}
           </p>
           <ul className="space-y-2.5">
             {HIGHLIGHTS.map((item) => (

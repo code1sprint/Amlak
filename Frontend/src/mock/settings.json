@@ -3,7 +3,7 @@
     "id": "st-001",
     "key": "company_name",
     "label": "نام شرکت",
-    "value": "املاک آملک",
+    "value": "املاک پالیز",
     "category": "GENERAL",
     "type": "TEXT",
     "description": "نام سازمان نمایش داده شده در سراسر سیستم",

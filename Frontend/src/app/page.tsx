@@ -1,60 +1,44 @@
 import type { Metadata } from "next";
 
-import { SmoothScroll } from "@/components/landing/effects/smooth-scroll";
-import { ScrollProgress } from "@/components/landing/effects/ambient";
-import { SiteNav } from "@/components/landing/site-nav";
-import { SiteFooter } from "@/components/landing/sections/footer";
-import { HeroSection } from "@/components/landing/sections/hero";
-import { TrustedBySection } from "@/components/landing/sections/trusted-by";
-import { SmartSearchSection } from "@/components/landing/sections/smart-search";
-import { FeaturedPropertiesSection } from "@/components/landing/sections/featured-properties";
-import { MapSection } from "@/components/landing/sections/map";
-import { CategoriesSection } from "@/components/landing/sections/categories";
-import { WhySection } from "@/components/landing/sections/why";
-import { WorkflowSection } from "@/components/landing/sections/workflow";
-import { AnalyticsSection } from "@/components/landing/sections/analytics";
-import { TestimonialsSection } from "@/components/landing/sections/testimonials";
-import { AgentsSection } from "@/components/landing/sections/agents";
-import { MobileSection } from "@/components/landing/sections/mobile";
-import { BlogSection } from "@/components/landing/sections/blog";
-import { FaqSection } from "@/components/landing/sections/faq";
-import { CtaSection } from "@/components/landing/sections/cta";
+import { LandingPageView } from "@/components/landing/landing-page-view";
+import { DEFAULT_LANDING } from "@/lib/default-landing";
 
-export const metadata: Metadata = {
-  title: "املاک پالیز | خرید، فروش و اجاره املاک",
-  description:
-    "جستجوی هوشمند املاک، نقشهٔ تعاملی و مشاوران حرفه‌ای در املاک پالیز — خرید، فروش و اجاره با استانداردی لوکس.",
-  keywords: ["املاک پالیز", "املاک", "خرید خانه", "اجاره آپارتمان", "ویلا", "مشاور املاک", "پالیز"],
-};
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
+  "http://localhost:8080";
+
+async function fetchLandingSeo() {
+  try {
+    const res = await fetch(`${API_BASE}/api/v1/landing`, {
+      next: { revalidate: 60 },
+    });
+    if (!res.ok) return DEFAULT_LANDING.seo;
+    const data = (await res.json()) as { seo?: typeof DEFAULT_LANDING.seo };
+    return data.seo ?? DEFAULT_LANDING.seo;
+  } catch {
+    return DEFAULT_LANDING.seo;
+  }
+}
+
+export async function generateMetadata(): Promise<Metadata> {
+  const seo = await fetchLandingSeo();
+  return {
+    title: seo.title || DEFAULT_LANDING.seo.title,
+    description: seo.description || DEFAULT_LANDING.seo.description,
+    keywords: seo.keywords?.length ? seo.keywords : DEFAULT_LANDING.seo.keywords,
+    openGraph: seo.ogImage
+      ? {
+          title: seo.title,
+          description: seo.description,
+          images: [{ url: seo.ogImage }],
+        }
+      : undefined,
+  };
+}
 
 /**
  * AMLAK — public real-estate platform landing page.
- * Composes the sticky nav, all marketing sections and the footer inside a
- * Lenis-powered smooth-scroll context.
  */
 export default function Home() {
-  return (
-    <SmoothScroll>
-      <ScrollProgress />
-      <SiteNav />
-      <main className="relative">
-        <HeroSection />
-        <TrustedBySection />
-        <SmartSearchSection />
-        <FeaturedPropertiesSection />
-        <MapSection />
-        <CategoriesSection />
-        <WhySection />
-        <WorkflowSection />
-        <AnalyticsSection />
-        <TestimonialsSection />
-        <AgentsSection />
-        <MobileSection />
-        <BlogSection />
-        <FaqSection />
-        <CtaSection />
-      </main>
-      <SiteFooter />
-    </SmoothScroll>
-  );
+  return <LandingPageView />;
 }

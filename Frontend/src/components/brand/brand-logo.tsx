@@ -5,34 +5,11 @@ import Image from "next/image";
 import { useTheme } from "next-themes";
 
 import { cn } from "@/lib/utils";
+import { DEFAULT_AGENCY, DEFAULT_LOGO_GOLD } from "@/lib/default-agency";
+import { useAgency } from "@/components/agency-provider";
+import { resolveMediaUrl } from "@/utils/media";
 
-/**
- * Logo assets for املاک پالیز
- * ---------------------------
- * gold  → primary brand identity (metallic seal)
- * light → white mono for dark UI / brand surfaces
- * dark  → black mono for light UI / tiny sizes
- */
-export const BRAND_LOGOS = {
-  gold: "/images/paliz-logo.png",
-  light: "/images/light.png",
-  dark: "/images/dark.png",
-} as const;
-
-export type BrandLogoTone = keyof typeof BRAND_LOGOS;
-
-/** Canonical default (gold) — kept for favicon / metadata consumers. */
-export const BRAND_LOGO_SRC = BRAND_LOGOS.gold;
-
-export const BRAND = {
-  name: "املاک پالیز",
-  shortName: "پالیز",
-  englishName: "PALIZ",
-  suffix: "REAL ESTATE",
-  tagline: "خرید، فروش و اجارهٔ املاک با استانداردی لوکس و حرفه‌ای",
-  logoSrc: BRAND_LOGO_SRC,
-  logos: BRAND_LOGOS,
-} as const;
+export type BrandLogoTone = "gold" | "light" | "dark";
 
 /**
  * Below this size (px) gold gradients muddy — prefer mono marks.
@@ -49,8 +26,8 @@ type BrandLogoProps = {
    * Which artwork to show.
    * - auto  → gold (light UI) / light (dark UI); tiny light-UI → dark mono
    * - gold  → always metallic brand seal
-   * - light → always white mono
-   * - dark  → always black mono
+   * - light → always white/light mark
+   * - dark  → always dark mark
    */
   variant?: BrandLogoVariant;
   /** Show the wordmark next to the mark. */
@@ -62,12 +39,20 @@ type BrandLogoProps = {
   className?: string;
   nameClassName?: string;
   /**
-   * Force the light (white) mark — for burgundy/dark brand panels
+   * Force the light mark — for burgundy/dark brand panels
    * (login aside, hero overlays, etc.).
    */
   inverted?: boolean;
   priority?: boolean;
 };
+
+function isRemoteOrUpload(src: string): boolean {
+  return (
+    src.startsWith("http://") ||
+    src.startsWith("https://") ||
+    src.startsWith("/uploads/")
+  );
+}
 
 /** Resolve the correct logo file for the current context. */
 export function resolveBrandLogoSrc(options: {
@@ -75,19 +60,32 @@ export function resolveBrandLogoSrc(options: {
   inverted?: boolean;
   isDark?: boolean;
   size?: number;
+  logoLightUrl?: string;
+  logoDarkUrl?: string;
 }): string {
-  const { variant = "auto", inverted = false, isDark = false, size = 36 } = options;
+  const {
+    variant = "auto",
+    inverted = false,
+    isDark = false,
+    size = 36,
+    logoLightUrl = DEFAULT_AGENCY.logoLightUrl,
+    logoDarkUrl = DEFAULT_AGENCY.logoDarkUrl,
+  } = options;
 
-  if (variant !== "auto") return BRAND_LOGOS[variant];
-  if (inverted) return BRAND_LOGOS.light;
-  if (isDark) return BRAND_LOGOS.light;
-  if (size <= MONO_SIZE_THRESHOLD) return BRAND_LOGOS.dark;
-  return BRAND_LOGOS.gold;
+  if (variant === "gold") return DEFAULT_LOGO_GOLD;
+  if (variant === "light") return logoLightUrl || DEFAULT_LOGO_GOLD;
+  if (variant === "dark") return logoDarkUrl || DEFAULT_AGENCY.logoDarkUrl;
+
+  if (inverted) return logoLightUrl || DEFAULT_LOGO_GOLD;
+  if (isDark) return logoLightUrl || DEFAULT_LOGO_GOLD;
+  if (size <= MONO_SIZE_THRESHOLD) return logoDarkUrl || DEFAULT_AGENCY.logoDarkUrl;
+  return DEFAULT_LOGO_GOLD;
 }
 
 /**
- * Shared brand mark + wordmark for املاک پالیز.
- * Switches gold / light / dark assets by theme and surface automatically.
+ * Shared brand mark + wordmark.
+ * Switches light / dark / gold assets by theme and surface automatically.
+ * Agency profile overrides name + uploaded logo URLs when available.
  */
 export function BrandLogo({
   size = 36,
@@ -100,6 +98,7 @@ export function BrandLogo({
   inverted = false,
   priority = false,
 }: BrandLogoProps) {
+  const { agency } = useAgency();
   const { resolvedTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
 
@@ -107,10 +106,21 @@ export function BrandLogo({
     setMounted(true);
   }, []);
 
-  // Before hydration, prefer gold to avoid mono flash on light pages.
   const isDark = mounted && resolvedTheme === "dark";
-  const src = resolveBrandLogoSrc({ variant, inverted, isDark, size });
-  const secondary = suffix ?? BRAND.suffix;
+  const rawSrc = resolveBrandLogoSrc({
+    variant,
+    inverted,
+    isDark,
+    size,
+    logoLightUrl: agency.logoLightUrl,
+    logoDarkUrl: agency.logoDarkUrl,
+  });
+  const src =
+    resolveMediaUrl(rawSrc, agency.updatedAt) ??
+    rawSrc;
+  const name = agency.name || DEFAULT_AGENCY.name;
+  const secondary = suffix ?? agency.suffix ?? DEFAULT_AGENCY.suffix;
+  const unoptimized = isRemoteOrUpload(rawSrc);
 
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
@@ -120,10 +130,11 @@ export function BrandLogo({
       >
         <Image
           src={src}
-          alt={BRAND.name}
+          alt={name}
           width={size}
           height={size}
           priority={priority}
+          unoptimized={unoptimized}
           className="size-full object-cover"
         />
       </span>
@@ -135,7 +146,7 @@ export function BrandLogo({
             nameClassName,
           )}
         >
-          {BRAND.name}
+          {name}
           {showSuffix ? (
             <span
               className={cn(
@@ -151,3 +162,21 @@ export function BrandLogo({
     </span>
   );
 }
+
+/** Static fallbacks for non-React consumers (metadata, content defaults). */
+export const BRAND = {
+  name: DEFAULT_AGENCY.name,
+  shortName: DEFAULT_AGENCY.shortName,
+  englishName: DEFAULT_AGENCY.englishName,
+  suffix: DEFAULT_AGENCY.suffix,
+  tagline: DEFAULT_AGENCY.tagline,
+  logoSrc: DEFAULT_LOGO_GOLD,
+  logos: {
+    gold: DEFAULT_LOGO_GOLD,
+    light: DEFAULT_AGENCY.logoLightUrl,
+    dark: DEFAULT_AGENCY.logoDarkUrl,
+  },
+} as const;
+
+export const BRAND_LOGOS = BRAND.logos;
+export const BRAND_LOGO_SRC = BRAND.logoSrc;

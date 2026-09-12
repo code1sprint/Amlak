@@ -1,0 +1,103 @@
+"use client";
+
+/**
+ * Landing CMS context — loads public site content with static fallback.
+ */
+
+import * as React from "react";
+
+import type { LandingContent, UpdateLandingInput } from "@/types";
+import { DEFAULT_LANDING } from "@/lib/default-landing";
+import * as landingService from "@/services/landing-service";
+
+type LandingContextValue = {
+  content: LandingContent;
+  loading: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
+  update: (data: UpdateLandingInput) => Promise<LandingContent>;
+  uploadMedia: (
+    file: Blob,
+    kind?: "hero" | "agent" | "blog" | "og" | "general",
+    filename?: string,
+  ) => Promise<{ url: string }>;
+};
+
+const LandingContext = React.createContext<LandingContextValue | null>(null);
+
+export function LandingContentProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const [content, setContent] = React.useState<LandingContent>(DEFAULT_LANDING);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const refresh = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await landingService.getLanding();
+      setContent(data);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "بارگذاری محتوای سایت ناموفق بود",
+      );
+      setContent(DEFAULT_LANDING);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const update = React.useCallback(async (data: UpdateLandingInput) => {
+    const next = await landingService.updateLanding(data);
+    setContent(next);
+    return next;
+  }, []);
+
+  const uploadMedia = React.useCallback(
+    async (
+      file: Blob,
+      kind: "hero" | "agent" | "blog" | "og" | "general" = "general",
+      filename = "image.jpg",
+    ) => landingService.uploadLandingMedia(file, kind, filename),
+    [],
+  );
+
+  const value = React.useMemo(
+    () => ({ content, loading, error, refresh, update, uploadMedia }),
+    [content, loading, error, refresh, update, uploadMedia],
+  );
+
+  return (
+    <LandingContext.Provider value={value}>{children}</LandingContext.Provider>
+  );
+}
+
+export function useLandingContent(): LandingContextValue {
+  const ctx = React.useContext(LandingContext);
+  if (!ctx) {
+    return {
+      content: DEFAULT_LANDING,
+      loading: false,
+      error: null,
+      refresh: async () => undefined,
+      update: async () => DEFAULT_LANDING,
+      uploadMedia: async () => ({ url: "" }),
+    };
+  }
+  return ctx;
+}
+
+/** Whether a CMS-managed section should render. */
+export function useSectionVisible(
+  key: keyof LandingContent["visibility"],
+): boolean {
+  const { content } = useLandingContent();
+  return content.visibility?.[key] !== false;
+}
