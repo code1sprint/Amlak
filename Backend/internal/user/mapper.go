@@ -1,29 +1,40 @@
 package user
 
-import "time"
+import (
+	"time"
 
-func ToResponse(u *User) *UserResponse {
+	"github.com/soheil/amlak/backend/internal/security"
+)
+
+func ToResponse(u *User, pol *security.Policy) *UserResponse {
 	if u == nil {
 		return nil
 	}
+	required := false
+	if pol != nil {
+		required = pol.RoleRequires2FA(u.Role)
+	}
 	return &UserResponse{
-		ID:         u.ID,
-		Name:       u.Name,
-		Email:      u.Email,
-		Phone:      u.Phone,
-		Role:       u.Role,
-		Avatar:     u.Avatar,
-		Department: u.Department,
-		IsActive:   u.IsActive,
-		CreatedAt:  u.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt:  u.UpdatedAt.UTC().Format(time.RFC3339),
+		ID:                  u.ID,
+		Name:                u.Name,
+		Email:               u.Email,
+		Phone:               u.Phone,
+		Role:                u.Role,
+		Avatar:              u.Avatar,
+		Department:          u.Department,
+		IsActive:            u.IsActive,
+		TwoFactorEnabled:    u.TwoFactorEnabled,
+		SecurityEmailAlerts: u.SecurityEmailAlerts,
+		TwoFactorRequired:   required,
+		CreatedAt:           u.CreatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt:           u.UpdatedAt.UTC().Format(time.RFC3339),
 	}
 }
 
-func ToResponseList(users []*User) []*UserResponse {
+func ToResponseList(users []*User, pol *security.Policy) []*UserResponse {
 	out := make([]*UserResponse, 0, len(users))
 	for _, u := range users {
-		out = append(out, ToResponse(u))
+		out = append(out, ToResponse(u, pol))
 	}
 	return out
 }

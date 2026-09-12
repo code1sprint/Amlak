@@ -29,7 +29,7 @@ type LogoutResponse struct {
 
 type ChangePasswordRequest struct {
 	CurrentPassword string `json:"currentPassword" validate:"required,min=1"`
-	NewPassword     string `json:"newPassword" validate:"required,min=8"`
+	NewPassword     string `json:"newPassword" validate:"required,min=6"`
 }
 
 type SessionResponse struct {

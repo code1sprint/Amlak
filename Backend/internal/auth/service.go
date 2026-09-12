@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/security"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/jwt"
@@ -30,16 +31,40 @@ type service struct {
 	users    user.Service
 	sessions Repository
 	jwt      *jwt.Manager
+	policy   security.Service
+	notify   security.Notifier
 	pwLimit  *passwordAttemptLimiter
 }
 
-func NewService(users user.Service, sessions Repository, jwtManager *jwt.Manager) Service {
+func NewService(
+	users user.Service,
+	sessions Repository,
+	jwtManager *jwt.Manager,
+	policy security.Service,
+	notify security.Notifier,
+) Service {
+	if notify == nil {
+		notify = security.NewLogNotifier(nil)
+	}
 	return &service{
 		users:    users,
 		sessions: sessions,
 		jwt:      jwtManager,
+		policy:   policy,
+		notify:   notify,
 		pwLimit:  newPasswordAttemptLimiter(),
 	}
+}
+
+func (s *service) policyOrDefault(ctx context.Context) *security.Policy {
+	if s.policy == nil {
+		return security.DefaultPolicy()
+	}
+	p, err := s.policy.GetEntity(ctx)
+	if err != nil || p == nil {
+		return security.DefaultPolicy()
+	}
+	return p
 }
 
 func (s *service) Login(ctx context.Context, req LoginRequest, meta SessionMeta) (*TokenResponse, error) {
@@ -61,7 +86,19 @@ func (s *service) Login(ctx context.Context, req LoginRequest, meta SessionMeta)
 	if err != nil {
 		return nil, err
 	}
-	return ToTokenResponse(pair, user.ToResponse(u)), nil
+
+	pol := s.policyOrDefault(ctx)
+	if pol.NotifyOnNewLogin && u.SecurityEmailAlerts {
+		_ = s.notify.Notify(ctx, security.Event{
+			Type:      security.EventNewLogin,
+			UserID:    u.ID,
+			Email:     u.Email,
+			IP:        meta.IP,
+			UserAgent: meta.UserAgent,
+		})
+	}
+
+	return ToTokenResponse(pair, user.ToResponse(u, pol)), nil
 }
 
 func (s *service) Refresh(ctx context.Context, req RefreshRequest, meta SessionMeta) (*TokenResponse, error) {
@@ -76,6 +113,12 @@ func (s *service) Refresh(ctx context.Context, req RefreshRequest, meta SessionM
 	if time.Now().UTC().After(session.ExpiresAt) {
 		_ = s.sessions.DeleteSession(ctx, session.ID)
 		return nil, errormap.New(401, "refresh token expired", errormap.ErrUnauthorized)
+	}
+
+	pol := s.policyOrDefault(ctx)
+	if idleExpired(session, pol) {
+		_ = s.sessions.DeleteSession(ctx, session.ID)
+		return nil, errormap.New(401, "session idle timeout", errormap.ErrUnauthorized)
 	}
 
 	u, err := s.users.FindEntityByID(ctx, session.UserID)
@@ -100,7 +143,7 @@ func (s *service) Refresh(ctx context.Context, req RefreshRequest, meta SessionM
 	if err != nil {
 		return nil, err
 	}
-	return ToTokenResponse(pair, user.ToResponse(u)), nil
+	return ToTokenResponse(pair, user.ToResponse(u, pol)), nil
 }
 
 func (s *service) Logout(ctx context.Context, refreshToken string) error {
@@ -149,11 +192,23 @@ func (s *service) ChangePassword(ctx context.Context, userID string, req ChangeP
 	if err != nil {
 		return nil, err
 	}
+
+	pol := s.policyOrDefault(ctx)
+	if pol.NotifyOnPasswordChange && u.SecurityEmailAlerts {
+		_ = s.notify.Notify(ctx, security.Event{
+			Type:      security.EventPasswordChange,
+			UserID:    u.ID,
+			Email:     u.Email,
+			IP:        meta.IP,
+			UserAgent: meta.UserAgent,
+		})
+	}
+
 	pair, err := s.issueTokens(ctx, u, meta)
 	if err != nil {
 		return nil, err
 	}
-	return ToTokenResponse(pair, user.ToResponse(u)), nil
+	return ToTokenResponse(pair, user.ToResponse(u, pol)), nil
 }
 
 func (s *service) ListSessions(ctx context.Context, userID, currentRefreshToken string) (*SessionsListResponse, error) {
@@ -213,22 +268,62 @@ func (s *service) SessionActive(ctx context.Context, sessionID, userID string) (
 	if sess.UserID != userID {
 		return false, nil
 	}
-	if time.Now().UTC().After(sess.ExpiresAt) {
+	now := time.Now().UTC()
+	if now.After(sess.ExpiresAt) {
 		_ = s.sessions.DeleteSession(ctx, sess.ID)
 		return false, nil
 	}
+
+	pol := s.policyOrDefault(ctx)
+	if idleExpired(sess, pol) {
+		_ = s.sessions.DeleteSession(ctx, sess.ID)
+		return false, nil
+	}
+
+	// Throttle lastSeen writes (at most once per minute).
+	if now.Sub(sess.LastSeenAt) >= time.Minute {
+		_ = s.sessions.TouchSession(ctx, sess.ID, now, SessionMeta{})
+	}
 	return true, nil
+}
+
+func idleExpired(sess *Session, pol *security.Policy) bool {
+	if pol == nil || pol.SessionIdleTimeoutMinutes <= 0 || sess == nil {
+		return false
+	}
+	last := sess.LastSeenAt
+	if last.IsZero() {
+		last = sess.CreatedAt
+	}
+	idle := time.Duration(pol.SessionIdleTimeoutMinutes) * time.Minute
+	return time.Now().UTC().After(last.Add(idle))
 }
 
 func (s *service) issueTokens(ctx context.Context, u *user.User, meta SessionMeta) (*TokenPair, error) {
 	now := time.Now().UTC()
 	sessionID := primitive.NewObjectID().Hex()
 
+	pol := s.policyOrDefault(ctx)
+	if pol.MaxConcurrentSessions > 0 {
+		if err := s.sessions.EnforceMaxSessions(ctx, u.ID, pol.MaxConcurrentSessions); err != nil {
+			return nil, err
+		}
+	}
+
 	access, accessExp, err := s.jwt.GenerateAccessToken(u.ID, u.Role, sessionID)
 	if err != nil {
 		return nil, err
 	}
-	refresh, refreshExp, err := s.jwt.GenerateRefreshToken(u.ID, u.Role, sessionID)
+
+	refreshTTL := s.jwt.RefreshTTL()
+	if pol.SessionMaxAgeMinutes > 0 {
+		policyTTL := time.Duration(pol.SessionMaxAgeMinutes) * time.Minute
+		if policyTTL < refreshTTL {
+			refreshTTL = policyTTL
+		}
+	}
+
+	refresh, refreshExp, err := s.jwt.GenerateRefreshTokenTTL(u.ID, u.Role, sessionID, refreshTTL)
 	if err != nil {
 		return nil, err
 	}

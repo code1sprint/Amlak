@@ -102,4 +102,10 @@ func (a *App) registerRoutes() {
 	landingGroup := protected.Group("/landing")
 	landingGroup.PUT("", a.LandingHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleSettings, permission.ActionUpdate))
 	landingGroup.POST("/media", a.LandingHandler.UploadMedia, middleware.RequirePermission(a.PermissionService, permission.ModuleSettings, permission.ActionUpdate))
+
+	// Org security policy: any authenticated user may read (password hints / idle timeout);
+	// updates require SETTINGS.UPDATE.
+	securityGroup := protected.Group("/security-policy")
+	securityGroup.GET("", a.SecurityHandler.Get)
+	securityGroup.PUT("", a.SecurityHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleSettings, permission.ActionUpdate))
 }
