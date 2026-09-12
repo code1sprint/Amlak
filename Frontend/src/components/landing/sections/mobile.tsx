@@ -5,6 +5,8 @@ import { Bell, Heart, MapPin, Search, Home, Star, Download, Apple } from "lucide
 import { SectionHeading } from "@/components/landing/ui/blocks";
 import { Reveal, Parallax } from "@/components/landing/motion/primitives";
 import { MiniAreaChart } from "@/components/landing/mockup/charts";
+import { useLandingContent } from "@/components/landing-content-provider";
+import { HighlightTitle } from "@/lib/landing-icons";
 
 function PhoneFrame({ children }: { children: React.ReactNode }) {
   return (
@@ -140,28 +142,30 @@ function QrPlaceholder({ className }: { className?: string }) {
 }
 
 export function MobileSection() {
+  const { content } = useLandingContent();
+  const mobile = content.mobile;
+
   return (
     <section className="relative overflow-hidden py-24 sm:py-32">
       <div className="mx-auto max-w-6xl px-4">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
-          {/* copy */}
           <Reveal>
             <SectionHeading
               align="start"
-              eyebrow="اپلیکیشن موبایل"
+              eyebrow={mobile.eyebrow}
               eyebrowAccent="var(--chart-violet)"
               title={
-                <>
-                  خانهٔ رویایی‌تان،{" "}
-                  <span className="text-gradient-accent [--accent:var(--chart-violet)]">در جیب شما</span>
-                </>
+                <HighlightTitle
+                  title={mobile.title}
+                  highlight={mobile.titleHighlight}
+                  accent="var(--chart-violet)"
+                />
               }
-              description="جستجو، بازدید و پیگیری املاک را هر زمان و هر کجا انجام دهید. اپلیکیشن املاک پالیز برای اندروید و iOS آمادهٔ دانلود است."
+              description={mobile.description}
             />
 
-            {/* feature pills */}
             <div className="mt-6 flex flex-wrap gap-2">
-              {["جستجوی سریع", "بازدید مجازی", "اعلان لحظه‌ای", "ذخیرهٔ علاقه‌مندی‌ها"].map((t) => (
+              {mobile.features.map((t) => (
                 <span
                   key={t}
                   className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-3 py-1 text-xs text-muted-foreground"
@@ -171,36 +175,34 @@ export function MobileSection() {
               ))}
             </div>
 
-            {/* download row */}
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <div className="flex gap-3">
                 <a
-                  href="#"
+                  href={mobile.appStoreHref || "#"}
                   className="group inline-flex items-center gap-2.5 rounded-xl bg-foreground px-4 py-2.5 text-background transition-transform hover:-translate-y-0.5"
                 >
                   <Apple className="size-5" />
                   <span className="flex flex-col leading-none">
                     <span className="text-[9px] opacity-80">دانلود از</span>
-                    <span className="text-sm font-semibold">App Store</span>
+                    <span className="text-sm font-semibold">{mobile.appStoreLabel}</span>
                   </span>
                 </a>
                 <a
-                  href="#"
+                  href={mobile.playStoreHref || "#"}
                   className="group inline-flex items-center gap-2.5 rounded-xl bg-foreground px-4 py-2.5 text-background transition-transform hover:-translate-y-0.5"
                 >
                   <Download className="size-5" />
                   <span className="flex flex-col leading-none">
                     <span className="text-[9px] opacity-80">دریافت از</span>
-                    <span className="text-sm font-semibold">Google Play</span>
+                    <span className="text-sm font-semibold">{mobile.playStoreLabel}</span>
                   </span>
                 </a>
               </div>
 
-              {/* QR */}
               <div className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-card p-2">
                 <QrPlaceholder className="size-14" />
                 <span className="text-[11px] leading-tight text-muted-foreground">
-                  با دوربین <br /> گوشی اسکن کنید
+                  {mobile.qrHint}
                 </span>
               </div>
             </div>

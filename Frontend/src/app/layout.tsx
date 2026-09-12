@@ -1,7 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import { AgencyProvider } from "@/components/agency-provider";
+import { LandingContentProvider } from "@/components/landing-content-provider";
 import { Toaster } from "@/components/ui/sonner";
 
 /**
@@ -30,14 +32,17 @@ const vazirmatn = localFont({
   preload: true,
 });
 
-export const metadata: Metadata = {
-  title: "املاک پالیز | خرید، فروش و اجاره املاک",
-  description:
-    "جستجوی هوشمند املاک، نقشهٔ تعاملی و مشاوران حرفه‌ای در املاک پالیز — خرید، فروش و اجاره با استانداردی لوکس.",
+export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#480010" },
     { media: "(prefers-color-scheme: dark)", color: "#1C1214" },
   ],
+};
+
+export const metadata: Metadata = {
+  title: "املاک پالیز | خرید، فروش و اجاره املاک",
+  description:
+    "جستجوی هوشمند املاک، نقشهٔ تعاملی و مشاوران حرفه‌ای در املاک پالیز — خرید، فروش و اجاره با استانداردی لوکس.",
   icons: {
     icon: [{ url: "/images/paliz-logo.png", type: "image/png" }],
     apple: [{ url: "/images/paliz-logo.png" }],
@@ -63,8 +68,12 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          {children}
-          <Toaster />
+          <AgencyProvider>
+            <LandingContentProvider>
+              {children}
+              <Toaster />
+            </LandingContentProvider>
+          </AgencyProvider>
         </ThemeProvider>
       </body>
     </html>

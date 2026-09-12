@@ -35,12 +35,23 @@ func NewManager(cfg config.JWTConfig) *Manager {
 	}
 }
 
+func (m *Manager) AccessTTL() time.Duration  { return m.accessTTL }
+func (m *Manager) RefreshTTL() time.Duration { return m.refreshTTL }
+
 func (m *Manager) GenerateAccessToken(userID, role, sessionID string) (string, time.Time, error) {
 	return m.generate(userID, role, sessionID, m.accessTTL)
 }
 
 func (m *Manager) GenerateRefreshToken(userID, role, sessionID string) (string, time.Time, error) {
 	return m.generate(userID, role, sessionID, m.refreshTTL)
+}
+
+// GenerateRefreshTokenTTL issues a refresh token with an explicit lifetime (org session max age).
+func (m *Manager) GenerateRefreshTokenTTL(userID, role, sessionID string, ttl time.Duration) (string, time.Time, error) {
+	if ttl <= 0 {
+		ttl = m.refreshTTL
+	}
+	return m.generate(userID, role, sessionID, ttl)
 }
 
 func (m *Manager) generate(userID, role, sessionID string, ttl time.Duration) (string, time.Time, error) {

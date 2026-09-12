@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/security"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
 	"github.com/soheil/amlak/backend/pkg/storage"
@@ -29,15 +30,43 @@ type Service interface {
 	VerifyPassword(u *User, password string) bool
 	EnsureIndexes(ctx context.Context) error
 	SeedIfEmpty(ctx context.Context, users []*User) error
+	SetPolicy(policy security.Service)
 }
 
 type service struct {
-	repo  Repository
-	store *storage.LocalStore
+	repo   Repository
+	store  *storage.LocalStore
+	policy security.Service
 }
 
 func NewService(repo Repository, store *storage.LocalStore) Service {
 	return &service{repo: repo, store: store}
+}
+
+func (s *service) SetPolicy(policy security.Service) {
+	s.policy = policy
+}
+
+func (s *service) currentPolicy(ctx context.Context) *security.Policy {
+	if s.policy == nil {
+		return security.DefaultPolicy()
+	}
+	p, err := s.policy.GetEntity(ctx)
+	if err != nil || p == nil {
+		return security.DefaultPolicy()
+	}
+	return p
+}
+
+func (s *service) toResp(ctx context.Context, u *User) *UserResponse {
+	return ToResponse(u, s.currentPolicy(ctx))
+}
+
+func (s *service) validatePassword(ctx context.Context, password string) error {
+	if s.policy != nil {
+		return s.policy.ValidatePassword(ctx, password)
+	}
+	return security.CheckPassword(security.DefaultPolicy(), password)
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
@@ -54,6 +83,7 @@ func (s *service) SeedIfEmpty(ctx context.Context, users []*User) error {
 		return nil
 	}
 	for _, u := range users {
+		u.SecurityEmailAlerts = true
 		if err := s.repo.Create(ctx, u); err != nil {
 			return err
 		}
@@ -74,6 +104,10 @@ func (s *service) Create(ctx context.Context, req CreateUserRequest) (*UserRespo
 		return nil, errormap.New(403, "only SUPER_ADMIN can create SUPER_ADMIN users", errormap.ErrForbidden)
 	}
 
+	if err := s.validatePassword(ctx, req.Password); err != nil {
+		return nil, err
+	}
+
 	hash, err := hashPassword(req.Password)
 	if err != nil {
 		return nil, err
@@ -86,16 +120,18 @@ func (s *service) Create(ctx context.Context, req CreateUserRequest) (*UserRespo
 
 	now := time.Now().UTC()
 	u := &User{
-		Name:         strings.TrimSpace(req.Name),
-		Email:        email,
-		PasswordHash: hash,
-		Phone:        strings.TrimSpace(req.Phone),
-		Role:         req.Role,
-		Avatar:       req.Avatar,
-		Department:   strings.TrimSpace(req.Department),
-		IsActive:     isActive,
-		CreatedAt:    now,
-		UpdatedAt:    now,
+		Name:                strings.TrimSpace(req.Name),
+		Email:               email,
+		PasswordHash:        hash,
+		Phone:               strings.TrimSpace(req.Phone),
+		Role:                req.Role,
+		Avatar:              req.Avatar,
+		Department:          strings.TrimSpace(req.Department),
+		IsActive:            isActive,
+		TwoFactorEnabled:    false,
+		SecurityEmailAlerts: true,
+		CreatedAt:           now,
+		UpdatedAt:           now,
 	}
 
 	if err := s.repo.Create(ctx, u); err != nil {
@@ -104,7 +140,7 @@ func (s *service) Create(ctx context.Context, req CreateUserRequest) (*UserRespo
 		}
 		return nil, err
 	}
-	return ToResponse(u), nil
+	return s.toResp(ctx, u), nil
 }
 
 func (s *service) GetByID(ctx context.Context, id string) (*UserResponse, error) {
@@ -112,7 +148,7 @@ func (s *service) GetByID(ctx context.Context, id string) (*UserResponse, error)
 	if err != nil {
 		return nil, err
 	}
-	return ToResponse(u), nil
+	return s.toResp(ctx, u), nil
 }
 
 func (s *service) Update(ctx context.Context, id string, req UpdateUserRequest) (*UserResponse, error) {
@@ -148,6 +184,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdateUserRequest) 
 		u.Department = strings.TrimSpace(*req.Department)
 	}
 	if req.Password != nil && *req.Password != "" {
+		if err := s.validatePassword(ctx, *req.Password); err != nil {
+			return nil, err
+		}
 		hash, err := hashPassword(*req.Password)
 		if err != nil {
 			return nil, err
@@ -172,7 +211,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdateUserRequest) 
 	if err := s.repo.Update(ctx, u); err != nil {
 		return nil, err
 	}
-	return ToResponse(u), nil
+	return s.toResp(ctx, u), nil
 }
 
 func (s *service) UpdateStatus(ctx context.Context, id string, isActive bool) (*UserResponse, error) {
@@ -181,7 +220,7 @@ func (s *service) UpdateStatus(ctx context.Context, id string, isActive bool) (*
 		return nil, err
 	}
 	if u.IsActive == isActive {
-		return ToResponse(u), nil
+		return s.toResp(ctx, u), nil
 	}
 	if err := s.validateStatusChange(ctx, requestctx.UserID(ctx), u, isActive); err != nil {
 		return nil, err
@@ -190,7 +229,7 @@ func (s *service) UpdateStatus(ctx context.Context, id string, isActive bool) (*
 	if err := s.repo.Update(ctx, u); err != nil {
 		return nil, err
 	}
-	return ToResponse(u), nil
+	return s.toResp(ctx, u), nil
 }
 
 func (s *service) List(ctx context.Context, q ListUsersQuery) (*PaginatedUsersResponse, error) {
@@ -204,8 +243,9 @@ func (s *service) List(ctx context.Context, q ListUsersQuery) (*PaginatedUsersRe
 	if err != nil {
 		return nil, err
 	}
+	pol := s.currentPolicy(ctx)
 	return &PaginatedUsersResponse{
-		Data:       ToResponseList(users),
+		Data:       ToResponseList(users, pol),
 		Pagination: BuildPagination(q.Page, q.Limit, total),
 	}, nil
 }
@@ -222,7 +262,7 @@ func (s *service) ListActive(ctx context.Context) ([]*UserResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	return ToResponseList(users), nil
+	return ToResponseList(users, s.currentPolicy(ctx)), nil
 }
 
 func (s *service) FindEntityByEmail(ctx context.Context, email string) (*User, error) {
@@ -250,11 +290,11 @@ func (s *service) ChangePassword(ctx context.Context, userID, currentPassword, n
 	if currentPassword == "" || newPassword == "" {
 		return errormap.New(400, "currentPassword and newPassword are required", errormap.ErrValidation)
 	}
-	if len(newPassword) < 8 {
-		return errormap.New(400, "new password must be at least 8 characters", errormap.ErrValidation)
-	}
 	if currentPassword == newPassword {
-		return errormap.New(400, "new password must be different from current password", errormap.ErrValidation)
+		return errormap.New(400, "رمز جدید باید با رمز فعلی متفاوت باشد", errormap.ErrValidation)
+	}
+	if err := s.validatePassword(ctx, newPassword); err != nil {
+		return err
 	}
 
 	u, err := s.repo.FindByID(ctx, userID)
@@ -354,12 +394,18 @@ func (s *service) UpdateMe(ctx context.Context, req UpdateMeRequest) (*UserRespo
 	if req.Phone != nil {
 		u.Phone = strings.TrimSpace(*req.Phone)
 	}
+	if req.TwoFactorEnabled != nil {
+		u.TwoFactorEnabled = *req.TwoFactorEnabled
+	}
+	if req.SecurityEmailAlerts != nil {
+		u.SecurityEmailAlerts = *req.SecurityEmailAlerts
+	}
 
 	u.UpdatedAt = time.Now().UTC()
 	if err := s.repo.Update(ctx, u); err != nil {
 		return nil, err
 	}
-	return ToResponse(u), nil
+	return s.toResp(ctx, u), nil
 }
 
 func (s *service) UploadAvatar(ctx context.Context, userID string, contentType string, r io.Reader) (*UserResponse, error) {
@@ -386,7 +432,7 @@ func (s *service) UploadAvatar(ctx context.Context, userID string, contentType s
 	if old != "" && old != publicPath {
 		_ = s.store.RemoveByPublicPath(old)
 	}
-	return ToResponse(u), nil
+	return s.toResp(ctx, u), nil
 }
 
 func (s *service) DeleteAvatar(ctx context.Context, userID string) (*UserResponse, error) {
@@ -403,7 +449,7 @@ func (s *service) DeleteAvatar(ctx context.Context, userID string) (*UserRespons
 	if old != "" && s.store != nil {
 		_ = s.store.RemoveByPublicPath(old)
 	}
-	return ToResponse(u), nil
+	return s.toResp(ctx, u), nil
 }
 
 func hashPassword(password string) (string, error) {

@@ -29,20 +29,22 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { DEFAULT_AGENCY, DEFAULT_LOGO_GOLD } from "@/lib/default-agency";
+
 /* ============================================================================
- * Brand
+ * Brand — static defaults; live values come from AgencyProvider / useAgency.
  * ========================================================================== */
 export const BRAND = {
-  name: "املاک پالیز",
-  shortName: "پالیز",
-  englishName: "PALIZ",
-  suffix: "REAL ESTATE",
-  tagline: "خرید، فروش و اجارهٔ املاک با استانداردی لوکس و حرفه‌ای",
-  logoSrc: "/images/paliz-logo.png",
+  name: DEFAULT_AGENCY.name,
+  shortName: DEFAULT_AGENCY.shortName,
+  englishName: DEFAULT_AGENCY.englishName,
+  suffix: DEFAULT_AGENCY.suffix,
+  tagline: DEFAULT_AGENCY.tagline,
+  logoSrc: DEFAULT_LOGO_GOLD,
   logos: {
-    gold: "/images/paliz-logo.png",
-    light: "/images/light.png",
-    dark: "/images/dark.png",
+    gold: DEFAULT_LOGO_GOLD,
+    light: DEFAULT_AGENCY.logoLightUrl,
+    dark: DEFAULT_AGENCY.logoDarkUrl,
   },
 } as const;
 
@@ -681,9 +683,9 @@ export const FOOTER_COLS = [
 ];
 
 export const CONTACT_INFO = [
-  { label: "تهران، سعادت‌آباد، خیابان بیست‌ویک، پلاک ۱۲۰", icon: MapPin },
-  { label: "۰۲۱ - ۹۱۰۰ ۲۰۳۰", icon: Headphones },
-  { label: "info@paliz.ir", icon: Globe2 },
+  { label: DEFAULT_AGENCY.address, icon: MapPin },
+  { label: DEFAULT_AGENCY.phone, icon: Headphones },
+  { label: DEFAULT_AGENCY.email, icon: Globe2 },
 ] as const;
 
 export const FINAL_CTA_CARDS: { title: string; desc: string; href: string; icon: LucideIcon; accent: string }[] = [

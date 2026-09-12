@@ -447,6 +447,28 @@ JWT — حذف آواتار
 
 ---
 
+## ۶ب) API — Agency (هویت برند)
+
+پروفایل singleton آژانس برای نام، لوگو، رنگ، تماس و شبکه‌های اجتماعی.
+
+### `GET /api/v1/agency`
+عمومی (بدون JWT) — برای لندینگ و صفحه ورود
+
+**خروجی `200`:** آبجکت Agency با فیلدهای camelCase  
+(`name`, `shortName`, `englishName`, `suffix`, `tagline`, `logoLightUrl`, `logoDarkUrl`, `primaryColor`, `phone`, `mobile`, `whatsapp`, `email`, `supportEmail`, `address`, `website`, `instagram`, `telegram`, `linkedin`, `welcomeMessage`, …)
+
+### `PUT /api/v1/agency`
+JWT + `SETTINGS.UPDATE`  
+بدنه: partial update (همه فیلدها اختیاری؛ `primaryColor` باید hex باشد مثل `#480010`)
+
+### `POST /api/v1/agency/logo`
+JWT + `SETTINGS.UPDATE`  
+multipart: فیلد `logo` + `variant` = `light` | `dark`
+
+Seed پیش‌فرض با برندینگ پالیز؛ در `APP_ENV=development` برای نقش `MANAGER` نیز `SETTINGS.UPDATE` در seed جدید اضافه شده (روی دیتابیس از قبل seed‌شده باید از صفحه مجوزها فعال شود).
+
+---
+
 ## ۷) API — Permissions
 
 ### `GET /api/v1/permissions/me`
@@ -610,7 +632,8 @@ JWT — **فقط `SUPER_ADMIN`**
 - نوبار آواتار: کارت پروفایل + لینک تب‌های تنظیمات
 - سایدبار: دکمه خروج + فیلتر نقش برای «مجوزها»
 - `PermissionGuard`: مسیر بدون دسترسی → ریدایرکت به `/dashboard` بدون نمایش محتوا
-- تنظیمات: مسیر `/settings` برای همه کاربران لاگین‌شده باز است؛ فقط تب «تنظیمات سیستم» با `SETTINGS.VIEW` gated می‌شود (پروفایل و امنیت همیشه در دسترس)
+- تنظیمات: مسیر `/settings` برای همه کاربران لاگین‌شده باز است؛ تب‌های «هویت آژانس» و «تنظیمات سیستم» با `SETTINGS.VIEW` gated می‌شوند (پروفایل و امنیت همیشه در دسترس). ویرایش هویت آژانس نیاز به `SETTINGS.UPDATE` دارد.
+- هویت آژانس: `GET /api/v1/agency` عمومی؛ `PUT /api/v1/agency` و `POST /api/v1/agency/logo` با JWT + `SETTINGS.UPDATE`
 - امنیت: تغییر رمز واقعی (`POST /auth/change-password`) با تأیید رمز فعلی، حداقل ۸ نویسه، rate-limit، و ابطال نشست‌های دیگر + توکن تازه برای همین دستگاه
 - امنیت: لیست نشست‌های فعال (`GET /auth/sessions`) + ابطال تکی (`DELETE /auth/sessions/:id`) با برچسب «این دستگاه»
 - JWT شامل `sid` است و middleware در هر درخواست فعال بودن نشست را در Mongo چک می‌کند؛ ابطال نشست → خروج فوری دستگاه مقابل (با probe دوره‌ای در فرانت)

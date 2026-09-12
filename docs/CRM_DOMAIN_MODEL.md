@@ -293,6 +293,8 @@ Matching (فاز ۲+): `Lead` ↔ `Property` روی محله، بودجه، نو
 | Customers | `GET/POST /api/v1/customers`, `GET/PUT /:id`, `PATCH /:id/status` | OK |
 | Leads | `GET/POST /api/v1/leads`, `GET/PUT /:id` | OK |
 | Properties (پایه) | `GET/POST /api/v1/properties`, `GET/PUT /:id` | OK |
+| Agency (هویت برند) | `GET /api/v1/agency` (عمومی)، `PUT /api/v1/agency`، `POST /api/v1/agency/logo` | Priority 1 |
+| Landing (محتوای سایت) | `GET /api/v1/landing` (عمومی)، `PUT /api/v1/landing`، `POST /api/v1/landing/media` | Priority 2 |
 
 ### اتصال Frontend
 - `customer-service` و `lead-service` → API واقعی

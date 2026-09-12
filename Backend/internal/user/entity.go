@@ -26,8 +26,12 @@ type User struct {
 	Avatar       string
 	Department   string
 	IsActive     bool
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// TwoFactorEnabled is a persisted preference; OTP challenge is not yet enforced at login.
+	TwoFactorEnabled bool
+	// SecurityEmailAlerts controls whether the user wants security emails (subject to org policy).
+	SecurityEmailAlerts bool
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 func IsValidRole(role string) bool {

@@ -5,9 +5,14 @@ import { Calendar, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SectionHeading, CTAButton } from "@/components/landing/ui/blocks";
 import { Reveal, StaggerGroup, StaggerItem } from "@/components/landing/motion/primitives";
-import { BLOG_POSTS } from "@/components/landing/data/content";
+import { useLandingContent } from "@/components/landing-content-provider";
+import { HighlightTitle } from "@/lib/landing-icons";
+import { resolveMediaUrl } from "@/utils/media";
 
 export function BlogSection() {
+  const { content } = useLandingContent();
+  const blog = content.blog;
+
   return (
     <section id="blog" className="relative overflow-hidden py-24 sm:py-32">
       <div className="pointer-events-none absolute inset-0 -z-10">
@@ -19,21 +24,22 @@ export function BlogSection() {
           <div className="flex flex-col items-center gap-6 lg:flex-row lg:items-end lg:justify-between">
             <SectionHeading
               align="start"
-              eyebrow="وبلاگ و راهنما"
+              eyebrow={blog.eyebrow}
               eyebrowAccent="var(--chart-amber)"
               title={
-                <>
-                  با دانش،{" "}
-                  <span className="text-gradient-accent [--accent:var(--chart-amber)]">هوشمندتر</span> تصمیم بگیرید
-                </>
+                <HighlightTitle
+                  title={blog.title}
+                  highlight={blog.titleHighlight}
+                  accent="var(--chart-amber)"
+                />
               }
-              description="جدیدترین اخبار بازار مسکن، نکات سرمایه‌گذاری، راهنمای خرید و مشاورهٔ حقوقی؛ همه در یک جا."
+              description={blog.description}
               className="max-w-2xl"
             />
             <Reveal delay={0.1}>
               <div className="hidden lg:block">
-                <CTAButton href="#" variant="outline">
-                  ورود به وبلاگ
+                <CTAButton href={blog.ctaHref || "#"} variant="outline">
+                  {blog.ctaLabel}
                 </CTAButton>
               </div>
             </Reveal>
@@ -41,13 +47,13 @@ export function BlogSection() {
         </Reveal>
 
         <StaggerGroup className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3" stagger={0.08}>
-          {BLOG_POSTS.map((post, i) => (
+          {blog.posts.map((post, i) => (
             <StaggerItem key={post.id} className={cn("h-full", i === 0 && "md:col-span-1")}>
               <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border/60 bg-card transition-all duration-300 hover:-translate-y-1 hover:border-foreground/15 hover:shadow-xl hover:shadow-black/5">
-                {/* image */}
                 <a href="#" className="relative block aspect-[16/10] overflow-hidden bg-muted">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={post.img}
+                    src={resolveMediaUrl(post.img) ?? post.img}
                     alt={post.title}
                     loading="lazy"
                     className="size-full object-cover transition-transform duration-[900ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110"
@@ -61,14 +67,12 @@ export function BlogSection() {
                   </span>
                 </a>
 
-                {/* body */}
                 <div className="flex flex-1 flex-col p-5">
                   <h3 className="font-heading text-base font-bold leading-7 tracking-tight text-foreground transition-colors group-hover:text-[var(--chart-blue)]">
                     {post.title}
                   </h3>
                   <p className="mt-2 line-clamp-2 flex-1 text-sm leading-7 text-muted-foreground">{post.excerpt}</p>
 
-                  {/* meta */}
                   <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3 text-[11px] text-muted-foreground">
                     <span className="inline-flex items-center gap-1.5">
                       <Calendar className="size-3.5" /> {post.date}
@@ -84,8 +88,8 @@ export function BlogSection() {
         </StaggerGroup>
 
         <Reveal delay={0.1} className="mt-10 flex justify-center lg:hidden">
-          <CTAButton href="#" variant="outline">
-            ورود به وبلاگ
+          <CTAButton href={blog.ctaHref || "#"} variant="outline">
+            {blog.ctaLabel}
           </CTAButton>
         </Reveal>
       </div>

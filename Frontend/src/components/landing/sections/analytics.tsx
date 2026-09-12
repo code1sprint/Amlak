@@ -5,9 +5,13 @@ import { TrendingUp } from "lucide-react";
 import { SectionHeading } from "@/components/landing/ui/blocks";
 import { Reveal, StaggerGroup, StaggerItem, Counter } from "@/components/landing/motion/primitives";
 import { MiniAreaChart, MiniBarChart } from "@/components/landing/mockup/charts";
-import { STATS } from "@/components/landing/data/content";
+import { useLandingContent } from "@/components/landing-content-provider";
+import { HighlightTitle } from "@/lib/landing-icons";
 
 export function AnalyticsSection() {
+  const { content } = useLandingContent();
+  const a = content.analytics;
+
   return (
     <section id="stats" className="relative overflow-hidden py-24 sm:py-32">
       <div className="pointer-events-none absolute inset-0 -z-10">
@@ -17,21 +21,21 @@ export function AnalyticsSection() {
       <div className="mx-auto max-w-6xl px-4">
         <Reveal>
           <SectionHeading
-            eyebrow="اعداد پالیز"
+            eyebrow={a.eyebrow}
             eyebrowAccent="var(--chart-emerald)"
             title={
-              <>
-                اعتماد، در{" "}
-                <span className="text-gradient-accent [--accent:var(--chart-emerald)]">اعداد</span> دیده می‌شود
-              </>
+              <HighlightTitle
+                  title={a.title}
+                  highlight={a.titleHighlight}
+                  accent="var(--chart-emerald)"
+                />
             }
-              description="هر روز هزاران نفر به املاک پالیز اعتماد می‌کنند تا مهم‌ترین تصمیم مالی زندگی‌شان را بگیرند."
+            description={a.description}
           />
         </Reveal>
 
-        {/* counters */}
         <StaggerGroup className="mt-14 grid grid-cols-2 gap-4 lg:grid-cols-4" stagger={0.1}>
-          {STATS.map((s) => (
+          {a.stats.map((s) => (
             <StaggerItem key={s.label}>
               <div className="relative overflow-hidden rounded-2xl border border-border/60 bg-card p-6">
                 <div
@@ -48,17 +52,16 @@ export function AnalyticsSection() {
           ))}
         </StaggerGroup>
 
-        {/* charts */}
         <Reveal delay={0.1}>
           <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-3">
             <div className="rounded-2xl border border-border/60 bg-card p-5 lg:col-span-2">
               <div className="mb-4 flex items-center justify-between">
                 <div>
-                  <h3 className="font-heading text-base font-bold tracking-tight text-foreground">روند معاملات</h3>
-                  <p className="text-sm text-muted-foreground">مقایسهٔ ۸ ماه اخیر</p>
+                  <h3 className="font-heading text-base font-bold tracking-tight text-foreground">{a.chartTitle}</h3>
+                  <p className="text-sm text-muted-foreground">{a.chartSubtitle}</p>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success">
-                  <TrendingUp className="size-3.5" /> +۳۲٪
+                  <TrendingUp className="size-3.5" /> {a.chartTrend}
                 </span>
               </div>
               <div className="h-52">
@@ -67,8 +70,8 @@ export function AnalyticsSection() {
             </div>
             <div className="rounded-2xl border border-border/60 bg-card p-5">
               <div className="mb-4">
-                <h3 className="font-heading text-base font-bold tracking-tight text-foreground">املاک به تفکیک نوع</h3>
-                <p className="text-sm text-muted-foreground">توزیع موجودی</p>
+                <h3 className="font-heading text-base font-bold tracking-tight text-foreground">{a.barTitle}</h3>
+                <p className="text-sm text-muted-foreground">{a.barSubtitle}</p>
               </div>
               <div className="h-52">
                 <MiniBarChart

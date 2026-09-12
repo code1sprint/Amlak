@@ -501,6 +501,12 @@ export interface User {
   createdAt: ISODateString;
   /** Present when returned from the real API. */
   updatedAt?: ISODateString;
+  /** Persisted preference — OTP challenge is phase-2. */
+  twoFactorEnabled?: boolean;
+  /** Prefer security emails (subject to org notify policy). */
+  securityEmailAlerts?: boolean;
+  /** True when org policy requires 2FA for this role. */
+  twoFactorRequired?: boolean;
 }
 
 /** A timeline / follow-up activity attached to a customer. */
@@ -562,6 +568,344 @@ export interface Setting {
   createdAt: ISODateString;
   updatedAt: ISODateString;
 }
+
+/** Agency brand / identity profile (singleton). */
+export interface AgencyProfile {
+  id: string;
+  name: string;
+  shortName: string;
+  englishName: string;
+  suffix: string;
+  tagline: string;
+  logoLightUrl: string;
+  logoDarkUrl: string;
+  primaryColor: string;
+  phone: string;
+  mobile: string;
+  whatsapp: string;
+  email: string;
+  supportEmail: string;
+  address: string;
+  website: string;
+  instagram: string;
+  telegram: string;
+  linkedin: string;
+  welcomeMessage: string;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}
+
+export type UpdateAgencyInput = Partial<
+  Omit<AgencyProfile, "id" | "createdAt" | "updatedAt">
+>;
+
+/** Agency-level organizational security policy (singleton). */
+export interface SecurityPolicy {
+  id: string;
+  passwordMinLength: number;
+  passwordRequireNumber: boolean;
+  passwordRequireLetter: boolean;
+  passwordRequireSpecial: boolean;
+  sessionIdleTimeoutMinutes: number;
+  sessionMaxAgeMinutes: number;
+  maxConcurrentSessions: number;
+  require2FAGlobal: boolean;
+  require2FARoles: UserRole[];
+  notifyOnNewLogin: boolean;
+  notifyOnPasswordChange: boolean;
+  /** Env-based JWT access TTL — read-only. */
+  accessTokenTTLMinutes: number;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}
+
+export type UpdateSecurityPolicyInput = Partial<
+  Omit<SecurityPolicy, "id" | "createdAt" | "updatedAt" | "accessTokenTTLMinutes">
+>;
+
+/* ============================================================================
+ * Landing CMS (site content) — excludes featured properties & map sections
+ * ========================================================================== */
+
+export interface LandingNavLink {
+  label: string;
+  href: string;
+  /** Visibility key; empty = always shown (featured / map). */
+  section: string;
+}
+
+export interface LandingSectionVisibility {
+  hero: boolean;
+  trustedBy: boolean;
+  smartSearch: boolean;
+  categories: boolean;
+  why: boolean;
+  workflow: boolean;
+  analytics: boolean;
+  testimonials: boolean;
+  agents: boolean;
+  mobile: boolean;
+  blog: boolean;
+  faq: boolean;
+  cta: boolean;
+}
+
+export interface LandingStatItem {
+  value: number;
+  suffix: string;
+  label: string;
+  color: string;
+}
+
+export interface LandingHeroFloatingCard {
+  title: string;
+  place: string;
+  price: string;
+  tag: string;
+  color: string;
+  img: string;
+}
+
+export interface LandingSeo {
+  title: string;
+  description: string;
+  keywords: string[];
+  ogImage: string;
+}
+
+export interface LandingHero {
+  eyebrow: string;
+  titleLine1: string;
+  titleHighlight: string;
+  subtitle: string;
+  trustLabel: string;
+  backgroundImage: string;
+  liveBadge: string;
+  bannerTitle: string;
+  bannerSubtitle: string;
+  bannerCtaLabel: string;
+  bannerCtaHref: string;
+  popularLabel: string;
+  popularSearches: string[];
+  searchPlaceholder1: string;
+  searchPlaceholder2: string;
+  searchButtonLabel: string;
+  stats: LandingStatItem[];
+  floatingCards: LandingHeroFloatingCard[];
+}
+
+export interface LandingTrustedBy {
+  label: string;
+  partners: string[];
+}
+
+export interface LandingSearchTab {
+  id: string;
+  label: string;
+}
+
+export interface LandingSearchField {
+  id: string;
+  label: string;
+  icon: string;
+  placeholder: string;
+  options: string[];
+}
+
+export interface LandingSectionHeading {
+  eyebrow: string;
+  title: string;
+  titleHighlight: string;
+  description: string;
+}
+
+export interface LandingSmartSearch extends LandingSectionHeading {
+  tabs: LandingSearchTab[];
+  fields: LandingSearchField[];
+  facilities: string[];
+  facilitiesLabel: string;
+  recentLabel: string;
+  recentSearches: string[];
+  submitLabel: string;
+}
+
+export interface LandingCategoryItem {
+  label: string;
+  count: string;
+  icon: string;
+  accent: string;
+}
+
+export interface LandingCategories extends LandingSectionHeading {
+  items: LandingCategoryItem[];
+}
+
+export interface LandingWhyItem {
+  title: string;
+  desc: string;
+  icon: string;
+  accent: string;
+}
+
+export interface LandingWhySecondary {
+  icon: string;
+  title: string;
+  desc: string;
+}
+
+export interface LandingWhy extends LandingSectionHeading {
+  items: LandingWhyItem[];
+  secondary: LandingWhySecondary[];
+}
+
+export interface LandingWorkflowStep {
+  step: string;
+  title: string;
+  desc: string;
+  icon: string;
+  accent: string;
+}
+
+export interface LandingWorkflow extends LandingSectionHeading {
+  steps: LandingWorkflowStep[];
+}
+
+export interface LandingAnalytics extends LandingSectionHeading {
+  stats: LandingStatItem[];
+  chartTitle: string;
+  chartSubtitle: string;
+  chartTrend: string;
+  barTitle: string;
+  barSubtitle: string;
+}
+
+export interface LandingTestimonial {
+  quote: string;
+  name: string;
+  role: string;
+  rating: number;
+  city: string;
+}
+
+export interface LandingTestimonials extends LandingSectionHeading {
+  items: LandingTestimonial[];
+}
+
+export interface LandingAgent {
+  id: string;
+  name: string;
+  role: string;
+  specialty: string;
+  experience: string;
+  languages: string[];
+  deals: number;
+  rating: number;
+  avatar: string;
+  accent: string;
+}
+
+export interface LandingAgents extends LandingSectionHeading {
+  ctaLabel: string;
+  ctaHref: string;
+  items: LandingAgent[];
+}
+
+export interface LandingMobile extends LandingSectionHeading {
+  features: string[];
+  appStoreLabel: string;
+  appStoreHref: string;
+  playStoreLabel: string;
+  playStoreHref: string;
+  qrHint: string;
+}
+
+export interface LandingBlogPost {
+  id: string;
+  title: string;
+  excerpt: string;
+  category: string;
+  date: string;
+  readTime: string;
+  img: string;
+  accent: string;
+}
+
+export interface LandingBlog extends LandingSectionHeading {
+  ctaLabel: string;
+  ctaHref: string;
+  posts: LandingBlogPost[];
+}
+
+export interface LandingFaqItem {
+  q: string;
+  a: string;
+}
+
+export interface LandingFaq extends LandingSectionHeading {
+  items: LandingFaqItem[];
+}
+
+export interface LandingCtaCard {
+  title: string;
+  desc: string;
+  href: string;
+  icon: string;
+  accent: string;
+}
+
+export interface LandingCta extends LandingSectionHeading {
+  primaryLabel: string;
+  primaryHref: string;
+  secondaryLabel: string;
+  secondaryHref: string;
+  footnote: string;
+  cards: LandingCtaCard[];
+}
+
+export interface LandingFooterLink {
+  label: string;
+  href: string;
+}
+
+export interface LandingFooterColumn {
+  title: string;
+  links: LandingFooterLink[];
+}
+
+export interface LandingFooter {
+  extraBlurb: string;
+  newsletterPlaceholder: string;
+  newsletterButton: string;
+  copyright: string;
+  columns: LandingFooterColumn[];
+}
+
+export interface LandingContent {
+  id: string;
+  seo: LandingSeo;
+  navLinks: LandingNavLink[];
+  visibility: LandingSectionVisibility;
+  hero: LandingHero;
+  trustedBy: LandingTrustedBy;
+  smartSearch: LandingSmartSearch;
+  categories: LandingCategories;
+  why: LandingWhy;
+  workflow: LandingWorkflow;
+  analytics: LandingAnalytics;
+  testimonials: LandingTestimonials;
+  agents: LandingAgents;
+  mobile: LandingMobile;
+  blog: LandingBlog;
+  faq: LandingFaq;
+  cta: LandingCta;
+  footer: LandingFooter;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}
+
+export type UpdateLandingInput = Partial<
+  Omit<LandingContent, "id" | "createdAt" | "updatedAt">
+>;
 
 /* ============================================================================
  * API transport types

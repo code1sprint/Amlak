@@ -28,9 +28,11 @@ type UpdateStatusRequest struct {
 
 // UpdateMeRequest is for the authenticated user updating their own profile.
 type UpdateMeRequest struct {
-	Name  *string `json:"name" validate:"omitempty,min=2"`
-	Email *string `json:"email" validate:"omitempty,email"`
-	Phone *string `json:"phone" validate:"omitempty"`
+	Name                *string `json:"name" validate:"omitempty,min=2"`
+	Email               *string `json:"email" validate:"omitempty,email"`
+	Phone               *string `json:"phone" validate:"omitempty"`
+	TwoFactorEnabled    *bool   `json:"twoFactorEnabled" validate:"omitempty"`
+	SecurityEmailAlerts *bool   `json:"securityEmailAlerts" validate:"omitempty"`
 }
 
 type ListUsersQuery struct {
@@ -44,16 +46,20 @@ type ListUsersQuery struct {
 }
 
 type UserResponse struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Email      string `json:"email"`
-	Phone      string `json:"phone"`
-	Role       string `json:"role"`
-	Avatar     string `json:"avatar"`
-	Department string `json:"department"`
-	IsActive   bool   `json:"isActive"`
-	CreatedAt  string `json:"createdAt"`
-	UpdatedAt  string `json:"updatedAt"`
+	ID                  string `json:"id"`
+	Name                string `json:"name"`
+	Email               string `json:"email"`
+	Phone               string `json:"phone"`
+	Role                string `json:"role"`
+	Avatar              string `json:"avatar"`
+	Department          string `json:"department"`
+	IsActive            bool   `json:"isActive"`
+	TwoFactorEnabled    bool   `json:"twoFactorEnabled"`
+	SecurityEmailAlerts bool   `json:"securityEmailAlerts"`
+	// TwoFactorRequired is true when org policy requires 2FA for this user's role (OTP enrollment is phase-2).
+	TwoFactorRequired bool   `json:"twoFactorRequired"`
+	CreatedAt         string `json:"createdAt"`
+	UpdatedAt         string `json:"updatedAt"`
 }
 
 type PaginationMeta struct {

@@ -26,29 +26,48 @@ export interface UseMapReturn {
 }
 
 /**
- * Same-origin reverse proxy for CARTO basemap assets (see `app/api/map`).
+ * Same-origin reverse proxy for OpenFreeMap basemap assets (see `app/api/map`).
  *
- * CARTO basemaps ARE CORS-enabled (`Access-Control-Allow-Origin: *`), so the
+ * OpenFreeMap IS CORS-enabled (`Access-Control-Allow-Origin: *`), so the
  * browser can normally fetch them directly. The proxy only exists as a
  * fallback for networks where the *browser* cannot reach
- * `*.basemaps.cartocdn.com` while the app server still can.
+ * `tiles.openfreemap.org` while the app server still can.
  */
 const PROXY_ENDPOINT = "/api/map";
 
-/** Matches `basemaps.cartocdn.com` and every subdomain (tiles-a…d, tiles…). */
-const CARTO_HOST = /(^|\.)basemaps\.cartocdn\.com$/;
+/** Matches the OpenFreeMap public tiles host (styles, tiles, sprites, glyphs). */
+const OPENFREEMAP_HOST = /^tiles\.openfreemap\.org$/;
 
 /**
- * Probes (once per page load) whether the browser can reach CARTO directly.
+ * Official MapLibre RTL shaping plugin (Arabic / Persian / Hebrew).
+ * Without this, Persian labels render as disconnected glyphs in reverse order.
+ * @see https://maplibre.org/maplibre-gl-js/docs/examples/add-support-for-right-to-left-scripts/
+ */
+const RTL_TEXT_PLUGIN_URL =
+  "https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js";
+
+/**
+ * Registers the RTL text plugin once per page. Safe under React StrictMode
+ * remounts — `setRTLTextPlugin` throws if called again after the first request.
+ */
+function ensureRtlTextPlugin(): void {
+  if (typeof window === "undefined") return;
+  if (maplibregl.getRTLTextPluginStatus() !== "unavailable") return;
+  void maplibregl.setRTLTextPlugin(RTL_TEXT_PLUGIN_URL, true);
+}
+
+/**
+ * Probes (once per page load) whether the browser can reach OpenFreeMap
+ * directly.
  *
- * The map's tiles come from `tiles-a/b/c/d.basemaps.cartocdn.com` — the same
- * CDN/origin/CORS policy as the style URL probed here — so a successful probe
- * means direct browser access works for every asset. The result is cached so
- * multiple maps on the same page share one probe.
+ * Style, tiles, sprites, and glyphs all come from `tiles.openfreemap.org` —
+ * the same origin/CORS policy as the style URL probed here — so a successful
+ * probe means direct browser access works for every asset. The result is
+ * cached so multiple maps on the same page share one probe.
  */
 let directReachabilityProbe: Promise<boolean> | null = null;
 
-function probeCartoDirectly(): Promise<boolean> {
+function probeOpenFreeMapDirectly(): Promise<boolean> {
   if (directReachabilityProbe) return directReachabilityProbe;
   directReachabilityProbe = (async () => {
     if (typeof window === "undefined") return false;
@@ -57,10 +76,10 @@ function probeCartoDirectly(): Promise<boolean> {
     // immediately; this guards against a hanging connection.
     const timer = setTimeout(() => controller.abort(), 4000);
     try {
-      const res = await fetch(
-        "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
-        { signal: controller.signal, mode: "cors" },
-      );
+      const res = await fetch("https://tiles.openfreemap.org/styles/liberty", {
+        signal: controller.signal,
+        mode: "cors",
+      });
       return res.ok;
     } catch {
       return false;
@@ -72,18 +91,19 @@ function probeCartoDirectly(): Promise<boolean> {
 }
 
 /**
- * Builds a `transformRequest` that rewrites every CARTO URL to the same-origin
- * proxy. `transformRequest` is invoked on the main thread (MapLibre computes
- * the request params on the main thread and forwards them to the worker), so
- * `window` is available and we can emit an ABSOLUTE proxy URL — this is
- * required because MapLibre constructs requests with `new Request(url)` inside
- * the tile worker which has no document base URI for relative paths.
+ * Builds a `transformRequest` that rewrites every OpenFreeMap URL to the
+ * same-origin proxy. `transformRequest` is invoked on the main thread
+ * (MapLibre computes the request params on the main thread and forwards them
+ * to the worker), so `window` is available and we can emit an ABSOLUTE proxy
+ * URL — this is required because MapLibre constructs requests with
+ * `new Request(url)` inside the tile worker which has no document base URI
+ * for relative paths.
  */
 function buildProxyTransformRequest(origin: string) {
   return (url: string): { url: string } => {
     try {
       const parsed = new URL(url);
-      if (CARTO_HOST.test(parsed.hostname)) {
+      if (OPENFREEMAP_HOST.test(parsed.hostname)) {
         return { url: `${origin}${PROXY_ENDPOINT}?u=${encodeURIComponent(url)}` };
       }
     } catch {
@@ -99,9 +119,10 @@ function buildProxyTransformRequest(origin: string) {
  * - Creates the map once, only after the container exists AND has a real size
  *   (the map mounts inside modals / dynamically-imported components whose
  *   layout can still be settling on first paint).
- * - Fetches tiles **directly** from the browser when CARTO is reachable
+ * - Fetches tiles **directly** from the browser when OpenFreeMap is reachable
  *   (CORS-enabled, the standard path), and only falls back to the server
  *   proxy when the browser is network-blocked.
+ * - Registers the RTL text plugin so Persian/Arabic labels shape correctly.
  * - Resizes on load and on container-size changes (dialogs, panels).
  * - Swaps style on theme change.
  * - Cleans up on unmount (no leaked WebGL context / map instances).
@@ -137,18 +158,22 @@ export function useMap(options: UseMapOptions = {}): UseMapReturn {
     const buildMap = async () => {
       if (disposed || mapRef.current) return;
 
+      // Must run before the first map is constructed so label workers can
+      // shape Persian text as soon as tiles arrive.
+      ensureRtlTextPlugin();
+
       const styleSpec = getMapStyle(initialThemeRef.current);
       const styleUrl = typeof styleSpec === "string" ? styleSpec : undefined;
 
       // Choose the access path: direct (preferred) or server-proxy fallback.
-      // Only proxy when the browser truly cannot reach CARTO — routing
+      // Only proxy when the browser truly cannot reach OpenFreeMap — routing
       // everything through the server unconditionally makes the map depend on
       // the Node process's own network access, which is blank-map territory in
       // restricted networks (e.g. when only the browser has a VPN).
       let transformRequest:
         | ((url: string) => { url: string })
         | undefined;
-      if (styleUrl && origin && !(await probeCartoDirectly())) {
+      if (styleUrl && origin && !(await probeOpenFreeMapDirectly())) {
         transformRequest = buildProxyTransformRequest(origin);
       }
 

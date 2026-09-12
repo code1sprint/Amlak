@@ -8,7 +8,8 @@ import { CTAButton, Eyebrow } from "@/components/landing/ui/blocks";
 import { Reveal, Counter } from "@/components/landing/motion/primitives";
 import { AuroraBackground, GridBackdrop, NoiseOverlay } from "@/components/landing/effects/ambient";
 import { MiniPropertyCard } from "@/components/landing/mockup/property-card";
-import { HERO_STATS, HERO_FLOATING, POPULAR_SEARCHES, SEARCH_TABS } from "@/components/landing/data/content";
+import { useLandingContent } from "@/components/landing-content-provider";
+import { resolveMediaUrl } from "@/utils/media";
 
 const AVATAR_COLORS = [
   "var(--brand-primary)",
@@ -53,7 +54,15 @@ function CursorGlow() {
 
 /** Compact hero search bar with Buy/Rent tabs. */
 function HeroSearch() {
-  const [tab, setTab] = React.useState<(typeof SEARCH_TABS)[number]["id"]>("buy");
+  const { content } = useLandingContent();
+  const hero = content.hero;
+  const tabs = content.smartSearch.tabs?.length
+    ? content.smartSearch.tabs
+    : [
+        { id: "buy", label: "خرید" },
+        { id: "rent", label: "اجاره" },
+      ];
+  const [tab, setTab] = React.useState(tabs[0]?.id ?? "buy");
   return (
     <div className="relative z-10 mx-auto mt-9 w-full max-w-3xl">
       <motion.div
@@ -62,9 +71,8 @@ function HeroSearch() {
         transition={{ duration: 0.7, delay: 0.4, ease: [0.16, 1, 0.3, 1] }}
         className="overflow-hidden rounded-2xl border border-border/60 bg-card/80 shadow-xl shadow-black/5 backdrop-blur-xl"
       >
-        {/* tabs */}
         <div className="flex items-center gap-1 border-b border-border/60 px-3 pt-3">
-          {SEARCH_TABS.map((t) => (
+          {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
@@ -82,7 +90,6 @@ function HeroSearch() {
             </button>
           ))}
         </div>
-        {/* fields */}
         <form
           onSubmit={(e) => e.preventDefault()}
           className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center"
@@ -91,7 +98,7 @@ function HeroSearch() {
             <MapPin className="size-4 shrink-0 text-muted-foreground" />
             <input
               type="text"
-              placeholder="شهر یا محله موردنظر…"
+              placeholder={hero.searchPlaceholder1}
               className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
           </label>
@@ -99,7 +106,7 @@ function HeroSearch() {
             <Building2 className="size-4 shrink-0 text-muted-foreground" />
             <input
               type="text"
-              placeholder="نوع ملک (آپارتمان، ویلا…)"
+              placeholder={hero.searchPlaceholder2}
               className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
           </label>
@@ -108,20 +115,19 @@ function HeroSearch() {
             className="group inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:shadow-md"
           >
             <Search className="size-4 transition-transform group-hover:scale-110" />
-            جستجو
+            {hero.searchButtonLabel}
           </a>
         </form>
       </motion.div>
 
-      {/* popular searches */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.6, delay: 0.6 }}
         className="mt-3 flex flex-wrap items-center justify-center gap-2"
       >
-        <span className="text-xs text-muted-foreground">پرجستجو:</span>
-        {POPULAR_SEARCHES.map((s) => (
+        <span className="text-xs text-muted-foreground">{hero.popularLabel}</span>
+        {hero.popularSearches.map((s) => (
           <a
             key={s}
             href="#featured"
@@ -136,6 +142,12 @@ function HeroSearch() {
 }
 
 export function HeroSection() {
+  const { content } = useLandingContent();
+  const hero = content.hero;
+  const floating = hero.floatingCards ?? [];
+  const backgroundSrc =
+    resolveMediaUrl(hero.backgroundImage) ?? hero.backgroundImage;
+
   return (
     <section id="hero" className="relative overflow-hidden pt-32 pb-16 sm:pt-36 lg:pt-40">
       <AuroraBackground variant="hero" />
@@ -144,7 +156,6 @@ export function HeroSection() {
       <CursorGlow />
 
       <div className="relative z-10 mx-auto max-w-6xl px-4">
-        {/* Headline cluster */}
         <div className="mx-auto max-w-4xl text-center">
           <motion.div
             initial={{ opacity: 0, y: 16 }}
@@ -154,7 +165,7 @@ export function HeroSection() {
           >
             <Eyebrow accent="var(--chart-violet)">
               <Sparkles className="size-3" />
-              پلتفرم هوشمند خرید، فروش و اجاره املاک
+              {hero.eyebrow}
             </Eyebrow>
           </motion.div>
 
@@ -164,9 +175,9 @@ export function HeroSection() {
             transition={{ duration: 0.8, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
             className="mt-6 text-balance text-4xl font-extrabold leading-[1.12] tracking-tight text-foreground sm:text-5xl md:text-6xl lg:text-7xl"
           >
-            خانهٔ رویایی‌تان،
+            {hero.titleLine1}
             <br />
-            <span className="text-gradient-accent [--accent:var(--brand-secondary)]">اینجا پیدا می‌شود</span>
+            <span className="text-gradient-accent [--accent:var(--brand-secondary)]">{hero.titleHighlight}</span>
           </motion.h1>
 
           <motion.p
@@ -175,14 +186,11 @@ export function HeroSection() {
             transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="mx-auto mt-6 max-w-2xl text-pretty text-base leading-8 text-muted-foreground sm:text-lg"
           >
-            هزاران ملک تأییدشده، نقشهٔ تعاملی و مشاوران حرفه‌ای؛ املاک پالیز تجربه‌ای شفاف، سریع
-            و امن از اولین جستجو تا تحویل کلید را برایتان رقم می‌زند.
+            {hero.subtitle}
           </motion.p>
 
-          {/* search */}
           <HeroSearch />
 
-          {/* CTA + trust */}
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -207,13 +215,12 @@ export function HeroSection() {
                     <Star key={i} className="size-3.5 fill-[var(--chart-amber)] text-[var(--chart-amber)]" />
                   ))}
                 </div>
-                <p className="text-xs text-muted-foreground">مورد اعتماد بیش از ۱۲٬۵۰۰ مشتری</p>
+                <p className="text-xs text-muted-foreground">{hero.trustLabel}</p>
               </div>
             </div>
           </motion.div>
         </div>
 
-        {/* Stage: cinematic image + floating cards */}
         <Reveal y={60} duration={1} delay={0.3} className="relative mt-14 sm:mt-16" amount={0.05}>
           <div className="relative mx-auto max-w-5xl [perspective:2200px]">
             <motion.div
@@ -223,7 +230,6 @@ export function HeroSection() {
               style={{ transformStyle: "preserve-3d" }}
               className="relative"
             >
-              {/* glow behind */}
               <div
                 aria-hidden
                 className="absolute -inset-6 -z-10 rounded-[2rem] opacity-50 blur-3xl"
@@ -233,59 +239,61 @@ export function HeroSection() {
                 }}
               />
 
-              {/* cinematic image */}
               <div className="relative aspect-[16/9] overflow-hidden rounded-[1.5rem] border border-border/60 shadow-2xl shadow-black/20">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="https://picsum.photos/seed/amlak-hero-skyline/1600/900"
-                  alt=" نمای پانوراما از شهر"
+                  src={backgroundSrc}
+                  alt=""
                   className="size-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20" />
 
-                {/* live badge */}
                 <div className="absolute right-4 top-4 flex items-center gap-2 rounded-full bg-background/85 px-3 py-1.5 text-xs font-medium text-foreground backdrop-blur-md">
                   <span className="relative flex size-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-75" />
                     <span className="relative inline-flex size-2 rounded-full bg-success" />
                   </span>
-                  به‌روزرسانی لحظه‌ای املاک
+                  {hero.liveBadge}
                 </div>
 
-                {/* primary CTA on image */}
                 <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 p-6 text-center sm:flex-row sm:justify-between sm:p-8">
                   <div className="text-white">
-                    <p className="text-lg font-bold sm:text-xl">ملک دلخواهتان را پیدا نکردید؟</p>
-                    <p className="text-xs text-white/80 sm:text-sm">مشاوران املاک پالیز رایگان شما را همراهی می‌کنند.</p>
+                    <p className="text-lg font-bold sm:text-xl">{hero.bannerTitle}</p>
+                    <p className="text-xs text-white/80 sm:text-sm">{hero.bannerSubtitle}</p>
                   </div>
-                  <CTAButton href="#cta" size="lg">مشاوره رایگان</CTAButton>
+                  <CTAButton href={hero.bannerCtaHref || "#cta"} size="lg">
+                    {hero.bannerCtaLabel}
+                  </CTAButton>
                 </div>
               </div>
 
-              {/* floating mini property cards */}
-              <motion.div
-                initial={{ opacity: 0, x: 30, y: -10 }}
-                animate={{ opacity: 1, x: 0, y: 0 }}
-                transition={{ duration: 0.9, delay: 1, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute -right-3 top-10 z-20 hidden animate-landing-float sm:block lg:-right-12"
-              >
-                <MiniPropertyCard property={HERO_FLOATING[0]} />
-              </motion.div>
-              <motion.div
-                initial={{ opacity: 0, x: -30, y: 10 }}
-                animate={{ opacity: 1, x: 0, y: 0 }}
-                transition={{ duration: 0.9, delay: 1.2, ease: [0.16, 1, 0.3, 1] }}
-                className="absolute -left-3 bottom-16 z-20 hidden animate-landing-float-slow sm:block lg:-left-14"
-              >
-                <MiniPropertyCard property={HERO_FLOATING[1]} />
-              </motion.div>
+              {floating[0] ? (
+                <motion.div
+                  initial={{ opacity: 0, x: 30, y: -10 }}
+                  animate={{ opacity: 1, x: 0, y: 0 }}
+                  transition={{ duration: 0.9, delay: 1, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute -right-3 top-10 z-20 hidden animate-landing-float sm:block lg:-right-12"
+                >
+                  <MiniPropertyCard property={floating[0]} />
+                </motion.div>
+              ) : null}
+              {floating[1] ? (
+                <motion.div
+                  initial={{ opacity: 0, x: -30, y: 10 }}
+                  animate={{ opacity: 1, x: 0, y: 0 }}
+                  transition={{ duration: 0.9, delay: 1.2, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute -left-3 bottom-16 z-20 hidden animate-landing-float-slow sm:block lg:-left-14"
+                >
+                  <MiniPropertyCard property={floating[1]} />
+                </motion.div>
+              ) : null}
             </motion.div>
           </div>
         </Reveal>
 
-        {/* animated statistics strip */}
         <Reveal y={30} delay={0.2} className="mt-12">
           <div className="grid grid-cols-2 gap-3 rounded-2xl border border-border/60 bg-card/60 p-4 backdrop-blur-md sm:gap-4 lg:grid-cols-4">
-            {HERO_STATS.map((s) => (
+            {hero.stats.map((s) => (
               <div key={s.label} className="flex flex-col items-center gap-1 px-2 py-2 text-center">
                 <span className="flex items-center gap-1.5 font-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
                   <span className="size-1.5 rounded-full" style={{ background: s.color }} aria-hidden />

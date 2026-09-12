@@ -38,9 +38,10 @@ async function getCroppedBlob(
 ): Promise<Blob> {
   const image = await createImage(imageSrc);
   const canvas = document.createElement("canvas");
-  const size = Math.max(1, Math.round(Math.min(pixelCrop.width, pixelCrop.height)));
-  canvas.width = size;
-  canvas.height = size;
+  const width = Math.max(1, Math.round(pixelCrop.width));
+  const height = Math.max(1, Math.round(pixelCrop.height));
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas not supported");
 
@@ -52,8 +53,8 @@ async function getCroppedBlob(
     pixelCrop.height,
     0,
     0,
-    size,
-    size,
+    width,
+    height,
   );
 
   return new Promise((resolve, reject) => {
@@ -77,6 +78,16 @@ export interface AvatarCropDialogProps {
   onSave: (blob: Blob) => Promise<void>;
   onRemove?: () => Promise<void>;
   canRemove?: boolean;
+  /** Defaults to profile-avatar copy. */
+  title?: string;
+  description?: string;
+  removeLabel?: string;
+  /** Crop aspect ratio. Default 1 (square avatar). Use 16/9 for hero banners. */
+  aspect?: number;
+  /** Default `round` for avatars; use `rect` for banners. */
+  cropShape?: "rect" | "round";
+  /** Override dialog width (e.g. `sm:max-w-xl` for wide crops). */
+  contentClassName?: string;
 }
 
 export function AvatarCropDialog({
@@ -85,6 +96,12 @@ export function AvatarCropDialog({
   onSave,
   onRemove,
   canRemove = false,
+  title = "برش تصویر پروفایل",
+  description = "تصویر را جابه‌جا و بزرگ/کوچک کنید تا قاب مربعی درست قرار بگیرد.",
+  removeLabel = "حذف آواتار",
+  aspect = 1,
+  cropShape = "round",
+  contentClassName = "sm:max-w-md",
 }: AvatarCropDialogProps) {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [imageSrc, setImageSrc] = React.useState<string | null>(null);
@@ -157,12 +174,13 @@ export function AvatarCropDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md" showCloseButton={!saving && !removing}>
+      <DialogContent
+        className={contentClassName}
+        showCloseButton={!saving && !removing}
+      >
         <DialogHeader>
-          <DialogTitle>برش تصویر پروفایل</DialogTitle>
-          <DialogDescription>
-            تصویر را جابه‌جا و بزرگ/کوچک کنید تا قاب مربعی درست قرار بگیرد.
-          </DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
         <input
@@ -175,13 +193,19 @@ export function AvatarCropDialog({
 
         {imageSrc ? (
           <div className="space-y-4">
-            <div className="relative h-72 w-full overflow-hidden rounded-lg bg-muted">
+            <div
+              className={
+                aspect >= 1.4
+                  ? "relative aspect-video w-full overflow-hidden rounded-lg bg-muted"
+                  : "relative h-72 w-full overflow-hidden rounded-lg bg-muted"
+              }
+            >
               <Cropper
                 image={imageSrc}
                 crop={crop}
                 zoom={zoom}
-                aspect={1}
-                cropShape="round"
+                aspect={aspect}
+                cropShape={cropShape}
                 showGrid={false}
                 onCropChange={setCrop}
                 onZoomChange={setZoom}
@@ -245,7 +269,7 @@ export function AvatarCropDialog({
                 onClick={() => void handleRemove()}
               >
                 <Trash2Icon className="size-4" />
-                {removing ? "در حال حذف..." : "حذف آواتار"}
+                {removing ? "در حال حذف..." : removeLabel}
               </Button>
             ) : null}
           </div>

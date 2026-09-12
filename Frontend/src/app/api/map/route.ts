@@ -1,26 +1,26 @@
 /**
  * AMLAK CRM — Map Tile Proxy
  * ---------------------------
- * Same-origin reverse proxy for CARTO basemap assets (style JSON, TileJSON,
- * vector tiles, sprites, glyphs).
+ * Same-origin reverse proxy for OpenFreeMap basemap assets (style JSON,
+ * TileJSON, vector tiles, sprites, glyphs, Natural Earth rasters).
  *
  * WHY: In some networks (e.g. regional filtering) the browser cannot reach
- * `*.basemaps.cartocdn.com` directly, so MapLibre renders a blank map even
- * though the server can fetch those resources fine. By routing every CARTO
- * request through this handler (`/api/map?u=<encoded carto url>`), the browser
- * fetches from the app origin, which sidesteps the client-side block.
+ * `tiles.openfreemap.org` directly, so MapLibre renders a blank map even
+ * though the server can fetch those resources fine. By routing every
+ * OpenFreeMap request through this handler (`/api/map?u=<encoded url>`), the
+ * browser fetches from the app origin, which sidesteps the client-side block.
  *
- * Security: only `*.basemaps.cartocdn.com` / `basemaps.cartocdn.com` hosts are
- * allowed, so this cannot be abused as an open proxy.
+ * Security: only `tiles.openfreemap.org` is allowed, so this cannot be abused
+ * as an open proxy.
  *
- * Wiring: MapLibre's `transformRequest` (see `useMap`) rewrites CARTO URLs to
- * `/?u=...` against this route.
+ * Wiring: MapLibre's `transformRequest` (see `useMap`) rewrites OpenFreeMap
+ * URLs to `/?u=...` against this route.
  */
 
 import { NextRequest } from "next/server";
 
-/** Must be `basemaps.cartocdn.com` or a subdomain of it. */
-const ALLOWED_HOST = /(^|\.)basemaps\.cartocdn\.com$/;
+/** Must be exactly `tiles.openfreemap.org`. */
+const ALLOWED_HOST = /^tiles\.openfreemap\.org$/;
 
 /** Always dynamic — never statically optimised. */
 export const dynamic = "force-dynamic";
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
     return new Response("Invalid target URL", { status: 400 });
   }
 
-  // Hard allowlist — refuse anything that isn't a CARTO basemap host.
+  // Hard allowlist — refuse anything that isn't the OpenFreeMap tiles host.
   if (!ALLOWED_HOST.test(url.hostname)) {
     return new Response("Target host not allowed", { status: 403 });
   }

@@ -31,17 +31,19 @@ type mongoRepository struct {
 }
 
 type userDoc struct {
-	ID           primitive.ObjectID `bson:"_id,omitempty"`
-	Name         string             `bson:"name"`
-	Email        string             `bson:"email"`
-	PasswordHash string             `bson:"passwordHash"`
-	Phone        string             `bson:"phone"`
-	Role         string             `bson:"role"`
-	Avatar       string             `bson:"avatar"`
-	Department   string             `bson:"department"`
-	IsActive     bool               `bson:"isActive"`
-	CreatedAt    time.Time          `bson:"createdAt"`
-	UpdatedAt    time.Time          `bson:"updatedAt"`
+	ID                  primitive.ObjectID `bson:"_id,omitempty"`
+	Name                string             `bson:"name"`
+	Email               string             `bson:"email"`
+	PasswordHash        string             `bson:"passwordHash"`
+	Phone               string             `bson:"phone"`
+	Role                string             `bson:"role"`
+	Avatar              string             `bson:"avatar"`
+	Department          string             `bson:"department"`
+	IsActive            bool               `bson:"isActive"`
+	TwoFactorEnabled    bool               `bson:"twoFactorEnabled"`
+	SecurityEmailAlerts *bool              `bson:"securityEmailAlerts,omitempty"`
+	CreatedAt           time.Time          `bson:"createdAt"`
+	UpdatedAt           time.Time          `bson:"updatedAt"`
 }
 
 func NewRepository(db *database.Mongo) Repository {
@@ -238,17 +240,20 @@ func mapSortField(sortBy string) string {
 }
 
 func toDoc(u *User) *userDoc {
+	alerts := u.SecurityEmailAlerts
 	doc := &userDoc{
-		Name:         u.Name,
-		Email:        strings.ToLower(strings.TrimSpace(u.Email)),
-		PasswordHash: u.PasswordHash,
-		Phone:        u.Phone,
-		Role:         u.Role,
-		Avatar:       u.Avatar,
-		Department:   u.Department,
-		IsActive:     u.IsActive,
-		CreatedAt:    u.CreatedAt,
-		UpdatedAt:    u.UpdatedAt,
+		Name:                u.Name,
+		Email:               strings.ToLower(strings.TrimSpace(u.Email)),
+		PasswordHash:        u.PasswordHash,
+		Phone:               u.Phone,
+		Role:                u.Role,
+		Avatar:              u.Avatar,
+		Department:          u.Department,
+		IsActive:            u.IsActive,
+		TwoFactorEnabled:    u.TwoFactorEnabled,
+		SecurityEmailAlerts: &alerts,
+		CreatedAt:           u.CreatedAt,
+		UpdatedAt:           u.UpdatedAt,
 	}
 	if u.ID != "" {
 		if oid, err := primitive.ObjectIDFromHex(u.ID); err == nil {
@@ -259,17 +264,23 @@ func toDoc(u *User) *userDoc {
 }
 
 func fromDoc(doc *userDoc) *User {
+	alerts := true
+	if doc.SecurityEmailAlerts != nil {
+		alerts = *doc.SecurityEmailAlerts
+	}
 	return &User{
-		ID:           doc.ID.Hex(),
-		Name:         doc.Name,
-		Email:        doc.Email,
-		PasswordHash: doc.PasswordHash,
-		Phone:        doc.Phone,
-		Role:         doc.Role,
-		Avatar:       doc.Avatar,
-		Department:   doc.Department,
-		IsActive:     doc.IsActive,
-		CreatedAt:    doc.CreatedAt,
-		UpdatedAt:    doc.UpdatedAt,
+		ID:                  doc.ID.Hex(),
+		Name:                doc.Name,
+		Email:               doc.Email,
+		PasswordHash:        doc.PasswordHash,
+		Phone:               doc.Phone,
+		Role:                doc.Role,
+		Avatar:              doc.Avatar,
+		Department:          doc.Department,
+		IsActive:            doc.IsActive,
+		TwoFactorEnabled:    doc.TwoFactorEnabled,
+		SecurityEmailAlerts: alerts,
+		CreatedAt:           doc.CreatedAt,
+		UpdatedAt:           doc.UpdatedAt,
 	}
 }

@@ -3,7 +3,7 @@
 import { Building2 } from "lucide-react";
 
 import { Marquee } from "@/components/landing/ui/blocks";
-import { TRUSTED_BY } from "@/components/landing/data/content";
+import { useLandingContent } from "@/components/landing-content-provider";
 
 function LogoMark({ name }: { name: string }) {
   return (
@@ -17,15 +17,18 @@ function LogoMark({ name }: { name: string }) {
 }
 
 export function TrustedBySection() {
+  const { content } = useLandingContent();
+  const { label, partners } = content.trustedBy;
+
   return (
     <section className="relative border-y border-border/40 bg-muted/20 py-12">
       <div className="mx-auto mb-7 max-w-6xl px-4 text-center">
         <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          همکاری با معتبرترین بانک‌ها، توسعه‌دهندگان و سرمایه‌گذاران
+          {label}
         </p>
       </div>
       <Marquee duration={42}>
-        {TRUSTED_BY.map((name) => (
+        {partners.map((name) => (
           <LogoMark key={name} name={name} />
         ))}
       </Marquee>

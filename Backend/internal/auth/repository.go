@@ -24,6 +24,8 @@ type Repository interface {
 	DeleteSession(ctx context.Context, id string) error
 	DeleteSessionsByUserID(ctx context.Context, userID string) error
 	TouchSession(ctx context.Context, id string, lastSeenAt time.Time, meta SessionMeta) error
+	// EnforceMaxSessions deletes oldest active sessions so at most (max-1) remain (room for a new login).
+	EnforceMaxSessions(ctx context.Context, userID string, max int) error
 }
 
 type mongoRepository struct {
@@ -209,6 +211,29 @@ func (r *mongoRepository) TouchSession(ctx context.Context, id string, lastSeenA
 	}
 	_, err = r.col.UpdateOne(ctx, bson.M{"_id": oid}, bson.M{"$set": set})
 	return err
+}
+
+func (r *mongoRepository) EnforceMaxSessions(ctx context.Context, userID string, max int) error {
+	if r.col == nil || max <= 0 {
+		return nil
+	}
+	sessions, err := r.ListSessionsByUserID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	// Keep at most max-1 so the upcoming login fits under the cap.
+	overflow := len(sessions) - (max - 1)
+	if overflow <= 0 {
+		return nil
+	}
+	// List is sorted by lastSeenAt desc — delete from the end (oldest).
+	for i := len(sessions) - 1; i >= 0 && overflow > 0; i-- {
+		if err := r.DeleteSession(ctx, sessions[i].ID); err != nil && err != errormap.ErrNotFound {
+			return err
+		}
+		overflow--
+	}
+	return nil
 }
 
 func docToSession(doc *sessionDoc) *Session {

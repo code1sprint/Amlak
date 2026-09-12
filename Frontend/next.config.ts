@@ -1,11 +1,39 @@
 import type { NextConfig } from "next";
 import path from "path";
 
+const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+let apiHostname = "localhost";
+try {
+  apiHostname = new URL(apiUrl).hostname;
+} catch {
+  /* keep localhost */
+}
+
 const nextConfig: NextConfig = {
   // Pin Turbopack root so it does not mis-resolve `next` and panic into an
   // HMR full-reload loop (seen on /properties/[id] with "Next.js package not found").
   turbopack: {
     root: path.resolve(__dirname),
+  },
+  images: {
+    // Cache-busted public logos use ?v=…; Next requires an explicit localPatterns
+    // entry that omits `search` (empty search = no query strings allowed).
+    localPatterns: [
+      { pathname: "/images/**" },
+      { pathname: "/**", search: "" },
+    ],
+    remotePatterns: [
+      {
+        protocol: "http",
+        hostname: apiHostname,
+        pathname: "/uploads/**",
+      },
+      {
+        protocol: "https",
+        hostname: apiHostname,
+        pathname: "/uploads/**",
+      },
+    ],
   },
 };
 
