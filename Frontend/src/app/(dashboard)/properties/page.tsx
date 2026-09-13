@@ -173,7 +173,14 @@ export default function PropertiesPage() {
         accessorKey: "title",
         header: "عنوان",
         cell: ({ row }) => (
-          <span className="line-clamp-1 max-w-[180px]">{row.original.title}</span>
+          <div className="flex max-w-[220px] items-center gap-1.5">
+            <span className="line-clamp-1">{row.original.title}</span>
+            {row.original.isConfidential ? (
+              <Badge variant="destructive" className="shrink-0 text-[10px]">
+                محرمانه
+              </Badge>
+            ) : null}
+          </div>
         ),
       },
       {
@@ -273,7 +280,7 @@ export default function PropertiesPage() {
               >
                 <EyeIcon />
               </Button>
-              {canUpdate ? (
+              {canUpdate && p.canManage ? (
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -284,7 +291,7 @@ export default function PropertiesPage() {
                   <PencilIcon />
                 </Button>
               ) : null}
-              {canDelete ? (
+              {canDelete && p.canFullManage ? (
                 <Button
                   variant="ghost"
                   size="icon-sm"

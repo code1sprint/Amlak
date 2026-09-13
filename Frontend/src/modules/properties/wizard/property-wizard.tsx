@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import {
   ArchiveCategory,
   DealType,
+  FileOwnership,
   type Customer,
   type Property,
   type User,
@@ -169,6 +170,21 @@ export function PropertyWizard({
     setStep(0);
   }, [property, reset]);
 
+  // Default primary consultant to the signed-in user on create.
+  React.useEffect(() => {
+    if (property?.id || !currentUser?.id) return;
+    if (watch("consultantId")) return;
+    setValue("consultantId", currentUser.id, { shouldDirty: false });
+    if (watch("fileOwnership") === FileOwnership.AGENCY) {
+      const followers = watch("followerIds") ?? [];
+      if (!followers.includes(currentUser.id)) {
+        setValue("followerIds", [...followers, currentUser.id], {
+          shouldDirty: false,
+        });
+      }
+    }
+  }, [property?.id, currentUser?.id, setValue, watch]);
+
   const dealType = watch("dealType");
   const isParticipation = dealType === DealType.PARTICIPATION;
   const stepLabels = isParticipation
@@ -277,7 +293,14 @@ export function PropertyWizard({
         "ownerMobile",
       ] as Path<PropertyFormValues>[];
       const ok = await trigger(stepFieldsList);
-      return { ok, missing: ok ? [] : collectMissing(stepFieldsList) };
+      const missing = ok ? [] : collectMissing(stepFieldsList);
+      if (!watch("ownerMobile")?.trim() && !watch("ownerId")?.trim()) {
+        if (!missing.includes(FIELD_LABELS.ownerMobile!)) {
+          missing.push(FIELD_LABELS.ownerMobile!);
+        }
+        return { ok: false, missing };
+      }
+      return { ok: missing.length === 0, missing };
     }
     if (step === 0) {
       const stepFieldsList = (
@@ -388,10 +411,12 @@ export function PropertyWizard({
         "floor",
         "buildingAge",
         "ownerName",
-        "ownerMobile",
       ] as Path<PropertyFormValues>[];
-      const ok = await trigger(requiredFields);
+      const ok = await trigger([...requiredFields, "ownerMobile"] as Path<PropertyFormValues>[]);
       const missing = collectMissing(requiredFields);
+      if (!values.ownerMobile?.trim() && !values.ownerId?.trim()) {
+        missing.push(FIELD_LABELS.ownerMobile!);
+      }
       if (
         !values.priceNegotiable &&
         values.dealType !== DealType.RENT &&
@@ -428,6 +453,18 @@ export function PropertyWizard({
     const payload = formValuesToCreateInput(values);
     if (!payload.consultantId && currentUser?.id) {
       payload.consultantId = currentUser.id;
+    }
+    // Enforce ownership ↔ confidential mutual exclusion client-side (backend also normalizes).
+    if (payload.isConfidential) {
+      payload.fileOwnership = FileOwnership.CONSULTANT;
+      payload.followerIds = [];
+    } else if (payload.fileOwnership === FileOwnership.AGENCY) {
+      payload.isConfidential = false;
+      const team = new Set(payload.followerIds ?? []);
+      if (payload.consultantId) team.add(payload.consultantId);
+      payload.followerIds = [...team];
+    } else {
+      payload.followerIds = [];
     }
 
     try {
@@ -525,6 +562,8 @@ export function PropertyWizard({
             imageMeta={imageMeta}
             onImagesChange={handleImagesChange}
             busy={busy}
+            currentUserId={currentUser?.id}
+            canFullManage={!isEdit || property?.canFullManage !== false}
           />
         ) : null}
 

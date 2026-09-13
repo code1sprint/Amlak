@@ -81,6 +81,8 @@ func ToResponse(p *Property) *PropertyResponse {
 		OwnerMobile:            p.OwnerMobile,
 		IntroductionMethod:     p.IntroductionMethod,
 		HideOwnerPhone:         p.HideOwnerPhone,
+		OwnerPhoneHidden:       false,
+		CanManage:              false,
 		FileOwnership:          p.FileOwnership,
 		FileScope:              p.FileScope,
 		PublishNationalNetwork: p.PublishNationalNetwork,

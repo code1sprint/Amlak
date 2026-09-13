@@ -125,8 +125,12 @@ export default function CustomerDetailPage() {
       } else {
         setCustomer(result);
         setNotFound(false);
-        const customerLeads = await leadService.getLeadsByCustomerId(id);
-        setLeads(customerLeads);
+        if (!result.contactRestricted) {
+          const customerLeads = await leadService.getLeadsByCustomerId(id);
+          setLeads(customerLeads);
+        } else {
+          setLeads([]);
+        }
       }
     } catch {
       setNotFound(true);
@@ -192,6 +196,9 @@ export default function CustomerDetailPage() {
     );
   }
 
+  const restricted = Boolean(customer.contactRestricted);
+  const consultantLabel = consultant?.name ?? "مشاور فایل";
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -208,13 +215,13 @@ export default function CustomerDetailPage() {
               <ArrowRightIcon className="rtl:rotate-180" />
               بازگشت
             </Button>
-            {canUpdate ? (
+            {canUpdate && !restricted ? (
               <Button onClick={() => setEditOpen(true)}>
                 <PencilIcon />
                 ویرایش
               </Button>
             ) : null}
-            {canDelete ? (
+            {canDelete && !restricted ? (
               <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
                 <Trash2Icon />
                 حذف
@@ -235,8 +242,17 @@ export default function CustomerDetailPage() {
           {getInitials(customer.name) || "?"}
         </div>
         <div className="flex-1">
-          <h2 className="font-heading text-xl font-semibold">{customer.name}</h2>
-          <p className="text-sm text-muted-foreground">{customer.email || "بدون ایمیل"}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-heading text-xl font-semibold">{customer.name}</h2>
+            {restricted ? (
+              <Badge variant="secondary">مخاطب محفوظ</Badge>
+            ) : null}
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {restricted
+              ? `تماس از طریق ${consultantLabel}`
+              : customer.email || "بدون ایمیل"}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {customer.roles.map((role) => (
@@ -251,10 +267,18 @@ export default function CustomerDetailPage() {
       <Tabs defaultValue="overview">
         <TabsList>
           <TabsTrigger value="overview">اطلاعات کلی</TabsTrigger>
-          <TabsTrigger value="leads">لیدها / قیف</TabsTrigger>
-          <TabsTrigger value="timeline">خط زمانی</TabsTrigger>
-          <TabsTrigger value="notes">یادداشت‌ها</TabsTrigger>
-          <TabsTrigger value="activities">فعالیت‌ها</TabsTrigger>
+          {!restricted ? (
+            <TabsTrigger value="leads">لیدها / قیف</TabsTrigger>
+          ) : null}
+          {!restricted ? (
+            <TabsTrigger value="timeline">خط زمانی</TabsTrigger>
+          ) : null}
+          {!restricted ? (
+            <TabsTrigger value="notes">یادداشت‌ها</TabsTrigger>
+          ) : null}
+          {!restricted ? (
+            <TabsTrigger value="activities">فعالیت‌ها</TabsTrigger>
+          ) : null}
           <TabsTrigger value="properties">املاک</TabsTrigger>
         </TabsList>
 
@@ -263,22 +287,37 @@ export default function CustomerDetailPage() {
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <SectionCard title="اطلاعات تماس">
               <dl className="space-y-3 text-sm">
-                <InfoRow icon={PhoneIcon} label="تلفن" value={customer.phone} />
-                <InfoRow
-                  icon={SmartphoneIcon}
-                  label="موبایل"
-                  value={customer.mobile || "—"}
-                />
-                <InfoRow
-                  icon={MailIcon}
-                  label="ایمیل"
-                  value={customer.email || "—"}
-                />
-                <InfoRow
-                  icon={UserIcon}
-                  label="کد ملی"
-                  value={customer.nationalCode || "—"}
-                />
+                {restricted ? (
+                  <div className="space-y-2 rounded-lg border border-dashed bg-muted/40 px-3 py-3 text-sm text-muted-foreground">
+                    <p>شماره و راه‌های تماس محفوظ است.</p>
+                    <p>
+                      برای هماهنگی با مالک با{" "}
+                      <span className="font-medium text-foreground">
+                        {consultantLabel}
+                      </span>{" "}
+                      صحبت کنید.
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <InfoRow icon={PhoneIcon} label="تلفن" value={customer.phone || "—"} />
+                    <InfoRow
+                      icon={SmartphoneIcon}
+                      label="موبایل"
+                      value={customer.mobile || "—"}
+                    />
+                    <InfoRow
+                      icon={MailIcon}
+                      label="ایمیل"
+                      value={customer.email || "—"}
+                    />
+                    <InfoRow
+                      icon={UserIcon}
+                      label="کد ملی"
+                      value={customer.nationalCode || "—"}
+                    />
+                  </>
+                )}
               </dl>
             </SectionCard>
 
@@ -290,12 +329,18 @@ export default function CustomerDetailPage() {
                   </Badge>
                 ))}
               </div>
-              <p className="mt-3 text-xs text-muted-foreground">
-                بودجه و محله در تب «لیدها / قیف» برای هر قصد جداگانه ثبت می‌شود.
-              </p>
+              {!restricted ? (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  بودجه و محله در تب «لیدها / قیف» برای هر قصد جداگانه ثبت می‌شود.
+                </p>
+              ) : (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  جزئیات پیگیری و قیف فقط برای مشاور فایل و مدیران قابل مشاهده است.
+                </p>
+              )}
             </SectionCard>
 
-            <SectionCard title="مسئول پیگیری">
+            <SectionCard title={restricted ? "مشاور فایل" : "مسئول پیگیری"}>
               {consultant ? (
                 <div className="flex items-center gap-3">
                   <Avatar>
@@ -325,7 +370,7 @@ export default function CustomerDetailPage() {
               </div>
             </SectionCard>
 
-            {customer.tags.length > 0 ? (
+            {!restricted && customer.tags.length > 0 ? (
               <SectionCard title="برچسب‌ها" className="lg:col-span-3">
                 <div className="flex flex-wrap gap-1.5">
                   {customer.tags.map((tag) => (
@@ -337,7 +382,7 @@ export default function CustomerDetailPage() {
               </SectionCard>
             ) : null}
 
-            {customer.notes ? (
+            {!restricted && customer.notes ? (
               <SectionCard title="یادداشت‌ها" className="lg:col-span-3">
                 <p className="whitespace-pre-wrap text-sm text-muted-foreground">
                   {customer.notes}
@@ -347,6 +392,8 @@ export default function CustomerDetailPage() {
           </div>
         </TabsContent>
 
+        {!restricted ? (
+          <>
         <TabsContent value="leads">
           <div className="mb-3 flex justify-end">
             {canCreateLead ? (
@@ -430,6 +477,8 @@ export default function CustomerDetailPage() {
         <TabsContent value="activities">
           <ActivitiesTab customerId={customer.id} />
         </TabsContent>
+          </>
+        ) : null}
 
         <TabsContent value="properties">
           <PropertiesTab customerId={customer.id} />

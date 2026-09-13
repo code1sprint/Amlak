@@ -27,6 +27,7 @@ type Repository interface {
 	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, q ListPropertiesQuery) ([]*Property, int64, error)
 	Count(ctx context.Context) (int64, error)
+	DistinctConsultantIDsByOwner(ctx context.Context, ownerCustomerID string) ([]string, error)
 }
 
 type mongoRepository struct {
@@ -303,6 +304,38 @@ func (r *mongoRepository) Count(ctx context.Context) (int64, error) {
 	return r.col.CountDocuments(ctx, bson.M{})
 }
 
+func (r *mongoRepository) DistinctConsultantIDsByOwner(ctx context.Context, ownerCustomerID string) ([]string, error) {
+	if r.col == nil {
+		return nil, errormap.ErrInternal
+	}
+	ownerCustomerID = strings.TrimSpace(ownerCustomerID)
+	if ownerCustomerID == "" {
+		return []string{}, nil
+	}
+	vals, err := r.col.Distinct(ctx, "consultantId", bson.M{"ownerCustomerId": ownerCustomerID})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(vals))
+	seen := make(map[string]struct{}, len(vals))
+	for _, v := range vals {
+		id, ok := v.(string)
+		if !ok {
+			continue
+		}
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	return out, nil
+}
+
 func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*Property, int64, error) {
 	if r.col == nil {
 		return nil, 0, errormap.ErrInternal
@@ -396,6 +429,25 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 	}
 	if q.Warehouse != nil {
 		filter["warehouse"] = *q.Warehouse
+	}
+
+	// Hide confidential listings from viewers who are not the assigned consultant or a manager.
+	if q.ViewerRole != "" && !IsManagerRole(q.ViewerRole) {
+		viewerID := strings.TrimSpace(q.ViewerID)
+		confidentialOK := bson.M{"isConfidential": bson.M{"$ne": true}}
+		if viewerID != "" {
+			confidentialOK = bson.M{
+				"$or": []bson.M{
+					{"isConfidential": bson.M{"$ne": true}},
+					{"isConfidential": true, "consultantId": viewerID},
+				},
+			}
+		}
+		if len(filter) == 0 {
+			filter = confidentialOK
+		} else {
+			filter = bson.M{"$and": []bson.M{filter, confidentialOK}}
+		}
 	}
 
 	total, err := r.col.CountDocuments(ctx, filter)

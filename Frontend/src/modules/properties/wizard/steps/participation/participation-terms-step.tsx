@@ -198,23 +198,47 @@ export function ParticipationFinalizeStep({
     formState: { errors },
   } = form;
   const fileOwnership = watch("fileOwnership");
+  const isConfidential = watch("isConfidential");
   const giftSuite = watch("participation.giftSuite");
+
+  const selectFileOwnership = (v: FileOwnership) => {
+    setValue("fileOwnership", v, { shouldDirty: true });
+    if (v === FileOwnership.AGENCY) {
+      setValue("isConfidential", false, { shouldDirty: true });
+      setValue("followerIds", [], { shouldDirty: true });
+    }
+  };
 
   return (
     <div className="space-y-6">
       <SectionTitle title="نوع فایل در سیستم" />
       <div className="flex flex-col gap-2 sm:flex-row">
-        {Object.values(FileOwnership).map((v) => (
-          <ChoiceButton
-            key={v}
-            selected={fileOwnership === v}
-            onClick={() => setValue("fileOwnership", v, { shouldDirty: true })}
-            className="text-right"
-          >
-            {FILE_OWNERSHIP_LABELS[v]}
-          </ChoiceButton>
-        ))}
+        {Object.values(FileOwnership).map((v) => {
+          const blocked = v === FileOwnership.AGENCY && isConfidential;
+          return (
+            <ChoiceButton
+              key={v}
+              selected={fileOwnership === v}
+              onClick={() => {
+                if (blocked) return;
+                selectFileOwnership(v);
+              }}
+              className={
+                blocked
+                  ? "pointer-events-none text-right opacity-50"
+                  : "text-right"
+              }
+            >
+              {FILE_OWNERSHIP_LABELS[v]}
+            </ChoiceButton>
+          );
+        })}
       </div>
+      {isConfidential ? (
+        <p className="text-xs text-muted-foreground">
+          فایل محرمانه فقط به‌صورت شخصی (مشاور) ثبت می‌شود.
+        </p>
+      ) : null}
 
       <SectionTitle title="توضیحات اختصاصی مشاور" />
       <Field

@@ -70,6 +70,10 @@ func (s *service) validatePassword(ctx context.Context, password string) error {
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
+	// Assign publicIds before creating the unique index (legacy docs).
+	if _, err := s.repo.BackfillPublicIDs(ctx); err != nil {
+		return err
+	}
 	return s.repo.EnsureIndexes(ctx)
 }
 

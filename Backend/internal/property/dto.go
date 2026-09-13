@@ -173,6 +173,11 @@ type ListPropertiesQuery struct {
 	Parking         *bool
 	Elevator        *bool
 	Warehouse       *bool
+
+	// ViewerID / ViewerRole drive confidential-file visibility filtering.
+	// Managers see all; others only see confidential listings they own.
+	ViewerID   string
+	ViewerRole string
 }
 
 type PropertyResponse struct {
@@ -238,14 +243,18 @@ type PropertyResponse struct {
 	OwnerMobile            string   `json:"ownerMobile,omitempty"`
 	IntroductionMethod     string   `json:"introductionMethod,omitempty"`
 	HideOwnerPhone         bool     `json:"hideOwnerPhone"`
+	OwnerPhoneHidden       bool     `json:"ownerPhoneHidden"`
+	CanManage              bool     `json:"canManage"`
+	CanFullManage          bool     `json:"canFullManage"`
 	FileOwnership          string   `json:"fileOwnership,omitempty"`
 	FileScope              string   `json:"fileScope,omitempty"`
 	PublishNationalNetwork bool     `json:"publishNationalNetwork"`
 	IsConfidential         bool     `json:"isConfidential"`
-	FollowerIDs            []string `json:"followerIds"`
-	PrivateNotes           string   `json:"privateNotes,omitempty"`
-	PublicNotes            string   `json:"publicNotes,omitempty"`
-	CoverImageIndex        int      `json:"coverImageIndex"`
+	// FollowerIDs are agency team collaborator user IDs (unused for CONSULTANT ownership).
+	FollowerIDs     []string `json:"followerIds"`
+	PrivateNotes    string   `json:"privateNotes,omitempty"`
+	PublicNotes     string   `json:"publicNotes,omitempty"`
+	CoverImageIndex int      `json:"coverImageIndex"`
 
 	Participation *ParticipationDetails `json:"participation,omitempty"`
 

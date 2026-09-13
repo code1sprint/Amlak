@@ -60,6 +60,8 @@ export function OwnerGalleryStep({
   imageMeta,
   onImagesChange,
   busy,
+  currentUserId,
+  canFullManage = true,
 }: {
   form: UseFormReturn<PropertyFormValues>;
   owners: Customer[];
@@ -68,6 +70,10 @@ export function OwnerGalleryStep({
   imageMeta: PropertyImage[];
   onImagesChange: (images: PropertyImage[]) => void;
   busy?: boolean;
+  /** Auto-selected as agency team collaborator when fileOwnership is AGENCY. */
+  currentUserId?: string;
+  /** When false (limited agency team edit), hide private notes and ownership controls stay read-mostly. */
+  canFullManage?: boolean;
 }) {
   const {
     register,
@@ -80,8 +86,45 @@ export function OwnerGalleryStep({
   const [ownerDialogOpen, setOwnerDialogOpen] = React.useState(false);
   const [contactPickerOpen, setContactPickerOpen] = React.useState(false);
   const fileOwnership = watch("fileOwnership");
+  const isConfidential = watch("isConfidential");
   const followerIds = watch("followerIds") ?? [];
   const coverImageIndex = watch("coverImageIndex") ?? 0;
+  const consultantId = watch("consultantId");
+  const isAgency = fileOwnership === FileOwnership.AGENCY;
+  const lockedTeamId = consultantId || currentUserId;
+
+  // Keep primary consultant on the agency team list.
+  React.useEffect(() => {
+    if (!isAgency || !lockedTeamId) return;
+    if (followerIds.includes(lockedTeamId)) return;
+    setValue("followerIds", [...followerIds, lockedTeamId], { shouldDirty: false });
+  }, [isAgency, lockedTeamId, followerIds, setValue]);
+
+  const selectFileOwnership = (v: FileOwnership) => {
+    setValue("fileOwnership", v, { shouldDirty: true });
+    if (v === FileOwnership.AGENCY) {
+      setValue("isConfidential", false, { shouldDirty: true });
+      if (lockedTeamId) {
+        const next = followerIds.includes(lockedTeamId)
+          ? followerIds
+          : [...followerIds, lockedTeamId];
+        setValue("followerIds", next, { shouldDirty: true });
+      }
+    } else {
+      setValue("followerIds", [], { shouldDirty: true });
+    }
+  };
+
+  const setConfidential = (checked: boolean) => {
+    if (!canFullManage) return;
+    if (checked) {
+      setValue("isConfidential", true, { shouldDirty: true });
+      setValue("fileOwnership", FileOwnership.CONSULTANT, { shouldDirty: true });
+      setValue("followerIds", [], { shouldDirty: true });
+      return;
+    }
+    setValue("isConfidential", false, { shouldDirty: true });
+  };
 
   const handleOwnerCreated = (customer: Customer) => {
     onOwnersChange(
@@ -107,6 +150,11 @@ export function OwnerGalleryStep({
   };
 
   const toggleFollower = (id: string) => {
+    if (!canFullManage) return;
+    // Primary consultant cannot be removed from agency team.
+    if (lockedTeamId && id === lockedTeamId && followerIds.includes(id)) {
+      return;
+    }
     const next = followerIds.includes(id)
       ? followerIds.filter((x) => x !== id)
       : [...followerIds, id];
@@ -164,6 +212,7 @@ export function OwnerGalleryStep({
                   onChange={field.onChange}
                   onBlur={field.onBlur}
                   name={field.name}
+                  disabled={!canFullManage}
                 />
               )}
             />
@@ -189,36 +238,37 @@ export function OwnerGalleryStep({
           </Field>
         </div>
 
-        <label className="flex items-start gap-2 text-sm">
-          <Checkbox
-            checked={watch("hideOwnerPhone")}
-            onCheckedChange={(v) =>
-              setValue("hideOwnerPhone", Boolean(v), { shouldDirty: true })
-            }
-            className="mt-0.5"
-          />
-          <span>
-            لطفا شماره مالک فقط برای من و مدیرعامل مجموعه نمایش داده شود
-          </span>
-        </label>
+        <p className="rounded-lg border border-dashed bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          شماره مالک فقط برای مشاور این فایل، مدیر و مدیر ارشد قابل مشاهده است.
+        </p>
 
         <SectionTitle title="نوع فایل و وضعیت" />
 
         <div className="space-y-2">
           <p className="text-sm font-medium">نوع فایل</p>
           <div className="flex flex-col gap-2 sm:flex-row">
-            {Object.values(FileOwnership).map((v) => (
-              <ChoiceButton
-                key={v}
-                selected={fileOwnership === v}
-                onClick={() =>
-                  setValue("fileOwnership", v, { shouldDirty: true })
-                }
-                className="text-right"
-              >
-                {FILE_OWNERSHIP_LABELS[v]}
-              </ChoiceButton>
-            ))}
+            {Object.values(FileOwnership).map((v) => {
+              const blocked =
+                !canFullManage ||
+                (v === FileOwnership.AGENCY && isConfidential);
+              return (
+                <ChoiceButton
+                  key={v}
+                  selected={fileOwnership === v}
+                  onClick={() => {
+                    if (blocked) return;
+                    selectFileOwnership(v);
+                  }}
+                  className={
+                    blocked
+                      ? "pointer-events-none text-right opacity-50"
+                      : "text-right"
+                  }
+                >
+                  {FILE_OWNERSHIP_LABELS[v]}
+                </ChoiceButton>
+              );
+            })}
           </div>
         </div>
 
@@ -268,38 +318,50 @@ export function OwnerGalleryStep({
         <div className="space-y-2">
           <label className="flex items-center gap-2 text-sm">
             <Checkbox
-              checked={watch("isConfidential")}
-              onCheckedChange={(v) =>
-                setValue("isConfidential", Boolean(v), { shouldDirty: true })
-              }
+              checked={isConfidential}
+              disabled={!canFullManage || isAgency}
+              onCheckedChange={(v) => setConfidential(Boolean(v))}
             />
             <span>این فایل محرمانه است</span>
           </label>
+          {isAgency ? (
+            <p className="text-xs text-muted-foreground">
+              فایل‌های آژانس نمی‌توانند محرمانه باشند.
+            </p>
+          ) : null}
         </div>
 
-        <div className="space-y-2">
-          <p className="text-sm font-medium">منشی / مسئول پیگیری</p>
-          <div className="flex flex-wrap gap-2">
-            {consultants.map((u) => (
-              <TagToggle
-                key={u.id}
-                label={`${u.name} (${USER_ROLE_LABELS[u.role]})`}
-                selected={followerIds.includes(u.id)}
-                onToggle={() => toggleFollower(u.id)}
-              />
-            ))}
+        {isAgency ? (
+          <div className="space-y-2">
+            <p className="text-sm font-medium">همکاران تیم (دسترسی محدود ویرایش)</p>
+            <p className="text-xs text-muted-foreground">
+              اعضای تیم می‌توانند عکس، قیمت، وضعیت و توضیحات عمومی را ویرایش کنند؛
+              شماره مالک و یادداشت خصوصی فقط برای مشاور مسئول و مدیران است.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {consultants.map((u) => (
+                <TagToggle
+                  key={u.id}
+                  label={`${u.name} (${USER_ROLE_LABELS[u.role]})`}
+                  selected={followerIds.includes(u.id)}
+                  onToggle={() => toggleFollower(u.id)}
+                />
+              ))}
+            </div>
           </div>
-        </div>
+        ) : null}
 
         <SectionTitle title="توضیحات تکمیلی" />
 
-        <Field
-          label="توضیحات خصوصی (فقط برای شما و مدیر)"
-          htmlFor="privateNotes"
-          error={errors.privateNotes?.message}
-        >
-          <Textarea id="privateNotes" rows={3} {...register("privateNotes")} />
-        </Field>
+        {canFullManage ? (
+          <Field
+            label="توضیحات خصوصی (فقط برای شما و مدیر)"
+            htmlFor="privateNotes"
+            error={errors.privateNotes?.message}
+          >
+            <Textarea id="privateNotes" rows={3} {...register("privateNotes")} />
+          </Field>
+        ) : null}
         <Field
           label="توضیحات عمومی"
           htmlFor="publicNotes"
@@ -370,7 +432,9 @@ export function OwnerGalleryStep({
                 >
                   <span className="text-sm font-medium">{c.name}</span>
                   <span className="text-xs text-muted-foreground" dir="ltr">
-                    {c.mobile || c.phone}
+                    {c.contactRestricted
+                      ? "شماره محفوظ"
+                      : c.mobile || c.phone || "بدون شماره"}
                   </span>
                 </button>
               ))

@@ -37,11 +37,15 @@ func (s *service) EnsureIndexes(ctx context.Context) error {
 
 func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadResponse, error) {
 	customerID := strings.TrimSpace(req.CustomerID)
-	if _, err := s.customers.GetByID(ctx, customerID); err != nil {
+	cust, err := s.customers.GetByID(ctx, customerID)
+	if err != nil {
 		if err == errormap.ErrNotFound {
 			return nil, errormap.New(400, "customer not found", errormap.ErrValidation)
 		}
 		return nil, err
+	}
+	if cust.ContactRestricted {
+		return nil, errormap.New(403, "owner contact is restricted", errormap.ErrForbidden)
 	}
 
 	stage := strings.TrimSpace(req.Stage)
@@ -100,6 +104,13 @@ func (s *service) GetByID(ctx context.Context, id string) (*LeadResponse, error)
 	if err != nil {
 		return nil, err
 	}
+	cust, err := s.customers.GetByID(ctx, l.CustomerID)
+	if err != nil {
+		return nil, err
+	}
+	if cust.ContactRestricted {
+		return nil, errormap.New(403, "owner contact is restricted", errormap.ErrForbidden)
+	}
 	return ToResponse(l), nil
 }
 
@@ -107,6 +118,13 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 	l, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	cust, err := s.customers.GetByID(ctx, l.CustomerID)
+	if err != nil {
+		return nil, err
+	}
+	if cust.ContactRestricted {
+		return nil, errormap.New(403, "owner contact is restricted", errormap.ErrForbidden)
 	}
 
 	if req.Intent != nil {
@@ -178,10 +196,7 @@ func (s *service) List(ctx context.Context, q ListLeadsQuery) (*PaginatedLeadsRe
 	if q.Stage != "" && !IsValidStage(q.Stage) {
 		return nil, errormap.New(400, "invalid stage filter", errormap.ErrValidation)
 	}
-	items, total, err := s.repo.List(ctx, q)
-	if err != nil {
-		return nil, err
-	}
+
 	page := q.Page
 	if page < 1 {
 		page = 1
@@ -189,6 +204,24 @@ func (s *service) List(ctx context.Context, q ListLeadsQuery) (*PaginatedLeadsRe
 	limit := q.Limit
 	if limit < 1 {
 		limit = 10
+	}
+
+	if strings.TrimSpace(q.CustomerID) != "" {
+		cust, err := s.customers.GetByID(ctx, q.CustomerID)
+		if err != nil {
+			return nil, err
+		}
+		if cust.ContactRestricted {
+			return &PaginatedLeadsResponse{
+				Data:       []*LeadResponse{},
+				Pagination: BuildPagination(page, limit, 0),
+			}, nil
+		}
+	}
+
+	items, total, err := s.repo.List(ctx, q)
+	if err != nil {
+		return nil, err
 	}
 	return &PaginatedLeadsResponse{
 		Data:       ToResponseList(items),

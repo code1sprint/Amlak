@@ -263,12 +263,15 @@ export const propertyWizardSchema = z
     if (!data.ownerName?.trim()) {
       ctx.addIssue({ code: "custom", message: "نام مالک الزامی است", path: ["ownerName"] });
     }
+    // Linked owner: backend fills mobile from customer when contact is restricted.
     if (!data.ownerMobile?.trim()) {
-      ctx.addIssue({
-        code: "custom",
-        message: "شماره موبایل مالک الزامی است",
-        path: ["ownerMobile"],
-      });
+      if (!data.ownerId?.trim()) {
+        ctx.addIssue({
+          code: "custom",
+          message: "شماره موبایل مالک الزامی است",
+          path: ["ownerMobile"],
+        });
+      }
     } else if (!isValidIranMobile(data.ownerMobile)) {
       ctx.addIssue({
         code: "custom",
@@ -756,7 +759,7 @@ export function formValuesToCreateInput(
     ownerName,
     ownerMobile,
     introductionMethod: values.introductionMethod,
-    hideOwnerPhone: values.hideOwnerPhone,
+    hideOwnerPhone: false,
     fileOwnership: values.fileOwnership,
     fileScope: values.fileScope,
     publishNationalNetwork: values.publishNationalNetwork,

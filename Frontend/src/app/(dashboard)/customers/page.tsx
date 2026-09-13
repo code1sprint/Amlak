@@ -228,13 +228,25 @@ export default function CustomersPage() {
           );
         },
       },
-      { accessorKey: "phone", header: "تلفن" },
+      {
+        accessorKey: "phone",
+        header: "تلفن",
+        cell: ({ row }) =>
+          row.original.contactRestricted ? (
+            <span className="text-muted-foreground">محفوظ</span>
+          ) : (
+            <span className="tabular-nums">{row.original.phone || "—"}</span>
+          ),
+      },
       {
         accessorKey: "email",
         header: "ایمیل",
-        cell: ({ row }) => (
-          <span className="text-muted-foreground">{row.original.email || "—"}</span>
-        ),
+        cell: ({ row }) =>
+          row.original.contactRestricted ? (
+            <span className="text-muted-foreground">محفوظ</span>
+          ) : (
+            <span className="text-muted-foreground">{row.original.email || "—"}</span>
+          ),
       },
       {
         accessorKey: "roles",
@@ -253,9 +265,12 @@ export default function CustomersPage() {
       {
         accessorKey: "mobile",
         header: "موبایل",
-        cell: ({ row }) => (
-          <span className="tabular-nums">{row.original.mobile || "—"}</span>
-        ),
+        cell: ({ row }) =>
+          row.original.contactRestricted ? (
+            <span className="text-muted-foreground">محفوظ</span>
+          ) : (
+            <span className="tabular-nums">{row.original.mobile || "—"}</span>
+          ),
       },
       {
         id: "assignedConsultantId",
@@ -301,6 +316,7 @@ export default function CustomersPage() {
         enableSorting: false,
         cell: ({ row }) => {
           const c = row.original;
+          const restricted = Boolean(c.contactRestricted);
           return (
             <div className="flex items-center gap-1">
               <Button variant="ghost" size="icon-sm" nativeButton={false} render={
@@ -308,7 +324,7 @@ export default function CustomersPage() {
               }>
                 <EyeIcon />
               </Button>
-              {canUpdate ? (
+              {canUpdate && !restricted ? (
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -318,7 +334,7 @@ export default function CustomersPage() {
                   <PencilIcon />
                 </Button>
               ) : null}
-              {canDelete ? (
+              {canDelete && !restricted ? (
                 <Button
                   variant="ghost"
                   size="icon-sm"

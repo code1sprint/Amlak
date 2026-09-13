@@ -28,10 +28,10 @@ export type AuthTokenResponse = {
 
 /** Seeded demo emails per role (development). */
 const DEMO_EMAILS: Record<UserRole, string> = {
-  SUPER_ADMIN: "sohrab.kiani@paliz.ir",
-  MANAGER: "negar.mohammadi@paliz.ir",
-  CONSULTANT: "arash.rezaei@paliz.ir",
-  ASSISTANT: "reza.moradi@paliz.ir",
+  SUPER_ADMIN: "farshad.mokamel@paliz.ir",
+  MANAGER: "habib.nouri@paliz.ir",
+  CONSULTANT: "araz.gholivand@paliz.ir",
+  ASSISTANT: "assistant@paliz.ir",
 };
 
 function persistSession(res: AuthTokenResponse): User {

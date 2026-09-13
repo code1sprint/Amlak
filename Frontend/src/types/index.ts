@@ -342,6 +342,8 @@ export interface Customer {
   assignedConsultantId: string;
   tags: string[];
   isActive: boolean;
+  /** True when owner contact is hidden for the current viewer. */
+  contactRestricted?: boolean;
   createdAt: ISODateString;
   updatedAt: ISODateString;
 }
@@ -477,10 +479,17 @@ export interface Property {
   ownerMobile?: string;
   introductionMethod?: IntroductionMethod | "";
   hideOwnerPhone?: boolean;
+  /** True when API redacted ownerMobile for the current viewer. */
+  ownerPhoneHidden?: boolean;
+  /** True when current viewer may update this listing (full or limited agency team). */
+  canManage?: boolean;
+  /** True when viewer is primary consultant or manager (delete / sensitive fields). */
+  canFullManage?: boolean;
   fileOwnership?: FileOwnership;
   fileScope?: FileScope | "";
   publishNationalNetwork?: boolean;
   isConfidential?: boolean;
+  /** Agency team collaborator user IDs (ignored for CONSULTANT / confidential files). */
   followerIds?: string[];
   privateNotes?: string;
   publicNotes?: string;

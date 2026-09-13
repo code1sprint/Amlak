@@ -516,64 +516,111 @@ export const DEFAULT_LANDING: LandingContent = {
     "items": [
       {
         "id": "a-1",
-        "name": "نگار محمدی",
-        "role": "مشاور ارشد فروش",
+        "name": "حبیب نوری",
+        "role": "مدیر تیم فروش",
         "specialty": "مناطق شمال تهران",
-        "experience": "۱۲ سال تجربه",
-        "languages": [
-          "فارسی",
-          "انگلیسی"
-        ],
-        "deals": 340,
-        "rating": 4.9,
-        "avatar": "https://i.pravatar.cc/300?img=5",
+        "experience": "۱۵ سال تجربه",
+        "languages": ["فارسی", "انگلیسی"],
+        "deals": 420,
+        "rating": 5.0,
+        "avatar": "/images/Users/01-حبیب نوری.jpeg",
         "accent": "var(--chart-blue)"
       },
       {
         "id": "a-2",
-        "name": "آرش رضایی",
-        "role": "مشاور تخصصی ویلا",
-        "specialty": "ویلا و خانه‌های لوکس",
-        "experience": "۹ سال تجربه",
-        "languages": [
-          "فارسی",
-          "ترکی"
-        ],
-        "deals": 210,
-        "rating": 4.8,
-        "avatar": "https://i.pravatar.cc/300?img=15",
+        "name": "آراز قلی‌وند",
+        "role": "مشاور ارشد فروش",
+        "specialty": "سعادت‌آباد و نیاوران",
+        "experience": "۱۰ سال تجربه",
+        "languages": ["فارسی", "انگلیسی"],
+        "deals": 310,
+        "rating": 4.9,
+        "avatar": "/images/Users/02-آراز قلی وند.jpeg",
         "accent": "var(--chart-emerald)"
       },
       {
         "id": "a-3",
-        "name": "مهسا کریمی",
-        "role": "مشاور اجاره و رهن",
-        "specialty": "اداری و تجاری",
-        "experience": "۷ سال تجربه",
-        "languages": [
-          "فارسی",
-          "انگلیسی"
-        ],
-        "deals": 280,
-        "rating": 4.9,
-        "avatar": "https://i.pravatar.cc/300?img=9",
+        "name": "افشین نخجری",
+        "role": "مشاور تخصصی ویلا",
+        "specialty": "ویلا و خانه‌های لوکس",
+        "experience": "۹ سال تجربه",
+        "languages": ["فارسی", "ترکی"],
+        "deals": 240,
+        "rating": 4.8,
+        "avatar": "/images/Users/03-افشین نخجری.jpeg",
         "accent": "var(--chart-violet)"
       },
       {
         "id": "a-4",
-        "name": "بهراد طاهری",
+        "name": "آیناز غیائی مقدم",
+        "role": "مشاور فروش مسکونی",
+        "specialty": "آپارتمان و واحدهای نوساز",
+        "experience": "۷ سال تجربه",
+        "languages": ["فارسی", "انگلیسی"],
+        "deals": 265,
+        "rating": 4.9,
+        "avatar": "/images/Users/04-آیناز غیائی مقدم.jpeg",
+        "accent": "var(--chart-amber)"
+      },
+      {
+        "id": "a-5",
+        "name": "رضا عبداللهی",
         "role": "مشاور سرمایه‌گذاری",
         "specialty": "تحلیل بازار و مناطق رشد",
-        "experience": "۱۵ سال تجربه",
-        "languages": [
-          "فارسی",
-          "انگلیسی",
-          "آلمانی"
-        ],
-        "deals": 410,
-        "rating": 5.0,
-        "avatar": "https://i.pravatar.cc/300?img=33",
-        "accent": "var(--chart-amber)"
+        "experience": "۱۱ سال تجربه",
+        "languages": ["فارسی", "انگلیسی"],
+        "deals": 290,
+        "rating": 4.9,
+        "avatar": "/images/Users/05-رضا عبداللهی.jpeg",
+        "accent": "var(--chart-rose)"
+      },
+      {
+        "id": "a-6",
+        "name": "محمد مکمل",
+        "role": "مشاور فروش",
+        "specialty": "غرب تهران",
+        "experience": "۸ سال تجربه",
+        "languages": ["فارسی"],
+        "deals": 220,
+        "rating": 4.8,
+        "avatar": "/images/Users/06-محمد مکمل.jpeg",
+        "accent": "var(--chart-cyan)"
+      },
+      {
+        "id": "a-7",
+        "name": "نازنین پرنیان",
+        "role": "مشاور اجاره و رهن",
+        "specialty": "اداری و مسکونی",
+        "experience": "۶ سال تجربه",
+        "languages": ["فارسی", "انگلیسی"],
+        "deals": 275,
+        "rating": 4.9,
+        "avatar": "/images/Users/07-نازنین پرنیان.jpeg",
+        "accent": "var(--chart-indigo)"
+      },
+      {
+        "id": "a-8",
+        "name": "مهران عابد",
+        "role": "مشاور فروش",
+        "specialty": "الهیه و فرمانیه",
+        "experience": "۹ سال تجربه",
+        "languages": ["فارسی", "انگلیسی"],
+        "deals": 255,
+        "rating": 4.8,
+        "avatar": "/images/Users/08-مهران عابد.jpeg",
+        "accent": "var(--chart-blue)"
+      },
+      {
+        "id": "a-9",
+        "name": "مهیار قلی‌وند",
+        "role": "مشاور فروش",
+        "specialty": "شرق و مرکز تهران",
+        "experience": "۵ سال تجربه",
+        "languages": ["فارسی"],
+        "deals": 180,
+        "rating": 4.7,
+        "avatar": "/images/Users/09-مهیار قلی وند.jpeg",
+        "accent": "var(--chart-emerald)"
       }
     ]
   },

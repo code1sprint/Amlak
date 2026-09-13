@@ -6,27 +6,56 @@ import (
 	"time"
 
 	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/requestctx"
 )
 
 type Service interface {
 	Create(ctx context.Context, req CreateCustomerRequest) (*CustomerResponse, error)
 	GetByID(ctx context.Context, id string) (*CustomerResponse, error)
+	GetOwnerContact(ctx context.Context, id string) (name, mobile string, err error)
 	Update(ctx context.Context, id string, req UpdateCustomerRequest) (*CustomerResponse, error)
 	UpdateStatus(ctx context.Context, id string, isActive bool) (*CustomerResponse, error)
 	List(ctx context.Context, q ListCustomersQuery) (*PaginatedCustomersResponse, error)
 	EnsureIndexes(ctx context.Context) error
+	SetOwnerLookup(lookup OwnerPropertyLookup)
 }
 
 type service struct {
-	repo Repository
+	repo        Repository
+	ownerLookup OwnerPropertyLookup
 }
 
 func NewService(repo Repository) Service {
 	return &service{repo: repo}
 }
 
+func (s *service) SetOwnerLookup(lookup OwnerPropertyLookup) {
+	s.ownerLookup = lookup
+}
+
 func (s *service) EnsureIndexes(ctx context.Context) error {
+	// Assign publicIds before creating the unique index (legacy docs).
+	if _, err := s.repo.BackfillPublicIDs(ctx); err != nil {
+		return err
+	}
 	return s.repo.EnsureIndexes(ctx)
+}
+
+func (s *service) consultantIDsForOwner(ctx context.Context, customerID string) ([]string, error) {
+	if s.ownerLookup == nil {
+		return nil, nil
+	}
+	return s.ownerLookup.ConsultantIDsForOwner(ctx, customerID)
+}
+
+func (s *service) toPrivateResponse(ctx context.Context, c *Customer) (*CustomerResponse, error) {
+	resp := ToResponse(c)
+	ids, err := s.consultantIDsForOwner(ctx, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	applyContactPrivacy(resp, requestctx.UserID(ctx), requestctx.UserRole(ctx), ids)
+	return resp, nil
 }
 
 func (s *service) Create(ctx context.Context, req CreateCustomerRequest) (*CustomerResponse, error) {
@@ -87,7 +116,7 @@ func (s *service) Create(ctx context.Context, req CreateCustomerRequest) (*Custo
 		}
 		return nil, err
 	}
-	return ToResponse(c), nil
+	return s.toPrivateResponse(ctx, c)
 }
 
 func (s *service) GetByID(ctx context.Context, id string) (*CustomerResponse, error) {
@@ -95,12 +124,36 @@ func (s *service) GetByID(ctx context.Context, id string) (*CustomerResponse, er
 	if err != nil {
 		return nil, err
 	}
-	return ToResponse(c), nil
+	return s.toPrivateResponse(ctx, c)
+}
+
+// GetOwnerContact returns unredacted name/mobile for internal property linking.
+func (s *service) GetOwnerContact(ctx context.Context, id string) (name, mobile string, err error) {
+	c, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	return c.Name, c.Mobile, nil
+}
+
+func (s *service) requireCanManage(ctx context.Context, customerID string) error {
+	ids, err := s.consultantIDsForOwner(ctx, customerID)
+	if err != nil {
+		return err
+	}
+	if !canViewFromCtx(ctx, ids) {
+		return restrictedErr()
+	}
+	return nil
 }
 
 func (s *service) Update(ctx context.Context, id string, req UpdateCustomerRequest) (*CustomerResponse, error) {
 	c, err := s.repo.FindByID(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+
+	if err := s.requireCanManage(ctx, c.ID); err != nil {
 		return nil, err
 	}
 
@@ -164,7 +217,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdateCustomerReque
 		}
 		return nil, err
 	}
-	return ToResponse(c), nil
+	return s.toPrivateResponse(ctx, c)
 }
 
 func (s *service) UpdateStatus(ctx context.Context, id string, isActive bool) (*CustomerResponse, error) {
@@ -172,11 +225,14 @@ func (s *service) UpdateStatus(ctx context.Context, id string, isActive bool) (*
 	if err != nil {
 		return nil, err
 	}
+	if err := s.requireCanManage(ctx, c.ID); err != nil {
+		return nil, err
+	}
 	c.IsActive = isActive
 	if err := s.repo.Update(ctx, c); err != nil {
 		return nil, err
 	}
-	return ToResponse(c), nil
+	return s.toPrivateResponse(ctx, c)
 }
 
 func (s *service) List(ctx context.Context, q ListCustomersQuery) (*PaginatedCustomersResponse, error) {
@@ -195,8 +251,22 @@ func (s *service) List(ctx context.Context, q ListCustomersQuery) (*PaginatedCus
 	if limit < 1 {
 		limit = 10
 	}
+
+	viewerID := requestctx.UserID(ctx)
+	viewerRole := requestctx.UserRole(ctx)
+	data := make([]*CustomerResponse, 0, len(items))
+	for _, item := range items {
+		resp := ToResponse(item)
+		ids, err := s.consultantIDsForOwner(ctx, item.ID)
+		if err != nil {
+			return nil, err
+		}
+		applyContactPrivacy(resp, viewerID, viewerRole, ids)
+		data = append(data, resp)
+	}
+
 	return &PaginatedCustomersResponse{
-		Data:       ToResponseList(items),
+		Data:       data,
 		Pagination: BuildPagination(page, limit, total),
 	}, nil
 }

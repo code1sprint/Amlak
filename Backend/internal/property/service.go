@@ -10,11 +10,14 @@ import (
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/phone"
+	"github.com/soheil/amlak/backend/pkg/requestctx"
 	"github.com/soheil/amlak/backend/pkg/storage"
 )
 
 type CustomerChecker interface {
 	GetByID(ctx context.Context, id string) (*customer.CustomerResponse, error)
+	// GetOwnerContact returns unredacted name/mobile for internal property writes.
+	GetOwnerContact(ctx context.Context, id string) (name, mobile string, err error)
 }
 
 type Service interface {
@@ -26,6 +29,7 @@ type Service interface {
 	CheckCode(ctx context.Context, code, excludeID string) (*CheckCodeResponse, error)
 	UploadImages(ctx context.Context, files []UploadedFile) (*UploadImagesResponse, error)
 	EnsureIndexes(ctx context.Context) error
+	ConsultantIDsForOwner(ctx context.Context, ownerCustomerID string) ([]string, error)
 }
 
 type UploadedFile struct {
@@ -51,6 +55,10 @@ func (s *service) EnsureIndexes(ctx context.Context) error {
 	return s.repo.EnsureIndexes(ctx)
 }
 
+func (s *service) ConsultantIDsForOwner(ctx context.Context, ownerCustomerID string) ([]string, error) {
+	return s.repo.DistinctConsultantIDsByOwner(ctx, ownerCustomerID)
+}
+
 func (s *service) resolveOwnerID(ctx context.Context, req CreatePropertyRequest) (string, error) {
 	ownerID := strings.TrimSpace(req.OwnerCustomerID)
 	if ownerID == "" {
@@ -59,13 +67,32 @@ func (s *service) resolveOwnerID(ctx context.Context, req CreatePropertyRequest)
 	if ownerID == "" {
 		return "", nil
 	}
-	if _, err := s.customers.GetByID(ctx, ownerID); err != nil {
+	if _, _, err := s.customers.GetOwnerContact(ctx, ownerID); err != nil {
 		if err == errormap.ErrNotFound {
 			return "", errormap.New(400, "owner customer not found", errormap.ErrValidation)
 		}
 		return "", err
 	}
 	return ownerID, nil
+}
+
+// fillOwnerFromCustomer copies name/mobile from the linked customer when the client
+// omitted them (e.g. contact was redacted in the address book for another agent).
+func (s *service) fillOwnerFromCustomer(ctx context.Context, ownerID string, req *CreatePropertyRequest) error {
+	if ownerID == "" {
+		return nil
+	}
+	name, mobile, err := s.customers.GetOwnerContact(ctx, ownerID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(req.OwnerName) == "" {
+		req.OwnerName = name
+	}
+	if strings.TrimSpace(req.OwnerMobile) == "" {
+		req.OwnerMobile = mobile
+	}
+	return nil
 }
 
 func normalizeOptionalMobile(raw string) (string, error) {
@@ -134,6 +161,14 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 }
 
 func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*PropertyResponse, error) {
+	ownerID, err := s.resolveOwnerID(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.fillOwnerFromCustomer(ctx, ownerID, &req); err != nil {
+		return nil, err
+	}
+
 	if err := s.validateCreateRequired(req); err != nil {
 		return nil, err
 	}
@@ -162,11 +197,6 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		}
 	}
 
-	ownerID, err := s.resolveOwnerID(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-
 	status := strings.TrimSpace(req.Status)
 	if status == "" {
 		status = StatusAvailable
@@ -185,10 +215,12 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		return nil, err
 	}
 
-	fileOwnership := strings.TrimSpace(req.FileOwnership)
-	if fileOwnership == "" {
-		fileOwnership = "AGENCY"
-	}
+	fileOwnership, isConfidential, followerIDs := NormalizeOwnershipRules(
+		req.FileOwnership,
+		req.IsConfidential,
+		strings.TrimSpace(req.ConsultantID),
+		req.FollowerIDs,
+	)
 
 	desc := strings.TrimSpace(req.Description)
 	if desc == "" {
@@ -260,8 +292,8 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		FileOwnership:          fileOwnership,
 		FileScope:              strings.TrimSpace(req.FileScope),
 		PublishNationalNetwork: req.PublishNationalNetwork,
-		IsConfidential:         req.IsConfidential,
-		FollowerIDs:            stringSlicesOrEmpty(req.FollowerIDs),
+		IsConfidential:         isConfidential,
+		FollowerIDs:            followerIDs,
 		PrivateNotes:           strings.TrimSpace(req.PrivateNotes),
 		PublicNotes:            strings.TrimSpace(req.PublicNotes),
 		CoverImageIndex:        req.CoverImageIndex,
@@ -276,7 +308,9 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		}
 		return nil, err
 	}
-	return ToResponse(p), nil
+	resp := ToResponse(p)
+	ApplyOwnerPhonePrivacyFromCtx(ctx, resp)
+	return resp, nil
 }
 
 func (s *service) GetByID(ctx context.Context, id string) (*PropertyResponse, error) {
@@ -284,7 +318,12 @@ func (s *service) GetByID(ctx context.Context, id string) (*PropertyResponse, er
 	if err != nil {
 		return nil, err
 	}
-	return ToResponse(p), nil
+	if err := requireCanView(ctx, accessFromProperty(p)); err != nil {
+		return nil, err
+	}
+	resp := ToResponse(p)
+	ApplyOwnerPhonePrivacyFromCtx(ctx, resp)
+	return resp, nil
 }
 
 func (s *service) CheckCode(ctx context.Context, code, excludeID string) (*CheckCodeResponse, error) {
@@ -339,6 +378,12 @@ func (s *service) Delete(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	if err := requireCanView(ctx, accessFromProperty(p)); err != nil {
+		return err
+	}
+	if err := requireCanFullManage(ctx, p.ConsultantID); err != nil {
+		return err
+	}
 	if err := s.repo.Delete(ctx, id); err != nil {
 		return err
 	}
@@ -354,6 +399,20 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	p, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	access := accessFromProperty(p)
+	if err := requireCanView(ctx, access); err != nil {
+		return nil, err
+	}
+	if err := requireCanManage(ctx, access); err != nil {
+		return nil, err
+	}
+
+	fullManage := CanFullManagePropertyFromCtx(ctx, p.ConsultantID)
+	if !fullManage {
+		if err := LimitedUpdateForbiddenFields(req, p); err != nil {
+			return nil, err
+		}
 	}
 
 	if req.Code != nil {
@@ -428,7 +487,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 		p.OwnerCustomerID = ownerID
 	}
 
-	setStr(&p.ConsultantID, req.ConsultantID)
+	if fullManage {
+		setStr(&p.ConsultantID, req.ConsultantID)
+	}
 	setStr(&p.Description, req.Description)
 	setStr(&p.DealType, req.DealType)
 	setStr(&p.UsageType, req.UsageType)
@@ -469,22 +530,67 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 		if err != nil {
 			return nil, err
 		}
-		p.OwnerMobile = mobile
+		canView := CanViewOwnerPhoneFromCtx(ctx, p.ConsultantID)
+		if !canView {
+			// Do not let restricted viewers clear or overwrite the stored number.
+			if mobile != "" && mobile != p.OwnerMobile {
+				return nil, errormap.New(403, "owner contact is restricted", errormap.ErrForbidden)
+			}
+		} else {
+			p.OwnerMobile = mobile
+		}
 	}
 	setStr(&p.IntroductionMethod, req.IntroductionMethod)
 	setBool(&p.HideOwnerPhone, req.HideOwnerPhone)
-	setStr(&p.FileOwnership, req.FileOwnership)
+
+	nextOwnership := p.FileOwnership
+	nextConfidential := p.IsConfidential
+	nextFollowers := p.FollowerIDs
+	if fullManage {
+		if req.FileOwnership != nil {
+			nextOwnership = *req.FileOwnership
+		}
+		if req.IsConfidential != nil {
+			nextConfidential = *req.IsConfidential
+		}
+		if req.FollowerIDs != nil {
+			nextFollowers = req.FollowerIDs
+		}
+		p.FileOwnership, p.IsConfidential, p.FollowerIDs = NormalizeOwnershipRules(
+			nextOwnership,
+			nextConfidential,
+			p.ConsultantID,
+			nextFollowers,
+		)
+	}
+
 	setStr(&p.FileScope, req.FileScope)
 	setBool(&p.PublishNationalNetwork, req.PublishNationalNetwork)
-	setBool(&p.IsConfidential, req.IsConfidential)
-	if req.FollowerIDs != nil {
-		p.FollowerIDs = req.FollowerIDs
+	if req.PrivateNotes != nil {
+		if CanViewOwnerPhoneFromCtx(ctx, p.ConsultantID) {
+			p.PrivateNotes = strings.TrimSpace(*req.PrivateNotes)
+		}
+		// Unauthorized viewers get redacted empty privateNotes — do not wipe stored value.
 	}
-	setStr(&p.PrivateNotes, req.PrivateNotes)
 	setStr(&p.PublicNotes, req.PublicNotes)
 	setInt(&p.CoverImageIndex, req.CoverImageIndex)
 	if req.Participation != nil {
 		part := cloneParticipation(req.Participation)
+		canView := CanViewOwnerPhoneFromCtx(ctx, p.ConsultantID)
+		if !canView && p.Participation != nil {
+			// Preserve existing owner phones when the viewer cannot see them.
+			existingByName := make(map[string]string, len(p.Participation.Owners))
+			for _, o := range p.Participation.Owners {
+				existingByName[strings.TrimSpace(o.Name)] = o.Phone
+			}
+			for i, o := range part.Owners {
+				if strings.TrimSpace(o.Phone) == "" {
+					if prev, ok := existingByName[strings.TrimSpace(o.Name)]; ok {
+						part.Owners[i].Phone = prev
+					}
+				}
+			}
+		}
 		for i, o := range part.Owners {
 			if strings.TrimSpace(o.Phone) == "" {
 				continue
@@ -508,7 +614,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	if err := s.repo.Update(ctx, p); err != nil {
 		return nil, err
 	}
-	return ToResponse(p), nil
+	resp := ToResponse(p)
+	ApplyOwnerPhonePrivacyFromCtx(ctx, resp)
+	return resp, nil
 }
 
 func (s *service) List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPropertiesResponse, error) {
@@ -521,6 +629,8 @@ func (s *service) List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPr
 	if q.PropertyType != "" && !IsValidPropertyType(q.PropertyType) {
 		return nil, errormap.New(400, "invalid propertyType filter", errormap.ErrValidation)
 	}
+	q.ViewerID = requestctx.UserID(ctx)
+	q.ViewerRole = requestctx.UserRole(ctx)
 	items, total, err := s.repo.List(ctx, q)
 	if err != nil {
 		return nil, err
@@ -533,8 +643,10 @@ func (s *service) List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPr
 	if limit < 1 {
 		limit = 10
 	}
+	data := ToResponseList(items)
+	ApplyOwnerPhonePrivacyListFromCtx(ctx, data)
 	return &PaginatedPropertiesResponse{
-		Data:       ToResponseList(items),
+		Data:       data,
 		Pagination: BuildPagination(page, limit, total),
 	}, nil
 }

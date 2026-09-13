@@ -18,6 +18,7 @@ const collectionName = "users"
 
 type Repository interface {
 	EnsureIndexes(ctx context.Context) error
+	BackfillPublicIDs(ctx context.Context) (int, error)
 	Create(ctx context.Context, u *User) error
 	FindByID(ctx context.Context, id string) (*User, error)
 	FindByEmail(ctx context.Context, email string) (*User, error)
@@ -31,7 +32,8 @@ type mongoRepository struct {
 }
 
 type userDoc struct {
-	ID                  primitive.ObjectID `bson:"_id,omitempty"`
+	OID                 primitive.ObjectID `bson:"_id,omitempty"`
+	PublicID            string             `bson:"publicId"`
 	Name                string             `bson:"name"`
 	Email               string             `bson:"email"`
 	PasswordHash        string             `bson:"passwordHash"`
@@ -59,6 +61,10 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 	}
 	_, err := r.col.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{
+			Keys:    bson.D{{Key: "publicId", Value: 1}},
+			Options: options.Index().SetUnique(true),
+		},
+		{
 			Keys:    bson.D{{Key: "email", Value: 1}},
 			Options: options.Index().SetUnique(true),
 		},
@@ -68,14 +74,68 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 	return err
 }
 
+// BackfillPublicIDs assigns publicId to legacy documents that lack one.
+// Legacy docs keep their previous external id (_id hex) so existing API refs stay valid.
+func (r *mongoRepository) BackfillPublicIDs(ctx context.Context) (int, error) {
+	if r.col == nil {
+		return 0, nil
+	}
+	filter := bson.M{
+		"$or": []bson.M{
+			{"publicId": bson.M{"$exists": false}},
+			{"publicId": ""},
+			{"publicId": nil},
+		},
+	}
+	cur, err := r.col.Find(ctx, filter)
+	if err != nil {
+		return 0, err
+	}
+	defer cur.Close(ctx)
+
+	updated := 0
+	for cur.Next(ctx) {
+		var doc userDoc
+		if err := cur.Decode(&doc); err != nil {
+			return updated, err
+		}
+		pid := doc.OID.Hex()
+		if pid == "" || doc.OID.IsZero() {
+			pid, err = NewPublicID()
+			if err != nil {
+				return updated, err
+			}
+		}
+		res, err := r.col.UpdateOne(ctx,
+			bson.M{"_id": doc.OID},
+			bson.M{"$set": bson.M{"publicId": pid}},
+		)
+		if err != nil {
+			return updated, err
+		}
+		if res.ModifiedCount > 0 {
+			updated++
+		}
+	}
+	return updated, cur.Err()
+}
+
 func (r *mongoRepository) Create(ctx context.Context, u *User) error {
 	if r.col == nil {
 		return errormap.ErrInternal
 	}
-	doc := toDoc(u)
-	if doc.ID.IsZero() {
-		doc.ID = primitive.NewObjectID()
+	if strings.TrimSpace(u.ID) == "" {
+		pid, err := NewPublicID()
+		if err != nil {
+			return err
+		}
+		u.ID = pid
 	}
+	doc := toDoc(u)
+	if doc.OID.IsZero() {
+		doc.OID = primitive.NewObjectID()
+	}
+	doc.PublicID = u.ID
 	_, err := r.col.InsertOne(ctx, doc)
 	if err != nil {
 		if mongo.IsDuplicateKeyError(err) {
@@ -83,7 +143,6 @@ func (r *mongoRepository) Create(ctx context.Context, u *User) error {
 		}
 		return err
 	}
-	u.ID = doc.ID.Hex()
 	return nil
 }
 
@@ -91,12 +150,12 @@ func (r *mongoRepository) FindByID(ctx context.Context, id string) (*User, error
 	if r.col == nil {
 		return nil, errormap.ErrInternal
 	}
-	oid, err := primitive.ObjectIDFromHex(id)
-	if err != nil {
+	id = strings.TrimSpace(id)
+	if id == "" {
 		return nil, errormap.ErrNotFound
 	}
 	var doc userDoc
-	err = r.col.FindOne(ctx, bson.M{"_id": oid}).Decode(&doc)
+	err := r.col.FindOne(ctx, bson.M{"publicId": id}).Decode(&doc)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, errormap.ErrNotFound
@@ -125,14 +184,23 @@ func (r *mongoRepository) Update(ctx context.Context, u *User) error {
 	if r.col == nil {
 		return errormap.ErrInternal
 	}
-	oid, err := primitive.ObjectIDFromHex(u.ID)
-	if err != nil {
+	publicID := strings.TrimSpace(u.ID)
+	if publicID == "" {
 		return errormap.ErrNotFound
+	}
+	var existing userDoc
+	err := r.col.FindOne(ctx, bson.M{"publicId": publicID}).Decode(&existing)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return errormap.ErrNotFound
+		}
+		return err
 	}
 	u.UpdatedAt = time.Now().UTC()
 	doc := toDoc(u)
-	doc.ID = oid
-	res, err := r.col.ReplaceOne(ctx, bson.M{"_id": oid}, doc)
+	doc.OID = existing.OID
+	doc.PublicID = publicID
+	res, err := r.col.ReplaceOne(ctx, bson.M{"_id": existing.OID}, doc)
 	if err != nil {
 		if mongo.IsDuplicateKeyError(err) {
 			return errormap.ErrConflict
@@ -241,7 +309,8 @@ func mapSortField(sortBy string) string {
 
 func toDoc(u *User) *userDoc {
 	alerts := u.SecurityEmailAlerts
-	doc := &userDoc{
+	return &userDoc{
+		PublicID:            strings.TrimSpace(u.ID),
 		Name:                u.Name,
 		Email:               strings.ToLower(strings.TrimSpace(u.Email)),
 		PasswordHash:        u.PasswordHash,
@@ -255,12 +324,6 @@ func toDoc(u *User) *userDoc {
 		CreatedAt:           u.CreatedAt,
 		UpdatedAt:           u.UpdatedAt,
 	}
-	if u.ID != "" {
-		if oid, err := primitive.ObjectIDFromHex(u.ID); err == nil {
-			doc.ID = oid
-		}
-	}
-	return doc
 }
 
 func fromDoc(doc *userDoc) *User {
@@ -269,7 +332,7 @@ func fromDoc(doc *userDoc) *User {
 		alerts = *doc.SecurityEmailAlerts
 	}
 	return &User{
-		ID:                  doc.ID.Hex(),
+		ID:                  doc.PublicID,
 		Name:                doc.Name,
 		Email:               doc.Email,
 		PasswordHash:        doc.PasswordHash,

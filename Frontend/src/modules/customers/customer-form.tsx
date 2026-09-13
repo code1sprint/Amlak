@@ -106,8 +106,14 @@ function RHFSelect<T extends string>({
   options: { value: T; label: string }[];
 }) {
   return (
-    <Select value={value} onValueChange={(v) => onChange(v as T)}>
-      <SelectTrigger>
+    <Select
+      value={value}
+      onValueChange={(v) => {
+        if (v != null) onChange(v as T);
+      }}
+      items={options}
+    >
+      <SelectTrigger className="w-full">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>

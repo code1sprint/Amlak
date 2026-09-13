@@ -109,17 +109,34 @@ export default function EditPropertyPage() {
     );
   }
 
-  if (!canUpdate) {
+  if (!canUpdate || !property.canManage) {
     return (
       <div className="space-y-6">
         <PageHeader
           title="ویرایش ملک"
-          description="دسترسی ویرایش برای نقش شما فعال نیست."
+          description={
+            !canUpdate
+              ? "دسترسی ویرایش برای نقش شما فعال نیست."
+              : "فقط مشاور فایل، مدیران، یا اعضای تیم فایل آژانس می‌توانند آن را ویرایش کنند."
+          }
           breadcrumbs={[
             { label: "خانه", href: "/dashboard" },
             { label: "املاک", href: "/properties" },
-            { label: property.code },
+            { label: property.code, href: `/properties/${property.id}` },
           ]}
+        />
+        <EmptyState
+          icon={Building2Icon}
+          title="ویرایش مجاز نیست"
+          description="شما دسترسی ویرایش این فایل را ندارید. برای تغییر با مدیر یا مشاور فایل هماهنگ کنید."
+          action={
+            <Button
+              nativeButton={false}
+              render={<Link href={`/properties/${property.id}`} />}
+            >
+              بازگشت به جزئیات ملک
+            </Button>
+          }
         />
       </div>
     );

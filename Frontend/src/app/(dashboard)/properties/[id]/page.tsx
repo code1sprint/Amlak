@@ -198,7 +198,7 @@ export default function PropertyDetailPage() {
               <ArrowRightIcon className="rtl:rotate-180" />
               بازگشت
             </Button>
-            {canUpdate ? (
+            {canUpdate && property.canManage ? (
               <Button
                 nativeButton={false}
                 render={<Link href={`/properties/${property.id}/edit`} />}
@@ -207,7 +207,7 @@ export default function PropertyDetailPage() {
                 ویرایش
               </Button>
             ) : null}
-            {canDelete ? (
+            {canDelete && property.canFullManage ? (
               <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
                 <Trash2Icon />
                 حذف
@@ -238,6 +238,14 @@ export default function PropertyDetailPage() {
                 <Badge variant="outline">
                   {DEAL_TYPE_LABELS[property.dealType]}
                 </Badge>
+              ) : null}
+              {property.isConfidential ? (
+                <Badge variant="destructive">محرمانه</Badge>
+              ) : null}
+              {property.fileOwnership === "AGENCY" ? (
+                <Badge variant="outline">فایل آژانس</Badge>
+              ) : property.fileOwnership === "CONSULTANT" ? (
+                <Badge variant="outline">فایل شخصی</Badge>
               ) : null}
             </div>
             <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
@@ -363,7 +371,9 @@ export default function PropertyDetailPage() {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{owner.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {owner.phone}
+                      {owner.contactRestricted || property.ownerPhoneHidden
+                        ? "شماره محفوظ"
+                        : owner.phone || owner.mobile || "بدون شماره تماس"}
                     </p>
                   </div>
                 </Link>
@@ -389,19 +399,51 @@ export default function PropertyDetailPage() {
                 <p className="text-sm text-muted-foreground">بدون مشاور</p>
               )}
             </div>
+            {property.fileOwnership === "AGENCY" &&
+            (property.followerIds?.length ?? 0) > 0 ? (
+              <div>
+                <p className="mb-1.5 text-xs text-muted-foreground">
+                  همکاران تیم
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {property.followerIds!.map((fid) => {
+                    const member = users.find((u) => u.id === fid);
+                    return (
+                      <Badge key={fid} variant="secondary">
+                        {member?.name ?? fid}
+                      </Badge>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
             <div className="flex items-center gap-1.5 pt-1 text-xs text-muted-foreground">
               <PhoneIcon className="size-3.5" />
-              {owner?.phone ?? "بدون شماره تماس"}
+              {property.ownerPhoneHidden || owner?.contactRestricted
+                ? "شماره محفوظ — تماس از طریق مشاور فایل"
+                : owner?.phone || owner?.mobile || property.ownerMobile || "بدون شماره تماس"}
             </div>
           </div>
         </SectionCard>
       </div>
 
       {/* Description */}
-      {property.description ? (
-        <SectionCard title="توضیحات" className="lg:col-span-3">
+      {property.publicNotes || property.description ? (
+        <SectionCard title="توضیحات عمومی" className="lg:col-span-3">
           <p className="whitespace-pre-wrap text-sm text-muted-foreground">
-            {property.description}
+            {property.publicNotes || property.description}
+          </p>
+        </SectionCard>
+      ) : null}
+
+      {property.privateNotes ? (
+        <SectionCard
+          title="توضیحات خصوصی"
+          description="فقط برای مشاور این فایل و مدیران قابل مشاهده است"
+          className="lg:col-span-3"
+        >
+          <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+            {property.privateNotes}
           </p>
         </SectionCard>
       ) : null}
@@ -433,7 +475,14 @@ export default function PropertyDetailPage() {
                 <p className="font-medium">{property.ownerName}</p>
               </div>
             ) : null}
-            {property.ownerMobile && !property.hideOwnerPhone ? (
+            {property.ownerPhoneHidden ? (
+              <div>
+                <p className="text-xs text-muted-foreground">موبایل مالک</p>
+                <p className="font-medium text-muted-foreground">
+                  شماره محفوظ — تماس از طریق مشاور فایل
+                </p>
+              </div>
+            ) : property.ownerMobile ? (
               <div>
                 <p className="text-xs text-muted-foreground">موبایل مالک</p>
                 <p className="font-medium" dir="ltr">

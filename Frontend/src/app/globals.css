@@ -284,9 +284,13 @@
   html {
     @apply font-sans;
     font-family: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
-    /* Better Persian rendering: joins, numerals & optical alignment. */
-    font-feature-settings: "ss01", "ss02", "ss03", "ss05", "cv01", "cv02";
-    font-variant-numeric: lining-nums proportional-nums;
+    /*
+     * Vazirmatn ss01 = Farsi Digits (Latin/Arabic → Persian glyphs).
+     * Do NOT set font-variant-numeric: lining-nums — its `lnum` feature
+     * remaps only 6/8 to *.pnum variants that ss01 does not cover, so those
+     * two digits stay Latin while the rest look Persian.
+     */
+    font-feature-settings: "ss01";
     font-weight: 400;
   }
   body {

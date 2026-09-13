@@ -53,6 +53,7 @@ type CustomerResponse struct {
 	AssignedConsultantID string   `json:"assignedConsultantId"`
 	Tags                 []string `json:"tags"`
 	IsActive             bool     `json:"isActive"`
+	ContactRestricted    bool     `json:"contactRestricted"`
 	CreatedAt            string   `json:"createdAt"`
 	UpdatedAt            string   `json:"updatedAt"`
 }

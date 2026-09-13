@@ -478,7 +478,7 @@ export const LEAD_STAGE_LABELS = FOLLOW_UP_STATUS_LABELS;
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
   [UserRole.SUPER_ADMIN]: "مدیر ارشد",
   [UserRole.MANAGER]: "مدیر",
-  [UserRole.CONSULTANT]: "مشاور",
+  [UserRole.CONSULTANT]: "کارشناس فروش",
   [UserRole.ASSISTANT]: "دستیار",
 };
 

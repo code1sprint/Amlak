@@ -280,8 +280,13 @@ func (s *service) SessionActive(ctx context.Context, sessionID, userID string) (
 		return false, nil
 	}
 
-	// Throttle lastSeen writes (at most once per minute).
-	if now.Sub(sess.LastSeenAt) >= time.Minute {
+	// Throttle lastSeen writes, but always refresh before idle expiry so short
+	// timeouts (e.g. 1 minute) don't kick active users.
+	last := sess.LastSeenAt
+	if last.IsZero() {
+		last = sess.CreatedAt
+	}
+	if now.Sub(last) >= lastSeenTouchInterval(pol) {
 		_ = s.sessions.TouchSession(ctx, sess.ID, now, SessionMeta{})
 	}
 	return true, nil
@@ -297,6 +302,27 @@ func idleExpired(sess *Session, pol *security.Policy) bool {
 	}
 	idle := time.Duration(pol.SessionIdleTimeoutMinutes) * time.Minute
 	return time.Now().UTC().After(last.Add(idle))
+}
+
+// lastSeenTouchInterval caps DB writes while staying well below the idle
+// timeout, so authenticated traffic renews the idle clock in time.
+func lastSeenTouchInterval(pol *security.Policy) time.Duration {
+	const (
+		defaultInterval = time.Minute
+		minInterval     = 5 * time.Second
+	)
+	if pol == nil || pol.SessionIdleTimeoutMinutes <= 0 {
+		return defaultInterval
+	}
+	idle := time.Duration(pol.SessionIdleTimeoutMinutes) * time.Minute
+	interval := idle / 3
+	if interval > defaultInterval {
+		interval = defaultInterval
+	}
+	if interval < minInterval {
+		interval = minInterval
+	}
+	return interval
 }
 
 func (s *service) issueTokens(ctx context.Context, u *user.User, meta SessionMeta) (*TokenPair, error) {

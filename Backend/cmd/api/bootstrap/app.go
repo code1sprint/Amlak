@@ -94,6 +94,7 @@ func NewApp(ctx context.Context) (*App, error) {
 
 	propertyRepo := property.NewRepository(mongoDB)
 	propertyService := property.NewService(propertyRepo, customerService, localStore)
+	customerService.SetOwnerLookup(propertyService)
 	propertyHandler := property.NewHandler(propertyService)
 
 	locationHandler, err := location.NewHandler()

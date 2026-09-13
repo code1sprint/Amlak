@@ -35,7 +35,7 @@ import {
 } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Dialog,
   DialogContent,
@@ -46,6 +46,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { getInitials, formatDate } from "@/utils/format";
+import { resolveMediaUrl } from "@/utils/media";
 
 const ROLE_COLORS: Record<UserRole, string> = {
   [UserRole.SUPER_ADMIN]: "badge-violet",
@@ -189,6 +190,12 @@ export default function UsersPage() {
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
                       <Avatar>
+                        {resolveMediaUrl(user.avatar, user.updatedAt) ? (
+                          <AvatarImage
+                            src={resolveMediaUrl(user.avatar, user.updatedAt)}
+                            alt={user.name}
+                          />
+                        ) : null}
                         <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
                       </Avatar>
                       <div>

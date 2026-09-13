@@ -31,13 +31,17 @@ func DefaultUsers() ([]*user.User, error) {
 		}
 	}
 	return []*user.User{
-		mk("سهراب کیانی", "sohrab.kiani@paliz.ir", "09121110001", user.RoleSuperAdmin, "https://i.pravatar.cc/150?img=12", "مدیریت", time.Date(2025, 1, 5, 8, 0, 0, 0, time.UTC)),
-		mk("نگار محمدی", "negar.mohammadi@paliz.ir", "09121110002", user.RoleManager, "https://i.pravatar.cc/150?img=5", "فروش", time.Date(2025, 1, 12, 8, 0, 0, 0, time.UTC)),
-		mk("آرش رضایی", "arash.rezaei@paliz.ir", "09121110003", user.RoleConsultant, "https://i.pravatar.cc/150?img=15", "فروش - شمال", time.Date(2025, 2, 1, 8, 0, 0, 0, time.UTC)),
-		mk("مهسا کریمی", "mahsa.karimi@paliz.ir", "09121110004", user.RoleConsultant, "https://i.pravatar.cc/150?img=9", "اجاره", time.Date(2025, 2, 15, 8, 0, 0, 0, time.UTC)),
-		mk("بهراد طاهری", "bahrad.taheri@paliz.ir", "09121110005", user.RoleConsultant, "https://i.pravatar.cc/150?img=33", "فروش - غرب", time.Date(2025, 3, 1, 8, 0, 0, 0, time.UTC)),
-		mk("سمانه احمدی", "samanah.ahmadi@paliz.ir", "09121110006", user.RoleConsultant, "https://i.pravatar.cc/150?img=20", "سرمایه‌گذاری", time.Date(2025, 3, 20, 8, 0, 0, 0, time.UTC)),
-		mk("رضا مرادی", "reza.moradi@paliz.ir", "09121110007", user.RoleAssistant, "https://i.pravatar.cc/150?img=51", "پشتیبانی", time.Date(2025, 4, 10, 8, 0, 0, 0, time.UTC)),
+		mk("فرشاد مکمل", "farshad.mokamel@paliz.ir", "09121110001", user.RoleSuperAdmin, "", "مدیریت", time.Date(2025, 1, 5, 8, 0, 0, 0, time.UTC)),
+		mk("حبیب نوری", "habib.nouri@paliz.ir", "09121110002", user.RoleManager, "/images/Users/01-حبیب نوری.jpeg", "مدیریت", time.Date(2025, 1, 12, 8, 0, 0, 0, time.UTC)),
+		mk("آراز قلی‌وند", "araz.gholivand@paliz.ir", "09121110003", user.RoleConsultant, "/images/Users/02-آراز قلی وند.jpeg", "فروش", time.Date(2025, 2, 1, 8, 0, 0, 0, time.UTC)),
+		mk("افشین نخجری", "afshin.nakhjari@paliz.ir", "09121110004", user.RoleConsultant, "/images/Users/03-افشین نخجری.jpeg", "فروش", time.Date(2025, 2, 15, 8, 0, 0, 0, time.UTC)),
+		mk("آیناز غیائی مقدم", "ainaz.ghiaei@paliz.ir", "09121110005", user.RoleConsultant, "/images/Users/04-آیناز غیائی مقدم.jpeg", "فروش", time.Date(2025, 3, 1, 8, 0, 0, 0, time.UTC)),
+		mk("رضا عبداللهی", "reza.abdollahi@paliz.ir", "09121110006", user.RoleConsultant, "/images/Users/05-رضا عبداللهی.jpeg", "فروش", time.Date(2025, 3, 20, 8, 0, 0, 0, time.UTC)),
+		mk("محمد مکمل", "mohammad.mokamel@paliz.ir", "09121110007", user.RoleConsultant, "/images/Users/06-محمد مکمل.jpeg", "فروش", time.Date(2025, 4, 1, 8, 0, 0, 0, time.UTC)),
+		mk("نازنین پرنیان", "nazanin.parnian@paliz.ir", "09121110008", user.RoleConsultant, "/images/Users/07-نازنین پرنیان.jpeg", "فروش", time.Date(2025, 4, 10, 8, 0, 0, 0, time.UTC)),
+		mk("مهران عابد", "mehran.abed@paliz.ir", "09121110009", user.RoleConsultant, "/images/Users/08-مهران عابد.jpeg", "فروش", time.Date(2025, 4, 20, 8, 0, 0, 0, time.UTC)),
+		mk("مهیار قلی‌وند", "mahyar.gholivand@paliz.ir", "09121110010", user.RoleConsultant, "/images/Users/09-مهیار قلی وند.jpeg", "فروش", time.Date(2025, 5, 1, 8, 0, 0, 0, time.UTC)),
+		mk("دستیار", "assistant@paliz.ir", "09121110011", user.RoleAssistant, "", "پشتیبانی", time.Date(2025, 5, 10, 8, 0, 0, 0, time.UTC)),
 	}, nil
 }
 
