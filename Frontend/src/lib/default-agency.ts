@@ -29,6 +29,3 @@ export const DEFAULT_AGENCY: AgencyProfile = {
   createdAt: "",
   updatedAt: "",
 };
-
-/** Gold seal used when neither light/dark override fits (fallback mark). */
-export const DEFAULT_LOGO_GOLD = "/images/paliz-logo.png";

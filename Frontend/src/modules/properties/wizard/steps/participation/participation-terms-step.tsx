@@ -46,7 +46,7 @@ export function ParticipationTermsStep({
     <div className="space-y-6">
       <SectionTitle title="اطلاعات مشارکت" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="وضعیت مجوز" error={pErrors?.permitStatus?.message}>
+        <Field label="وضعیت مجوز" required error={pErrors?.permitStatus?.message}>
           <Controller
             control={control}
             name="participation.permitStatus"
@@ -66,7 +66,7 @@ export function ParticipationTermsStep({
             )}
           />
         </Field>
-        <Field label="تعداد طبقات مجاز" htmlFor="allowedFloors">
+        <Field label="تعداد طبقات مجاز" htmlFor="allowedFloors" required error={pErrors?.allowedFloors?.message}>
           <Input
             id="allowedFloors"
             type="number"
@@ -74,7 +74,7 @@ export function ParticipationTermsStep({
             {...register("participation.allowedFloors")}
           />
         </Field>
-        <Field label="تراکم مجاز (%)" htmlFor="allowedDensity">
+        <Field label="تراکم مجاز (%)" htmlFor="allowedDensity" required error={pErrors?.allowedDensity?.message}>
           <Input
             id="allowedDensity"
             type="number"
@@ -82,7 +82,7 @@ export function ParticipationTermsStep({
             {...register("participation.allowedDensity")}
           />
         </Field>
-        <Field label="سطح اشغال (%)" htmlFor="occupancyRatio">
+        <Field label="سطح اشغال (%)" htmlFor="occupancyRatio" required error={pErrors?.occupancyRatio?.message}>
           <Input
             id="occupancyRatio"
             type="number"
@@ -90,7 +90,7 @@ export function ParticipationTermsStep({
             {...register("participation.occupancyRatio")}
           />
         </Field>
-        <Field label="تعداد واحد قابل ساخت" htmlFor="buildableUnits">
+        <Field label="تعداد واحد قابل ساخت" htmlFor="buildableUnits" required error={pErrors?.buildableUnits?.message}>
           <Input
             id="buildableUnits"
             type="number"
@@ -98,7 +98,7 @@ export function ParticipationTermsStep({
             {...register("participation.buildableUnits")}
           />
         </Field>
-        <Field label="متراژ تقریبی مفید کل" htmlFor="approxUsefulArea">
+        <Field label="متراژ تقریبی مفید کل" htmlFor="approxUsefulArea" required error={pErrors?.approxUsefulArea?.message}>
           <Input
             id="approxUsefulArea"
             type="number"
@@ -110,7 +110,7 @@ export function ParticipationTermsStep({
 
       <SectionTitle title="سهم‌بندی مشارکت" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="درصد سهم مالکین" htmlFor="ownersSharePercent">
+        <Field label="درصد سهم مالکین" htmlFor="ownersSharePercent" required error={pErrors?.ownersSharePercent?.message}>
           <Input
             id="ownersSharePercent"
             type="number"
@@ -119,7 +119,7 @@ export function ParticipationTermsStep({
             {...register("participation.ownersSharePercent")}
           />
         </Field>
-        <Field label="درصد سهم سازنده" htmlFor="builderSharePercent">
+        <Field label="درصد سهم سازنده" htmlFor="builderSharePercent" required error={pErrors?.builderSharePercent?.message}>
           <Input
             id="builderSharePercent"
             type="number"
@@ -128,7 +128,7 @@ export function ParticipationTermsStep({
             {...register("participation.builderSharePercent")}
           />
         </Field>
-        <Field label="مبلغ بلاعوض کل پروژه" htmlFor="totalBlaavaz">
+        <Field label="مبلغ بلاعوض کل پروژه" htmlFor="totalBlaavaz" required error={pErrors?.totalBlaavaz?.message}>
           <Input
             id="totalBlaavaz"
             type="number"
@@ -136,7 +136,7 @@ export function ParticipationTermsStep({
             {...register("participation.totalBlaavaz")}
           />
         </Field>
-        <Field label="متمم ارزش‌گذاری پروژه" htmlFor="valuationAddendum">
+        <Field label="متمم ارزش‌گذاری پروژه" htmlFor="valuationAddendum" required error={pErrors?.valuationAddendum?.message}>
           <Input
             id="valuationAddendum"
             {...register("participation.valuationAddendum")}
@@ -146,13 +146,13 @@ export function ParticipationTermsStep({
 
       <SectionTitle title="درخواست‌های مالکین از سازنده" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Field label="زمان تعیین ساخت / پیشنهاد" htmlFor="buildProposalTime">
+        <Field label="زمان تعیین ساخت / پیشنهاد" htmlFor="buildProposalTime" required error={pErrors?.buildProposalTime?.message}>
           <Input
             id="buildProposalTime"
             {...register("participation.buildProposalTime")}
           />
         </Field>
-        <Field label="مبلغ متریال مورد انتظار" htmlFor="expectedMaterialCost">
+        <Field label="مبلغ متریال مورد انتظار" htmlFor="expectedMaterialCost" required error={pErrors?.expectedMaterialCost?.message}>
           <Input
             id="expectedMaterialCost"
             type="number"
@@ -160,7 +160,7 @@ export function ParticipationTermsStep({
             {...register("participation.expectedMaterialCost")}
           />
         </Field>
-        <Field label="نوع قرارداد پیشنهادی" error={pErrors?.proposedContractType?.message}>
+        <Field label="نوع قرارداد پیشنهادی" required error={pErrors?.proposedContractType?.message}>
           <Controller
             control={control}
             name="participation.proposedContractType"
@@ -244,6 +244,7 @@ export function ParticipationFinalizeStep({
       <Field
         label="توضیحات"
         htmlFor="consultantNotes"
+        required
         error={errors.participation?.consultantNotes?.message}
       >
         <Textarea
@@ -257,7 +258,12 @@ export function ParticipationFinalizeStep({
         title="مدارک و ضمائم"
         description="لینک یا شناسه مدارک را به‌صورت متن وارد کنید (آپلود واقعی در نسخه بعدی)."
       />
-      <Field label="مدارک (هر خط یک مورد)" htmlFor="documents">
+      <Field
+        label="مدارک (هر خط یک مورد)"
+        htmlFor="documents"
+        required
+        error={errors.participation?.documents?.message}
+      >
         <Textarea
           id="documents"
           rows={3}
@@ -270,7 +276,7 @@ export function ParticipationFinalizeStep({
                 .split("\n")
                 .map((s) => s.trim())
                 .filter(Boolean),
-              { shouldDirty: true },
+              { shouldDirty: true, shouldValidate: true },
             )
           }
         />
@@ -278,7 +284,7 @@ export function ParticipationFinalizeStep({
 
       <SectionTitle title="وضعیت فایل" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="وضعیت" error={errors.status?.message}>
+        <Field label="وضعیت" required error={errors.status?.message}>
           <Controller
             control={control}
             name="status"
@@ -299,20 +305,30 @@ export function ParticipationFinalizeStep({
           />
         </Field>
         <div className="space-y-2">
-          <p className="text-sm font-medium">سوئیت هدیه</p>
+          <p className="text-sm font-medium">
+            سوئیت هدیه <span className="text-destructive">*</span>
+          </p>
           <div className="flex flex-wrap gap-2">
             {Object.values(GiftSuiteStatus).map((v) => (
               <ChoiceButton
                 key={v}
                 selected={giftSuite === v}
                 onClick={() =>
-                  setValue("participation.giftSuite", v, { shouldDirty: true })
+                  setValue("participation.giftSuite", v, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
                 }
               >
                 {GIFT_SUITE_LABELS[v]}
               </ChoiceButton>
             ))}
           </div>
+          {errors.participation?.giftSuite?.message ? (
+            <p className="text-xs font-medium text-destructive">
+              {errors.participation.giftSuite.message}
+            </p>
+          ) : null}
         </div>
       </div>
     </div>

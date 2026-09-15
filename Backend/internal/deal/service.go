@@ -1,0 +1,910 @@
+package deal
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/soheil/amlak/backend/internal/customer"
+	"github.com/soheil/amlak/backend/internal/lead"
+	"github.com/soheil/amlak/backend/internal/permission"
+	"github.com/soheil/amlak/backend/internal/property"
+	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/requestctx"
+	"github.com/soheil/amlak/backend/pkg/storage"
+)
+
+type CustomerFacade interface {
+	GetByID(ctx context.Context, id string) (*customer.CustomerResponse, error)
+	EnsureRoles(ctx context.Context, id string, roles []string) error
+}
+
+type PropertyFacade interface {
+	GetByID(ctx context.Context, id string) (*property.PropertyResponse, error)
+	SetStatusInternal(ctx context.Context, id, status string) error
+}
+
+type LeadFacade interface {
+	GetByID(ctx context.Context, id string) (*lead.LeadResponse, error)
+	Update(ctx context.Context, id string, req lead.UpdateLeadRequest) (*lead.LeadResponse, error)
+}
+
+type PermissionChecker interface {
+	HasPermission(ctx context.Context, role, module, action string) (bool, error)
+}
+
+type Service interface {
+	Create(ctx context.Context, req CreateDealRequest) (*DealResponse, error)
+	GetByID(ctx context.Context, id string) (*DealResponse, error)
+	Update(ctx context.Context, id string, req UpdateDealRequest) (*DealResponse, error)
+	Transition(ctx context.Context, id string, req TransitionDealRequest) (*DealResponse, error)
+	Delete(ctx context.Context, id string) error
+	List(ctx context.Context, q ListDealsQuery) (*PaginatedDealsResponse, error)
+	Stats(ctx context.Context, primaryConsultantID, from, to string) (*DealStatsSummary, error)
+	AddDocument(ctx context.Context, id, docType, fileName, mimeType string, size int64, r io.Reader) (*DealResponse, error)
+	DeleteDocument(ctx context.Context, id, docID string) (*DealResponse, error)
+	EnsureIndexes(ctx context.Context) error
+}
+
+type service struct {
+	repo       Repository
+	customers  CustomerFacade
+	properties PropertyFacade
+	leads      LeadFacade
+	store      *storage.LocalStore
+	perms      PermissionChecker
+}
+
+func NewService(repo Repository, customers CustomerFacade, properties PropertyFacade, leads LeadFacade, store *storage.LocalStore, perms PermissionChecker) Service {
+	return &service{
+		repo:       repo,
+		customers:  customers,
+		properties: properties,
+		leads:      leads,
+		store:      store,
+		perms:      perms,
+	}
+}
+
+func (s *service) EnsureIndexes(ctx context.Context) error {
+	return s.repo.EnsureIndexes(ctx)
+}
+
+func (s *service) requireAccess(ctx context.Context, d *Deal) error {
+	if requestctx.BypassOwnership(ctx) {
+		return nil
+	}
+	if !CanViewDeal(requestctx.UserID(ctx), requestctx.UserRole(ctx), d.PrimaryConsultantID, d.CollaboratorIDs) {
+		return errDealForbidden()
+	}
+	return nil
+}
+
+func (s *service) hasReassign(ctx context.Context) (bool, error) {
+	if s.perms == nil {
+		return false, nil
+	}
+	return s.perms.HasPermission(ctx, requestctx.UserRole(ctx), permission.ModuleDeals, permission.ActionReassign)
+}
+
+func (s *service) assertCanAssignPrimary(ctx context.Context, primaryID string) error {
+	primaryID = strings.TrimSpace(primaryID)
+	viewerID := strings.TrimSpace(requestctx.UserID(ctx))
+	if primaryID == "" || primaryID == viewerID {
+		return nil
+	}
+	ok, err := s.hasReassign(ctx)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errDealReassignForbidden()
+	}
+	return nil
+}
+
+func (s *service) leadCtx(ctx context.Context) context.Context {
+	return requestctx.WithBypassOwnership(ctx)
+}
+
+func (s *service) Create(ctx context.Context, req CreateDealRequest) (*DealResponse, error) {
+	now := time.Now().UTC()
+	dealType := strings.TrimSpace(req.Type)
+	if !IsValidType(dealType) {
+		return nil, errormap.New(400, "invalid type", errormap.ErrValidation)
+	}
+
+	status := strings.TrimSpace(req.Status)
+	if status == "" {
+		if strings.TrimSpace(req.PropertyID) != "" {
+			status = StatusActiveNegotiation
+		} else {
+			status = StatusDraft
+		}
+	}
+	if !IsValidStatus(status) {
+		return nil, errormap.New(400, "invalid status", errormap.ErrValidation)
+	}
+
+	primary := strings.TrimSpace(req.PrimaryConsultantID)
+	if primary == "" {
+		primary = strings.TrimSpace(requestctx.UserID(ctx))
+	}
+	if err := s.assertCanAssignPrimary(ctx, primary); err != nil {
+		return nil, err
+	}
+
+	d := &Deal{
+		Type:                dealType,
+		Status:              status,
+		StatusChangedAt:     now,
+		PropertyID:          strings.TrimSpace(req.PropertyID),
+		LeadID:              strings.TrimSpace(req.LeadID),
+		PrimaryConsultantID: primary,
+		CollaboratorIDs:     nonNilStrings(req.CollaboratorIDs),
+		Parties:             partiesFromInput(req.Parties),
+		Notes:               strings.TrimSpace(req.Notes),
+		CancelReason:        strings.TrimSpace(req.CancelReason),
+		CreatedBy:           requestctx.UserID(ctx),
+		CreatedAt:           now,
+		UpdatedAt:           now,
+		Documents:           []DealDocument{},
+		Financials:          DealFinancials{Currency: "IRR"},
+		Commission:          DealCommission{SettlementStatus: SettlementUnsettled},
+		Contract:            DealContract{Status: ContractNone},
+	}
+
+	if err := applyFinancialsInput(&d.Financials, req.Financials); err != nil {
+		return nil, err
+	}
+	if err := applyCommissionInput(&d.Commission, req.Commission); err != nil {
+		return nil, err
+	}
+	if err := applyContractInput(&d.Contract, req.Contract); err != nil {
+		return nil, err
+	}
+	expected, err := parseTimePtr(req.ExpectedCloseDate)
+	if err != nil {
+		return nil, errormap.New(400, err.Error(), errormap.ErrValidation)
+	}
+	d.ExpectedCloseDate = expected
+
+	if err := s.enrichFromRelations(ctx, d, !req.SkipAutoParties); err != nil {
+		return nil, err
+	}
+	if err := s.ensurePartyCustomers(ctx, d); err != nil {
+		return nil, err
+	}
+	if err := s.assertUniqueness(ctx, d, ""); err != nil {
+		return nil, err
+	}
+	if err := ValidateStatusGates(d, d.Status); err != nil {
+		return nil, err
+	}
+	s.applyStatusTimestamps(d, d.Status, now)
+
+	code := strings.TrimSpace(req.Code)
+	if code == "" {
+		n, err := s.repo.Count(ctx)
+		if err != nil {
+			return nil, err
+		}
+		code = NextCode(n)
+		// Retry a few times on collision.
+		for i := int64(0); i < 20; i++ {
+			if existing, err := s.repo.FindByCode(ctx, code); err == errormap.ErrNotFound {
+				break
+			} else if err != nil {
+				return nil, err
+			} else if existing != nil {
+				code = NextCode(n + i + 1)
+			}
+		}
+	} else if existing, err := s.repo.FindByCode(ctx, code); err == nil && existing != nil {
+		return nil, errormap.New(409, "deal code already exists", errormap.ErrConflict)
+	} else if err != nil && err != errormap.ErrNotFound {
+		return nil, err
+	}
+	d.Code = code
+
+	title := strings.TrimSpace(req.Title)
+	if title == "" {
+		title = s.buildTitle(ctx, d)
+	}
+	d.Title = title
+
+	if err := s.repo.Create(ctx, d); err != nil {
+		return nil, err
+	}
+	if err := s.applySideEffects(ctx, d, "", d.Status, LeadOutcomeKeep); err != nil {
+		return nil, err
+	}
+	return ToResponse(d), nil
+}
+
+func (s *service) GetByID(ctx context.Context, id string) (*DealResponse, error) {
+	d, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.requireAccess(ctx, d); err != nil {
+		return nil, err
+	}
+	return ToResponse(d), nil
+}
+
+func (s *service) Update(ctx context.Context, id string, req UpdateDealRequest) (*DealResponse, error) {
+	d, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.requireAccess(ctx, d); err != nil {
+		return nil, err
+	}
+	prevStatus := d.Status
+
+	if req.Type != nil {
+		if d.Status != StatusDraft && d.Status != StatusActiveNegotiation {
+			return nil, errormap.New(400, "type can only change before AGREED", errormap.ErrValidation)
+		}
+		if !IsValidType(*req.Type) {
+			return nil, errormap.New(400, "invalid type", errormap.ErrValidation)
+		}
+		d.Type = *req.Type
+	}
+	if req.Title != nil {
+		d.Title = strings.TrimSpace(*req.Title)
+	}
+	if req.PropertyID != nil {
+		if d.Status != StatusDraft && d.Status != StatusActiveNegotiation {
+			return nil, errormap.New(400, "propertyId can only change in DRAFT or ACTIVE_NEGOTIATION", errormap.ErrValidation)
+		}
+		d.PropertyID = strings.TrimSpace(*req.PropertyID)
+	}
+	if req.LeadID != nil {
+		d.LeadID = strings.TrimSpace(*req.LeadID)
+	}
+	if req.PrimaryConsultantID != nil {
+		next := strings.TrimSpace(*req.PrimaryConsultantID)
+		if next != d.PrimaryConsultantID {
+			ok, err := s.hasReassign(ctx)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, errDealReassignForbidden()
+			}
+			d.PrimaryConsultantID = next
+		}
+	}
+	if req.CollaboratorIDs != nil {
+		if !CanEditCollaborators(requestctx.UserID(ctx), requestctx.UserRole(ctx), d.PrimaryConsultantID) {
+			return nil, errDealCollaboratorsForbidden()
+		}
+		d.CollaboratorIDs = nonNilStrings(req.CollaboratorIDs)
+	}
+	if req.Parties != nil {
+		d.Parties = partiesFromInput(req.Parties)
+	}
+	if req.Financials != nil {
+		if err := applyFinancialsInput(&d.Financials, req.Financials); err != nil {
+			return nil, err
+		}
+	}
+	if req.Commission != nil {
+		if err := applyCommissionInput(&d.Commission, req.Commission); err != nil {
+			return nil, err
+		}
+	}
+	if req.Contract != nil {
+		if err := applyContractInput(&d.Contract, req.Contract); err != nil {
+			return nil, err
+		}
+		if d.Contract.SignedAt != nil && d.ContractSignedAt == nil {
+			d.ContractSignedAt = d.Contract.SignedAt
+		}
+	}
+	if req.ExpectedCloseDate != nil {
+		t, err := parseTimePtr(req.ExpectedCloseDate)
+		if err != nil {
+			return nil, errormap.New(400, err.Error(), errormap.ErrValidation)
+		}
+		d.ExpectedCloseDate = t
+	}
+	if req.Notes != nil {
+		d.Notes = strings.TrimSpace(*req.Notes)
+	}
+	if req.CancelReason != nil {
+		d.CancelReason = strings.TrimSpace(*req.CancelReason)
+	}
+
+	if err := s.enrichFromRelations(ctx, d, false); err != nil {
+		return nil, err
+	}
+	if err := s.ensurePartyCustomers(ctx, d); err != nil {
+		return nil, err
+	}
+
+	targetStatus := d.Status
+	if req.Status != nil {
+		targetStatus = strings.TrimSpace(*req.Status)
+		if !IsValidStatus(targetStatus) {
+			return nil, errormap.New(400, "invalid status", errormap.ErrValidation)
+		}
+		if !CanTransition(d.Status, targetStatus) {
+			return nil, errormap.New(400, "invalid status transition", errormap.ErrValidation)
+		}
+	}
+
+	if err := s.assertUniqueness(ctx, d, d.ID); err != nil {
+		return nil, err
+	}
+	if err := ValidateStatusGates(d, targetStatus); err != nil {
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+	if targetStatus != d.Status {
+		d.Status = targetStatus
+		d.StatusChangedAt = now
+		s.applyStatusTimestamps(d, targetStatus, now)
+	}
+
+	if err := s.repo.Update(ctx, d); err != nil {
+		return nil, err
+	}
+	if err := s.applySideEffects(ctx, d, prevStatus, d.Status, LeadOutcomeKeep); err != nil {
+		return nil, err
+	}
+	return ToResponse(d), nil
+}
+
+func (s *service) Transition(ctx context.Context, id string, req TransitionDealRequest) (*DealResponse, error) {
+	d, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.requireAccess(ctx, d); err != nil {
+		return nil, err
+	}
+	prevStatus := d.Status
+	toStatus := strings.TrimSpace(req.ToStatus)
+	if !IsValidStatus(toStatus) {
+		return nil, errormap.New(400, "invalid status", errormap.ErrValidation)
+	}
+	if !CanTransition(d.Status, toStatus) {
+		return nil, errormap.New(400, "invalid status transition", errormap.ErrValidation)
+	}
+	if toStatus == StatusCancelled {
+		reason := strings.TrimSpace(req.CancelReason)
+		if reason == "" {
+			reason = d.CancelReason
+		}
+		d.CancelReason = reason
+	}
+	if note := strings.TrimSpace(req.Note); note != "" {
+		if d.Notes == "" {
+			d.Notes = note
+		} else {
+			d.Notes = d.Notes + "\n" + note
+		}
+	}
+
+	if err := ValidateStatusGates(d, toStatus); err != nil {
+		return nil, err
+	}
+	if err := s.assertUniqueness(ctx, d, d.ID); err != nil {
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+	d.Status = toStatus
+	d.StatusChangedAt = now
+	s.applyStatusTimestamps(d, toStatus, now)
+
+	if toStatus == StatusClosed {
+		s.fillClosedSnapshot(ctx, d)
+	}
+
+	if err := s.repo.Update(ctx, d); err != nil {
+		return nil, err
+	}
+
+	outcome := strings.TrimSpace(req.LeadOutcome)
+	if outcome == "" {
+		outcome = LeadOutcomeKeep
+	}
+	if err := s.applySideEffects(ctx, d, prevStatus, toStatus, outcome); err != nil {
+		return nil, err
+	}
+	return ToResponse(d), nil
+}
+
+func (s *service) Delete(ctx context.Context, id string) error {
+	d, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := s.requireAccess(ctx, d); err != nil {
+		return err
+	}
+	if d.Status != StatusDraft && d.Status != StatusCancelled {
+		return errormap.New(400, "only draft or cancelled deals can be deleted", errormap.ErrValidation)
+	}
+	for _, doc := range d.Documents {
+		_ = s.store.RemoveByPublicPath(doc.FileURL)
+	}
+	return s.repo.Delete(ctx, id)
+}
+
+func (s *service) List(ctx context.Context, q ListDealsQuery) (*PaginatedDealsResponse, error) {
+	if q.Type != "" && !IsValidType(q.Type) {
+		return nil, errormap.New(400, "invalid type filter", errormap.ErrValidation)
+	}
+	if q.Status != "" && !IsValidStatus(q.Status) {
+		return nil, errormap.New(400, "invalid status filter", errormap.ErrValidation)
+	}
+	for _, st := range q.Statuses {
+		if !IsValidStatus(st) {
+			return nil, errormap.New(400, "invalid statuses filter", errormap.ErrValidation)
+		}
+	}
+	if q.SettlementStatus != "" && !IsValidSettlementStatus(q.SettlementStatus) {
+		return nil, errormap.New(400, "invalid settlementStatus filter", errormap.ErrValidation)
+	}
+
+	page := q.Page
+	if page < 1 {
+		page = 1
+	}
+	limit := q.Limit
+	if limit < 1 {
+		limit = 10
+	}
+
+	viewerID := strings.TrimSpace(requestctx.UserID(ctx))
+	viewerRole := requestctx.UserRole(ctx)
+	if !IsManagerRole(viewerRole) {
+		q.ViewerID = viewerID
+		q.PrimaryConsultantID = ""
+	}
+
+	items, total, err := s.repo.List(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+
+	nameCache := map[string]string{}
+	out := make([]*DealListItem, 0, len(items))
+	for _, item := range items {
+		demandID := primaryPartyID(item.Parties, DemandRolesForType(item.Type))
+		supplyID := primaryPartyID(item.Parties, SupplyRolesForType(item.Type))
+		out = append(out, ToListItem(item, s.customerName(ctx, demandID, nameCache), s.customerName(ctx, supplyID, nameCache)))
+	}
+	return &PaginatedDealsResponse{
+		Data:       out,
+		Pagination: BuildPagination(page, limit, total),
+	}, nil
+}
+
+func (s *service) Stats(ctx context.Context, primaryConsultantID, from, to string) (*DealStatsSummary, error) {
+	viewerID := ""
+	primary := strings.TrimSpace(primaryConsultantID)
+	if !IsManagerRole(requestctx.UserRole(ctx)) {
+		viewerID = strings.TrimSpace(requestctx.UserID(ctx))
+		primary = ""
+	}
+	return s.repo.Stats(ctx, primary, viewerID, strings.TrimSpace(from), strings.TrimSpace(to))
+}
+
+func (s *service) AddDocument(ctx context.Context, id, docType, fileName, mimeType string, size int64, r io.Reader) (*DealResponse, error) {
+	d, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.requireAccess(ctx, d); err != nil {
+		return nil, err
+	}
+	docType = strings.TrimSpace(docType)
+	if docType == "" {
+		docType = DocOther
+	}
+	if !IsValidDocumentType(docType) {
+		return nil, errormap.New(400, "invalid document type", errormap.ErrValidation)
+	}
+	url, err := s.store.SaveDealFile(mimeType, r)
+	if err != nil {
+		return nil, errormap.New(400, err.Error(), errormap.ErrValidation)
+	}
+	docID, err := newDocID()
+	if err != nil {
+		return nil, err
+	}
+	if fileName == "" {
+		fileName = filepath.Base(url)
+	}
+	d.Documents = append(d.Documents, DealDocument{
+		ID:         docID,
+		Type:       docType,
+		FileName:   fileName,
+		FileURL:    url,
+		MimeType:   mimeType,
+		SizeBytes:  size,
+		UploadedAt: time.Now().UTC(),
+		UploadedBy: requestctx.UserID(ctx),
+	})
+	if err := s.repo.Update(ctx, d); err != nil {
+		_ = s.store.RemoveByPublicPath(url)
+		return nil, err
+	}
+	return ToResponse(d), nil
+}
+
+func (s *service) DeleteDocument(ctx context.Context, id, docID string) (*DealResponse, error) {
+	d, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.requireAccess(ctx, d); err != nil {
+		return nil, err
+	}
+	idx := -1
+	var removed DealDocument
+	for i, doc := range d.Documents {
+		if doc.ID == docID {
+			idx = i
+			removed = doc
+			break
+		}
+	}
+	if idx < 0 {
+		return nil, errormap.ErrNotFound
+	}
+	d.Documents = append(d.Documents[:idx], d.Documents[idx+1:]...)
+	if err := s.repo.Update(ctx, d); err != nil {
+		return nil, err
+	}
+	_ = s.store.RemoveByPublicPath(removed.FileURL)
+	return ToResponse(d), nil
+}
+
+func (s *service) enrichFromRelations(ctx context.Context, d *Deal, autoParties bool) error {
+	var prop *property.PropertyResponse
+	if d.PropertyID != "" {
+		p, err := s.properties.GetByID(ctx, d.PropertyID)
+		if err != nil {
+			if err == errormap.ErrNotFound {
+				return errormap.New(400, "property not found", errormap.ErrValidation)
+			}
+			return err
+		}
+		prop = p
+		if p.DealType != d.Type {
+			return errormap.New(400, "property dealType mismatch", errormap.ErrValidation)
+		}
+	}
+
+	var ld *lead.LeadResponse
+	if d.LeadID != "" {
+		l, err := s.leads.GetByID(s.leadCtx(ctx), d.LeadID)
+		if err != nil {
+			if err == errormap.ErrNotFound {
+				return errormap.New(400, "lead not found", errormap.ErrValidation)
+			}
+			return err
+		}
+		ld = l
+		if !leadIntentMatchesDealType(l.Intent, d.Type) {
+			return errormap.New(400, "lead intent mismatch", errormap.ErrValidation)
+		}
+	}
+
+	if !autoParties {
+		return nil
+	}
+
+	if ld != nil && !hasPartyRole(d.Parties, DemandRolesForType(d.Type)) {
+		role := PartyBuyer
+		if ld.Intent == lead.IntentRent {
+			role = PartyTenant
+		}
+		d.Parties = append(d.Parties, DealParty{
+			CustomerID: ld.CustomerID,
+			Role:       role,
+			IsPrimary:  true,
+		})
+	}
+	if prop != nil && prop.OwnerCustomerID != "" && d.Type != TypeParticipation {
+		supplyRoles := SupplyRolesForType(d.Type)
+		if !hasPartyRole(d.Parties, supplyRoles) && len(supplyRoles) > 0 {
+			d.Parties = append(d.Parties, DealParty{
+				CustomerID: prop.OwnerCustomerID,
+				Role:       supplyRoles[0],
+				IsPrimary:  true,
+			})
+		}
+	}
+	return nil
+}
+
+func (s *service) ensurePartyCustomers(ctx context.Context, d *Deal) error {
+	for _, p := range d.Parties {
+		if strings.TrimSpace(p.CustomerID) == "" {
+			continue
+		}
+		if _, err := s.customers.GetByID(ctx, p.CustomerID); err != nil {
+			if err == errormap.ErrNotFound {
+				return errormap.New(400, "party customer not found", errormap.ErrValidation)
+			}
+			return err
+		}
+		if role := CustomerRoleForParty(p.Role); role != "" {
+			if err := s.customers.EnsureRoles(ctx, p.CustomerID, []string{role}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (s *service) assertUniqueness(ctx context.Context, d *Deal, excludeID string) error {
+	if d.PropertyID != "" && IsActivePipelineStatus(d.Status) {
+		n, err := s.repo.CountActiveByProperty(ctx, d.PropertyID, excludeID)
+		if err != nil {
+			return err
+		}
+		if n > 0 {
+			return errormap.New(409, "property already has an active deal", errormap.ErrConflict)
+		}
+	}
+	if d.LeadID != "" && d.Status != StatusClosed && d.Status != StatusCancelled {
+		n, err := s.repo.CountOpenByLead(ctx, d.LeadID, excludeID)
+		if err != nil {
+			return err
+		}
+		if n > 0 {
+			return errormap.New(409, "lead already has an open deal", errormap.ErrConflict)
+		}
+	}
+	return nil
+}
+
+func (s *service) applyStatusTimestamps(d *Deal, status string, now time.Time) {
+	switch status {
+	case StatusAgreed:
+		if d.AgreedAt == nil {
+			d.AgreedAt = &now
+		}
+	case StatusUnderContract:
+		if d.ContractSignedAt == nil {
+			d.ContractSignedAt = &now
+		}
+		if d.Contract.Status == ContractNone || d.Contract.Status == ContractDraft {
+			d.Contract.Status = ContractSigned
+		}
+		if d.Contract.SignedAt == nil {
+			d.Contract.SignedAt = &now
+		}
+	case StatusClosed:
+		d.ClosedAt = &now
+		d.CancelledAt = nil
+	case StatusCancelled:
+		d.CancelledAt = &now
+		d.ClosedAt = nil
+	}
+}
+
+func (s *service) applySideEffects(ctx context.Context, d *Deal, prevStatus, newStatus, leadOutcome string) error {
+	if d.PropertyID != "" {
+		if err := s.syncPropertyStatus(ctx, d, prevStatus, newStatus); err != nil {
+			return err
+		}
+	}
+	if d.LeadID != "" {
+		if err := s.syncLeadStatus(ctx, d, newStatus, leadOutcome); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *service) syncPropertyStatus(ctx context.Context, d *Deal, prevStatus, newStatus string) error {
+	prop, err := s.properties.GetByID(ctx, d.PropertyID)
+	if err != nil {
+		return err
+	}
+	var next *string
+	switch newStatus {
+	case StatusAgreed, StatusContractPending, StatusUnderContract:
+		if prop.Status == property.StatusAvailable {
+			v := property.StatusReserved
+			next = &v
+		}
+	case StatusClosed:
+		switch d.Type {
+		case TypeSale, TypePreSale:
+			v := property.StatusSold
+			next = &v
+		case TypeRent:
+			v := property.StatusRented
+			next = &v
+		case TypeParticipation:
+			v := property.StatusReserved
+			next = &v
+		}
+	case StatusCancelled:
+		if prop.Status == property.StatusReserved {
+			// Only free if no other active deal remains.
+			n, err := s.repo.CountActiveByProperty(ctx, d.PropertyID, d.ID)
+			if err != nil {
+				return err
+			}
+			if n == 0 {
+				v := property.StatusAvailable
+				next = &v
+			}
+		}
+	}
+	_ = prevStatus
+	if next == nil || *next == prop.Status {
+		return nil
+	}
+	return s.properties.SetStatusInternal(ctx, d.PropertyID, *next)
+}
+
+func (s *service) syncLeadStatus(ctx context.Context, d *Deal, newStatus, leadOutcome string) error {
+	ld, err := s.leads.GetByID(s.leadCtx(ctx), d.LeadID)
+	if err != nil {
+		return err
+	}
+	var stage *string
+	switch newStatus {
+	case StatusActiveNegotiation, StatusAgreed, StatusContractPending, StatusUnderContract:
+		if ld.Stage == lead.StageNew || ld.Stage == lead.StageContacted || ld.Stage == lead.StageInterested {
+			v := lead.StageNegotiation
+			stage = &v
+		}
+	case StatusClosed:
+		v := lead.StageClosed
+		stage = &v
+	case StatusCancelled:
+		switch leadOutcome {
+		case LeadOutcomeLost:
+			v := lead.StageLost
+			stage = &v
+		case LeadOutcomeNegotiation:
+			v := lead.StageNegotiation
+			stage = &v
+		}
+	}
+	if stage == nil {
+		return nil
+	}
+	_, err = s.leads.Update(s.leadCtx(ctx), d.LeadID, lead.UpdateLeadRequest{Stage: stage})
+	return err
+}
+
+func (s *service) fillClosedSnapshot(ctx context.Context, d *Deal) {
+	snap := &ClosedSnapshot{
+		AgreedPrice:    d.Financials.AgreedPrice,
+		MortgageAmount: d.Financials.MortgageAmount,
+		RentAmount:     d.Financials.RentAmount,
+		PartyNames:     []string{},
+	}
+	if d.PropertyID != "" {
+		if prop, err := s.properties.GetByID(ctx, d.PropertyID); err == nil {
+			snap.PropertyCode = prop.Code
+			snap.PropertyTitle = prop.Title
+			snap.PropertyAddress = firstNonEmpty(prop.FullAddress, prop.Address)
+		}
+	}
+	for _, p := range d.Parties {
+		if cust, err := s.customers.GetByID(ctx, p.CustomerID); err == nil {
+			snap.PartyNames = append(snap.PartyNames, cust.Name)
+		}
+	}
+	d.ClosedSnapshot = snap
+}
+
+func (s *service) buildTitle(ctx context.Context, d *Deal) string {
+	parts := []string{TypeLabel(d.Type)}
+	if d.PropertyID != "" {
+		if prop, err := s.properties.GetByID(ctx, d.PropertyID); err == nil {
+			if prop.Title != "" {
+				parts = append(parts, prop.Title)
+			} else if prop.Code != "" {
+				parts = append(parts, prop.Code)
+			}
+		}
+	}
+	demandID := primaryPartyID(d.Parties, DemandRolesForType(d.Type))
+	if demandID != "" {
+		if cust, err := s.customers.GetByID(ctx, demandID); err == nil && cust.Name != "" {
+			parts = append(parts, cust.Name)
+		}
+	}
+	return strings.Join(parts, " — ")
+}
+
+func (s *service) customerName(ctx context.Context, id string, cache map[string]string) string {
+	if id == "" {
+		return ""
+	}
+	if name, ok := cache[id]; ok {
+		return name
+	}
+	cust, err := s.customers.GetByID(ctx, id)
+	if err != nil {
+		cache[id] = ""
+		return ""
+	}
+	cache[id] = cust.Name
+	return cust.Name
+}
+
+func primaryPartyID(parties []DealParty, roles []string) string {
+	roleSet := map[string]struct{}{}
+	for _, r := range roles {
+		roleSet[r] = struct{}{}
+	}
+	var fallback string
+	for _, p := range parties {
+		if _, ok := roleSet[p.Role]; !ok {
+			continue
+		}
+		if p.IsPrimary {
+			return p.CustomerID
+		}
+		if fallback == "" {
+			fallback = p.CustomerID
+		}
+	}
+	return fallback
+}
+
+func leadIntentMatchesDealType(intent, dealType string) bool {
+	switch intent {
+	case lead.IntentBuy:
+		return dealType == TypeSale || dealType == TypePreSale
+	case lead.IntentRent:
+		return dealType == TypeRent
+	default:
+		return false
+	}
+}
+
+func nonNilStrings(in []string) []string {
+	if in == nil {
+		return []string{}
+	}
+	out := make([]string, 0, len(in))
+	for _, s := range in {
+		s = strings.TrimSpace(s)
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func newDocID() (string, error) {
+	b := make([]byte, 12)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("generate doc id: %w", err)
+	}
+	return hex.EncodeToString(b), nil
+}

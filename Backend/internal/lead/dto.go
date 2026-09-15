@@ -15,7 +15,7 @@ type CreateLeadRequest struct {
 	AreaMax              *float64 `json:"areaMax" validate:"omitempty"`
 	RoomsMin             *int     `json:"roomsMin" validate:"omitempty"`
 	Notes                string   `json:"notes" validate:"omitempty"`
-	AssignedConsultantID string   `json:"assignedConsultantId" validate:"required"`
+	AssignedConsultantID string   `json:"assignedConsultantId" validate:"omitempty"`
 }
 
 type UpdateLeadRequest struct {

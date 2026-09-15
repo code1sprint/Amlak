@@ -96,10 +96,10 @@ export function PricingStep({
         <>
           <SectionTitle title="رهن و اجاره" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="رهن (تومان)" htmlFor="mortgage" error={errors.mortgage?.message}>
+            <Field label="رهن (تومان)" htmlFor="mortgage" required error={errors.mortgage?.message}>
               {moneyField("mortgage", "mortgage")}
             </Field>
-            <Field label="اجاره ماهانه (تومان)" htmlFor="rent" error={errors.rent?.message}>
+            <Field label="اجاره ماهانه (تومان)" htmlFor="rent" required error={errors.rent?.message}>
               {moneyField("rent", "rent")}
             </Field>
           </div>
@@ -111,6 +111,7 @@ export function PricingStep({
             <Field
               label="قیمت هر متر (تومان)"
               htmlFor="pricePerMeter"
+              required={!priceNegotiable}
               error={errors.pricePerMeter?.message}
             >
               {moneyField("pricePerMeter", "pricePerMeter", priceNegotiable)}
@@ -140,27 +141,40 @@ export function PricingStep({
       )}
 
       <SectionTitle title="روش پرداخت" />
-      <div className="flex flex-wrap gap-4">
-        {(
-          [
-            ["paymentCash", "نقد"],
-            ["paymentInstallment", "اقساط"],
-            ["paymentBarter", "تهاتر / معاوضه"],
-          ] as const
-        ).map(([name, label]) => (
-          <label key={name} className="flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={watch(name)}
-              onCheckedChange={(v) =>
-                setValue(name, Boolean(v), { shouldDirty: true })
-              }
-            />
-            <span>{label}</span>
-          </label>
-        ))}
+      <div className="space-y-2">
+        <p className="text-sm font-medium">
+          روش پرداخت <span className="text-destructive">*</span>
+        </p>
+        <div className="flex flex-wrap gap-4">
+          {(
+            [
+              ["paymentCash", "نقد"],
+              ["paymentInstallment", "اقساط"],
+              ["paymentBarter", "تهاتر / معاوضه"],
+            ] as const
+          ).map(([name, label]) => (
+            <label key={name} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={watch(name)}
+                onCheckedChange={(v) =>
+                  setValue(name, Boolean(v), {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </div>
+        {errors.paymentCash?.message ? (
+          <p className="text-xs font-medium text-destructive">
+            {errors.paymentCash.message}
+          </p>
+        ) : null}
       </div>
 
-      <Field label="توضیح قیمت" htmlFor="priceNotes" error={errors.priceNotes?.message}>
+      <Field label="توضیح قیمت" htmlFor="priceNotes" required error={errors.priceNotes?.message}>
         <Textarea id="priceNotes" rows={3} {...register("priceNotes")} />
       </Field>
       {!isRent && priceNegotiable ? (

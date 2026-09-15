@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { Search, Sparkles, Star, MapPin, Building2 } from "lucide-react";
 
@@ -54,6 +55,7 @@ function CursorGlow() {
 
 /** Compact hero search bar with Buy/Rent tabs. */
 function HeroSearch() {
+  const router = useRouter();
   const { content } = useLandingContent();
   const hero = content.hero;
   const tabs = content.smartSearch.tabs?.length
@@ -63,6 +65,21 @@ function HeroSearch() {
         { id: "rent", label: "اجاره" },
       ];
   const [tab, setTab] = React.useState(tabs[0]?.id ?? "buy");
+  const [place, setPlace] = React.useState("");
+  const [typeQuery, setTypeQuery] = React.useState("");
+
+  function goListings(extra?: { city?: string; type?: string; tab?: string }) {
+    const q = new URLSearchParams();
+    const nextTab = extra?.tab ?? tab;
+    if (nextTab) q.set("tab", nextTab);
+    const city = (extra?.city ?? place).trim();
+    if (city) q.set("city", city);
+    const type = (extra?.type ?? typeQuery).trim();
+    if (type) q.set("type", type);
+    const s = q.toString();
+    router.push(s ? `/listings?${s}` : "/listings");
+  }
+
   return (
     <div className="relative z-10 mx-auto mt-9 w-full max-w-3xl">
       <motion.div
@@ -91,13 +108,18 @@ function HeroSearch() {
           ))}
         </div>
         <form
-          onSubmit={(e) => e.preventDefault()}
+          onSubmit={(e) => {
+            e.preventDefault();
+            goListings();
+          }}
           className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center"
         >
           <label className="flex flex-1 items-center gap-2 rounded-xl bg-muted/50 px-3 py-2.5">
             <MapPin className="size-4 shrink-0 text-muted-foreground" />
             <input
               type="text"
+              value={place}
+              onChange={(e) => setPlace(e.target.value)}
               placeholder={hero.searchPlaceholder1}
               className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
@@ -106,17 +128,19 @@ function HeroSearch() {
             <Building2 className="size-4 shrink-0 text-muted-foreground" />
             <input
               type="text"
+              value={typeQuery}
+              onChange={(e) => setTypeQuery(e.target.value)}
               placeholder={hero.searchPlaceholder2}
               className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
           </label>
-          <a
-            href="#featured"
+          <button
+            type="submit"
             className="group inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:shadow-md"
           >
             <Search className="size-4 transition-transform group-hover:scale-110" />
             {hero.searchButtonLabel}
-          </a>
+          </button>
         </form>
       </motion.div>
 
@@ -128,13 +152,14 @@ function HeroSearch() {
       >
         <span className="text-xs text-muted-foreground">{hero.popularLabel}</span>
         {hero.popularSearches.map((s) => (
-          <a
+          <button
             key={s}
-            href="#featured"
+            type="button"
+            onClick={() => goListings({ city: s })}
             className="rounded-full border border-border/60 bg-card/50 px-2.5 py-1 text-xs text-muted-foreground backdrop-blur-sm transition-colors hover:border-foreground/20 hover:text-foreground"
           >
             {s}
-          </a>
+          </button>
         ))}
       </motion.div>
     </div>

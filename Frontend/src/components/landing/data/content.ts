@@ -29,7 +29,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { DEFAULT_AGENCY, DEFAULT_LOGO_GOLD } from "@/lib/default-agency";
+import { DEFAULT_AGENCY } from "@/lib/default-agency";
 
 /* ============================================================================
  * Brand — static defaults; live values come from AgencyProvider / useAgency.
@@ -40,9 +40,8 @@ export const BRAND = {
   englishName: DEFAULT_AGENCY.englishName,
   suffix: DEFAULT_AGENCY.suffix,
   tagline: DEFAULT_AGENCY.tagline,
-  logoSrc: DEFAULT_LOGO_GOLD,
+  logoSrc: DEFAULT_AGENCY.logoDarkUrl,
   logos: {
-    gold: DEFAULT_LOGO_GOLD,
     light: DEFAULT_AGENCY.logoLightUrl,
     dark: DEFAULT_AGENCY.logoDarkUrl,
   },
@@ -52,7 +51,6 @@ export const BRAND = {
 export const NAV_LINKS = [
   { label: "املاک ویژه", href: "#featured" },
   { label: "دسته‌بندی", href: "#categories" },
-  { label: "نقشه", href: "#map" },
   { label: "مشاوران", href: "#agents" },
   { label: "وبلاگ", href: "#blog" },
   { label: "سؤالات", href: "#faq" },
@@ -319,23 +317,6 @@ export const FEATURED_PROPERTIES: FeaturedProperty[] = [
     gallery: 11,
     accent: "var(--chart-cyan)",
   },
-];
-
-/* ============================================================================
- * Interactive map
- * ========================================================================== */
-
-export const MAP_STATS = [
-  { label: "ملک روی نقشه", value: 8920, color: "var(--chart-blue)" },
-  { label: "منطقه پوشش‌داده‌شده", value: 12, color: "var(--chart-emerald)" },
-  { label: "میانگین زمان واکنش (دقیقه)", value: 9, color: "var(--chart-amber)" },
-];
-
-export const MAP_HOTSPOTS = [
-  { x: "24%", y: "34%", color: "var(--chart-blue)", label: "سعادت‌آباد", count: "۱٬۲۴۰ ملک" },
-  { x: "52%", y: "46%", color: "var(--chart-emerald)", label: "نیاوران", count: "۹۸۰ ملک" },
-  { x: "72%", y: "30%", color: "var(--chart-amber)", label: "الهیه", count: "۷۶۰ ملک" },
-  { x: "40%", y: "68%", color: "var(--chart-rose)", label: "میرداماد", count: "۶۴۰ ملک" },
 ];
 
 /* ============================================================================
@@ -718,7 +699,6 @@ export const FOOTER_COLS = [
     links: [
       { label: "املاک ویژه", href: "#featured" },
       { label: "دسته‌بندی املاک", href: "#categories" },
-      { label: "نقشه تعاملی", href: "#map" },
       { label: "ثبت ملک", href: "#cta" },
     ],
   },

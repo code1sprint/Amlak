@@ -81,6 +81,17 @@ func (a *App) registerRoutes() {
 	leads.POST("", a.LeadHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionCreate))
 	leads.PUT("/:id", a.LeadHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionUpdate))
 
+	deals := protected.Group("/deals")
+	deals.GET("/stats/summary", a.DealHandler.Stats, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionView))
+	deals.GET("", a.DealHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionView))
+	deals.POST("", a.DealHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionCreate))
+	deals.GET("/:id", a.DealHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionView))
+	deals.PUT("/:id", a.DealHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionUpdate))
+	deals.POST("/:id/transition", a.DealHandler.Transition, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionUpdate))
+	deals.POST("/:id/documents", a.DealHandler.UploadDocument, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionUpdate))
+	deals.DELETE("/:id/documents/:docId", a.DealHandler.DeleteDocument, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionUpdate))
+	deals.DELETE("/:id", a.DealHandler.Delete, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionDelete))
+
 	properties := protected.Group("/properties")
 	properties.GET("", a.PropertyHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))
 	properties.POST("/images", a.PropertyHandler.UploadImages, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionCreate))

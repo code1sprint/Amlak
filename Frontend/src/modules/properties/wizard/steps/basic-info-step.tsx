@@ -116,7 +116,7 @@ export function BasicInfoStep({
                 )}
               />
             </Field>
-            <Field label="نوع کاربری" error={errors.usageType?.message}>
+            <Field label="نوع کاربری" required error={errors.usageType?.message}>
               <Controller
                 control={control}
                 name="usageType"
@@ -139,7 +139,7 @@ export function BasicInfoStep({
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="متراژ (متر مربع)" htmlFor="area" error={errors.area?.message}>
+            <Field label="متراژ (متر مربع)" htmlFor="area" required error={errors.area?.message}>
               <Input
                 id="area"
                 type="number"
@@ -149,7 +149,7 @@ export function BasicInfoStep({
                 {...register("area")}
               />
             </Field>
-            <Field label="تعداد خواب" htmlFor="rooms" error={errors.rooms?.message}>
+            <Field label="تعداد خواب" htmlFor="rooms" required error={errors.rooms?.message}>
               <Input
                 id="rooms"
                 type="number"

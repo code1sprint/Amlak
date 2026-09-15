@@ -18,6 +18,8 @@ func ToResponse(l *Landing) *LandingResponse {
 		Hero:         l.Hero,
 		TrustedBy:    l.TrustedBy,
 		SmartSearch:  l.SmartSearch,
+		Featured:     l.Featured,
+		Map:          l.Map,
 		Categories:   l.Categories,
 		Why:          l.Why,
 		Workflow:     l.Workflow,

@@ -8,6 +8,8 @@
 import * as React from "react";
 import { motion } from "framer-motion";
 import {
+  EyeIcon,
+  EyeOffIcon,
   MailIcon,
   PencilIcon,
   PhoneIcon,
@@ -330,12 +332,21 @@ interface FormProps {
 }
 
 function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
+  const currentUser = useUserStore((s) => s.currentUser);
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
   const [role, setRole] = React.useState<UR>(UserRole.CONSULTANT);
   const [department, setDepartment] = React.useState("");
+
+  const canRevealPassword =
+    currentUser?.role === UserRole.SUPER_ADMIN &&
+    !!editing &&
+    editing.role !== UserRole.SUPER_ADMIN &&
+    typeof editing.password === "string" &&
+    editing.password.length > 0;
 
   React.useEffect(() => {
     if (editing) {
@@ -344,12 +355,14 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
       setPhone(editing.phone || "");
       setRole(editing.role);
       setDepartment(editing.department || "");
-      setPassword("");
+      setPassword(editing.password ?? "");
+      setShowPassword(false);
     } else {
       setName("");
       setEmail("");
       setPhone("");
       setPassword("");
+      setShowPassword(false);
       setRole(UserRole.CONSULTANT);
       setDepartment("");
     }
@@ -372,8 +385,11 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
         isActive: editing.isActive,
         avatar: editing.avatar ?? "",
       };
-      if (password.trim()) {
-        payload.password = password.trim();
+      const nextPassword = password.trim();
+      const unchanged =
+        canRevealPassword && nextPassword === (editing.password ?? "").trim();
+      if (nextPassword && !unchanged) {
+        payload.password = nextPassword;
       }
       onSubmit(payload);
       return;
@@ -389,6 +405,12 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
       avatar: "",
     } satisfies CreateUserInput);
   }
+
+  const passwordLabel = editing
+    ? canRevealPassword
+      ? "رمز عبور"
+      : "رمز عبور جدید (اختیاری)"
+    : "رمز عبور";
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
@@ -423,23 +445,45 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="u-password">
-              {editing ? "رمز عبور جدید (اختیاری)" : "رمز عبور"}
-            </Label>
-            <Input
-              id="u-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required={!editing}
-              minLength={editing ? undefined : 6}
-              autoComplete="new-password"
-              placeholder={
-                editing
-                  ? "خالی بگذارید اگر تغییر نمی‌دهید"
-                  : "حداقل ۶ کاراکتر"
-              }
-            />
+            <Label htmlFor="u-password">{passwordLabel}</Label>
+            <div className="relative">
+              <Input
+                id="u-password"
+                type={showPassword ? "text" : "password"}
+                dir="ltr"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required={!editing}
+                minLength={editing ? undefined : 6}
+                autoComplete="new-password"
+                className="pl-9 text-left"
+                placeholder={
+                  editing
+                    ? canRevealPassword
+                      ? undefined
+                      : "خالی بگذارید اگر تغییر نمی‌دهید"
+                    : "حداقل ۶ کاراکتر"
+                }
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                aria-label={showPassword ? "پنهان کردن رمز" : "نمایش رمز"}
+              >
+                {showPassword ? (
+                  <EyeOffIcon className="h-4 w-4" />
+                ) : (
+                  <EyeIcon className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+            {canRevealPassword ? (
+              <p className="text-xs text-muted-foreground">
+                رمز فعلی برای مدیر ارشد قابل مشاهده است؛ در صورت تغییر، همین‌جا
+                ذخیره می‌شود.
+              </p>
+            ) : null}
           </div>
           <div className="space-y-2">
             <Label htmlFor="u-phone">تلفن</Label>

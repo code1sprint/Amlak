@@ -18,16 +18,17 @@ func DefaultUsers() ([]*user.User, error) {
 	now := time.Now().UTC()
 	mk := func(name, email, phone, role, avatar, dept string, created time.Time) *user.User {
 		return &user.User{
-			Name:         name,
-			Email:        email,
-			PasswordHash: hash,
-			Phone:        phone,
-			Role:         role,
-			Avatar:       avatar,
-			Department:   dept,
-			IsActive:     true,
-			CreatedAt:    created,
-			UpdatedAt:    now,
+			Name:          name,
+			Email:         email,
+			PasswordHash:  hash,
+			PasswordPlain: DemoPassword,
+			Phone:         phone,
+			Role:          role,
+			Avatar:        avatar,
+			Department:    dept,
+			IsActive:      true,
+			CreatedAt:     created,
+			UpdatedAt:     now,
 		}
 	}
 	return []*user.User{
@@ -57,6 +58,7 @@ func DefaultPermissions() []*permission.Permission {
 		{user.RoleSuperAdmin, permission.ModuleProperties, all},
 		{user.RoleSuperAdmin, permission.ModuleActivities, all},
 		{user.RoleSuperAdmin, permission.ModuleLeads, all},
+		{user.RoleSuperAdmin, permission.ModuleDeals, all},
 		{user.RoleSuperAdmin, permission.ModuleReports, []string{permission.ActionView, permission.ActionExport, permission.ActionDownload, permission.ActionPrint}},
 		{user.RoleSuperAdmin, permission.ModuleUsers, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionDelete, permission.ActionExport}},
 		{user.RoleSuperAdmin, permission.ModuleSettings, []string{permission.ActionView, permission.ActionUpdate}},
@@ -65,6 +67,7 @@ func DefaultPermissions() []*permission.Permission {
 		{user.RoleManager, permission.ModuleProperties, all},
 		{user.RoleManager, permission.ModuleActivities, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionDelete, permission.ActionExport}},
 		{user.RoleManager, permission.ModuleLeads, all},
+		{user.RoleManager, permission.ModuleDeals, all},
 		{user.RoleManager, permission.ModuleReports, []string{permission.ActionView, permission.ActionExport, permission.ActionDownload, permission.ActionPrint}},
 		{user.RoleManager, permission.ModuleUsers, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate}},
 		{user.RoleManager, permission.ModuleSettings, []string{permission.ActionView, permission.ActionUpdate}},
@@ -73,6 +76,7 @@ func DefaultPermissions() []*permission.Permission {
 		{user.RoleConsultant, permission.ModuleProperties, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionCopy, permission.ActionPrint}},
 		{user.RoleConsultant, permission.ModuleActivities, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport}},
 		{user.RoleConsultant, permission.ModuleLeads, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionCopy, permission.ActionPrint}},
+		{user.RoleConsultant, permission.ModuleDeals, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionCopy, permission.ActionPrint}},
 		{user.RoleConsultant, permission.ModuleReports, []string{permission.ActionView, permission.ActionDownload}},
 		{user.RoleConsultant, permission.ModuleUsers, []string{permission.ActionView}},
 		{user.RoleConsultant, permission.ModuleSettings, []string{}},
@@ -81,6 +85,7 @@ func DefaultPermissions() []*permission.Permission {
 		{user.RoleAssistant, permission.ModuleProperties, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate}},
 		{user.RoleAssistant, permission.ModuleActivities, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate}},
 		{user.RoleAssistant, permission.ModuleLeads, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate}},
+		{user.RoleAssistant, permission.ModuleDeals, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate}},
 		{user.RoleAssistant, permission.ModuleReports, []string{permission.ActionView}},
 		{user.RoleAssistant, permission.ModuleUsers, []string{permission.ActionView}},
 		{user.RoleAssistant, permission.ModuleSettings, []string{}},
@@ -105,5 +110,23 @@ func Run(ctx context.Context, users user.Service, perms permission.Service) erro
 	if err := users.SeedIfEmpty(ctx, seedUsers); err != nil {
 		return err
 	}
-	return perms.SeedIfEmpty(ctx, DefaultPermissions())
+	if _, err := users.BackfillRevealablePasswords(ctx, DemoPassword); err != nil {
+		return err
+	}
+	if err := perms.SeedIfEmpty(ctx, DefaultPermissions()); err != nil {
+		return err
+	}
+	// Upsert newly introduced modules (e.g. DEALS) without overwriting existing grants.
+	if err := perms.EnsureMissing(ctx, DefaultPermissions()); err != nil {
+		return err
+	}
+	// Additive backfill for newly introduced actions on manager roles.
+	for _, role := range []string{user.RoleSuperAdmin, user.RoleManager} {
+		for _, mod := range []string{permission.ModuleLeads, permission.ModuleDeals} {
+			if err := perms.EnsureActions(ctx, role, mod, permission.ActionReassign); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

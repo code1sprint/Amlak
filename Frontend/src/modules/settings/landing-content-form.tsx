@@ -2,7 +2,6 @@
 
 /**
  * Landing / site content CMS editor — structured forms per section.
- * Excludes featured properties and map (left static on landing).
  */
 
 import * as React from "react";
@@ -25,6 +24,7 @@ import type {
 import { useLandingContent } from "@/components/landing-content-provider";
 import { usePermissionStore } from "@/store/permission-store";
 import { AvatarCropDialog } from "@/modules/settings/avatar-crop-dialog";
+import { FeaturedPropertyPicker } from "@/modules/settings/featured-property-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,6 +47,7 @@ const VISIBILITY_LABELS: {
   { key: "hero", label: "هیرو" },
   { key: "trustedBy", label: "شرکای تجاری" },
   { key: "smartSearch", label: "جستجوی هوشمند" },
+  { key: "featured", label: "املاک ویژه" },
   { key: "categories", label: "دسته‌بندی" },
   { key: "why", label: "چرا ما" },
   { key: "workflow", label: "فرایند خرید" },
@@ -321,11 +322,14 @@ export function LandingContentForm() {
     try {
       const payload: UpdateLandingInput = {
         seo: draft.seo,
-        navLinks: draft.navLinks,
-        visibility: draft.visibility,
+        navLinks: (draft.navLinks ?? []).filter(
+          (l) => l.section !== "map" && l.href !== "#map",
+        ),
+        visibility: { ...draft.visibility, map: false },
         hero: draft.hero,
         trustedBy: draft.trustedBy,
         smartSearch: draft.smartSearch,
+        featured: draft.featured,
         categories: draft.categories,
         why: draft.why,
         workflow: draft.workflow,
@@ -372,8 +376,8 @@ export function LandingContentForm() {
           <div>
             <h3 className="font-semibold">محتوای لندینگ</h3>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              ویرایش متن‌ها و نمایش بخش‌ها. هویت برند از تب «هویت آژانس»؛ املاک
-              ویژه و نقشه ثابت‌اند.
+              ویرایش متن‌ها، املاک ویژه و نمایش بخش‌ها. هویت برند از تب
+              «هویت آژانس».
             </p>
           </div>
         </div>
@@ -404,6 +408,7 @@ export function LandingContentForm() {
           <TabsTrigger value="visibility">نمایش</TabsTrigger>
           <TabsTrigger value="seo">سئو</TabsTrigger>
           <TabsTrigger value="hero">هیرو</TabsTrigger>
+          <TabsTrigger value="featured">املاک ویژه</TabsTrigger>
           <TabsTrigger value="trusted">شرکا</TabsTrigger>
           <TabsTrigger value="sections">عناوین</TabsTrigger>
           <TabsTrigger value="faq">FAQ</TabsTrigger>
@@ -413,9 +418,6 @@ export function LandingContentForm() {
         </TabsList>
 
         <TabsContent value="visibility" className="space-y-3 pt-4">
-          <p className="text-xs text-muted-foreground">
-            املاک ویژه و نقشه همیشه نمایش داده می‌شوند و در این لیست نیستند.
-          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             {VISIBILITY_LABELS.map(({ key, label }) => (
               <div
@@ -584,6 +586,81 @@ export function LandingContentForm() {
           </div>
         </TabsContent>
 
+        <TabsContent value="featured" className="space-y-4 pt-4">
+          <SectionHeadingFields
+            disabled={!canUpdate}
+            value={{
+              eyebrow: draft.featured.eyebrow,
+              title: draft.featured.title,
+              titleHighlight: draft.featured.titleHighlight,
+              description: draft.featured.description,
+            }}
+            onChange={(heading) =>
+              patch("featured", { ...draft.featured, ...heading })
+            }
+          />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="متن دکمه">
+              <Input
+                disabled={!canUpdate}
+                value={draft.featured.ctaLabel}
+                onChange={(e) =>
+                  patch("featured", {
+                    ...draft.featured,
+                    ctaLabel: e.target.value,
+                  })
+                }
+              />
+            </Field>
+            <Field label="لینک دکمه">
+              <Input
+                dir="ltr"
+                disabled={!canUpdate}
+                value={draft.featured.ctaHref}
+                onChange={(e) =>
+                  patch("featured", {
+                    ...draft.featured,
+                    ctaHref: e.target.value,
+                  })
+                }
+              />
+            </Field>
+          </div>
+          <LinesEditor
+            label="فیلترها (id|برچسب)"
+            disabled={!canUpdate}
+            value={(draft.featured.filters ?? []).map(
+              (f) => `${f.id}|${f.label}`,
+            )}
+            onChange={(lines) =>
+              patch("featured", {
+                ...draft.featured,
+                filters: lines
+                  .map((line) => line.trim())
+                  .filter(Boolean)
+                  .map((line) => {
+                    const [id, ...rest] = line.split("|");
+                    return {
+                      id: (id ?? "all").trim(),
+                      label: rest.join("|").trim() || (id ?? "").trim(),
+                    };
+                  }),
+              })
+            }
+          />
+          <FeaturedPropertyPicker
+            disabled={!canUpdate}
+            selectedIds={draft.featured.propertyIds ?? []}
+            onChange={(propertyIds) =>
+              patch("featured", {
+                ...draft.featured,
+                propertyIds,
+                items: [],
+              })
+            }
+          />
+        </TabsContent>
+
         <TabsContent value="trusted" className="space-y-4 pt-4">
           <Field label="عنوان">
             <Input
@@ -611,6 +688,7 @@ export function LandingContentForm() {
           {(
             [
               ["smartSearch", "جستجوی هوشمند"],
+              ["featured", "املاک ویژه"],
               ["categories", "دسته‌بندی"],
               ["why", "چرا ما"],
               ["workflow", "فرایند"],
@@ -959,6 +1037,7 @@ export function LandingContentForm() {
           toast.success("تصویر هیرو حذف شد — ذخیره تغییرات را فراموش نکنید");
         }}
       />
+
     </form>
   );
 }

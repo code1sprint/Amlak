@@ -37,6 +37,7 @@ type userDoc struct {
 	Name                string             `bson:"name"`
 	Email               string             `bson:"email"`
 	PasswordHash        string             `bson:"passwordHash"`
+	PasswordPlain       string             `bson:"passwordPlain,omitempty"`
 	Phone               string             `bson:"phone"`
 	Role                string             `bson:"role"`
 	Avatar              string             `bson:"avatar"`
@@ -314,6 +315,7 @@ func toDoc(u *User) *userDoc {
 		Name:                u.Name,
 		Email:               strings.ToLower(strings.TrimSpace(u.Email)),
 		PasswordHash:        u.PasswordHash,
+		PasswordPlain:       u.PasswordPlain,
 		Phone:               u.Phone,
 		Role:                u.Role,
 		Avatar:              u.Avatar,
@@ -336,6 +338,7 @@ func fromDoc(doc *userDoc) *User {
 		Name:                doc.Name,
 		Email:               doc.Email,
 		PasswordHash:        doc.PasswordHash,
+		PasswordPlain:       doc.PasswordPlain,
 		Phone:               doc.Phone,
 		Role:                doc.Role,
 		Avatar:              doc.Avatar,

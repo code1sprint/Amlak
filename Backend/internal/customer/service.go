@@ -17,6 +17,7 @@ type Service interface {
 	UpdateStatus(ctx context.Context, id string, isActive bool) (*CustomerResponse, error)
 	List(ctx context.Context, q ListCustomersQuery) (*PaginatedCustomersResponse, error)
 	EnsureIndexes(ctx context.Context) error
+	EnsureRoles(ctx context.Context, id string, roles []string) error
 	SetOwnerLookup(lookup OwnerPropertyLookup)
 }
 
@@ -233,6 +234,38 @@ func (s *service) UpdateStatus(ctx context.Context, id string, isActive bool) (*
 		return nil, err
 	}
 	return s.toPrivateResponse(ctx, c)
+}
+
+// EnsureRoles adds missing roles to a customer without removing existing ones.
+func (s *service) EnsureRoles(ctx context.Context, id string, roles []string) error {
+	add := NormalizeRoles(roles)
+	if len(add) == 0 {
+		return nil
+	}
+	c, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	merged := NormalizeRoles(append(append([]string{}, c.Roles...), add...))
+	if len(merged) == len(c.Roles) {
+		// Likely already present (same length after normalize).
+		same := true
+		existing := map[string]struct{}{}
+		for _, r := range c.Roles {
+			existing[r] = struct{}{}
+		}
+		for _, r := range merged {
+			if _, ok := existing[r]; !ok {
+				same = false
+				break
+			}
+		}
+		if same {
+			return nil
+		}
+	}
+	c.Roles = merged
+	return s.repo.Update(ctx, c)
 }
 
 func (s *service) List(ctx context.Context, q ListCustomersQuery) (*PaginatedCustomersResponse, error) {

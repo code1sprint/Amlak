@@ -8,6 +8,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/agency"
 	"github.com/soheil/amlak/backend/internal/auth"
 	"github.com/soheil/amlak/backend/internal/customer"
+	"github.com/soheil/amlak/backend/internal/deal"
 	"github.com/soheil/amlak/backend/internal/landing"
 	"github.com/soheil/amlak/backend/internal/lead"
 	"github.com/soheil/amlak/backend/internal/location"
@@ -38,6 +39,7 @@ type App struct {
 	UserHandler       *user.Handler
 	CustomerHandler   *customer.Handler
 	LeadHandler       *lead.Handler
+	DealHandler       *deal.Handler
 	PropertyHandler   *property.Handler
 	LocationHandler   *location.Handler
 	PermissionHandler *permission.Handler
@@ -88,8 +90,12 @@ func NewApp(ctx context.Context) (*App, error) {
 	customerService := customer.NewService(customerRepo)
 	customerHandler := customer.NewHandler(customerService)
 
+	permRepo := permission.NewRepository(mongoDB)
+	permService := permission.NewService(permRepo)
+	permHandler := permission.NewHandler(permService)
+
 	leadRepo := lead.NewRepository(mongoDB)
-	leadService := lead.NewService(leadRepo, customerService)
+	leadService := lead.NewService(leadRepo, customerService, permService)
 	leadHandler := lead.NewHandler(leadService)
 
 	propertyRepo := property.NewRepository(mongoDB)
@@ -97,21 +103,21 @@ func NewApp(ctx context.Context) (*App, error) {
 	customerService.SetOwnerLookup(propertyService)
 	propertyHandler := property.NewHandler(propertyService)
 
+	dealRepo := deal.NewRepository(mongoDB)
+	dealService := deal.NewService(dealRepo, customerService, propertyService, leadService, localStore, permService)
+	dealHandler := deal.NewHandler(dealService)
+
 	locationHandler, err := location.NewHandler()
 	if err != nil {
 		return nil, fmt.Errorf("init location data: %w", err)
 	}
-
-	permRepo := permission.NewRepository(mongoDB)
-	permService := permission.NewService(permRepo)
-	permHandler := permission.NewHandler(permService)
 
 	agencyRepo := agency.NewRepository(mongoDB)
 	agencyService := agency.NewService(agencyRepo, localStore)
 	agencyHandler := agency.NewHandler(agencyService)
 
 	landingRepo := landing.NewRepository(mongoDB)
-	landingService := landing.NewService(landingRepo, localStore)
+	landingService := landing.NewService(landingRepo, localStore, propertyRepo)
 	landingHandler := landing.NewHandler(landingService)
 
 	securityRepo := security.NewRepository(mongoDB)
@@ -135,6 +141,9 @@ func NewApp(ctx context.Context) (*App, error) {
 		}
 		if err := propertyService.EnsureIndexes(ctx); err != nil {
 			log.Warn("property indexes", zap.Error(err))
+		}
+		if err := dealService.EnsureIndexes(ctx); err != nil {
+			log.Warn("deal indexes", zap.Error(err))
 		}
 		if err := permService.EnsureIndexes(ctx); err != nil {
 			log.Warn("permission indexes", zap.Error(err))
@@ -186,6 +195,7 @@ func NewApp(ctx context.Context) (*App, error) {
 		UserHandler:       userHandler,
 		CustomerHandler:   customerHandler,
 		LeadHandler:       leadHandler,
+		DealHandler:       dealHandler,
 		PropertyHandler:   propertyHandler,
 		LocationHandler:   locationHandler,
 		PermissionHandler: permHandler,

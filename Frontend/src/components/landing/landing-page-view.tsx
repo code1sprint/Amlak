@@ -8,7 +8,6 @@ import { HeroSection } from "@/components/landing/sections/hero";
 import { TrustedBySection } from "@/components/landing/sections/trusted-by";
 import { SmartSearchSection } from "@/components/landing/sections/smart-search";
 import { FeaturedPropertiesSection } from "@/components/landing/sections/featured-properties";
-import { MapSection } from "@/components/landing/sections/map";
 import { CategoriesSection } from "@/components/landing/sections/categories";
 import { WhySection } from "@/components/landing/sections/why";
 import { WorkflowSection } from "@/components/landing/sections/workflow";
@@ -21,14 +20,12 @@ import { FaqSection } from "@/components/landing/sections/faq";
 import { CtaSection } from "@/components/landing/sections/cta";
 import { useSectionVisible } from "@/components/landing-content-provider";
 
-/**
- * Public landing composition with CMS section visibility.
- * Featured + map stay always-on (not CMS-managed content).
- */
+/** Public landing composition with CMS section visibility. */
 export function LandingPageView() {
   const showHero = useSectionVisible("hero");
   const showTrusted = useSectionVisible("trustedBy");
   const showSearch = useSectionVisible("smartSearch");
+  const showFeatured = useSectionVisible("featured");
   const showCategories = useSectionVisible("categories");
   const showWhy = useSectionVisible("why");
   const showWorkflow = useSectionVisible("workflow");
@@ -48,8 +45,7 @@ export function LandingPageView() {
         {showHero ? <HeroSection /> : null}
         {showTrusted ? <TrustedBySection /> : null}
         {showSearch ? <SmartSearchSection /> : null}
-        <FeaturedPropertiesSection />
-        <MapSection />
+        {showFeatured ? <FeaturedPropertiesSection /> : null}
         {showCategories ? <CategoriesSection /> : null}
         {showWhy ? <WhySection /> : null}
         {showWorkflow ? <WorkflowSection /> : null}

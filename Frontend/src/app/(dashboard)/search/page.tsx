@@ -22,7 +22,7 @@ import { toast } from "sonner";
 
 import {
   ARCHITECTURE_STYLE_LABELS,
-  BUILDING_AGE_LABELS,
+  BUILDING_YEAR_SPAN,
   DEAL_TYPE_LABELS,
   IRAN_PROVINCE_NAMES,
   PARKING_TYPE_LABELS,
@@ -35,7 +35,6 @@ import {
   UNIT_POSITION_LABELS,
   USAGE_TYPE_LABELS,
   ArchitectureStyle,
-  BuildingAge,
   DealType,
   ParkingType,
   PropertyCondition,
@@ -45,6 +44,7 @@ import {
   UsageType,
   getCitiesForProvince,
 } from "@/constants";
+import { buildingYearOptions, toPersianDigits } from "@/lib/jalali";
 import type { Property } from "@/types";
 import { getProperties } from "@/services/property-service";
 import { useUserStore } from "@/store/user-store";
@@ -67,7 +67,7 @@ interface SmartFilter {
   usageType: UsageType | "ALL";
   status: PropertyStatus | "ALL";
   rooms: string;
-  buildingAge: BuildingAge | "ALL";
+  buildingAge: string | "ALL";
   architectureStyle: ArchitectureStyle | "ALL";
   parkingType: ParkingType | "ALL";
   propertyCondition: PropertyCondition | "ALL";
@@ -650,14 +650,14 @@ export default function SmartSearchPage() {
 
               <FilterSection title="جزئیات ساختمان">
                 <FilterSelect
-                  label="سن بنا"
+                  label="سال ساخت"
                   value={filter.buildingAge}
                   onChange={(v) => update("buildingAge", v as SmartFilter["buildingAge"])}
                   options={[
                     { value: "ALL", label: "همه" },
-                    ...Object.values(BuildingAge).map((t) => ({
-                      value: t,
-                      label: BUILDING_AGE_LABELS[t],
+                    ...buildingYearOptions(BUILDING_YEAR_SPAN).map((year) => ({
+                      value: year,
+                      label: toPersianDigits(year),
                     })),
                   ]}
                 />

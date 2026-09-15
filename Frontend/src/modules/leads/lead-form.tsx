@@ -55,6 +55,8 @@ export interface LeadFormProps {
   /** Prefill customer when opened from a customer profile. */
   defaultCustomerId?: string;
   defaultConsultantId?: string;
+  /** When false, consultant field is locked to default/self. */
+  canReassign?: boolean;
   onSuccess?: (lead: Lead) => void;
   className?: string;
 }
@@ -91,6 +93,7 @@ export function LeadForm({
   consultants,
   defaultCustomerId,
   defaultConsultantId,
+  canReassign = false,
   onSuccess,
   className,
 }: LeadFormProps) {
@@ -186,6 +189,7 @@ export function LeadForm({
               <Select
                 value={field.value || undefined}
                 onValueChange={field.onChange}
+                disabled={!canReassign}
                 items={consultants.map((u) => ({
                   value: u.id,
                   label: `${u.name} (${USER_ROLE_LABELS[u.role]})`,

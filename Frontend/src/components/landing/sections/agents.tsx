@@ -1,7 +1,8 @@
 "use client";
 
-import { Star, Phone, MessageCircle, Award, MapPin, Languages, Building2 } from "lucide-react";
+import { Star, Phone, Award, MapPin, Languages, Building2 } from "lucide-react";
 
+import { useAgency } from "@/components/agency-provider";
 import { SectionHeading, CTAButton } from "@/components/landing/ui/blocks";
 import { Reveal, StaggerGroup, StaggerItem } from "@/components/landing/motion/primitives";
 import { toFa } from "@/components/landing/data/content";
@@ -9,9 +10,16 @@ import { useLandingContent } from "@/components/landing-content-provider";
 import { HighlightTitle } from "@/lib/landing-icons";
 import { resolveMediaUrl } from "@/utils/media";
 
+function toTelHref(phone: string): string {
+  const digits = phone.replace(/[^\d+]/g, "");
+  return digits ? `tel:${digits}` : "#cta";
+}
+
 export function AgentsSection() {
   const { content } = useLandingContent();
+  const { agency } = useAgency();
   const agents = content.agents;
+  const callHref = toTelHref(agency.mobile || agency.phone || "");
 
   return (
     <section id="agents" className="relative overflow-hidden py-24 sm:py-32">
@@ -84,19 +92,12 @@ export function AgentsSection() {
                   </p>
                 </div>
 
-                <div className="mt-4 flex items-center gap-2 border-t border-border/60 p-3">
+                <div className="mt-4 border-t border-border/60 p-3">
                   <a
-                    href={agents.ctaHref || "#cta"}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
+                    href={callHref}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-primary-foreground transition-opacity hover:opacity-90"
                   >
-                    <MessageCircle className="size-3.5" /> گفتگو
-                  </a>
-                  <a
-                    href={agents.ctaHref || "#cta"}
-                    aria-label="تماس"
-                    className="flex size-9 items-center justify-center rounded-lg border border-border/60 text-foreground transition-colors hover:bg-muted"
-                  >
-                    <Phone className="size-3.5" />
+                    <Phone className="size-3.5" /> تماس
                   </a>
                 </div>
               </article>

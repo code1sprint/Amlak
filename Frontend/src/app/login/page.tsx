@@ -106,14 +106,6 @@ export default function LoginPage() {
               </div>
             </CardContent>
           </Card>
-
-          {/* Demo credentials hint */}
-          <p className="mt-6 text-center text-xs text-muted-foreground">
-            نسخهٔ نمایشی — رمز عبور همهٔ حساب‌ها:{" "}
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">
-              123456
-            </code>
-          </p>
         </div>
       </main>
     </div>

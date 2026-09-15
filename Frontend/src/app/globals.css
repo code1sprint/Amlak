@@ -333,6 +333,28 @@
  *   • text-display → large hero numbers (Bold)
  * ========================================================================== */
 @layer utilities {
+  /*
+   * Opt-in visible scrollbar — overrides the global * scrollbar hide in @layer base.
+   * Use on boards / carousels where overflow must be discoverable (e.g. deals Kanban).
+   */
+  .show-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+    -ms-overflow-style: auto;
+  }
+  .show-scrollbar::-webkit-scrollbar {
+    display: block;
+    width: 0.5rem;
+    height: 0.5rem;
+  }
+  .show-scrollbar::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background-color: var(--border);
+  }
+  .show-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
   .text-label {
     font-weight: 500;
     letter-spacing: 0;

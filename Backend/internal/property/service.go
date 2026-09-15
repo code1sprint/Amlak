@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,6 +25,8 @@ type Service interface {
 	Create(ctx context.Context, req CreatePropertyRequest) (*PropertyResponse, error)
 	GetByID(ctx context.Context, id string) (*PropertyResponse, error)
 	Update(ctx context.Context, id string, req UpdatePropertyRequest) (*PropertyResponse, error)
+	// SetStatusInternal updates status without ownership/privacy checks (Deal side-effects).
+	SetStatusInternal(ctx context.Context, id, status string) error
 	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPropertiesResponse, error)
 	CheckCode(ctx context.Context, code, excludeID string) (*CheckCodeResponse, error)
@@ -106,56 +109,275 @@ func normalizeOptionalMobile(raw string) (string, error) {
 	return phone.NormalizeIranMobile(raw), nil
 }
 
+func requireTrimmed(value, field string) error {
+	if strings.TrimSpace(value) == "" {
+		return errormap.New(400, field+" is required", errormap.ErrValidation)
+	}
+	return nil
+}
+
+func requirePositive(value float64, field string) error {
+	if value <= 0 {
+		return errormap.New(400, field+" is required", errormap.ErrValidation)
+	}
+	return nil
+}
+
+// approximateJalaliYear converts a Gregorian date to Solar Hijri year.
+// Accurate enough for bounding building-age validation (±1 day around Nowruz).
+func approximateJalaliYear(t time.Time) int {
+	y, m, d := t.Date()
+	if m > time.March || (m == time.March && d >= 21) {
+		return y - 621
+	}
+	return y - 622
+}
+
+const buildingYearSpan = 20
+
+func validateBuildingAgeYear(raw string) error {
+	raw = strings.TrimSpace(raw)
+	year, err := strconv.Atoi(raw)
+	if err != nil || len(raw) != 4 {
+		return errormap.New(400, "buildingAge must be a Jalali year (e.g. 1404)", errormap.ErrValidation)
+	}
+	current := approximateJalaliYear(time.Now().UTC())
+	if year < current-buildingYearSpan || year > current {
+		return errormap.New(400, "buildingAge must be within the last 20 Jalali years", errormap.ErrValidation)
+	}
+	return nil
+}
+
 func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
-	if strings.TrimSpace(req.Title) == "" {
-		return errormap.New(400, "title is required", errormap.ErrValidation)
+	if err := requireTrimmed(req.Title, "title"); err != nil {
+		return err
 	}
-	if strings.TrimSpace(req.PropertyType) == "" {
-		return errormap.New(400, "propertyType is required", errormap.ErrValidation)
-	}
-	if strings.TrimSpace(req.DealType) == "" {
-		return errormap.New(400, "dealType is required", errormap.ErrValidation)
+	if err := requireTrimmed(req.DealType, "dealType"); err != nil {
+		return err
 	}
 
 	if req.DealType == DealParticipation {
-		if strings.TrimSpace(req.City) == "" {
-			return errormap.New(400, "city is required", errormap.ErrValidation)
+		if err := requireTrimmed(req.City, "city"); err != nil {
+			return err
 		}
-		if req.Participation == nil || len(req.Participation.Owners) == 0 {
+		if err := requireTrimmed(req.District, "district"); err != nil {
+			return err
+		}
+		if req.Participation == nil {
+			return errormap.New(400, "participation details are required", errormap.ErrValidation)
+		}
+		p := req.Participation
+		if err := requireTrimmed(p.FileRange, "participation.fileRange"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(p.Neighborhood, "participation.neighborhood"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(p.Street, "participation.street"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(p.Alley, "participation.alley"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(p.Plaque, "participation.plaque"); err != nil {
+			return err
+		}
+		if err := requirePositive(p.LandArea, "participation.landArea"); err != nil {
+			return err
+		}
+		if err := requirePositive(p.LandFrontage, "participation.landFrontage"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(p.LandPosition, "participation.landPosition"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(p.CurrentUsage, "participation.currentUsage"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(p.OwnershipModel, "participation.ownershipModel"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(p.PermitStatus, "participation.permitStatus"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(p.ValuationAddendum, "participation.valuationAddendum"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(p.BuildProposalTime, "participation.buildProposalTime"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(p.ProposedContractType, "participation.proposedContractType"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(p.ConsultantNotes, "participation.consultantNotes"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(p.GiftSuite, "participation.giftSuite"); err != nil {
+			return err
+		}
+		if len(p.Documents) == 0 {
+			return errormap.New(400, "at least one participation document is required", errormap.ErrValidation)
+		}
+		if len(p.Owners) == 0 {
 			return errormap.New(400, "at least one participation owner is required", errormap.ErrValidation)
 		}
-		for i, o := range req.Participation.Owners {
-			if strings.TrimSpace(o.Name) == "" {
-				return errormap.New(400, "participation owner name is required", errormap.ErrValidation)
+		for i, o := range p.Owners {
+			if err := requireTrimmed(o.Name, "participation owner name"); err != nil {
+				return err
 			}
-			if strings.TrimSpace(o.Phone) == "" {
-				return errormap.New(400, "participation owner phone is required", errormap.ErrValidation)
+			if err := requireTrimmed(o.Phone, "participation owner phone"); err != nil {
+				return err
 			}
 			if !phone.IsValidIranMobile(o.Phone) {
 				return errormap.New(400, "invalid participation owner phone", errormap.ErrValidation)
 			}
+			if err := requirePositive(o.ShareArea, "participation owner shareArea"); err != nil {
+				return err
+			}
+			if err := requireTrimmed(o.DeedStatus, "participation owner deedStatus"); err != nil {
+				return err
+			}
+			if err := requireTrimmed(o.PaymentTime, "participation owner paymentTime"); err != nil {
+				return err
+			}
+			if err := requireTrimmed(o.Notes, "participation owner notes"); err != nil {
+				return err
+			}
 			req.Participation.Owners[i].Phone = phone.NormalizeIranMobile(o.Phone)
+		}
+		if len(req.Images) == 0 {
+			return errormap.New(400, "at least one image is required", errormap.ErrValidation)
 		}
 		return nil
 	}
 
-	if strings.TrimSpace(req.Province) == "" {
-		return errormap.New(400, "province is required", errormap.ErrValidation)
+	if err := requireTrimmed(req.PropertyType, "propertyType"); err != nil {
+		return err
 	}
-	if strings.TrimSpace(req.City) == "" {
-		return errormap.New(400, "city is required", errormap.ErrValidation)
+	if err := requireTrimmed(req.UsageType, "usageType"); err != nil {
+		return err
 	}
-	if strings.TrimSpace(req.BuildingAge) == "" {
-		return errormap.New(400, "buildingAge is required", errormap.ErrValidation)
+	if err := requirePositive(req.Area, "area"); err != nil {
+		return err
 	}
-	if strings.TrimSpace(req.OwnerName) == "" {
-		return errormap.New(400, "ownerName is required", errormap.ErrValidation)
+	if req.Rooms < 0 {
+		return errormap.New(400, "rooms cannot be negative", errormap.ErrValidation)
 	}
-	if strings.TrimSpace(req.OwnerMobile) == "" {
-		return errormap.New(400, "ownerMobile is required", errormap.ErrValidation)
+
+	if err := requireTrimmed(req.Province, "province"); err != nil {
+		return err
 	}
-	if req.DealType != DealRent && !req.PriceNegotiable && req.Price <= 0 {
-		return errormap.New(400, "price is required", errormap.ErrValidation)
+	if err := requireTrimmed(req.City, "city"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.District, "district"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.Street, "street"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.Alley, "alley"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.Plaque, "plaque"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.UnitNumber, "unitNumber"); err != nil {
+		return err
+	}
+	if req.BuildingFloors < 0 {
+		return errormap.New(400, "buildingFloors cannot be negative", errormap.ErrValidation)
+	}
+	if err := requireTrimmed(req.UnitsPerFloor, "unitsPerFloor"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.BuildingAge, "buildingAge"); err != nil {
+		return err
+	}
+	if err := validateBuildingAgeYear(req.BuildingAge); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.FullAddress, "fullAddress"); err != nil {
+		return err
+	}
+	if req.Coordinates.Lat == 0 && req.Coordinates.Lng == 0 {
+		return errormap.New(400, "map coordinates are required", errormap.ErrValidation)
+	}
+
+	if req.DealType == DealRent {
+		if req.Mortgage < 0 || req.Rent < 0 {
+			return errormap.New(400, "mortgage and rent are required", errormap.ErrValidation)
+		}
+	} else if !req.PriceNegotiable {
+		if err := requirePositive(req.PricePerMeter, "pricePerMeter"); err != nil {
+			return err
+		}
+		if err := requirePositive(req.Price, "price"); err != nil {
+			return err
+		}
+	}
+	if !req.PaymentCash && !req.PaymentInstallment && !req.PaymentBarter {
+		return errormap.New(400, "at least one payment method is required", errormap.ErrValidation)
+	}
+	if err := requireTrimmed(req.PriceNotes, "priceNotes"); err != nil {
+		return err
+	}
+
+	if err := requireTrimmed(req.ArchitectureStyle, "architectureStyle"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.ParkingType, "parkingType"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.FacadeMaterial, "facadeMaterial"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.FlooringType, "flooringType"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.CabinetType, "cabinetType"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.GuardName, "guardName"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.GuardPhone, "guardPhone"); err != nil {
+		return err
+	}
+	if !phone.IsValidIranMobile(req.GuardPhone) {
+		return errormap.New(400, "invalid guard phone", errormap.ErrValidation)
+	}
+	if err := requireTrimmed(req.PropertyCondition, "propertyCondition"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.UnitPosition, "unitPosition"); err != nil {
+		return err
+	}
+
+	if len(req.DeedStatuses) == 0 {
+		return errormap.New(400, "at least one deed status is required", errormap.ErrValidation)
+	}
+	if err := requireTrimmed(req.DeliveryStatus, "deliveryStatus"); err != nil {
+		return err
+	}
+	if len(req.Amenities) == 0 {
+		return errormap.New(400, "at least one amenity is required", errormap.ErrValidation)
+	}
+
+	if err := requireTrimmed(req.OwnerName, "ownerName"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.OwnerMobile, "ownerMobile"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.IntroductionMethod, "introductionMethod"); err != nil {
+		return err
+	}
+	if err := requireTrimmed(req.PublicNotes, "publicNotes"); err != nil {
+		return err
+	}
+	if len(req.Images) == 0 {
+		return errormap.New(400, "at least one image is required", errormap.ErrValidation)
 	}
 	return nil
 }
@@ -167,6 +389,10 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 	}
 	if err := s.fillOwnerFromCustomer(ctx, ownerID, &req); err != nil {
 		return nil, err
+	}
+
+	if strings.TrimSpace(req.Status) == "" {
+		req.Status = StatusAvailable
 	}
 
 	if err := s.validateCreateRequired(req); err != nil {
@@ -395,6 +621,23 @@ func (s *service) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
+// SetStatusInternal updates listing status for trusted internal callers (e.g. Deal).
+func (s *service) SetStatusInternal(ctx context.Context, id, status string) error {
+	status = strings.TrimSpace(status)
+	if !IsValidStatus(status) {
+		return errormap.New(400, "invalid status", errormap.ErrValidation)
+	}
+	p, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if p.Status == status {
+		return nil
+	}
+	p.Status = status
+	return s.repo.Update(ctx, p)
+}
+
 func (s *service) Update(ctx context.Context, id string, req UpdatePropertyRequest) (*PropertyResponse, error) {
 	p, err := s.repo.FindByID(ctx, id)
 	if err != nil {
@@ -500,7 +743,15 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	setStr(&p.UnitNumber, req.UnitNumber)
 	setInt(&p.BuildingFloors, req.BuildingFloors)
 	setStr(&p.UnitsPerFloor, req.UnitsPerFloor)
-	setStr(&p.BuildingAge, req.BuildingAge)
+	if req.BuildingAge != nil {
+		age := strings.TrimSpace(*req.BuildingAge)
+		if age != "" {
+			if err := validateBuildingAgeYear(age); err != nil {
+				return nil, err
+			}
+		}
+		p.BuildingAge = age
+	}
 	setStr(&p.FullAddress, req.FullAddress)
 	setFloat(&p.PricePerMeter, req.PricePerMeter)
 	setBool(&p.PriceNegotiable, req.PriceNegotiable)

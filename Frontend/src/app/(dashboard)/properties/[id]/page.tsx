@@ -17,6 +17,7 @@ import {
   ArrowRightIcon,
   Building2Icon,
   CarIcon,
+  HandshakeIcon,
   LayersIcon,
   MapPinIcon,
   MaximizeIcon,
@@ -57,6 +58,10 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { formatCurrency, getInitials } from "@/utils/format";
 import { PropertyGallery } from "@/modules/properties/property-gallery";
 import { PropertyCard } from "@/modules/properties/property-card";
+import {
+  buildCreateDealHref,
+  isPropertyOpenForDeal,
+} from "@/modules/deals/deal-entry";
 
 export default function PropertyDetailPage() {
   const params = useParams<{ id: string }>();
@@ -74,6 +79,7 @@ export default function PropertyDetailPage() {
 
   const canUpdate = hasPermission(PermissionModule.PROPERTIES, PermissionAction.UPDATE);
   const canDelete = hasPermission(PermissionModule.PROPERTIES, PermissionAction.DELETE);
+  const canCreateDeal = hasPermission(PermissionModule.DEALS, PermissionAction.CREATE);
 
   const [property, setProperty] = React.useState<Property | null>(null);
   const [owner, setOwner] = React.useState<Customer | null>(null);
@@ -193,11 +199,28 @@ export default function PropertyDetailPage() {
           { label: property.code },
         ]}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" nativeButton={false} render={<Link href="/properties" />}>
               <ArrowRightIcon className="rtl:rotate-180" />
               بازگشت
             </Button>
+            {canCreateDeal && isPropertyOpenForDeal(property.status) ? (
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={
+                  <Link
+                    href={buildCreateDealHref({
+                      propertyId: property.id,
+                      type: property.dealType || undefined,
+                    })}
+                  />
+                }
+              >
+                <HandshakeIcon />
+                ایجاد معامله
+              </Button>
+            ) : null}
             {canUpdate && property.canManage ? (
               <Button
                 nativeButton={false}

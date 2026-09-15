@@ -203,3 +203,29 @@ export function parseJalaliDate(input: string): Date | null {
     return null
   }
 }
+
+/** Current Solar Hijri (Jalali) calendar year, e.g. `1405`. */
+export function currentJalaliYear(date: Date = new Date()): number {
+  return getYear(date)
+}
+
+/**
+ * Construction-year options for property forms: current Jalali year down to
+ * `span` years earlier (inclusive). Default span is 20 years.
+ */
+export function buildingYearOptions(span = 20, date: Date = new Date()): string[] {
+  const current = currentJalaliYear(date)
+  return Array.from({ length: span + 1 }, (_, i) => String(current - i))
+}
+
+/** True when `value` is a 4-digit Jalali year within the allowed span. */
+export function isValidBuildingYear(
+  value: string,
+  span = 20,
+  date: Date = new Date(),
+): boolean {
+  if (!/^\d{4}$/.test(value)) return false
+  const year = Number(value)
+  const current = currentJalaliYear(date)
+  return year >= current - span && year <= current
+}

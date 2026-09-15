@@ -7,6 +7,7 @@ const (
 	ModuleProperties  = "PROPERTIES"
 	ModuleActivities  = "ACTIVITIES"
 	ModuleLeads       = "LEADS"
+	ModuleDeals       = "DEALS"
 	ModuleReports     = "REPORTS"
 	ModuleUsers       = "USERS"
 	ModuleSettings    = "SETTINGS"
@@ -19,6 +20,7 @@ const (
 	ActionDownload = "DOWNLOAD"
 	ActionCopy     = "COPY"
 	ActionPrint    = "PRINT"
+	ActionReassign = "REASSIGN"
 )
 
 var AllModules = []string{
@@ -26,6 +28,7 @@ var AllModules = []string{
 	ModuleProperties,
 	ModuleActivities,
 	ModuleLeads,
+	ModuleDeals,
 	ModuleReports,
 	ModuleUsers,
 	ModuleSettings,
@@ -40,6 +43,7 @@ var AllActions = []string{
 	ActionDownload,
 	ActionCopy,
 	ActionPrint,
+	ActionReassign,
 }
 
 type Permission struct {

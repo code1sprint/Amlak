@@ -34,6 +34,8 @@ type landingDoc struct {
 	Hero         HeroContent          `bson:"hero"`
 	TrustedBy    TrustedByContent     `bson:"trustedBy"`
 	SmartSearch  SmartSearchContent   `bson:"smartSearch"`
+	Featured     FeaturedContent      `bson:"featured"`
+	Map          MapContent           `bson:"map"`
 	Categories   CategoriesContent    `bson:"categories"`
 	Why          WhyContent           `bson:"why"`
 	Workflow     WorkflowContent      `bson:"workflow"`
@@ -101,6 +103,8 @@ func (r *mongoRepository) Upsert(ctx context.Context, l *Landing) error {
 		"hero":         doc.Hero,
 		"trustedBy":    doc.TrustedBy,
 		"smartSearch":  doc.SmartSearch,
+		"featured":     doc.Featured,
+		"map":          doc.Map,
 		"categories":   doc.Categories,
 		"why":          doc.Why,
 		"workflow":     doc.Workflow,
@@ -149,6 +153,8 @@ func toDoc(l *Landing) *landingDoc {
 		Hero:         l.Hero,
 		TrustedBy:    l.TrustedBy,
 		SmartSearch:  l.SmartSearch,
+		Featured:     l.Featured,
+		Map:          l.Map,
 		Categories:   l.Categories,
 		Why:          l.Why,
 		Workflow:     l.Workflow,
@@ -181,6 +187,8 @@ func fromDoc(doc *landingDoc) *Landing {
 		Hero:         doc.Hero,
 		TrustedBy:    doc.TrustedBy,
 		SmartSearch:  doc.SmartSearch,
+		Featured:     doc.Featured,
+		Map:          doc.Map,
 		Categories:   doc.Categories,
 		Why:          doc.Why,
 		Workflow:     doc.Workflow,

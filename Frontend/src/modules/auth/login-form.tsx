@@ -14,21 +14,10 @@ import {
 import { toast } from "sonner";
 
 import { useUserStore } from "@/store/user-store";
-import { getDemoUserForRole, DEMO_PASSWORD } from "@/services/auth-service";
-import { USER_ROLE_LABELS, ROLE_DESCRIPTIONS, USER_ROLE_COLORS } from "@/constants";
-import { UserRole } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-
-/** Roles exposed as quick-login cards. */
-const QUICK_ROLES: UserRole[] = [
-  UserRole.SUPER_ADMIN,
-  UserRole.MANAGER,
-  UserRole.CONSULTANT,
-  UserRole.ASSISTANT,
-];
 
 interface LoginFormProps {
   /** Called after a successful login; defaults to router.replace. */
@@ -36,8 +25,7 @@ interface LoginFormProps {
 }
 
 /**
- * Login form with email/password validation, inline errors, a loading state,
- * and "quick login" role cards that pre-fill demo credentials and submit.
+ * Login form with email/password validation, inline errors, and a loading state.
  */
 export function LoginForm({ onSuccess }: LoginFormProps) {
   const router = useRouter();
@@ -48,7 +36,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   const isAuthenticated = useUserStore((s) => s.isAuthenticated);
 
   const [email, setEmail] = React.useState("");
-  const [password, setPassword] = React.useState(DEMO_PASSWORD);
+  const [password, setPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
   const [touched, setTouched] = React.useState(false);
 
@@ -79,25 +67,6 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
       }
     } catch {
       /* error already surfaced via authError in the store */
-    }
-  }
-
-  /** Quick-login: resolve a representative demo account and sign in. */
-  async function handleQuickLogin(role: UserRole) {
-    const demo = await getDemoUserForRole(role);
-    if (!demo) {
-      toast.error("حساب دمو برای این نقش یافت نشد");
-      return;
-    }
-    setEmail(demo.email);
-    setPassword(DEMO_PASSWORD);
-    try {
-      const user = await login(demo.email, DEMO_PASSWORD);
-      toast.success(`خوش آمدید، ${user.name}`);
-      const redirect = searchParams.get("redirect");
-      router.replace(redirect ? decodeURIComponent(redirect) : "/dashboard");
-    } catch {
-      /* surfaced via authError */
     }
   }
 
@@ -183,43 +152,6 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           ورود به سامانه
         </Button>
       </form>
-
-      {/* Quick login by role */}
-      <div className="space-y-3">
-        <div className="flex items-center gap-3">
-          <div className="h-px flex-1 bg-border" />
-          <span className="text-xs text-muted-foreground">ورود سریع به عنوان</span>
-          <div className="h-px flex-1 bg-border" />
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {QUICK_ROLES.map((role) => (
-            <button
-              key={role}
-              type="button"
-              onClick={() => handleQuickLogin(role)}
-              disabled={authLoading}
-              className="group flex items-center gap-2.5 rounded-lg border border-border bg-card p-2.5 text-right transition-colors hover:border-primary/50 hover:bg-accent disabled:opacity-50"
-            >
-              <span
-                className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-bold",
-                  USER_ROLE_COLORS[role],
-                )}
-              >
-                {USER_ROLE_LABELS[role].charAt(0)}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-xs font-medium text-foreground">
-                  {USER_ROLE_LABELS[role]}
-                </span>
-                <span className="block truncate text-[10px] text-muted-foreground">
-                  {ROLE_DESCRIPTIONS[role]}
-                </span>
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }

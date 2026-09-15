@@ -8,8 +8,10 @@ type UpdateLandingRequest struct {
 	Visibility   *SectionVisibility  `json:"visibility"`
 	Hero         *HeroContent        `json:"hero"`
 	TrustedBy    *TrustedByContent   `json:"trustedBy"`
-	SmartSearch  *SmartSearchContent `json:"smartSearch"`
-	Categories   *CategoriesContent  `json:"categories"`
+	SmartSearch  *SmartSearchContent  `json:"smartSearch"`
+	Featured     *FeaturedContent     `json:"featured"`
+	Map          *MapContent          `json:"map"`
+	Categories   *CategoriesContent   `json:"categories"`
 	Why          *WhyContent         `json:"why"`
 	Workflow     *WorkflowContent    `json:"workflow"`
 	Analytics    *AnalyticsContent   `json:"analytics"`
@@ -30,6 +32,8 @@ type LandingResponse struct {
 	Hero         HeroContent          `json:"hero"`
 	TrustedBy    TrustedByContent     `json:"trustedBy"`
 	SmartSearch  SmartSearchContent   `json:"smartSearch"`
+	Featured     FeaturedContent      `json:"featured"`
+	Map          MapContent           `json:"map"`
 	Categories   CategoriesContent    `json:"categories"`
 	Why          WhyContent           `json:"why"`
 	Workflow     WorkflowContent      `json:"workflow"`

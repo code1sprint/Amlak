@@ -1,6 +1,6 @@
 /**
  * Default landing CMS payload — used before API loads / on fetch failure.
- * Mirrors Backend/internal/landing DefaultPalizLanding (excluding featured & map).
+ * Mirrors Backend/internal/landing DefaultPalizLanding.
  */
 
 import type { LandingContent } from "@/types";
@@ -25,17 +25,12 @@ export const DEFAULT_LANDING: LandingContent = {
     {
       "label": "املاک ویژه",
       "href": "#featured",
-      "section": ""
+      "section": "featured"
     },
     {
       "label": "دسته‌بندی",
       "href": "#categories",
       "section": "categories"
-    },
-    {
-      "label": "نقشه",
-      "href": "#map",
-      "section": ""
     },
     {
       "label": "مشاوران",
@@ -66,7 +61,9 @@ export const DEFAULT_LANDING: LandingContent = {
     "mobile": true,
     "blog": true,
     "faq": true,
-    "cta": true
+    "cta": true,
+    "featured": true,
+    "map": false
   },
   "hero": {
     "eyebrow": "پلتفرم هوشمند خرید، فروش و اجاره املاک",
@@ -520,7 +517,10 @@ export const DEFAULT_LANDING: LandingContent = {
         "role": "مدیر تیم فروش",
         "specialty": "مناطق شمال تهران",
         "experience": "۱۵ سال تجربه",
-        "languages": ["فارسی", "انگلیسی"],
+        "languages": [
+          "فارسی",
+          "انگلیسی"
+        ],
         "deals": 420,
         "rating": 5.0,
         "avatar": "/images/Users/01-حبیب نوری.jpeg",
@@ -532,7 +532,10 @@ export const DEFAULT_LANDING: LandingContent = {
         "role": "مشاور ارشد فروش",
         "specialty": "سعادت‌آباد و نیاوران",
         "experience": "۱۰ سال تجربه",
-        "languages": ["فارسی", "انگلیسی"],
+        "languages": [
+          "فارسی",
+          "انگلیسی"
+        ],
         "deals": 310,
         "rating": 4.9,
         "avatar": "/images/Users/02-آراز قلی وند.jpeg",
@@ -544,7 +547,10 @@ export const DEFAULT_LANDING: LandingContent = {
         "role": "مشاور تخصصی ویلا",
         "specialty": "ویلا و خانه‌های لوکس",
         "experience": "۹ سال تجربه",
-        "languages": ["فارسی", "ترکی"],
+        "languages": [
+          "فارسی",
+          "ترکی"
+        ],
         "deals": 240,
         "rating": 4.8,
         "avatar": "/images/Users/03-افشین نخجری.jpeg",
@@ -556,7 +562,10 @@ export const DEFAULT_LANDING: LandingContent = {
         "role": "مشاور فروش مسکونی",
         "specialty": "آپارتمان و واحدهای نوساز",
         "experience": "۷ سال تجربه",
-        "languages": ["فارسی", "انگلیسی"],
+        "languages": [
+          "فارسی",
+          "انگلیسی"
+        ],
         "deals": 265,
         "rating": 4.9,
         "avatar": "/images/Users/04-آیناز غیائی مقدم.jpeg",
@@ -568,7 +577,10 @@ export const DEFAULT_LANDING: LandingContent = {
         "role": "مشاور سرمایه‌گذاری",
         "specialty": "تحلیل بازار و مناطق رشد",
         "experience": "۱۱ سال تجربه",
-        "languages": ["فارسی", "انگلیسی"],
+        "languages": [
+          "فارسی",
+          "انگلیسی"
+        ],
         "deals": 290,
         "rating": 4.9,
         "avatar": "/images/Users/05-رضا عبداللهی.jpeg",
@@ -580,7 +592,9 @@ export const DEFAULT_LANDING: LandingContent = {
         "role": "مشاور فروش",
         "specialty": "غرب تهران",
         "experience": "۸ سال تجربه",
-        "languages": ["فارسی"],
+        "languages": [
+          "فارسی"
+        ],
         "deals": 220,
         "rating": 4.8,
         "avatar": "/images/Users/06-محمد مکمل.jpeg",
@@ -592,7 +606,10 @@ export const DEFAULT_LANDING: LandingContent = {
         "role": "مشاور اجاره و رهن",
         "specialty": "اداری و مسکونی",
         "experience": "۶ سال تجربه",
-        "languages": ["فارسی", "انگلیسی"],
+        "languages": [
+          "فارسی",
+          "انگلیسی"
+        ],
         "deals": 275,
         "rating": 4.9,
         "avatar": "/images/Users/07-نازنین پرنیان.jpeg",
@@ -604,7 +621,10 @@ export const DEFAULT_LANDING: LandingContent = {
         "role": "مشاور فروش",
         "specialty": "الهیه و فرمانیه",
         "experience": "۹ سال تجربه",
-        "languages": ["فارسی", "انگلیسی"],
+        "languages": [
+          "فارسی",
+          "انگلیسی"
+        ],
         "deals": 255,
         "rating": 4.8,
         "avatar": "/images/Users/08-مهران عابد.jpeg",
@@ -616,7 +636,9 @@ export const DEFAULT_LANDING: LandingContent = {
         "role": "مشاور فروش",
         "specialty": "شرق و مرکز تهران",
         "experience": "۵ سال تجربه",
-        "languages": ["فارسی"],
+        "languages": [
+          "فارسی"
+        ],
         "deals": 180,
         "rating": 4.7,
         "avatar": "/images/Users/09-مهیار قلی وند.jpeg",
@@ -772,10 +794,6 @@ export const DEFAULT_LANDING: LandingContent = {
             "href": "#categories"
           },
           {
-            "label": "نقشه تعاملی",
-            "href": "#map"
-          },
-          {
             "label": "ثبت ملک",
             "href": "#cta"
           }
@@ -826,5 +844,47 @@ export const DEFAULT_LANDING: LandingContent = {
     ]
   },
   "createdAt": "",
-  "updatedAt": ""
+  "updatedAt": "",
+  "featured": {
+    "eyebrow": "املاک ویژه",
+    "title": "انتخاب‌های برگزیده برای شما",
+    "titleHighlight": "برگزیده",
+    "description": "هر ملک توسط کارشناسان املاک پالیز تأیید شده است؛ از املاک لوکس تا فرصت‌های سرمایه‌گذاری.",
+    "filters": [
+      {
+        "id": "all",
+        "label": "همه"
+      },
+      {
+        "id": "buy",
+        "label": "فروش"
+      },
+      {
+        "id": "rent",
+        "label": "اجاره"
+      }
+    ],
+    "ctaLabel": "مشاهدهٔ همهٔ املاک",
+    "ctaHref": "/listings",
+    "items": [],
+    "propertyIds": []
+  },
+  "map": {
+    "eyebrow": "",
+    "title": "",
+    "titleHighlight": "",
+    "description": "",
+    "stats": [],
+    "tags": [],
+    "ctaLabel": "",
+    "ctaHref": "",
+    "canvasTitle": "",
+    "canvasBadge": "",
+    "clusterLabel": "",
+    "legendTitle": "",
+    "legendLow": "",
+    "legendHigh": "",
+    "hotspots": [],
+    "heat": []
+  }
 };

@@ -6,7 +6,7 @@ import { Controller, type UseFormReturn } from "react-hook-form";
 import { MapPinIcon } from "lucide-react";
 
 import {
-  BUILDING_AGE_LABELS,
+  BUILDING_YEAR_SPAN,
   IRAN_PROVINCE_NAMES,
   SUBURB_KIND_VALUES,
   TEHRAN_DISTRICTS,
@@ -21,7 +21,7 @@ import {
 } from "@/components/map/lib/iran-city-centers";
 import { DEFAULT_CENTER } from "@/components/map/lib/map-config";
 import { geocodeCity } from "@/services/property-service";
-import { BuildingAge } from "@/types";
+import { buildingYearOptions, toPersianDigits } from "@/lib/jalali";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -182,7 +182,7 @@ export function LocationStep({
             )}
           />
         </Field>
-        <Field label="محدوده / منطقه" error={errors.district?.message}>
+        <Field label="محدوده / منطقه" required error={errors.district?.message}>
           {city === "تهران" ? (
             <Controller
               control={control}
@@ -238,16 +238,16 @@ export function LocationStep({
       <SectionTitle title="آدرس و پلاک" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="خیابان" htmlFor="street" error={errors.street?.message}>
+        <Field label="خیابان" htmlFor="street" required error={errors.street?.message}>
           <Input id="street" {...register("street")} />
         </Field>
-        <Field label="کوچه" htmlFor="alley" error={errors.alley?.message}>
+        <Field label="کوچه" htmlFor="alley" required error={errors.alley?.message}>
           <Input id="alley" {...register("alley")} />
         </Field>
-        <Field label="پلاک" htmlFor="plaque" error={errors.plaque?.message}>
+        <Field label="پلاک" htmlFor="plaque" required error={errors.plaque?.message}>
           <Input id="plaque" {...register("plaque")} />
         </Field>
-        <Field label="شماره واحد" htmlFor="unitNumber" error={errors.unitNumber?.message}>
+        <Field label="شماره واحد" htmlFor="unitNumber" required error={errors.unitNumber?.message}>
           <Input id="unitNumber" {...register("unitNumber")} />
         </Field>
       </div>
@@ -258,6 +258,7 @@ export function LocationStep({
         <Field
           label="تعداد طبقات ساختمان"
           htmlFor="buildingFloors"
+          required
           error={errors.buildingFloors?.message}
         >
           <Input
@@ -267,7 +268,7 @@ export function LocationStep({
             {...register("buildingFloors")}
           />
         </Field>
-        <Field label="واحد در هر طبقه" error={errors.unitsPerFloor?.message}>
+        <Field label="واحد در هر طبقه" required error={errors.unitsPerFloor?.message}>
           <Controller
             control={control}
             name="unitsPerFloor"
@@ -311,7 +312,7 @@ export function LocationStep({
             </div>
           </div>
         </Field>
-        <Field label="سن بنا" required error={errors.buildingAge?.message}>
+        <Field label="سن بنا (سال ساخت)" required error={errors.buildingAge?.message}>
           <Controller
             control={control}
             name="buildingAge"
@@ -319,12 +320,12 @@ export function LocationStep({
               <RHFSelect
                 value={field.value || (SENTINEL as never)}
                 onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-                placeholder="انتخاب سن بنا"
+                placeholder="انتخاب سال ساخت"
                 options={[
                   { value: SENTINEL, label: "—" },
-                  ...Object.values(BuildingAge).map((v) => ({
-                    value: v,
-                    label: BUILDING_AGE_LABELS[v],
+                  ...buildingYearOptions(BUILDING_YEAR_SPAN).map((year) => ({
+                    value: year,
+                    label: toPersianDigits(year),
                   })),
                 ]}
               />
@@ -335,13 +336,15 @@ export function LocationStep({
 
       <SectionTitle title="آدرس کامل و نقشه" />
 
-      <Field label="آدرس کامل" htmlFor="fullAddress" error={errors.fullAddress?.message}>
+      <Field label="آدرس کامل" htmlFor="fullAddress" required error={errors.fullAddress?.message}>
         <Textarea id="fullAddress" rows={3} {...register("fullAddress")} />
       </Field>
 
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium">مکان روی نقشه</p>
+          <p className="text-sm font-medium">
+            مکان روی نقشه <span className="text-destructive">*</span>
+          </p>
           <Button
             type="button"
             variant={pickerOpen ? "secondary" : "outline"}
@@ -388,6 +391,11 @@ export function LocationStep({
         {coordinates ? (
           <p className="text-xs text-muted-foreground" dir="ltr">
             {coordinates.lat.toFixed(5)}, {coordinates.lng.toFixed(5)}
+          </p>
+        ) : null}
+        {errors.coordinates?.message ? (
+          <p className="text-xs font-medium text-destructive">
+            {errors.coordinates.message}
           </p>
         ) : null}
       </div>

@@ -97,8 +97,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopNav />
-        <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-6 lg:p-8">
+        <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6 p-4 md:p-6 lg:p-8">
             <PermissionGuard>{children}</PermissionGuard>
           </div>
         </main>

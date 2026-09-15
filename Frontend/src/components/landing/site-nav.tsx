@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { MenuIcon, XIcon, GlobeIcon, ArrowLeftIcon } from "lucide-react";
+import { MenuIcon, XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
@@ -36,11 +36,13 @@ function useActiveSection(ids: string[]) {
 function Brand({ onClick }: { onClick?: () => void }) {
   const { agency } = useAgency();
   return (
-    <a
-      href="#hero"
+    <Link
+      href="/"
       onClick={(e) => {
-        e.preventDefault();
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        if (typeof window !== "undefined" && window.location.pathname === "/") {
+          e.preventDefault();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
         onClick?.();
       }}
       className="group flex items-center gap-2.5"
@@ -49,7 +51,7 @@ function Brand({ onClick }: { onClick?: () => void }) {
       <span className="font-heading text-base font-bold tracking-tight text-foreground">
         {agency.name}
       </span>
-    </a>
+    </Link>
   );
 }
 
@@ -57,12 +59,22 @@ export function SiteNav() {
   const [scrolled, setScrolled] = React.useState(false);
   const [open, setOpen] = React.useState(false);
   const { content } = useLandingContent();
+  const [isHome, setIsHome] = React.useState(true);
+
+  React.useEffect(() => {
+    setIsHome(window.location.pathname === "/");
+  }, []);
+
   const navLinks = React.useMemo(() => {
     const vis = content.visibility;
     return (content.navLinks ?? []).filter((link) => {
+      const href = (link.href || "").trim();
       const key = (link.section || "").trim();
-      if (!key) return true; // featured / map always
-      const map: Record<string, boolean | undefined> = {
+      // Map section removed from landing.
+      if (key === "map" || href === "#map") return false;
+      if (!key) return true;
+      const visibilityBySection: Record<string, boolean | undefined> = {
+        featured: vis.featured,
         categories: vis.categories,
         agents: vis.agents,
         blog: vis.blog,
@@ -77,10 +89,29 @@ export function SiteNav() {
         trustedBy: vis.trustedBy,
         hero: vis.hero,
       };
-      return map[key] !== false;
+      return visibilityBySection[key] !== false;
     });
   }, [content.navLinks, content.visibility]);
-  const ids = React.useMemo(() => navLinks.map((l) => l.href.replace("#", "")), [navLinks]);
+
+  const resolvedLinks = React.useMemo(
+    () =>
+      navLinks.map((link) => {
+        const href = (link.href || "").trim();
+        if (href.startsWith("#") && !isHome) {
+          return { ...link, href: `/${href}` };
+        }
+        return link;
+      }),
+    [navLinks, isHome],
+  );
+
+  const ids = React.useMemo(
+    () =>
+      isHome
+        ? navLinks.map((l) => l.href.replace("#", ""))
+        : [],
+    [navLinks, isHome],
+  );
   const active = useActiveSection(ids);
 
   React.useEffect(() => {
@@ -109,8 +140,9 @@ export function SiteNav() {
 
         {/* Desktop links */}
         <div className="hidden items-center gap-1 lg:flex">
-          {navLinks.map((link) => {
-            const isActive = active === link.href.replace("#", "");
+          {resolvedLinks.map((link) => {
+            const sectionId = link.href.replace(/^\/?#/, "");
+            const isActive = isHome && active === sectionId;
             return (
               <a
                 key={link.href}
@@ -135,24 +167,7 @@ export function SiteNav() {
 
         {/* Right cluster */}
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <span className="hidden items-center gap-1.5 rounded-lg border border-border/60 px-2.5 py-1.5 text-xs font-medium text-muted-foreground md:inline-flex">
-            <GlobeIcon className="size-3.5" />
-            فا
-          </span>
           <ThemeSwitcher />
-          <Link
-            href="/login"
-            className="hidden rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:inline-flex"
-          >
-            ورود
-          </Link>
-          <Link
-            href="/dashboard"
-            className="group relative hidden items-center gap-1.5 overflow-hidden rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:shadow-md sm:inline-flex"
-          >
-            <span className="relative z-10">ورود به سامانه</span>
-            <ArrowLeftIcon className="relative z-10 size-3.5 transition-transform group-hover:-translate-x-0.5" />
-          </Link>
 
           {/* Mobile toggle */}
           <button
@@ -177,7 +192,7 @@ export function SiteNav() {
             className="absolute inset-x-4 top-[4.5rem] z-40 rounded-2xl border border-border/60 bg-background/95 p-3 shadow-xl backdrop-blur-xl lg:hidden"
           >
             <div className="flex flex-col">
-              {navLinks.map((link) => (
+              {resolvedLinks.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
@@ -187,14 +202,6 @@ export function SiteNav() {
                   {link.label}
                 </a>
               ))}
-              <div className="my-2 h-px bg-border/60" />
-              <Link
-                href="/dashboard"
-                className="flex items-center justify-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"
-              >
-                ورود به سامانه
-                <ArrowLeftIcon className="size-4" />
-              </Link>
             </div>
           </motion.div>
         ) : null}

@@ -36,34 +36,45 @@ export function AmenitiesStep({
     const next = deedStatuses.includes(status)
       ? deedStatuses.filter((s) => s !== status)
       : [...deedStatuses, status];
-    setValue("deedStatuses", next, { shouldDirty: true });
+    setValue("deedStatuses", next, { shouldDirty: true, shouldValidate: true });
   };
 
   const toggleAmenity = (item: string) => {
     const next = amenities.includes(item)
       ? amenities.filter((a) => a !== item)
       : [...amenities, item];
-    setValue("amenities", next, { shouldDirty: true });
+    setValue("amenities", next, { shouldDirty: true, shouldValidate: true });
   };
 
   return (
     <div className="space-y-6">
       <SectionTitle title="وضعیت سند" />
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        {Object.values(DeedStatus).map((status) => (
-          <label key={status} className="flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={deedStatuses.includes(status)}
-              onCheckedChange={() => toggleDeed(status)}
-            />
-            <span>{DEED_STATUS_LABELS[status]}</span>
-          </label>
-        ))}
+      <div className="space-y-2">
+        <p className="text-sm font-medium">
+          وضعیت سند <span className="text-destructive">*</span>
+        </p>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {Object.values(DeedStatus).map((status) => (
+            <label key={status} className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={deedStatuses.includes(status)}
+                onCheckedChange={() => toggleDeed(status)}
+              />
+              <span>{DEED_STATUS_LABELS[status]}</span>
+            </label>
+          ))}
+        </div>
+        {errors.deedStatuses?.message ? (
+          <p className="text-xs font-medium text-destructive">
+            {errors.deedStatuses.message}
+          </p>
+        ) : null}
       </div>
 
       <SectionTitle title="تحویل و زمان سکونت" />
       <Field
         label="ملک چه زمانی آماده تحویل است؟"
+        required
         error={errors.deliveryStatus?.message}
         className="max-w-md"
       >
@@ -91,6 +102,9 @@ export function AmenitiesStep({
         title="امکانات رفاهی و تفریحی"
         description="با لمس برچسب‌ها، امکانات مورد نظر را انتخاب کنید."
       />
+      <p className="text-sm font-medium">
+        امکانات <span className="text-destructive">*</span>
+      </p>
 
       <div className="space-y-5">
         {AMENITY_GROUPS.map((group) => (
@@ -109,6 +123,11 @@ export function AmenitiesStep({
           </div>
         ))}
       </div>
+      {errors.amenities?.message ? (
+        <p className="text-xs font-medium text-destructive">
+          {errors.amenities.message}
+        </p>
+      ) : null}
     </div>
   );
 }

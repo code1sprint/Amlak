@@ -44,8 +44,8 @@ export const metadata: Metadata = {
   description:
     "جستجوی هوشمند املاک، نقشهٔ تعاملی و مشاوران حرفه‌ای در املاک پالیز — خرید، فروش و اجاره با استانداردی لوکس.",
   icons: {
-    icon: [{ url: "/images/paliz-logo.png", type: "image/png" }],
-    apple: [{ url: "/images/paliz-logo.png" }],
+    icon: [{ url: "/images/dark.png", type: "image/png" }],
+    apple: [{ url: "/images/dark.png" }],
   },
 };
 

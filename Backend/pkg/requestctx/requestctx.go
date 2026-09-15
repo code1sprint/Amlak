@@ -9,9 +9,10 @@ import (
 type ctxKey string
 
 const (
-	UserIDKey    ctxKey = "user_id"
-	UserRoleKey  ctxKey = "user_role"
-	RequestIDKey ctxKey = "request_id"
+	UserIDKey           ctxKey = "user_id"
+	UserRoleKey         ctxKey = "user_role"
+	RequestIDKey        ctxKey = "request_id"
+	BypassOwnershipKey  ctxKey = "bypass_ownership"
 )
 
 func WithUserID(ctx context.Context, userID string) context.Context {
@@ -45,6 +46,17 @@ func RequestID(ctx context.Context) string {
 		return v
 	}
 	return ""
+}
+
+// WithBypassOwnership marks cross-module internal calls that must not apply
+// row-level CRM ownership checks (e.g. deal → lead side effects).
+func WithBypassOwnership(ctx context.Context) context.Context {
+	return context.WithValue(ctx, BypassOwnershipKey, true)
+}
+
+func BypassOwnership(ctx context.Context) bool {
+	v, ok := ctx.Value(BypassOwnershipKey).(bool)
+	return ok && v
 }
 
 func FromEcho(c echo.Context) context.Context {

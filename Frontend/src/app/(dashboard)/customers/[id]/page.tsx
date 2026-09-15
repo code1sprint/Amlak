@@ -15,6 +15,7 @@ import {
   ArrowRightIcon,
   Building2Icon,
   CalendarDaysIcon,
+  HandshakeIcon,
   KanbanIcon,
   MailIcon,
   PencilIcon,
@@ -48,6 +49,7 @@ import type { Activity, Customer, Lead, Property, User } from "@/types";
 import * as customerService from "@/services/customer-service";
 import * as leadService from "@/services/lead-service";
 import * as propertyService from "@/services/property-service";
+import { ApiError } from "@/services/http-client";
 import { useCustomerStore } from "@/store/customer-store";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
@@ -88,6 +90,11 @@ import { CustomerForm } from "@/modules/customers/customer-form";
 import { CustomerNotes } from "@/modules/customers/customer-notes";
 import { CustomerTimeline } from "@/modules/customers/customer-timeline";
 import { LeadForm } from "@/modules/leads/lead-form";
+import {
+  buildCreateDealHref,
+  dealTypeFromLeadIntent,
+  isLeadOpenForDeal,
+} from "@/modules/deals/deal-entry";
 
 export default function CustomerDetailPage() {
   const params = useParams<{ id: string }>();
@@ -106,6 +113,8 @@ export default function CustomerDetailPage() {
   const canUpdate = hasPermission(PermissionModule.CUSTOMERS, PermissionAction.UPDATE);
   const canDelete = hasPermission(PermissionModule.CUSTOMERS, PermissionAction.DELETE);
   const canCreateLead = hasPermission(PermissionModule.LEADS, PermissionAction.CREATE);
+  const canReassignLead = hasPermission(PermissionModule.LEADS, PermissionAction.REASSIGN);
+  const canCreateDeal = hasPermission(PermissionModule.DEALS, PermissionAction.CREATE);
 
   const [customer, setCustomer] = React.useState<Customer | null>(null);
   const [leads, setLeads] = React.useState<Lead[]>([]);
@@ -210,11 +219,27 @@ export default function CustomerDetailPage() {
           { label: customer.name },
         ]}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" nativeButton={false} render={<Link href="/customers" />}>
               <ArrowRightIcon className="rtl:rotate-180" />
               بازگشت
             </Button>
+            {canCreateDeal && !restricted ? (
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={
+                  <Link
+                    href={buildCreateDealHref({
+                      customerId: customer.id,
+                    })}
+                  />
+                }
+              >
+                <HandshakeIcon />
+                ایجاد معامله
+              </Button>
+            ) : null}
             {canUpdate && !restricted ? (
               <Button onClick={() => setEditOpen(true)}>
                 <PencilIcon />
@@ -455,9 +480,75 @@ export default function CustomerDetailPage() {
                           : "بودجه نامشخص"}
                     </p>
                   </div>
-                  <Button variant="outline" size="sm" nativeButton={false} render={<Link href="/leads" />}>
-                    مشاهده در قیف
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canReassignLead ? (
+                      <Select
+                        value={lead.assignedConsultantId}
+                        onValueChange={(v) => {
+                          if (!v || v === lead.assignedConsultantId) return;
+                          void leadService
+                            .updateLead(lead.id, { assignedConsultantId: v })
+                            .then((updated) => {
+                              setLeads((prev) =>
+                                prev.map((l) =>
+                                  l.id === updated.id ? updated : l,
+                                ),
+                              );
+                              toast.success("مشاور مسئول لید به‌روز شد");
+                            })
+                            .catch((err) => {
+                              const msg =
+                                err instanceof ApiError
+                                  ? err.message
+                                  : "انتقال مالکیت ناموفق بود";
+                              toast.error(msg);
+                            });
+                        }}
+                        items={users.map((u) => ({
+                          value: u.id,
+                          label: u.name,
+                        }))}
+                      >
+                        <SelectTrigger className="h-8 w-44">
+                          <SelectValue placeholder="انتقال مالکیت" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {users.map((u) => (
+                            <SelectItem key={u.id} value={u.id}>
+                              {u.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : null}
+                    {canCreateDeal && isLeadOpenForDeal(lead.stage) ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        nativeButton={false}
+                        render={
+                          <Link
+                            href={buildCreateDealHref({
+                              leadId: lead.id,
+                              customerId: customer.id,
+                              type: dealTypeFromLeadIntent(lead.intent),
+                            })}
+                          />
+                        }
+                      >
+                        <HandshakeIcon className="size-4" />
+                        ایجاد معامله
+                      </Button>
+                    ) : null}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      nativeButton={false}
+                      render={<Link href="/leads" />}
+                    >
+                      مشاهده در قیف
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -521,7 +612,12 @@ export default function CustomerDetailPage() {
               customers={[customer]}
               consultants={users}
               defaultCustomerId={customer.id}
-              defaultConsultantId={customer.assignedConsultantId || currentUser?.id}
+              defaultConsultantId={
+                canReassignLead
+                  ? customer.assignedConsultantId || currentUser?.id
+                  : currentUser?.id
+              }
+              canReassign={canReassignLead}
               onSuccess={async () => {
                 setLeadOpen(false);
                 await loadCustomer();

@@ -7,6 +7,12 @@ import (
 )
 
 func ToResponse(u *User, pol *security.Policy) *UserResponse {
+	return ToResponseForViewer(u, pol, "")
+}
+
+// ToResponseForViewer maps a user and optionally includes the recoverable password
+// when the viewer is SUPER_ADMIN and the target is a revealable staff role.
+func ToResponseForViewer(u *User, pol *security.Policy, viewerRole string) *UserResponse {
 	if u == nil {
 		return nil
 	}
@@ -14,7 +20,7 @@ func ToResponse(u *User, pol *security.Policy) *UserResponse {
 	if pol != nil {
 		required = pol.RoleRequires2FA(u.Role)
 	}
-	return &UserResponse{
+	res := &UserResponse{
 		ID:                  u.ID,
 		Name:                u.Name,
 		Email:               u.Email,
@@ -29,12 +35,20 @@ func ToResponse(u *User, pol *security.Policy) *UserResponse {
 		CreatedAt:           u.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:           u.UpdatedAt.UTC().Format(time.RFC3339),
 	}
+	if CanRevealPassword(viewerRole, u.Role) && u.PasswordPlain != "" {
+		res.Password = u.PasswordPlain
+	}
+	return res
 }
 
 func ToResponseList(users []*User, pol *security.Policy) []*UserResponse {
+	return ToResponseListForViewer(users, pol, "")
+}
+
+func ToResponseListForViewer(users []*User, pol *security.Policy, viewerRole string) []*UserResponse {
 	out := make([]*UserResponse, 0, len(users))
 	for _, u := range users {
-		out = append(out, ToResponse(u, pol))
+		out = append(out, ToResponseForViewer(u, pol, viewerRole))
 	}
 	return out
 }

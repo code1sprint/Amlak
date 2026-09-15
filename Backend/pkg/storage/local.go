@@ -36,6 +36,9 @@ func NewLocal(cfg config.UploadConfig) (*LocalStore, error) {
 	if err := os.MkdirAll(filepath.Join(dir, "landing"), 0o755); err != nil {
 		return nil, fmt.Errorf("create landing dir: %w", err)
 	}
+	if err := os.MkdirAll(filepath.Join(dir, "deals"), 0o755); err != nil {
+		return nil, fmt.Errorf("create deals dir: %w", err)
+	}
 	public := cfg.PublicPath
 	if public == "" {
 		public = "/uploads"
@@ -252,6 +255,8 @@ func ExtFromContentType(ct string) string {
 		return ".webp"
 	case "image/gif":
 		return ".gif"
+	case "application/pdf":
+		return ".pdf"
 	default:
 		return ""
 	}
@@ -280,6 +285,53 @@ func (s *LocalStore) SavePropertyImage(contentTypeOrExt string, r io.Reader) (st
 	filename := fmt.Sprintf("%d_%s%s", time.Now().UnixNano(), randomHex(6), ext)
 	rel := filepath.ToSlash(filepath.Join("properties", filename))
 	abs := filepath.Join(s.dir, "properties", filename)
+
+	f, err := os.Create(abs)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+
+	limited := r
+	if s.maxBytes > 0 {
+		limited = io.LimitReader(r, s.maxBytes+1)
+	}
+	n, err := io.Copy(f, limited)
+	if err != nil {
+		_ = os.Remove(abs)
+		return "", err
+	}
+	if s.maxBytes > 0 && n > s.maxBytes {
+		_ = os.Remove(abs)
+		return "", fmt.Errorf("file too large")
+	}
+
+	return s.publicPath + "/" + rel, nil
+}
+
+// SaveDealFile writes a deal document (PDF/image) and returns the public URL path.
+func (s *LocalStore) SaveDealFile(contentTypeOrExt string, r io.Reader) (string, error) {
+	ext := ExtFromContentType(contentTypeOrExt)
+	if ext == "" {
+		ext = normalizeExt(contentTypeOrExt)
+	}
+	ct := strings.ToLower(strings.TrimSpace(contentTypeOrExt))
+	if ct == "application/pdf" {
+		ext = ".pdf"
+	}
+	switch ext {
+	case ".jpg", ".png", ".webp", ".gif", ".pdf":
+	default:
+		return "", fmt.Errorf("unsupported deal file type")
+	}
+
+	if err := os.MkdirAll(filepath.Join(s.dir, "deals"), 0o755); err != nil {
+		return "", err
+	}
+
+	filename := fmt.Sprintf("%d_%s%s", time.Now().UnixNano(), randomHex(6), ext)
+	rel := filepath.ToSlash(filepath.Join("deals", filename))
+	abs := filepath.Join(s.dir, "deals", filename)
 
 	f, err := os.Create(abs)
 	if err != nil {

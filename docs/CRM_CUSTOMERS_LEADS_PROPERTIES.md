@@ -248,9 +248,14 @@ Query مشترک (در صورت پشتیبانی endpoint):
 ## ۵) API — Leads
 
 ماژول مجوز: `LEADS`  
-اقدامات: `VIEW` · `CREATE` · `UPDATE`
+اقدامات: `VIEW` · `CREATE` · `UPDATE` · `REASSIGN` (انتقال `assignedConsultantId`)
 
 لید باید به `customerId` موجود وصل شود؛ در غیر این صورت `400 customer not found`.
+
+**Visibility (row-level):**
+- `SUPER_ADMIN` / `MANAGER`: همه لیدها
+- `CONSULTANT` / `ASSISTANT`: فقط لیدهایی که `assignedConsultantId` برابر کاربر جاری است (query `assignedConsultantId` برای دیگران نادیده گرفته می‌شود)
+- تغییر `assignedConsultantId` فقط با `LEADS:REASSIGN`؛ در غیر این صورت `403`
 
 ### ۵.۱ `GET /api/v1/leads`
 مجوز: `LEADS:VIEW`
@@ -265,7 +270,7 @@ Query مشترک (در صورت پشتیبانی endpoint):
 | `intent` | `BUY` \| `RENT` | |
 | `stage` | `NEW` … `LOST` | |
 | `customerId` | ObjectId مشتری | |
-| `assignedConsultantId` | ObjectId کاربر | |
+| `assignedConsultantId` | ObjectId کاربر | فقط برای مدیر معنا دارد؛ مشاور همیشه به خود محدود است |
 
 **خروجی `200`:** `PaginatedLeadsResponse`
 
@@ -327,7 +332,7 @@ Query مشترک (در صورت پشتیبانی endpoint):
 |------|--------|--------|
 | `customerId` | بله | باید وجود داشته باشد |
 | `intent` | بله | `BUY` \| `RENT` |
-| `assignedConsultantId` | بله | |
+| `assignedConsultantId` | خیر | پیش‌فرض کاربر جاری؛ assign به دیگری نیاز به `LEADS:REASSIGN` |
 | `stage` | خیر | پیش‌فرض `NEW` |
 | `source` | خیر | |
 | `budgetMin` / `budgetMax` | خیر | معمولاً برای خرید |
@@ -568,8 +573,8 @@ Backend/cmd/api/bootstrap/routes.go   # route registration + RBAC
 1. اتصال `property-service` فرانت به API پایه  
 2. گسترش API Property برای فیلدهای ویزارد (مشارکت، deed، amenities، …)  
 3. Matching Lead ↔ Property  
-4. موجودیت Deal (فاز ۲ دامنه)  
-5. Activity/Note با لینک به `leadId` / `propertyId`
+4. **موجودیت Deal (فاز ۲الف)** — مشخصات قفل: [`CRM_DEALS_SCHEMA_API.md`](./CRM_DEALS_SCHEMA_API.md)  
+5. Activity/Note با لینک به `leadId` / `propertyId` / `dealId`
 
 ---
 

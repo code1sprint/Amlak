@@ -111,6 +111,7 @@
 - اگر هنگام ثبت مشتری نقش `BUYER` یا `TENANT` انتخاب شد → اختیاری یک **Lead** اولیه با `stage=NEW`.
 - یک مشتری می‌تواند چند Lead هم‌زمان داشته باشد (مثلاً خرید ویلا + اجاره دفتر).
 - صفحه/ماژول `leads` لیست همین موجودیت است (فیلتر بر اساس `stage`, مشاور, intent).
+- **Visibility:** مشاور/دستیار فقط لیدهای خودش؛ مدیر همه؛ انتقال مالکیت با `LEADS:REASSIGN`.
 - نقش‌های عرضه‌ای (`SELLER` / `LANDLORD` / …) در فاز ۱ لزوماً Lead نمی‌سازند؛ مسیر اصلی‌شان **فایل ملکی** است.
 
 ---
@@ -141,24 +142,29 @@
 
 ---
 
-## ۳) موجودیت‌های فاز ۲ (جای رزرو — پیاده نکنید)
+## ۳) موجودیت‌های فاز ۲
 
 ### 3.1 Deal / Case — پرونده معامله رسمی
 
-وقتی لید به توافق نزدیک می‌شود یا فایل قطعی درگیر می‌شود:
+> **مشخصات کامل اسکیما + API (قفل طراحی):** [`CRM_DEALS_SCHEMA_API.md`](./CRM_DEALS_SCHEMA_API.md)  
+> وضعیت: طراحی تأییدشده برای پیاده‌سازی فاز ۲الف — هنوز در کد نیست.
+
+وقتی لید به توافق نزدیک می‌شود یا فایل قطعی درگیر می‌شود، یک **Deal** ساخته می‌شود (جدا از Lead و Property):
 
 ```
 Deal
-  id
-  propertyId?          // فایل درگیر
-  leadId?              // لید تقاضایی که به معامله رسید
-  stage                // در صورت نیاز قیف جدا برای معامله قطعی
-  parties[]: { customerId, role }   // SELLER | BUYER | LANDLORD | TENANT | ...
-  consultantId
-  closedAt?
+  id, code (D-####), title
+  type: SALE | PRE_SALE | RENT | PARTICIPATION
+  status: DRAFT → ACTIVE_NEGOTIATION → AGREED → CONTRACT_PENDING
+          → UNDER_CONTRACT → CLOSED | CANCELLED
+  propertyId, leadId?, primaryConsultantId
+  parties[]: { customerId, role, isPrimary }
+  financials, commission, contract, documents[]
+  closedAt / cancelledAt / cancelReason
 ```
 
-در فاز ۱، بستن قیف با `Lead.stage = CLOSED` کافی است؛ Deal برای قرارداد/کمیسیون/چندطرف رسمی است.
+در فاز ۱، بستن قیف با `Lead.stage = CLOSED` کافی بود.  
+از فاز ۲ به بعد، **منبع حقیقت معاملهٔ گزارش‌پذیر = Deal** است؛ بستن موفق Deal باید Lead/Property را هم هم‌تراز کند (جزئیات در سند Deals).
 
 ### 3.2 Activity / Note / FollowUp
 
@@ -205,7 +211,7 @@ Matching (فاز ۲+): `Lead` ↔ `Property` روی محله، بودجه، نو
 | صفحه/ماژول `leads` | **همان موجودیت Lead** (دیگر scaffold خالی معنایی نیست) |
 | `User` / Permission (`LEADS`) | **بدون تغییر مفهومی**؛ موجودیت واقعی به مجوز وصل می‌شود |
 | موجودیت جدا به نام Demand | **حذف از مدل** — ادغام در Lead |
-| Deal / DealParty | **فاز ۲** |
+| Deal / DealParty | **فاز ۲الف** — [`CRM_DEALS_SCHEMA_API.md`](./CRM_DEALS_SCHEMA_API.md) |
 
 ---
 
@@ -249,7 +255,8 @@ Matching (فاز ۲+): `Lead` ↔ `Property` روی محله، بودجه، نو
 | **۰ — همین سند** | قفل مدل | کد |
 | **۱الف** | types + mock + فرم مشتری با `roles`؛ Lead ساده + اتصال به UI لیدها | API |
 | **۱ب** | API: `customers` + `properties` + `leads` | matching کامل، Deal |
-| **۲** | Deal، matching Lead↔Property، Activity روی `leadId` | — |
+| **۲الف** | Deal اسکیما+API+UI MVP — مشخصات: [`CRM_DEALS_SCHEMA_API.md`](./CRM_DEALS_SCHEMA_API.md) | موتور کمیسیون، PDF، کاتب |
+| **۲ب+** | matching Lead↔Property، Activity روی `leadId`/`dealId`، کمیسیون پیشرفته | — |
 
 ---
 

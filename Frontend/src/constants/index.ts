@@ -11,9 +11,15 @@ import {
   ArchitectureStyle,
   BuildingAge,
   CabinetType,
+  CommissionSettlementStatus,
   CustomerRole,
   CustomerType,
   LeadIntent,
+  DealContractKind,
+  DealContractStatus,
+  DealDocumentType,
+  DealPartyRole,
+  DealStatus,
   DealType,
   DeedStatus,
   DeliveryStatus,
@@ -48,9 +54,15 @@ export {
   ArchitectureStyle,
   BuildingAge,
   CabinetType,
+  CommissionSettlementStatus,
   CustomerRole,
   CustomerType,
   LeadIntent,
+  DealContractKind,
+  DealContractStatus,
+  DealDocumentType,
+  DealPartyRole,
+  DealStatus,
   DealType,
   DeedStatus,
   DeliveryStatus,
@@ -107,6 +119,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "پیگیری‌ها", href: "/follow-ups", icon: "BellRing", module: PermissionModule.ACTIVITIES },
   { label: "آرشیو", href: "/archive", icon: "FolderArchive", module: PermissionModule.ACTIVITIES },
   { label: "قیف و لید", href: "/leads", icon: "Kanban", module: PermissionModule.LEADS },
+  { label: "معاملات", href: "/deals", icon: "Handshake", module: PermissionModule.DEALS },
   { label: "گزارش‌ها", href: "/reports", icon: "BarChart3", module: PermissionModule.REPORTS },
   { label: "کاربران", href: "/users", icon: "UserCog", module: PermissionModule.USERS },
   {
@@ -213,6 +226,78 @@ export const DEAL_TYPE_LABELS: Record<DealType, string> = {
   [DealType.PARTICIPATION]: "مشارکت",
 };
 
+export const DEAL_STATUS_LABELS: Record<DealStatus, string> = {
+  [DealStatus.DRAFT]: "پیش‌نویس",
+  [DealStatus.ACTIVE_NEGOTIATION]: "مذاکره فعال",
+  [DealStatus.AGREED]: "توافق‌شده",
+  [DealStatus.CONTRACT_PENDING]: "در حال قرارداد",
+  [DealStatus.UNDER_CONTRACT]: "قرارداد در جریان",
+  [DealStatus.CLOSED]: "نهایی‌شده",
+  [DealStatus.CANCELLED]: "لغوشده",
+};
+
+export const DEAL_STATUS_COLORS: Record<DealStatus, string> = {
+  [DealStatus.DRAFT]: "badge-neutral",
+  [DealStatus.ACTIVE_NEGOTIATION]: "badge-info",
+  [DealStatus.AGREED]: "badge-cyan",
+  [DealStatus.CONTRACT_PENDING]: "badge-warning",
+  [DealStatus.UNDER_CONTRACT]: "badge-violet",
+  [DealStatus.CLOSED]: "badge-success",
+  [DealStatus.CANCELLED]: "badge-destructive",
+};
+
+export const DEAL_PARTY_ROLE_LABELS: Record<DealPartyRole, string> = {
+  [DealPartyRole.BUYER]: "خریدار",
+  [DealPartyRole.SELLER]: "فروشنده",
+  [DealPartyRole.TENANT]: "مستأجر",
+  [DealPartyRole.LANDLORD]: "موجر",
+  [DealPartyRole.PARTICIPATION_PARTNER]: "شریک مشارکت",
+  [DealPartyRole.GUARANTOR]: "ضامن",
+  [DealPartyRole.OTHER]: "سایر",
+};
+
+export const DEAL_CONTRACT_STATUS_LABELS: Record<DealContractStatus, string> = {
+  [DealContractStatus.NONE]: "بدون قرارداد",
+  [DealContractStatus.DRAFT]: "پیش‌نویس",
+  [DealContractStatus.SIGNED]: "امضا شده",
+  [DealContractStatus.REGISTERED]: "ثبت‌شده",
+};
+
+export const DEAL_CONTRACT_KIND_LABELS: Record<DealContractKind, string> = {
+  [DealContractKind.SALE_AGREEMENT]: "مبایعه‌نامه",
+  [DealContractKind.LEASE]: "اجاره‌نامه",
+  [DealContractKind.PRE_SALE]: "پیش‌فروش",
+  [DealContractKind.PARTICIPATION]: "مشارکت",
+  [DealContractKind.OTHER]: "سایر",
+};
+
+export const COMMISSION_SETTLEMENT_LABELS: Record<
+  CommissionSettlementStatus,
+  string
+> = {
+  [CommissionSettlementStatus.UNSETTLED]: "تسویه‌نشده",
+  [CommissionSettlementStatus.PARTIAL]: "تسویه جزئی",
+  [CommissionSettlementStatus.SETTLED]: "تسویه‌شده",
+};
+
+export const DEAL_DOCUMENT_TYPE_LABELS: Record<DealDocumentType, string> = {
+  [DealDocumentType.CONTRACT]: "قرارداد",
+  [DealDocumentType.ID_CARD]: "مدارک هویتی",
+  [DealDocumentType.DEED_COPY]: "کپی سند",
+  [DealDocumentType.RECEIPT]: "رسید",
+  [DealDocumentType.OTHER]: "سایر",
+};
+
+/** Pipeline order for Kanban / filters (excluding CANCELLED as side column). */
+export const DEAL_STATUS_PIPELINE: DealStatus[] = [
+  DealStatus.DRAFT,
+  DealStatus.ACTIVE_NEGOTIATION,
+  DealStatus.AGREED,
+  DealStatus.CONTRACT_PENDING,
+  DealStatus.UNDER_CONTRACT,
+  DealStatus.CLOSED,
+];
+
 export const USAGE_TYPE_LABELS: Record<UsageType, string> = {
   [UsageType.RESIDENTIAL]: "مسکونی",
   [UsageType.COMMERCIAL]: "تجاری",
@@ -222,6 +307,9 @@ export const USAGE_TYPE_LABELS: Record<UsageType, string> = {
   [UsageType.AGRICULTURAL]: "کشاورزی",
 };
 
+export const BUILDING_YEAR_SPAN = 20;
+
+/** @deprecated Prefer Jalali construction year strings via `buildingYearOptions`. */
 export const BUILDING_AGE_LABELS: Record<BuildingAge, string> = {
   [BuildingAge.NEW]: "نوساز",
   [BuildingAge.UNDER_5]: "کمتر از ۵ سال",
@@ -434,7 +522,7 @@ export const AMENITY_GROUPS: { title: string; items: string[] }[] = [
   },
   {
     title: "تأسیسات سرمایشی و گرمایشی",
-    items: ["کولر آبی", "بخاری", "آبگرمکن", "چیلر", "داکت اسپلیت", "شوفاژ", "کولر گازی"],
+    items: ["کولر آبی", "بخاری", "آبگرمکن", "چیلر", "داکت اسپلیت", "شوفاژ", "کولر گازی", "پکیج"],
   },
   {
     title: "آشپزخانه و سرویس",
@@ -498,6 +586,7 @@ export const PERMISSION_ACTION_LABELS: Record<PermissionAction, string> = {
   [PermissionAction.DOWNLOAD]: "دانلود",
   [PermissionAction.COPY]: "کپی",
   [PermissionAction.PRINT]: "چاپ",
+  [PermissionAction.REASSIGN]: "انتقال مالکیت",
 };
 
 export const PERMISSION_MODULE_LABELS: Record<PermissionModule, string> = {
@@ -505,6 +594,7 @@ export const PERMISSION_MODULE_LABELS: Record<PermissionModule, string> = {
   [PermissionModule.PROPERTIES]: "املاک",
   [PermissionModule.ACTIVITIES]: "فعالیت‌ها",
   [PermissionModule.LEADS]: "قیف و لید",
+  [PermissionModule.DEALS]: "معاملات",
   [PermissionModule.REPORTS]: "گزارش‌ها",
   [PermissionModule.USERS]: "کاربران",
   [PermissionModule.SETTINGS]: "تنظیمات",

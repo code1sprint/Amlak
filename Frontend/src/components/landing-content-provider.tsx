@@ -18,7 +18,7 @@ type LandingContextValue = {
   update: (data: UpdateLandingInput) => Promise<LandingContent>;
   uploadMedia: (
     file: Blob,
-    kind?: "hero" | "agent" | "blog" | "og" | "general",
+    kind?: "hero" | "agent" | "blog" | "og" | "featured" | "general",
     filename?: string,
   ) => Promise<{ url: string }>;
 };
@@ -39,7 +39,7 @@ export function LandingContentProvider({
     setError(null);
     try {
       const data = await landingService.getLanding();
-      setContent(data);
+      setContent(landingService.mergeLandingWithDefaults(data));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "بارگذاری محتوای سایت ناموفق بود",
@@ -56,14 +56,21 @@ export function LandingContentProvider({
 
   const update = React.useCallback(async (data: UpdateLandingInput) => {
     const next = await landingService.updateLanding(data);
-    setContent(next);
-    return next;
+    const merged = landingService.mergeLandingWithDefaults(next);
+    setContent(merged);
+    return merged;
   }, []);
 
   const uploadMedia = React.useCallback(
     async (
       file: Blob,
-      kind: "hero" | "agent" | "blog" | "og" | "general" = "general",
+      kind:
+        | "hero"
+        | "agent"
+        | "blog"
+        | "og"
+        | "featured"
+        | "general" = "general",
       filename = "image.jpg",
     ) => landingService.uploadLandingMedia(file, kind, filename),
     [],

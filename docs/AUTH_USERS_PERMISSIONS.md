@@ -40,10 +40,21 @@
 | `ASSISTANT` | دستیار |
 
 ### Modules
-`CUSTOMERS` · `PROPERTIES` · `ACTIVITIES` · `LEADS` · `REPORTS` · `USERS` · `SETTINGS`
+`CUSTOMERS` · `PROPERTIES` · `ACTIVITIES` · `LEADS` · `DEALS` · `REPORTS` · `USERS` · `SETTINGS`
 
 ### Actions
-`VIEW` · `CREATE` · `UPDATE` · `DELETE` · `EXPORT` · `DOWNLOAD` · `COPY` · `PRINT`
+`VIEW` · `CREATE` · `UPDATE` · `DELETE` · `EXPORT` · `DOWNLOAD` · `COPY` · `PRINT` · `REASSIGN`
+
+`REASSIGN` روی ماژول‌های `LEADS` و `DEALS`: انتقال مالکیت (`assignedConsultantId` / `primaryConsultantId`) به کاربر دیگر. Seed پیش‌فرض فقط برای `SUPER_ADMIN` و `MANAGER`.
+
+### Row-level visibility (Leads / Deals)
+
+| نقش | لید | دیال |
+|-----|-----|------|
+| `SUPER_ADMIN` / `MANAGER` | همه | همه |
+| `CONSULTANT` / `ASSISTANT` | فقط `assignedConsultantId = خود` | `primaryConsultantId = خود` یا عضو `collaboratorIds` |
+
+تغییر مالک بدون `REASSIGN` → `403`. استخر Claim در این فاز نیست.
 
 ---
 
@@ -268,7 +279,7 @@ X-Refresh-Token: <refresh jwt>
   "updatedAt": "RFC3339"
 }
 ```
-رمز عبور هرگز در پاسخ برنمی‌گردد.
+رمز عبور به‌طور پیش‌فرض در پاسخ برنمی‌گردد. فقط برای **مدیر ارشد (`SUPER_ADMIN`)** و فقط روی نقش‌های `MANAGER` / `CONSULTANT` / `ASSISTANT` فیلد اختیاری `password` (رمز قابل‌نمایش) در پاسخ `GET/PUT /users` و لیست کاربران برمی‌گردد. رمز سایر مدیران ارشد و پاسخ `/users/me` هرگز شامل رمز نیست.
 
 ### شکل Pagination
 ```json
@@ -575,6 +586,7 @@ JWT — **فقط `SUPER_ADMIN`**
   name: String,
   email: String,          // unique, lowercase
   passwordHash: String,   // bcrypt
+  passwordPlain: String,  // recoverable copy for SUPER_ADMIN reveal (staff roles only in API)
   phone: String,
   role: String,
   avatar: String,

@@ -24,12 +24,16 @@ import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import type { PropertyFormValues } from "@/modules/properties/property-schema";
 import {
-  ChoiceButton,
   Field,
   RHFSelect,
   SectionTitle,
   SENTINEL,
 } from "../wizard-fields";
+
+const YES_NO_OPTIONS = [
+  { value: "true", label: "دارد" },
+  { value: "false", label: "ندارد" },
+] as const;
 
 export function DetailsStep({
   form,
@@ -39,19 +43,16 @@ export function DetailsStep({
   const {
     register,
     control,
-    watch,
     setValue,
     formState: { errors },
   } = form;
-  const warehouse = watch("warehouse");
-  const elevator = watch("elevator");
 
   return (
     <div className="space-y-6">
       <SectionTitle title="سبک و پارکینگ" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="سبک معماری" error={errors.architectureStyle?.message}>
+        <Field label="سبک معماری" required error={errors.architectureStyle?.message}>
           <Controller
             control={control}
             name="architectureStyle"
@@ -71,7 +72,7 @@ export function DetailsStep({
             )}
           />
         </Field>
-        <Field label="پارکینگ" error={errors.parkingType?.message}>
+        <Field label="پارکینگ" required error={errors.parkingType?.message}>
           <Controller
             control={control}
             name="parkingType"
@@ -99,31 +100,40 @@ export function DetailsStep({
             )}
           />
         </Field>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        <ChoiceButton
-          selected={warehouse}
-          onClick={() =>
-            setValue("warehouse", !warehouse, { shouldDirty: true })
-          }
-        >
-          {warehouse ? "انباری دارد" : "انباری ندارد"}
-        </ChoiceButton>
-        <ChoiceButton
-          selected={elevator}
-          onClick={() =>
-            setValue("elevator", !elevator, { shouldDirty: true })
-          }
-        >
-          {elevator ? "آسانسور دارد" : "آسانسور ندارد"}
-        </ChoiceButton>
+        <Field label="انباری" error={errors.warehouse?.message}>
+          <Controller
+            control={control}
+            name="warehouse"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value ? "true" : "false"}
+                onChange={(v) => field.onChange(v === "true")}
+                placeholder="انتخاب"
+                options={[...YES_NO_OPTIONS]}
+              />
+            )}
+          />
+        </Field>
+        <Field label="آسانسور" error={errors.elevator?.message}>
+          <Controller
+            control={control}
+            name="elevator"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value ? "true" : "false"}
+                onChange={(v) => field.onChange(v === "true")}
+                placeholder="انتخاب"
+                options={[...YES_NO_OPTIONS]}
+              />
+            )}
+          />
+        </Field>
       </div>
 
       <SectionTitle title="نما، کفپوش و کابینت" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Field label="متریال نما" error={errors.facadeMaterial?.message}>
+        <Field label="متریال نما" required error={errors.facadeMaterial?.message}>
           <Controller
             control={control}
             name="facadeMaterial"
@@ -143,7 +153,7 @@ export function DetailsStep({
             )}
           />
         </Field>
-        <Field label="کفپوش" error={errors.flooringType?.message}>
+        <Field label="کفپوش" required error={errors.flooringType?.message}>
           <Controller
             control={control}
             name="flooringType"
@@ -163,7 +173,7 @@ export function DetailsStep({
             )}
           />
         </Field>
-        <Field label="نوع کابینت آشپزخانه" error={errors.cabinetType?.message}>
+        <Field label="نوع کابینت آشپزخانه" required error={errors.cabinetType?.message}>
           <Controller
             control={control}
             name="cabinetType"
@@ -188,12 +198,13 @@ export function DetailsStep({
       <SectionTitle title="اطلاعات نگهبان و موقعیت ملک" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="نام نگهبان" htmlFor="guardName" error={errors.guardName?.message}>
+        <Field label="نام نگهبان" htmlFor="guardName" required error={errors.guardName?.message}>
           <Input id="guardName" {...register("guardName")} />
         </Field>
         <Field
           label="شماره تماس نگهبان"
           htmlFor="guardPhone"
+          required
           error={errors.guardPhone?.message}
         >
           <Controller
@@ -210,7 +221,7 @@ export function DetailsStep({
             )}
           />
         </Field>
-        <Field label="وضعیت کلی ملک" error={errors.propertyCondition?.message}>
+        <Field label="وضعیت کلی ملک" required error={errors.propertyCondition?.message}>
           <Controller
             control={control}
             name="propertyCondition"
@@ -230,7 +241,7 @@ export function DetailsStep({
             )}
           />
         </Field>
-        <Field label="موقعیت واحد" error={errors.unitPosition?.message}>
+        <Field label="موقعیت واحد" required error={errors.unitPosition?.message}>
           <Controller
             control={control}
             name="unitPosition"

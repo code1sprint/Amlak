@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Heart, MapPin, Search, Home, Star, Download, Apple } from "lucide-react";
+import { Bell, Heart, MapPin, Search, Home, Star } from "lucide-react";
 
 import { SectionHeading } from "@/components/landing/ui/blocks";
 import { Reveal, Parallax } from "@/components/landing/motion/primitives";
@@ -123,24 +123,6 @@ function PhoneScreen({ variant }: { variant: "discover" | "map" | "favorites" })
   );
 }
 
-/** A faux QR-code built from a deterministic grid pattern. */
-function QrPlaceholder({ className }: { className?: string }) {
-  const cells = Array.from({ length: 121 }, (_, i) => {
-    // pseudo-random but deterministic pattern
-    const v = (i * 7 + (i % 5) * 13 + ((i * 3) % 11)) % 7;
-    return v < 3;
-  });
-  return (
-    <div className={className} aria-label="QR اپلیکیشن املاک پالیز" role="img">
-      <div className="grid size-full grid-cols-11 gap-px rounded-lg bg-foreground p-1.5">
-        {cells.map((on, i) => (
-          <span key={i} className={on ? "rounded-[1px] bg-background" : "bg-transparent"} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export function MobileSection() {
   const { content } = useLandingContent();
   const mobile = content.mobile;
@@ -173,38 +155,6 @@ export function MobileSection() {
                   <Star className="size-3 fill-[var(--chart-violet)] text-[var(--chart-violet)]" /> {t}
                 </span>
               ))}
-            </div>
-
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <div className="flex gap-3">
-                <a
-                  href={mobile.appStoreHref || "#"}
-                  className="group inline-flex items-center gap-2.5 rounded-xl bg-foreground px-4 py-2.5 text-background transition-transform hover:-translate-y-0.5"
-                >
-                  <Apple className="size-5" />
-                  <span className="flex flex-col leading-none">
-                    <span className="text-[9px] opacity-80">دانلود از</span>
-                    <span className="text-sm font-semibold">{mobile.appStoreLabel}</span>
-                  </span>
-                </a>
-                <a
-                  href={mobile.playStoreHref || "#"}
-                  className="group inline-flex items-center gap-2.5 rounded-xl bg-foreground px-4 py-2.5 text-background transition-transform hover:-translate-y-0.5"
-                >
-                  <Download className="size-5" />
-                  <span className="flex flex-col leading-none">
-                    <span className="text-[9px] opacity-80">دریافت از</span>
-                    <span className="text-sm font-semibold">{mobile.playStoreLabel}</span>
-                  </span>
-                </a>
-              </div>
-
-              <div className="flex items-center gap-2.5 rounded-xl border border-border/60 bg-card p-2">
-                <QrPlaceholder className="size-14" />
-                <span className="text-[11px] leading-tight text-muted-foreground">
-                  {mobile.qrHint}
-                </span>
-              </div>
             </div>
           </Reveal>
 

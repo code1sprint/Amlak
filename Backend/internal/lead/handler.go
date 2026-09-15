@@ -7,6 +7,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/requestctx"
 )
 
 type Handler struct {
@@ -21,6 +22,9 @@ func (h *Handler) Create(c echo.Context) error {
 	var req CreateLeadRequest
 	if err := c.Bind(&req); err != nil {
 		return errormap.Map(errormap.ErrBadRequest)
+	}
+	if strings.TrimSpace(req.AssignedConsultantID) == "" {
+		req.AssignedConsultantID = requestctx.UserID(c.Request().Context())
 	}
 	if err := c.Validate(&req); err != nil {
 		return err

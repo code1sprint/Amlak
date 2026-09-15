@@ -20,12 +20,13 @@ type Service interface {
 }
 
 type service struct {
-	repo  Repository
-	store *storage.LocalStore
+	repo       Repository
+	store      *storage.LocalStore
+	properties PropertyFinder
 }
 
-func NewService(repo Repository, store *storage.LocalStore) Service {
-	return &service{repo: repo, store: store}
+func NewService(repo Repository, store *storage.LocalStore, properties PropertyFinder) Service {
+	return &service{repo: repo, store: store, properties: properties}
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
@@ -48,6 +49,7 @@ func (s *service) Get(ctx context.Context) (*LandingResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.resolveFeaturedItems(ctx, &l.Featured)
 	return ToResponse(l), nil
 }
 
@@ -94,6 +96,28 @@ func (s *service) Update(ctx context.Context, req UpdateLandingRequest) (*Landin
 	if req.SmartSearch != nil {
 		l.SmartSearch = *req.SmartSearch
 	}
+	if req.Featured != nil {
+		l.Featured = *req.Featured
+		// Persist selection only; cards are resolved from CRM on read.
+		ids := make([]string, 0, len(l.Featured.PropertyIDs))
+		seen := map[string]struct{}{}
+		for _, id := range l.Featured.PropertyIDs {
+			id = strings.TrimSpace(id)
+			if id == "" {
+				continue
+			}
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			ids = append(ids, id)
+		}
+		l.Featured.PropertyIDs = ids
+		l.Featured.Items = nil
+	}
+	// Map section retired — ignore client payload and keep cleared.
+	l.Map = MapContent{}
+	l.Visibility.Map = false
 	if req.Categories != nil {
 		l.Categories = *req.Categories
 	}
@@ -135,10 +159,12 @@ func (s *service) Update(ctx context.Context, req UpdateLandingRequest) (*Landin
 	if l.Key == "" {
 		l.Key = SingletonKey
 	}
+	mergeSectionHeadings(l)
 
 	if err := s.repo.Upsert(ctx, l); err != nil {
 		return nil, err
 	}
+	s.resolveFeaturedItems(ctx, &l.Featured)
 	return ToResponse(l), nil
 }
 
@@ -148,11 +174,11 @@ func (s *service) UploadMedia(ctx context.Context, kind string, contentType stri
 	}
 	kind = strings.ToLower(strings.TrimSpace(kind))
 	switch kind {
-	case "hero", "agent", "blog", "og", "general":
+	case "hero", "agent", "blog", "og", "featured", "general":
 	case "":
 		kind = "general"
 	default:
-		return nil, errormap.New(400, "kind must be hero, agent, blog, og, or general", errormap.ErrValidation)
+		return nil, errormap.New(400, "kind must be hero, agent, blog, og, featured, or general", errormap.ErrValidation)
 	}
 
 	id := uuid.NewString()

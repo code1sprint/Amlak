@@ -6,14 +6,12 @@ import { BookUserIcon, StarIcon, UserPlusIcon } from "lucide-react";
 
 import {
   FILE_OWNERSHIP_LABELS,
-  FILE_SCOPE_LABELS,
   INTRODUCTION_METHOD_LABELS,
   PROPERTY_STATUS_LABELS,
   USER_ROLE_LABELS,
 } from "@/constants";
 import {
   FileOwnership,
-  FileScope,
   IntroductionMethod,
   PropertyStatus,
   type Customer,
@@ -216,7 +214,7 @@ export function OwnerGalleryStep({
                 />
               )}
             />
-          </Field>          <Field label="طریقه معرفی ملک" error={errors.introductionMethod?.message}>
+          </Field>          <Field label="طریقه معرفی ملک" required error={errors.introductionMethod?.message}>
             <Controller
               control={control}
               name="introductionMethod"
@@ -273,26 +271,6 @@ export function OwnerGalleryStep({
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="محدوده فایل" error={errors.fileScope?.message}>
-            <Controller
-              control={control}
-              name="fileScope"
-              render={({ field }) => (
-                <RHFSelect
-                  value={field.value || (SENTINEL as never)}
-                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-                  placeholder="انتخاب"
-                  options={[
-                    { value: SENTINEL, label: "—" },
-                    ...Object.values(FileScope).map((v) => ({
-                      value: v,
-                      label: FILE_SCOPE_LABELS[v],
-                    })),
-                  ]}
-                />
-              )}
-            />
-          </Field>
           <Field label="وضعیت فایل" error={errors.status?.message}>
             <Controller
               control={control}
@@ -353,18 +331,10 @@ export function OwnerGalleryStep({
 
         <SectionTitle title="توضیحات تکمیلی" />
 
-        {canFullManage ? (
-          <Field
-            label="توضیحات خصوصی (فقط برای شما و مدیر)"
-            htmlFor="privateNotes"
-            error={errors.privateNotes?.message}
-          >
-            <Textarea id="privateNotes" rows={3} {...register("privateNotes")} />
-          </Field>
-        ) : null}
         <Field
           label="توضیحات عمومی"
           htmlFor="publicNotes"
+          required
           error={errors.publicNotes?.message}
         >
           <Textarea id="publicNotes" rows={3} {...register("publicNotes")} />
@@ -374,11 +344,19 @@ export function OwnerGalleryStep({
           title="گالری عکس‌های ملک"
           description="پس از آپلود، روی ستاره بزنید تا عکس شاخص مشخص شود."
         />
+        <p className="text-sm font-medium">
+          تصاویر ملک <span className="text-destructive">*</span>
+        </p>
         <PropertyImageUpload
           images={imageMeta}
           onChange={onImagesChange}
           disabled={busy}
         />
+        {errors.images?.message ? (
+          <p className="text-xs font-medium text-destructive">
+            {errors.images.message}
+          </p>
+        ) : null}
         {imageMeta.length > 0 ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {imageMeta.map((img, index) => (

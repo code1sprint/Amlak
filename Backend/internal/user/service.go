@@ -30,6 +30,8 @@ type Service interface {
 	VerifyPassword(u *User, password string) bool
 	EnsureIndexes(ctx context.Context) error
 	SeedIfEmpty(ctx context.Context, users []*User) error
+	// BackfillRevealablePasswords sets PasswordPlain when empty and hash matches plain (e.g. demo seed).
+	BackfillRevealablePasswords(ctx context.Context, plain string) (int, error)
 	SetPolicy(policy security.Service)
 }
 
@@ -59,7 +61,7 @@ func (s *service) currentPolicy(ctx context.Context) *security.Policy {
 }
 
 func (s *service) toResp(ctx context.Context, u *User) *UserResponse {
-	return ToResponse(u, s.currentPolicy(ctx))
+	return ToResponseForViewer(u, s.currentPolicy(ctx), requestctx.UserRole(ctx))
 }
 
 func (s *service) validatePassword(ctx context.Context, password string) error {
@@ -95,6 +97,34 @@ func (s *service) SeedIfEmpty(ctx context.Context, users []*User) error {
 	return nil
 }
 
+// BackfillRevealablePasswords fills passwordPlain for users that still only have a bcrypt hash,
+// when the hash matches the given plaintext (typically the demo seed password).
+func (s *service) BackfillRevealablePasswords(ctx context.Context, plain string) (int, error) {
+	plain = strings.TrimSpace(plain)
+	if plain == "" {
+		return 0, nil
+	}
+	users, _, err := s.repo.List(ctx, ListUsersQuery{Page: 1, Limit: 500})
+	if err != nil {
+		return 0, err
+	}
+	updated := 0
+	for _, u := range users {
+		if u == nil || strings.TrimSpace(u.PasswordPlain) != "" {
+			continue
+		}
+		if !s.VerifyPassword(u, plain) {
+			continue
+		}
+		u.PasswordPlain = plain
+		if err := s.repo.Update(ctx, u); err != nil {
+			return updated, err
+		}
+		updated++
+	}
+	return updated, nil
+}
+
 func (s *service) Create(ctx context.Context, req CreateUserRequest) (*UserResponse, error) {
 	email := strings.ToLower(strings.TrimSpace(req.Email))
 	if _, err := s.repo.FindByEmail(ctx, email); err == nil {
@@ -127,6 +157,7 @@ func (s *service) Create(ctx context.Context, req CreateUserRequest) (*UserRespo
 		Name:                strings.TrimSpace(req.Name),
 		Email:               email,
 		PasswordHash:        hash,
+		PasswordPlain:       req.Password,
 		Phone:               strings.TrimSpace(req.Phone),
 		Role:                req.Role,
 		Avatar:              req.Avatar,
@@ -196,6 +227,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdateUserRequest) 
 			return nil, err
 		}
 		u.PasswordHash = hash
+		u.PasswordPlain = *req.Password
 	}
 
 	if req.Role != nil && *req.Role != u.Role {
@@ -248,8 +280,9 @@ func (s *service) List(ctx context.Context, q ListUsersQuery) (*PaginatedUsersRe
 		return nil, err
 	}
 	pol := s.currentPolicy(ctx)
+	viewer := requestctx.UserRole(ctx)
 	return &PaginatedUsersResponse{
-		Data:       ToResponseList(users, pol),
+		Data:       ToResponseListForViewer(users, pol, viewer),
 		Pagination: BuildPagination(q.Page, q.Limit, total),
 	}, nil
 }
@@ -266,6 +299,7 @@ func (s *service) ListActive(ctx context.Context) ([]*UserResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Assignee pickers — never include recoverable passwords.
 	return ToResponseList(users, s.currentPolicy(ctx)), nil
 }
 
@@ -317,6 +351,7 @@ func (s *service) ChangePassword(ctx context.Context, userID, currentPassword, n
 		return err
 	}
 	u.PasswordHash = hash
+	u.PasswordPlain = newPassword
 	u.UpdatedAt = time.Now().UTC()
 	return s.repo.Update(ctx, u)
 }
@@ -361,7 +396,12 @@ func (s *service) GetMe(ctx context.Context) (*UserResponse, error) {
 	if id == "" {
 		return nil, errormap.New(401, "unauthorized", errormap.ErrUnauthorized)
 	}
-	return s.GetByID(ctx, id)
+	u, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	// Own profile never includes recoverable password.
+	return ToResponse(u, s.currentPolicy(ctx)), nil
 }
 
 func (s *service) UpdateMe(ctx context.Context, req UpdateMeRequest) (*UserResponse, error) {

@@ -18,6 +18,10 @@ type Service interface {
 	HasPermission(ctx context.Context, role, module, action string) (bool, error)
 	EnsureIndexes(ctx context.Context) error
 	SeedIfEmpty(ctx context.Context, items []*Permission) error
+	// EnsureMissing upserts role×module rows that do not exist yet (does not overwrite).
+	EnsureMissing(ctx context.Context, items []*Permission) error
+	// EnsureActions adds the given action to role×module rows when missing (additive only).
+	EnsureActions(ctx context.Context, role, module, action string) error
 }
 
 type service struct {
@@ -46,6 +50,44 @@ func (s *service) SeedIfEmpty(ctx context.Context, items []*Permission) error {
 		}
 	}
 	return nil
+}
+
+func (s *service) EnsureMissing(ctx context.Context, items []*Permission) error {
+	for _, item := range items {
+		_, err := s.repo.FindByRoleModule(ctx, item.Role, item.Module)
+		if err == errormap.ErrNotFound {
+			if err := s.repo.Upsert(ctx, item); err != nil {
+				return err
+			}
+			continue
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *service) EnsureActions(ctx context.Context, role, module, action string) error {
+	if !IsValidModule(module) || !IsValidAction(action) || !user.IsValidRole(role) {
+		return errormap.ErrValidation
+	}
+	p, err := s.repo.FindByRoleModule(ctx, role, module)
+	if err == errormap.ErrNotFound {
+		return s.repo.Upsert(ctx, &Permission{
+			Role:    role,
+			Module:  module,
+			Actions: []string{action},
+		})
+	}
+	if err != nil {
+		return err
+	}
+	if slices.Contains(p.Actions, action) {
+		return nil
+	}
+	p.Actions = append(CloneActions(p.Actions), action)
+	return s.repo.Upsert(ctx, p)
 }
 
 func (s *service) List(ctx context.Context) ([]*PermissionResponse, error) {

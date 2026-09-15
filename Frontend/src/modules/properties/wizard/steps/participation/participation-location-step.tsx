@@ -39,6 +39,7 @@ export function ParticipationLocationStep({
       <Field
         label="رانج / محدوده فایل"
         htmlFor="fileRange"
+        required
         error={pErrors?.fileRange?.message}
       >
         <Input id="fileRange" {...register("participation.fileRange")} />
@@ -63,7 +64,7 @@ export function ParticipationLocationStep({
             )}
           />
         </Field>
-        <Field label="منطقه" error={errors.district?.message}>
+        <Field label="منطقه" required error={errors.district?.message}>
           <Controller
             control={control}
             name="district"
@@ -80,26 +81,26 @@ export function ParticipationLocationStep({
             )}
           />
         </Field>
-        <Field label="محله" htmlFor="neighborhood" error={pErrors?.neighborhood?.message}>
+        <Field label="محله" htmlFor="neighborhood" required error={pErrors?.neighborhood?.message}>
           <Input id="neighborhood" {...register("participation.neighborhood")} />
         </Field>
-        <Field label="خیابان" htmlFor="p-street" error={pErrors?.street?.message}>
+        <Field label="خیابان" htmlFor="p-street" required error={pErrors?.street?.message}>
           <Input id="p-street" {...register("participation.street")} />
         </Field>
-        <Field label="کوچه" htmlFor="p-alley" error={pErrors?.alley?.message}>
+        <Field label="کوچه" htmlFor="p-alley" required error={pErrors?.alley?.message}>
           <Input id="p-alley" {...register("participation.alley")} />
         </Field>
-        <Field label="پلاک" htmlFor="p-plaque" error={pErrors?.plaque?.message}>
+        <Field label="پلاک" htmlFor="p-plaque" required error={pErrors?.plaque?.message}>
           <Input id="p-plaque" {...register("participation.plaque")} />
         </Field>
       </div>
 
       <SectionTitle title="اطلاعات کلی ملک" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="متراژ زمین / عرصه" htmlFor="landArea" error={pErrors?.landArea?.message}>
+        <Field label="متراژ زمین / عرصه" htmlFor="landArea" required error={pErrors?.landArea?.message}>
           <Input id="landArea" type="number" min={0} {...register("participation.landArea")} />
         </Field>
-        <Field label="بر زمین / عرض" htmlFor="landFrontage" error={pErrors?.landFrontage?.message}>
+        <Field label="بر زمین / عرض" htmlFor="landFrontage" required error={pErrors?.landFrontage?.message}>
           <Input
             id="landFrontage"
             type="number"
@@ -107,7 +108,7 @@ export function ParticipationLocationStep({
             {...register("participation.landFrontage")}
           />
         </Field>
-        <Field label="موقعیت زمین" error={pErrors?.landPosition?.message}>
+        <Field label="موقعیت زمین" required error={pErrors?.landPosition?.message}>
           <Controller
             control={control}
             name="participation.landPosition"
@@ -127,13 +128,13 @@ export function ParticipationLocationStep({
             )}
           />
         </Field>
-        <Field label="کاربری فعلی" htmlFor="currentUsage" error={pErrors?.currentUsage?.message}>
+        <Field label="کاربری فعلی" htmlFor="currentUsage" required error={pErrors?.currentUsage?.message}>
           <Input id="currentUsage" {...register("participation.currentUsage")} />
         </Field>
       </div>
 
       <SectionTitle title="وضعیت مالکیت" />
-      <Field label="وضعیت مالکیت" error={pErrors?.ownershipModel?.message} className="max-w-md">
+      <Field label="وضعیت مالکیت" required error={pErrors?.ownershipModel?.message} className="max-w-md">
         <Controller
           control={control}
           name="participation.ownershipModel"
@@ -218,7 +219,7 @@ export function ParticipationOwnersStep({
                 )}
               />
             </Field>
-            <Field label="متراژ سهم از زمین" htmlFor={`owner-share-${index}`}>
+            <Field label="متراژ سهم از زمین" htmlFor={`owner-share-${index}`} required>
               <Input
                 id={`owner-share-${index}`}
                 type="number"
@@ -226,13 +227,13 @@ export function ParticipationOwnersStep({
                 {...register(`participation.owners.${index}.shareArea`)}
               />
             </Field>
-            <Field label="وضعیت سند" htmlFor={`owner-deed-${index}`}>
+            <Field label="وضعیت سند" htmlFor={`owner-deed-${index}`} required>
               <Input
                 id={`owner-deed-${index}`}
                 {...register(`participation.owners.${index}.deedStatus`)}
               />
             </Field>
-            <Field label="مبلغ قرض‌الحسنه (بلاعوض)" htmlFor={`owner-qarz-${index}`}>
+            <Field label="مبلغ قرض‌الحسنه (بلاعوض)" htmlFor={`owner-qarz-${index}`} required>
               <Input
                 id={`owner-qarz-${index}`}
                 type="number"
@@ -240,7 +241,7 @@ export function ParticipationOwnersStep({
                 {...register(`participation.owners.${index}.qarzAmount`)}
               />
             </Field>
-            <Field label="زمان پرداخت" htmlFor={`owner-pay-${index}`}>
+            <Field label="زمان پرداخت" htmlFor={`owner-pay-${index}`} required>
               <Input
                 id={`owner-pay-${index}`}
                 {...register(`participation.owners.${index}.paymentTime`)}
@@ -249,6 +250,7 @@ export function ParticipationOwnersStep({
             <Field
               label="توضیحات"
               htmlFor={`owner-notes-${index}`}
+              required
               className="sm:col-span-2 lg:col-span-3"
             >
               <Input

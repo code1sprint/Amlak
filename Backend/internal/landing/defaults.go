@@ -14,16 +14,15 @@ func DefaultPalizLanding() *Landing {
 			OgImage:     "https://picsum.photos/seed/amlak-hero-skyline/1200/630",
 		},
 		NavLinks: []NavLink{
-			{Label: "املاک ویژه", Href: "#featured", Section: ""},
+			{Label: "املاک ویژه", Href: "#featured", Section: "featured"},
 			{Label: "دسته‌بندی", Href: "#categories", Section: "categories"},
-			{Label: "نقشه", Href: "#map", Section: ""},
 			{Label: "مشاوران", Href: "#agents", Section: "agents"},
 			{Label: "وبلاگ", Href: "#blog", Section: "blog"},
 			{Label: "سؤالات", Href: "#faq", Section: "faq"},
 		},
 		Visibility: SectionVisibility{
-			Hero: true, TrustedBy: true, SmartSearch: true, Categories: true,
-			Why: true, Workflow: true, Analytics: true, Testimonials: true,
+			Hero: true, TrustedBy: true, SmartSearch: true, Featured: true, Map: false,
+			Categories: true, Why: true, Workflow: true, Analytics: true, Testimonials: true,
 			Agents: true, Mobile: true, Blog: true, FAQ: true, CTA: true,
 		},
 		Hero: HeroContent{
@@ -81,6 +80,22 @@ func DefaultPalizLanding() *Landing {
 			RecentSearches:  []string{"ویلا نیاوران — خرید", "آپارتمان الهیه — اجاره", "دفتر میرداماد"},
 			SubmitLabel:     "نمایش نتایج",
 		},
+		Featured: FeaturedContent{
+			SectionHeading: SectionHeading{
+				Eyebrow: "املاک ویژه", Title: "انتخاب‌های برگزیده برای شما", TitleHighlight: "برگزیده",
+				Description: "هر ملک توسط کارشناسان املاک پالیز تأیید شده است؛ از املاک لوکس تا فرصت‌های سرمایه‌گذاری.",
+			},
+			Filters: []FeaturedFilter{
+				{ID: "all", Label: "همه"},
+				{ID: "buy", Label: "فروش"},
+				{ID: "rent", Label: "اجاره"},
+			},
+			CtaLabel:    "مشاهدهٔ همهٔ املاک",
+			CtaHref:     "/listings",
+			PropertyIDs: []string{},
+			Items:       []FeaturedPropertyItem{},
+		},
+		Map: MapContent{},
 		Categories: CategoriesContent{
 			SectionHeading: SectionHeading{
 				Eyebrow: "دسته‌بندی املاک", Title: "بر اساس نیاز شما انتخاب کنید", TitleHighlight: "نیاز شما",
@@ -180,10 +195,10 @@ func DefaultPalizLanding() *Landing {
 				Eyebrow: "اپلیکیشن موبایل", Title: "خانهٔ رویایی‌تان، در جیب شما", TitleHighlight: "در جیب شما",
 				Description: "جستجو، بازدید و پیگیری املاک را هر زمان و هر کجا انجام دهید. اپلیکیشن املاک پالیز برای اندروید و iOS آمادهٔ دانلود است.",
 			},
-			Features:       []string{"جستجوی سریع", "بازدید مجازی", "اعلان لحظه‌ای", "ذخیرهٔ علاقه‌مندی‌ها"},
-			AppStoreLabel:  "App Store", AppStoreHref: "#",
+			Features:      []string{"جستجوی سریع", "بازدید مجازی", "اعلان لحظه‌ای", "ذخیرهٔ علاقه‌مندی‌ها"},
+			AppStoreLabel: "App Store", AppStoreHref: "#",
 			PlayStoreLabel: "Google Play", PlayStoreHref: "#",
-			QrHint:         "با دوربین گوشی اسکن کنید",
+			QrHint: "با دوربین گوشی اسکن کنید",
 		},
 		Blog: BlogContent{
 			SectionHeading: SectionHeading{
@@ -235,7 +250,6 @@ func DefaultPalizLanding() *Landing {
 				{Title: "املاک", Links: []FooterLink{
 					{Label: "املاک ویژه", Href: "#featured"},
 					{Label: "دسته‌بندی املاک", Href: "#categories"},
-					{Label: "نقشه تعاملی", Href: "#map"},
 					{Label: "ثبت ملک", Href: "#cta"},
 				}},
 				{Title: "شرکت", Links: []FooterLink{

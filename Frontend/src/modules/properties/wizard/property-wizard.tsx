@@ -70,13 +70,45 @@ const FIELD_LABELS: Partial<Record<string, string>> = {
   title: "عنوان ملک",
   code: "کد ملک",
   propertyType: "نوع ملک",
+  usageType: "نوع کاربری",
+  area: "متراژ",
+  rooms: "تعداد خواب",
   province: "استان",
   city: "شهر",
+  district: "محدوده / منطقه",
+  street: "خیابان",
+  alley: "کوچه",
+  plaque: "پلاک",
+  unitNumber: "شماره واحد",
+  buildingFloors: "تعداد طبقات ساختمان",
+  unitsPerFloor: "واحد در هر طبقه",
   floor: "طبقه این واحد",
-  buildingAge: "سن بنا",
+  buildingAge: "سال ساخت",
+  fullAddress: "آدرس کامل",
+  coordinates: "موقعیت روی نقشه",
   price: "قیمت کل",
+  pricePerMeter: "قیمت هر متر",
+  mortgage: "رهن",
+  rent: "اجاره ماهانه",
+  paymentCash: "روش پرداخت",
+  priceNotes: "توضیح قیمت",
+  architectureStyle: "سبک معماری",
+  parkingType: "نوع پارکینگ",
+  facadeMaterial: "متریال نما",
+  flooringType: "کفپوش",
+  cabinetType: "نوع کابینت",
+  guardName: "نام نگهبان",
+  guardPhone: "شماره تماس نگهبان",
+  propertyCondition: "وضعیت کلی ملک",
+  unitPosition: "موقعیت واحد",
+  deedStatuses: "وضعیت سند",
+  deliveryStatus: "وضعیت تحویل",
+  amenities: "امکانات",
   ownerName: "نام مالک",
   ownerMobile: "شماره موبایل مالک",
+  introductionMethod: "طریقه معرفی ملک",
+  publicNotes: "توضیحات عمومی",
+  images: "تصاویر ملک",
 };
 
 function toastRequiredFields(labels: string[]) {
@@ -245,80 +277,24 @@ export function PropertyWizard({
     missing: string[];
     duplicateCode?: boolean;
   }> => {
-    const fields = stepFields[step] ?? [];
-    if (isParticipation && step === 1) {
-      const okCity = await trigger(["city"] as Path<PropertyFormValues>[]);
-      return {
-        ok: okCity,
-        missing: okCity ? [] : collectMissing(["city"]),
-      };
-    }
-    if (isParticipation && step === 2) {
-      const ownersList = watch("participation.owners") ?? [];
-      const missing: string[] = [];
-      if (ownersList.length === 0) {
-        missing.push("مالکین");
-      } else {
-        if (ownersList.some((o) => !o.name?.trim())) missing.push("نام مالک");
-        if (ownersList.some((o) => !o.phone?.trim())) {
-          missing.push("شماره تماس مالک");
-        }
-      }
-      if (missing.length > 0) {
-        return { ok: false, missing };
-      }
-      return { ok: true, missing: [] };
-    }
-    if (!isParticipation && step === 1) {
-      const stepFieldsList = [
-        "province",
-        "city",
-        "floor",
-        "buildingAge",
-      ] as Path<PropertyFormValues>[];
-      const ok = await trigger(stepFieldsList);
-      return { ok, missing: ok ? [] : collectMissing(stepFieldsList) };
-    }
-    if (!isParticipation && step === 2) {
-      const negotiable = watch("priceNegotiable");
-      if (!negotiable && watch("dealType") !== DealType.RENT) {
-        const ok = await trigger(["price"] as Path<PropertyFormValues>[]);
-        return { ok, missing: ok ? [] : collectMissing(["price"]) };
-      }
-      return { ok: true, missing: [] };
-    }
-    if (!isParticipation && step === 5) {
-      const stepFieldsList = [
-        "ownerName",
-        "ownerMobile",
-      ] as Path<PropertyFormValues>[];
-      const ok = await trigger(stepFieldsList);
-      const missing = ok ? [] : collectMissing(stepFieldsList);
-      if (!watch("ownerMobile")?.trim() && !watch("ownerId")?.trim()) {
-        if (!missing.includes(FIELD_LABELS.ownerMobile!)) {
-          missing.push(FIELD_LABELS.ownerMobile!);
-        }
-        return { ok: false, missing };
-      }
-      return { ok: missing.length === 0, missing };
-    }
+    const fields = (stepFields[step] ?? []) as Path<PropertyFormValues>[];
+
     if (step === 0) {
       const stepFieldsList = (
         isParticipation
           ? (["dealType", "title", "code"] as const)
-          : (["dealType", "title", "code", "propertyType"] as const)
+          : ([
+              "dealType",
+              "title",
+              "code",
+              "propertyType",
+              "usageType",
+              "area",
+              "rooms",
+            ] as const)
       ) as Path<PropertyFormValues>[];
       const ok = await trigger(stepFieldsList);
       const missing = ok ? [] : collectMissing(stepFieldsList);
-      if (!isParticipation && !watch("propertyType")) {
-        setError("propertyType", {
-          type: "manual",
-          message: "نوع ملک الزامی است",
-        });
-        if (!missing.includes(FIELD_LABELS.propertyType!)) {
-          missing.push(FIELD_LABELS.propertyType!);
-        }
-      }
 
       const code = watch("code")?.trim() ?? "";
       if (code && code !== "P-") {
@@ -382,8 +358,25 @@ export function PropertyWizard({
       }
       return { ok: true, missing: [] };
     }
-    void fields;
-    return { ok: true, missing: [] };
+
+    // Keep form images in sync before validating the gallery step.
+    if (
+      (!isParticipation && step === 5) ||
+      (isParticipation && step === 4)
+    ) {
+      setValue(
+        "images",
+        imageMeta.map((i) => i.url),
+        { shouldValidate: false },
+      );
+    }
+
+    const ok = await trigger(fields);
+    const missing = ok ? [] : collectMissing(fields);
+    if (!ok && missing.length === 0) {
+      missing.push(...labelsFromErrors(form.formState.errors));
+    }
+    return { ok: missing.length === 0, missing };
   };
 
   const goNext = async () => {
@@ -400,55 +393,17 @@ export function PropertyWizard({
   const goPrev = () => setStep((s) => Math.max(s - 1, 0));
 
   const onSubmit = async (values: PropertyFormValues) => {
-    // Re-validate critical fields before final submit
-    if (!isParticipation) {
-      const requiredFields = [
-        "title",
-        "dealType",
-        "propertyType",
-        "province",
-        "city",
-        "floor",
-        "buildingAge",
-        "ownerName",
-      ] as Path<PropertyFormValues>[];
-      const ok = await trigger([...requiredFields, "ownerMobile"] as Path<PropertyFormValues>[]);
-      const missing = collectMissing(requiredFields);
-      if (!values.ownerMobile?.trim() && !values.ownerId?.trim()) {
-        missing.push(FIELD_LABELS.ownerMobile!);
-      }
-      if (
-        !values.priceNegotiable &&
-        values.dealType !== DealType.RENT &&
-        (values.price === undefined || values.price === null)
-      ) {
-        missing.push(FIELD_LABELS.price!);
-      }
-      if (!ok || missing.length > 0) {
-        toastRequiredFields(missing);
-        return;
-      }
-    } else {
-      const missing: string[] = [];
-      if (!values.city) missing.push(FIELD_LABELS.city!);
-      const ownersList = values.participation?.owners ?? [];
-      if (
-        ownersList.length === 0 ||
-        ownersList.some((o) => !o.name?.trim())
-      ) {
-        missing.push("نام مالک");
-      }
-      if (
-        ownersList.length === 0 ||
-        ownersList.some((o) => !o.phone?.trim())
-      ) {
-        missing.push("شماره تماس مالک");
-      }
-      if (missing.length > 0) {
-        toastRequiredFields(missing);
-        return;
-      }
+    // Prefer freshly picked gallery files over stale form URLs.
+    const syncedImages = imageMeta.map((i) => i.url).filter(Boolean);
+    if (syncedImages.length === 0) {
+      setError("images", {
+        type: "manual",
+        message: "حداقل یک تصویر الزامی است",
+      });
+      toastRequiredFields([FIELD_LABELS.images!]);
+      return;
     }
+    values.images = syncedImages;
 
     const payload = formValuesToCreateInput(values);
     if (!payload.consultantId && currentUser?.id) {

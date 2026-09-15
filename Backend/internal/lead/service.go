@@ -6,12 +6,19 @@ import (
 	"time"
 
 	"github.com/soheil/amlak/backend/internal/customer"
+	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/requestctx"
 )
 
 // CustomerChecker verifies a customer exists before linking a lead.
 type CustomerChecker interface {
 	GetByID(ctx context.Context, id string) (*customer.CustomerResponse, error)
+}
+
+// PermissionChecker looks up module actions for the caller's role.
+type PermissionChecker interface {
+	HasPermission(ctx context.Context, role, module, action string) (bool, error)
 }
 
 type Service interface {
@@ -25,14 +32,55 @@ type Service interface {
 type service struct {
 	repo      Repository
 	customers CustomerChecker
+	perms     PermissionChecker
 }
 
-func NewService(repo Repository, customers CustomerChecker) Service {
-	return &service{repo: repo, customers: customers}
+func NewService(repo Repository, customers CustomerChecker, perms PermissionChecker) Service {
+	return &service{repo: repo, customers: customers, perms: perms}
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
 	return s.repo.EnsureIndexes(ctx)
+}
+
+func (s *service) requireAccess(ctx context.Context, assignedConsultantID string) error {
+	if requestctx.BypassOwnership(ctx) {
+		return nil
+	}
+	viewerID := requestctx.UserID(ctx)
+	viewerRole := requestctx.UserRole(ctx)
+	if !CanViewLead(viewerID, viewerRole, assignedConsultantID) {
+		return errLeadForbidden()
+	}
+	return nil
+}
+
+func (s *service) hasReassign(ctx context.Context) (bool, error) {
+	if s.perms == nil {
+		return false, nil
+	}
+	role := requestctx.UserRole(ctx)
+	return s.perms.HasPermission(ctx, role, permission.ModuleLeads, permission.ActionReassign)
+}
+
+func (s *service) assertCanAssign(ctx context.Context, assigneeID string) error {
+	assigneeID = strings.TrimSpace(assigneeID)
+	viewerID := strings.TrimSpace(requestctx.UserID(ctx))
+	viewerRole := requestctx.UserRole(ctx)
+	if IsManagerRole(viewerRole) {
+		return nil
+	}
+	if assigneeID == "" || assigneeID == viewerID {
+		return nil
+	}
+	ok, err := s.hasReassign(ctx)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return errLeadReassignForbidden()
+	}
+	return nil
 }
 
 func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadResponse, error) {
@@ -46,6 +94,14 @@ func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadRespo
 	}
 	if cust.ContactRestricted {
 		return nil, errormap.New(403, "owner contact is restricted", errormap.ErrForbidden)
+	}
+
+	assignee := strings.TrimSpace(req.AssignedConsultantID)
+	if assignee == "" {
+		assignee = strings.TrimSpace(requestctx.UserID(ctx))
+	}
+	if err := s.assertCanAssign(ctx, assignee); err != nil {
+		return nil, err
 	}
 
 	stage := strings.TrimSpace(req.Stage)
@@ -86,7 +142,7 @@ func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadRespo
 		AreaMax:              req.AreaMax,
 		RoomsMin:             req.RoomsMin,
 		Notes:                strings.TrimSpace(req.Notes),
-		AssignedConsultantID: strings.TrimSpace(req.AssignedConsultantID),
+		AssignedConsultantID: assignee,
 		MatchedPropertyIDs:   []string{},
 		CreatedAt:            now,
 		UpdatedAt:            now,
@@ -104,6 +160,9 @@ func (s *service) GetByID(ctx context.Context, id string) (*LeadResponse, error)
 	if err != nil {
 		return nil, err
 	}
+	if err := s.requireAccess(ctx, l.AssignedConsultantID); err != nil {
+		return nil, err
+	}
 	cust, err := s.customers.GetByID(ctx, l.CustomerID)
 	if err != nil {
 		return nil, err
@@ -117,6 +176,9 @@ func (s *service) GetByID(ctx context.Context, id string) (*LeadResponse, error)
 func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) (*LeadResponse, error) {
 	l, err := s.repo.FindByID(ctx, id)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.requireAccess(ctx, l.AssignedConsultantID); err != nil {
 		return nil, err
 	}
 	cust, err := s.customers.GetByID(ctx, l.CustomerID)
@@ -177,7 +239,17 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 		l.Notes = strings.TrimSpace(*req.Notes)
 	}
 	if req.AssignedConsultantID != nil {
-		l.AssignedConsultantID = strings.TrimSpace(*req.AssignedConsultantID)
+		next := strings.TrimSpace(*req.AssignedConsultantID)
+		if next != l.AssignedConsultantID {
+			ok, err := s.hasReassign(ctx)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, errLeadReassignForbidden()
+			}
+			l.AssignedConsultantID = next
+		}
 	}
 	if req.MatchedPropertyIDs != nil {
 		l.MatchedPropertyIDs = req.MatchedPropertyIDs
@@ -204,6 +276,13 @@ func (s *service) List(ctx context.Context, q ListLeadsQuery) (*PaginatedLeadsRe
 	limit := q.Limit
 	if limit < 1 {
 		limit = 10
+	}
+
+	viewerID := requestctx.UserID(ctx)
+	viewerRole := requestctx.UserRole(ctx)
+	if !IsManagerRole(viewerRole) {
+		// Force own-scope; ignore client attempts to view other consultants.
+		q.AssignedConsultantID = strings.TrimSpace(viewerID)
 	}
 
 	if strings.TrimSpace(q.CustomerID) != "" {

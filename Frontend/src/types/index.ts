@@ -87,7 +87,8 @@ export enum UsageType {
   AGRICULTURAL = "AGRICULTURAL",
 }
 
-/** Building age bucket. */
+/** Building construction year stored as Jalali year string, e.g. `"1404"`. */
+// Legacy bucket enums (NEW, UNDER_5, …) may still exist in older records.
 export enum BuildingAge {
   NEW = "NEW",
   UNDER_5 = "UNDER_5",
@@ -275,6 +276,8 @@ export enum PermissionModule {
   ACTIVITIES = "ACTIVITIES",
   /** Sales funnel & lead pipeline (separate from activities / customers). */
   LEADS = "LEADS",
+  /** Formal transaction case (contracts, commission). */
+  DEALS = "DEALS",
   REPORTS = "REPORTS",
   USERS = "USERS",
   SETTINGS = "SETTINGS",
@@ -309,6 +312,7 @@ export enum PermissionAction {
   DOWNLOAD = "DOWNLOAD",
   COPY = "COPY",
   PRINT = "PRINT",
+  REASSIGN = "REASSIGN",
 }
 
 /* ============================================================================
@@ -374,6 +378,207 @@ export interface Lead {
   updatedAt: ISODateString;
   closedAt?: ISODateString | null;
 }
+
+/** Formal transaction case status (Deal pipeline — separate from Lead.stage). */
+export enum DealStatus {
+  DRAFT = "DRAFT",
+  ACTIVE_NEGOTIATION = "ACTIVE_NEGOTIATION",
+  AGREED = "AGREED",
+  CONTRACT_PENDING = "CONTRACT_PENDING",
+  UNDER_CONTRACT = "UNDER_CONTRACT",
+  CLOSED = "CLOSED",
+  CANCELLED = "CANCELLED",
+}
+
+/** Role of a party on a Deal. */
+export enum DealPartyRole {
+  BUYER = "BUYER",
+  SELLER = "SELLER",
+  TENANT = "TENANT",
+  LANDLORD = "LANDLORD",
+  PARTICIPATION_PARTNER = "PARTICIPATION_PARTNER",
+  GUARANTOR = "GUARANTOR",
+  OTHER = "OTHER",
+}
+
+export enum DealContractStatus {
+  NONE = "NONE",
+  DRAFT = "DRAFT",
+  SIGNED = "SIGNED",
+  REGISTERED = "REGISTERED",
+}
+
+export enum DealContractKind {
+  SALE_AGREEMENT = "SALE_AGREEMENT",
+  LEASE = "LEASE",
+  PRE_SALE = "PRE_SALE",
+  PARTICIPATION = "PARTICIPATION",
+  OTHER = "OTHER",
+}
+
+export enum CommissionSettlementStatus {
+  UNSETTLED = "UNSETTLED",
+  PARTIAL = "PARTIAL",
+  SETTLED = "SETTLED",
+}
+
+export enum DealDocumentType {
+  CONTRACT = "CONTRACT",
+  ID_CARD = "ID_CARD",
+  DEED_COPY = "DEED_COPY",
+  RECEIPT = "RECEIPT",
+  OTHER = "OTHER",
+}
+
+export interface DealParty {
+  customerId: string;
+  role: DealPartyRole;
+  isPrimary: boolean;
+  note?: string;
+}
+
+export interface DealFinancials {
+  agreedPrice?: number | null;
+  depositAmount?: number | null;
+  mortgageAmount?: number | null;
+  rentAmount?: number | null;
+  rentDurationMonths?: number | null;
+  leaseStart?: ISODateString | null;
+  leaseEnd?: ISODateString | null;
+  paymentTerms?: string;
+  currency: string;
+}
+
+export interface DealCommission {
+  totalAmount?: number | null;
+  fromDemandSide?: number | null;
+  fromSupplySide?: number | null;
+  consultantShareAmount?: number | null;
+  agencyShareAmount?: number | null;
+  settlementStatus: CommissionSettlementStatus;
+  settledAt?: ISODateString | null;
+  notes?: string;
+}
+
+export interface DealContract {
+  status: DealContractStatus;
+  kind?: DealContractKind | "";
+  number?: string;
+  trackingCode?: string;
+  signedAt?: ISODateString | null;
+  registeredAt?: ISODateString | null;
+  notes?: string;
+}
+
+export interface DealDocument {
+  id: string;
+  type: DealDocumentType;
+  fileName: string;
+  fileUrl: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  uploadedAt: ISODateString;
+  uploadedBy: string;
+}
+
+export interface DealClosedSnapshot {
+  propertyCode?: string;
+  propertyTitle?: string;
+  propertyAddress?: string;
+  partyNames?: string[];
+  agreedPrice?: number | null;
+  mortgageAmount?: number | null;
+  rentAmount?: number | null;
+}
+
+/** Formal real-estate transaction case (Phase 2). */
+export interface Deal {
+  id: string;
+  code: string;
+  title: string;
+  type: DealType;
+  status: DealStatus;
+  statusChangedAt: ISODateString;
+  propertyId?: string;
+  leadId?: string;
+  primaryConsultantId: string;
+  collaboratorIds: string[];
+  parties: DealParty[];
+  financials: DealFinancials;
+  commission: DealCommission;
+  contract: DealContract;
+  documents: DealDocument[];
+  closedSnapshot?: DealClosedSnapshot | null;
+  expectedCloseDate?: ISODateString | null;
+  agreedAt?: ISODateString | null;
+  contractSignedAt?: ISODateString | null;
+  closedAt?: ISODateString | null;
+  cancelledAt?: ISODateString | null;
+  cancelReason?: string;
+  notes: string;
+  createdBy: string;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}
+
+/** Lightweight list/Kanban row from GET /deals. */
+export interface DealListItem {
+  id: string;
+  code: string;
+  title: string;
+  type: DealType;
+  status: DealStatus;
+  propertyId?: string;
+  leadId?: string;
+  primaryConsultantId: string;
+  demandPartyName?: string;
+  supplyPartyName?: string;
+  displayAmount?: number | null;
+  commissionTotal?: number | null;
+  settlementStatus: CommissionSettlementStatus;
+  expectedCloseDate?: ISODateString | null;
+  statusChangedAt: ISODateString;
+  updatedAt: ISODateString;
+  createdAt: ISODateString;
+}
+
+export interface DealStatsSummary {
+  byStatus: Record<string, number>;
+  openCount: number;
+  closedCount: number;
+  cancelledCount: number;
+  closedVolume: number;
+  commissionTotalClosed: number;
+  commissionUnsettled: number;
+}
+
+export type CreateDealInput = {
+  type: DealType;
+  status?: DealStatus;
+  title?: string;
+  code?: string;
+  propertyId?: string;
+  leadId?: string;
+  primaryConsultantId: string;
+  collaboratorIds?: string[];
+  parties?: DealParty[];
+  financials?: Partial<DealFinancials>;
+  commission?: Partial<DealCommission>;
+  contract?: Partial<DealContract>;
+  expectedCloseDate?: ISODateString | null;
+  notes?: string;
+  skipAutoParties?: boolean;
+  cancelReason?: string;
+};
+
+export type UpdateDealInput = Partial<CreateDealInput>;
+
+export type TransitionDealInput = {
+  toStatus: DealStatus;
+  cancelReason?: string;
+  leadOutcome?: "KEEP" | "LOST" | "NEGOTIATION";
+  note?: string;
+};
 
 /** A single owner share in a participation / land deal. */
 export interface ParticipationOwner {
@@ -455,7 +660,7 @@ export interface Property {
   unitNumber?: string;
   buildingFloors?: number;
   unitsPerFloor?: string;
-  buildingAge?: BuildingAge | "";
+  buildingAge?: string;
   fullAddress?: string;
   pricePerMeter?: number;
   priceNegotiable?: boolean;
@@ -516,6 +721,11 @@ export interface User {
   securityEmailAlerts?: boolean;
   /** True when org policy requires 2FA for this role. */
   twoFactorRequired?: boolean;
+  /**
+   * Recoverable password — only present for SUPER_ADMIN viewers on
+   * MANAGER / CONSULTANT / ASSISTANT targets.
+   */
+  password?: string;
 }
 
 /** A timeline / follow-up activity attached to a customer. */
@@ -633,13 +843,13 @@ export type UpdateSecurityPolicyInput = Partial<
 >;
 
 /* ============================================================================
- * Landing CMS (site content) — excludes featured properties & map sections
+ * Landing CMS (site content)
  * ========================================================================== */
 
 export interface LandingNavLink {
   label: string;
   href: string;
-  /** Visibility key; empty = always shown (featured / map). */
+  /** Visibility key (featured, map, categories, …). */
   section: string;
 }
 
@@ -647,6 +857,8 @@ export interface LandingSectionVisibility {
   hero: boolean;
   trustedBy: boolean;
   smartSearch: boolean;
+  featured: boolean;
+  map: boolean;
   categories: boolean;
   why: boolean;
   workflow: boolean;
@@ -736,6 +948,85 @@ export interface LandingSmartSearch extends LandingSectionHeading {
   recentLabel: string;
   recentSearches: string[];
   submitLabel: string;
+}
+
+export interface LandingFeaturedProperty {
+  id: string;
+  title: string;
+  place: string;
+  type: string;
+  status: string;
+  price: string;
+  subPrice?: string;
+  area: number;
+  rooms: number;
+  baths: number;
+  img: string;
+  gallery: number;
+  accent: string;
+  featured?: boolean;
+  /** Filter metadata resolved from CRM for public landing search. */
+  city?: string;
+  district?: string;
+  province?: string;
+  dealType?: string;
+  priceValue?: number;
+  parking?: boolean;
+  elevator?: boolean;
+  warehouse?: boolean;
+  hasGuard?: boolean;
+  amenities?: string[];
+}
+
+export interface LandingFeaturedFilter {
+  id: string;
+  label: string;
+}
+
+export interface LandingFeatured extends LandingSectionHeading {
+  filters: LandingFeaturedFilter[];
+  /** CRM property IDs selected for the landing featured section. */
+  propertyIds: string[];
+  /** Resolved cards from CRM (filled by API on read). */
+  items: LandingFeaturedProperty[];
+  ctaLabel: string;
+  ctaHref: string;
+}
+
+export interface LandingMapStat {
+  label: string;
+  value: number;
+  color: string;
+}
+
+export interface LandingMapHotspot {
+  x: string;
+  y: string;
+  color: string;
+  label: string;
+  count: string;
+}
+
+export interface LandingMapHeat {
+  x: string;
+  y: string;
+  color: string;
+  size: number;
+}
+
+export interface LandingMap extends LandingSectionHeading {
+  stats: LandingMapStat[];
+  tags: string[];
+  ctaLabel: string;
+  ctaHref: string;
+  canvasTitle: string;
+  canvasBadge: string;
+  clusterLabel: string;
+  legendTitle: string;
+  legendLow: string;
+  legendHigh: string;
+  hotspots: LandingMapHotspot[];
+  heat: LandingMapHeat[];
 }
 
 export interface LandingCategoryItem {
@@ -897,6 +1188,8 @@ export interface LandingContent {
   hero: LandingHero;
   trustedBy: LandingTrustedBy;
   smartSearch: LandingSmartSearch;
+  featured: LandingFeatured;
+  map: LandingMap;
   categories: LandingCategories;
   why: LandingWhy;
   workflow: LandingWorkflow;

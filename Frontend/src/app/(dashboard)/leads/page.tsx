@@ -7,7 +7,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { KanbanIcon, PlusIcon, ShieldOffIcon } from "lucide-react";
+import { KanbanIcon, HandshakeIcon, PlusIcon, ShieldOffIcon } from "lucide-react";
+import { toast } from "sonner";
 
 import {
   FOLLOW_UP_STATUS_COLORS,
@@ -23,6 +24,7 @@ import { useLeadStore } from "@/store/lead-store";
 import { usePermissionStore } from "@/store/permission-store";
 import { useUserStore } from "@/store/user-store";
 import * as customerService from "@/services/customer-service";
+import { ApiError } from "@/services/http-client";
 import {
   EmptyState,
   ListSkeleton,
@@ -48,6 +50,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { LeadForm } from "@/modules/leads/lead-form";
+import { LeadConsultantGuide } from "@/modules/leads/lead-consultant-guide";
+import {
+  buildCreateDealHref,
+  dealTypeFromLeadIntent,
+  isLeadOpenForDeal,
+} from "@/modules/deals/deal-entry";
 import { formatCompact } from "@/utils/format";
 import { cn } from "@/lib/utils";
 
@@ -96,6 +104,14 @@ export default function LeadsPage() {
   );
   const canUpdate = React.useMemo(
     () => hasPermission(PermissionModule.LEADS, PermissionAction.UPDATE),
+    [hasPermission, activeRole, permissions],
+  );
+  const canCreateDeal = React.useMemo(
+    () => hasPermission(PermissionModule.DEALS, PermissionAction.CREATE),
+    [hasPermission, activeRole, permissions],
+  );
+  const canReassign = React.useMemo(
+    () => hasPermission(PermissionModule.LEADS, PermissionAction.REASSIGN),
     [hasPermission, activeRole, permissions],
   );
 
@@ -163,6 +179,8 @@ export default function LeadsPage() {
           ) : null
         }
       />
+
+      <LeadConsultantGuide />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
         {STAGES.map((stage) => (
@@ -291,34 +309,94 @@ export default function LeadsPage() {
                 </p>
               </div>
 
-              {canUpdate ? (
-                <Select
-                  value={lead.stage}
-                  onValueChange={(v) => {
-                    void updateLead(lead.id, {
-                      stage: v as FollowUpStatus,
-                      closedAt:
-                        v === FollowUpStatus.CLOSED || v === FollowUpStatus.LOST
-                          ? new Date().toISOString()
-                          : null,
-                    });
-                  }}
-                  items={STAGES.map((stage) => ({
-                    value: stage,
-                    label: LEAD_STAGE_LABELS[stage],
-                  }))}
-                >
-                  <SelectTrigger className="w-full lg:w-44">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {STAGES.map((stage) => (
-                      <SelectItem key={stage} value={stage}>
-                        {LEAD_STAGE_LABELS[stage]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              {canUpdate ||
+              canReassign ||
+              (canCreateDeal && isLeadOpenForDeal(lead.stage)) ? (
+                <div className="flex w-full flex-col gap-2 lg:w-auto lg:flex-row lg:items-center">
+                  {canReassign ? (
+                    <Select
+                      value={lead.assignedConsultantId}
+                      onValueChange={(v) => {
+                        if (!v || v === lead.assignedConsultantId) return;
+                        void updateLead(lead.id, {
+                          assignedConsultantId: v,
+                        })
+                          .then(() => toast.success("مشاور مسئول لید به‌روز شد"))
+                          .catch((err) => {
+                            const msg =
+                              err instanceof ApiError
+                                ? err.message
+                                : "انتقال مالکیت ناموفق بود";
+                            toast.error(msg);
+                          });
+                      }}
+                      items={users.map((u) => ({
+                        value: u.id,
+                        label: u.name,
+                      }))}
+                    >
+                      <SelectTrigger className="w-full lg:w-44">
+                        <SelectValue placeholder="انتقال مالکیت" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {users.map((u) => (
+                          <SelectItem key={u.id} value={u.id}>
+                            {u.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : null}
+                  {canCreateDeal && isLeadOpenForDeal(lead.stage) ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      nativeButton={false}
+                      render={
+                        <Link
+                          href={buildCreateDealHref({
+                            leadId: lead.id,
+                            customerId: lead.customerId,
+                            type: dealTypeFromLeadIntent(lead.intent),
+                          })}
+                        />
+                      }
+                    >
+                      <HandshakeIcon className="size-4" />
+                      ایجاد معامله
+                    </Button>
+                  ) : null}
+                  {canUpdate ? (
+                    <Select
+                      value={lead.stage}
+                      onValueChange={(v) => {
+                        void updateLead(lead.id, {
+                          stage: v as FollowUpStatus,
+                          closedAt:
+                            v === FollowUpStatus.CLOSED ||
+                            v === FollowUpStatus.LOST
+                              ? new Date().toISOString()
+                              : null,
+                        });
+                      }}
+                      items={STAGES.map((stage) => ({
+                        value: stage,
+                        label: LEAD_STAGE_LABELS[stage],
+                      }))}
+                    >
+                      <SelectTrigger className="w-full lg:w-44">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {STAGES.map((stage) => (
+                          <SelectItem key={stage} value={stage}>
+                            {LEAD_STAGE_LABELS[stage]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : null}
+                </div>
               ) : null}
             </div>
           ))}
@@ -338,6 +416,7 @@ export default function LeadsPage() {
               customers={customers}
               consultants={users}
               defaultConsultantId={currentUser?.id}
+              canReassign={canReassign}
               onSuccess={() => setFormOpen(false)}
             />
           </div>

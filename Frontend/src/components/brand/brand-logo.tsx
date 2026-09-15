@@ -5,17 +5,11 @@ import Image from "next/image";
 import { useTheme } from "next-themes";
 
 import { cn } from "@/lib/utils";
-import { DEFAULT_AGENCY, DEFAULT_LOGO_GOLD } from "@/lib/default-agency";
+import { DEFAULT_AGENCY } from "@/lib/default-agency";
 import { useAgency } from "@/components/agency-provider";
 import { resolveMediaUrl } from "@/utils/media";
 
-export type BrandLogoTone = "gold" | "light" | "dark";
-
-/**
- * Below this size (px) gold gradients muddy — prefer mono marks.
- * Only applies in light theme when variant="auto".
- */
-const MONO_SIZE_THRESHOLD = 28;
+export type BrandLogoTone = "light" | "dark";
 
 export type BrandLogoVariant = "auto" | BrandLogoTone;
 
@@ -24,10 +18,9 @@ type BrandLogoProps = {
   size?: number;
   /**
    * Which artwork to show.
-   * - auto  → gold (light UI) / light (dark UI); tiny light-UI → dark mono
-   * - gold  → always metallic brand seal
-   * - light → always white/light mark
-   * - dark  → always dark mark
+   * - auto  → dark mark on light UI / light mark on dark UI (or inverted)
+   * - light → always white/light mark (for dark surfaces)
+   * - dark  → always dark/black mark (for light surfaces)
    */
   variant?: BrandLogoVariant;
   /** Show the wordmark next to the mark. */
@@ -59,7 +52,6 @@ export function resolveBrandLogoSrc(options: {
   variant?: BrandLogoVariant;
   inverted?: boolean;
   isDark?: boolean;
-  size?: number;
   logoLightUrl?: string;
   logoDarkUrl?: string;
 }): string {
@@ -67,24 +59,24 @@ export function resolveBrandLogoSrc(options: {
     variant = "auto",
     inverted = false,
     isDark = false,
-    size = 36,
     logoLightUrl = DEFAULT_AGENCY.logoLightUrl,
     logoDarkUrl = DEFAULT_AGENCY.logoDarkUrl,
   } = options;
 
-  if (variant === "gold") return DEFAULT_LOGO_GOLD;
-  if (variant === "light") return logoLightUrl || DEFAULT_LOGO_GOLD;
-  if (variant === "dark") return logoDarkUrl || DEFAULT_AGENCY.logoDarkUrl;
+  const light = logoLightUrl || DEFAULT_AGENCY.logoLightUrl;
+  const dark = logoDarkUrl || DEFAULT_AGENCY.logoDarkUrl;
 
-  if (inverted) return logoLightUrl || DEFAULT_LOGO_GOLD;
-  if (isDark) return logoLightUrl || DEFAULT_LOGO_GOLD;
-  if (size <= MONO_SIZE_THRESHOLD) return logoDarkUrl || DEFAULT_AGENCY.logoDarkUrl;
-  return DEFAULT_LOGO_GOLD;
+  if (variant === "light") return light;
+  if (variant === "dark") return dark;
+
+  // auto: white on dark surfaces, black on light surfaces
+  if (inverted || isDark) return light;
+  return dark;
 }
 
 /**
  * Shared brand mark + wordmark.
- * Switches light / dark / gold assets by theme and surface automatically.
+ * Switches light / dark assets by theme and surface automatically.
  * Agency profile overrides name + uploaded logo URLs when available.
  */
 export function BrandLogo({
@@ -111,7 +103,6 @@ export function BrandLogo({
     variant,
     inverted,
     isDark,
-    size,
     logoLightUrl: agency.logoLightUrl,
     logoDarkUrl: agency.logoDarkUrl,
   });
@@ -170,9 +161,8 @@ export const BRAND = {
   englishName: DEFAULT_AGENCY.englishName,
   suffix: DEFAULT_AGENCY.suffix,
   tagline: DEFAULT_AGENCY.tagline,
-  logoSrc: DEFAULT_LOGO_GOLD,
+  logoSrc: DEFAULT_AGENCY.logoDarkUrl,
   logos: {
-    gold: DEFAULT_LOGO_GOLD,
     light: DEFAULT_AGENCY.logoLightUrl,
     dark: DEFAULT_AGENCY.logoDarkUrl,
   },
