@@ -1,0 +1,11 @@
+# Local env for docker compose (copy from .env.example)
+.env
+.env.local
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo

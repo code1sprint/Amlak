@@ -77,9 +77,9 @@ export function PropertyGallery({
   }, [lightbox, go]);
 
   return (
-    <div className={cn("flex flex-col gap-3 lg:h-[calc(100%-19px)]", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-2 sm:gap-3 xl:h-[calc(100%-19px)]", className)}>
       {/* Main image */}
-      <div className="group relative aspect-[16/9] w-full overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10 lg:aspect-auto lg:min-h-0 lg:flex-1">
+      <div className="group relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10 sm:aspect-[16/9] xl:aspect-auto xl:min-h-0 xl:flex-1">
         {count > 0 ? (
           <AnimatePresence mode="wait">
             <motion.img
@@ -100,20 +100,20 @@ export function PropertyGallery({
               gradient,
             )}
           >
-            <Icon className="size-14" />
+            <Icon className="size-10 sm:size-14" />
             <p className="text-sm font-medium">
               {PROPERTY_TYPE_LABELS[propertyType]}
             </p>
           </div>
         )}
 
-        {/* Nav arrows */}
+        {/* Nav arrows — always visible on touch; hover-reveal on desktop */}
         {count > 1 ? (
           <>
             <Button
               variant="secondary"
               size="icon-sm"
-              className="absolute left-2 top-1/2 -translate-y-1/2 opacity-0 shadow transition-opacity group-hover:opacity-100"
+              className="absolute left-2 top-1/2 -translate-y-1/2 opacity-100 shadow transition-opacity md:opacity-0 md:group-hover:opacity-100"
               onClick={() => go(-1)}
               aria-label="تصویر قبلی"
             >
@@ -122,7 +122,7 @@ export function PropertyGallery({
             <Button
               variant="secondary"
               size="icon-sm"
-              className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 shadow transition-opacity group-hover:opacity-100"
+              className="absolute right-2 top-1/2 -translate-y-1/2 opacity-100 shadow transition-opacity md:opacity-0 md:group-hover:opacity-100"
               onClick={() => go(1)}
               aria-label="تصویر بعدی"
             >
@@ -136,7 +136,7 @@ export function PropertyGallery({
           <Button
             variant="secondary"
             size="icon-sm"
-            className="absolute right-2 top-2 opacity-0 shadow transition-opacity group-hover:opacity-100"
+            className="absolute right-2 top-2 opacity-100 shadow transition-opacity md:opacity-0 md:group-hover:opacity-100"
             onClick={() => setLightbox(true)}
             aria-label="نمایش تمام‌صفحه"
           >
@@ -154,7 +154,7 @@ export function PropertyGallery({
 
       {/* Thumbnails */}
       {count > 1 ? (
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
           {resolved.map((src, i) => (
             <button
               key={`${src}-${i}`}
@@ -162,7 +162,7 @@ export function PropertyGallery({
               onClick={() => setActive(i)}
               aria-label={`View image ${i + 1}`}
               className={cn(
-                "relative size-16 shrink-0 overflow-hidden rounded-lg ring-2 transition",
+                "relative size-12 shrink-0 overflow-hidden rounded-lg ring-2 transition sm:size-16",
                 i === active
                   ? "ring-primary"
                   : "ring-transparent opacity-70 hover:opacity-100",
@@ -187,13 +187,13 @@ export function PropertyGallery({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-2 sm:p-4"
             onClick={() => setLightbox(false)}
           >
             <Button
               variant="secondary"
               size="icon"
-              className="absolute right-4 top-4"
+              className="absolute right-2 top-2 z-10 sm:right-4 sm:top-4"
               onClick={() => setLightbox(false)}
               aria-label="بستن"
             >
@@ -204,7 +204,7 @@ export function PropertyGallery({
                 <Button
                   variant="secondary"
                   size="icon"
-                  className="absolute left-4 top-1/2 -translate-y-1/2"
+                  className="absolute left-2 top-1/2 z-10 -translate-y-1/2 sm:left-4"
                   onClick={(e) => {
                     e.stopPropagation();
                     go(-1);
@@ -216,7 +216,7 @@ export function PropertyGallery({
                 <Button
                   variant="secondary"
                   size="icon"
-                  className="absolute right-4 top-1/2 -translate-y-1/2"
+                  className="absolute right-2 top-1/2 z-10 -translate-y-1/2 sm:right-4"
                   onClick={(e) => {
                     e.stopPropagation();
                     go(1);
@@ -233,7 +233,7 @@ export function PropertyGallery({
               alt={`${title} — image ${active + 1}`}
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              className="max-h-[85vh] max-w-[90vw] rounded-lg object-contain"
+              className="max-h-[80vh] max-w-[min(100%,90vw)] rounded-lg object-contain sm:max-h-[85vh]"
               onClick={(e) => e.stopPropagation()}
             />
           </motion.div>

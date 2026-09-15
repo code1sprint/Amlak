@@ -66,7 +66,7 @@ function LogoPreview({
 }) {
   const url = resolveMediaUrl(src, cacheKey) ?? src;
   return (
-    <div className="flex items-center gap-3 rounded-lg border p-3">
+    <div className="flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center">
       <div className="relative size-14 shrink-0 overflow-hidden rounded-full ring-1 ring-border">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={url} alt={label} className="size-full object-cover" />
@@ -81,6 +81,7 @@ function LogoPreview({
         type="button"
         variant="outline"
         size="sm"
+        className="w-full shrink-0 sm:w-auto"
         disabled={disabled}
         onClick={onChange}
       >
@@ -170,11 +171,11 @@ export function AgencyIdentityForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-6">
-      <div className="rounded-xl border bg-card p-6">
+    <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-4 sm:space-y-6">
+      <div className="rounded-xl border bg-card p-4 sm:p-6">
         <div className="mb-4 flex items-center gap-2">
-          <Building2Icon className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-semibold">اطلاعات برند</h3>
+          <Building2Icon className="h-5 w-5 shrink-0 text-primary" />
+          <h3 className="text-base font-semibold sm:text-lg">اطلاعات برند</h3>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="ag-name" label="نام آژانس (فارسی)">
@@ -262,10 +263,10 @@ export function AgencyIdentityForm() {
         </div>
       </div>
 
-      <div className="rounded-xl border bg-card p-6">
+      <div className="rounded-xl border bg-card p-4 sm:p-6">
         <div className="mb-4 flex items-center gap-2">
-          <CameraIcon className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-semibold">لوگو</h3>
+          <CameraIcon className="h-5 w-5 shrink-0 text-primary" />
+          <h3 className="text-base font-semibold sm:text-lg">لوگو</h3>
         </div>
         <div className="space-y-3">
           <LogoPreview
@@ -305,10 +306,10 @@ export function AgencyIdentityForm() {
         </div>
       </div>
 
-      <div className="rounded-xl border bg-card p-6">
+      <div className="rounded-xl border bg-card p-4 sm:p-6">
         <div className="mb-4 flex items-center gap-2">
-          <PhoneIcon className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-semibold">تماس</h3>
+          <PhoneIcon className="h-5 w-5 shrink-0 text-primary" />
+          <h3 className="text-base font-semibold sm:text-lg">تماس</h3>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="ag-phone" label="تلفن">
@@ -388,10 +389,10 @@ export function AgencyIdentityForm() {
         </div>
       </div>
 
-      <div className="rounded-xl border bg-card p-6">
+      <div className="rounded-xl border bg-card p-4 sm:p-6">
         <div className="mb-4 flex items-center gap-2">
-          <GlobeIcon className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-semibold">شبکه‌های اجتماعی</h3>
+          <GlobeIcon className="h-5 w-5 shrink-0 text-primary" />
+          <h3 className="text-base font-semibold sm:text-lg">شبکه‌های اجتماعی</h3>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="ag-web" label="وب‌سایت">
@@ -434,16 +435,17 @@ export function AgencyIdentityForm() {
         </div>
       </div>
 
-      <div className={cn("flex flex-wrap justify-end gap-2")}>
+      <div className={cn("flex w-full flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end")}>
         <Button
           type="button"
           variant="outline"
+          className="w-full sm:w-auto"
           onClick={() => void refresh()}
           disabled={saving}
         >
           بازخوانی
         </Button>
-        <Button type="submit" disabled={!canUpdate || saving}>
+        <Button type="submit" className="w-full sm:w-auto" disabled={!canUpdate || saving}>
           {saving ? (
             <>
               <Loader2Icon className="size-4 animate-spin" />

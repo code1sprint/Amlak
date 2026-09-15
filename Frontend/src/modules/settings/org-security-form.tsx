@@ -46,12 +46,14 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border bg-card p-6">
+    <div className="rounded-xl border bg-card p-4 sm:p-6">
       <div className="mb-1 flex items-center gap-2">
-        <Icon className="h-5 w-5 text-primary" />
-        <h3 className="text-lg font-semibold">{title}</h3>
+        <Icon className="h-5 w-5 shrink-0 text-primary" />
+        <h3 className="text-base font-semibold sm:text-lg">{title}</h3>
       </div>
-      <p className="mb-4 text-sm text-muted-foreground">{description}</p>
+      <p className="mb-4 text-sm leading-relaxed text-muted-foreground">
+        {description}
+      </p>
       <div className="space-y-4">{children}</div>
     </div>
   );
@@ -71,15 +73,18 @@ function ToggleRow({
   disabled?: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
-      <div className="space-y-0.5">
-        <p className="text-sm font-medium">{title}</p>
-        <p className="text-xs text-muted-foreground">{description}</p>
+    <div className="flex items-start justify-between gap-3 rounded-lg border p-3">
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="text-sm font-medium leading-snug">{title}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {description}
+        </p>
       </div>
       <Switch
         checked={checked}
         disabled={disabled}
         onCheckedChange={onCheckedChange}
+        className="mt-0.5 shrink-0"
       />
     </div>
   );
@@ -190,7 +195,7 @@ export function OrgSecurityForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto max-w-2xl space-y-6">
+    <form onSubmit={handleSubmit} className="mx-auto max-w-2xl space-y-4 sm:space-y-6">
       <Section
         icon={KeyRoundIcon}
         title="سیاست رمز عبور"
@@ -371,8 +376,8 @@ export function OrgSecurityForm() {
       </Section>
 
       {canUpdate ? (
-        <div className="flex justify-end">
-          <Button type="submit" disabled={saving}>
+        <div className="flex justify-stretch sm:justify-end">
+          <Button type="submit" disabled={saving} className="w-full sm:w-auto">
             {saving ? (
               <>
                 <Loader2Icon className="size-4 animate-spin" />

@@ -160,7 +160,7 @@ export default function PropertyDetailPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
+      <div className="min-w-0 space-y-4 sm:space-y-6">
         <PageHeader title="ملک" description="در حال بارگذاری…" />
         <ListSkeleton items={4} />
       </div>
@@ -169,7 +169,7 @@ export default function PropertyDetailPage() {
 
   if (notFound || !property) {
     return (
-      <div className="space-y-6">
+      <div className="min-w-0 space-y-4 sm:space-y-6">
         <PageHeader title="ملک یافت نشد" />
         <EmptyState
           icon={Building2Icon}
@@ -189,7 +189,7 @@ export default function PropertyDetailPage() {
   const hasRental = property.mortgage > 0 || property.rent > 0;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         title={property.title}
         description={PROPERTY_TYPE_LABELS[property.propertyType]}
@@ -199,14 +199,20 @@ export default function PropertyDetailPage() {
           { label: property.code },
         ]}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" nativeButton={false} render={<Link href="/properties" />}>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+            <Button
+              variant="outline"
+              className="w-full sm:w-auto"
+              nativeButton={false}
+              render={<Link href="/properties" />}
+            >
               <ArrowRightIcon className="rtl:rotate-180" />
               بازگشت
             </Button>
             {canCreateDeal && isPropertyOpenForDeal(property.status) ? (
               <Button
                 variant="outline"
+                className="w-full sm:w-auto"
                 nativeButton={false}
                 render={
                   <Link
@@ -223,6 +229,7 @@ export default function PropertyDetailPage() {
             ) : null}
             {canUpdate && property.canManage ? (
               <Button
+                className="w-full sm:w-auto"
                 nativeButton={false}
                 render={<Link href={`/properties/${property.id}/edit`} />}
               >
@@ -231,7 +238,11 @@ export default function PropertyDetailPage() {
               </Button>
             ) : null}
             {canDelete && property.canFullManage ? (
-              <Button variant="destructive" onClick={() => setDeleteOpen(true)}>
+              <Button
+                variant="destructive"
+                className="w-full sm:w-auto"
+                onClick={() => setDeleteOpen(true)}
+              >
                 <Trash2Icon />
                 حذف
               </Button>
@@ -245,15 +256,15 @@ export default function PropertyDetailPage() {
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
-        className="flex flex-col gap-3 rounded-xl bg-card p-5 ring-1 ring-foreground/10 sm:flex-row sm:items-center sm:justify-between"
+        className="flex flex-col gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5"
       >
-        <div className="flex items-center gap-3">
-          <div className="flex size-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <Building2Icon className="size-6" />
+        <div className="flex min-w-0 items-start gap-3 sm:items-center">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:size-12">
+            <Building2Icon className="size-5 sm:size-6" />
           </div>
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-heading text-xl font-semibold">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <h2 className="font-heading text-lg font-semibold break-words sm:text-xl">
                 {property.title}
               </h2>
               <Badge variant="secondary">{property.code}</Badge>
@@ -271,24 +282,28 @@ export default function PropertyDetailPage() {
                 <Badge variant="outline">فایل شخصی</Badge>
               ) : null}
             </div>
-            <p className="mt-0.5 flex items-center gap-1 text-sm text-muted-foreground">
-              <MapPinIcon className="size-3.5" />
-              {[property.city, property.district, property.suburb]
-                .filter(Boolean)
-                .join("، ")}
+            <p className="mt-1 flex items-start gap-1 text-sm text-muted-foreground sm:mt-0.5 sm:items-center">
+              <MapPinIcon className="mt-0.5 size-3.5 shrink-0 sm:mt-0" />
+              <span className="break-words">
+                {[property.city, property.district, property.suburb]
+                  .filter(Boolean)
+                  .join("، ")}
+              </span>
             </p>
           </div>
         </div>
-        <StatusBadge
-          status={property.status}
-          label={PROPERTY_STATUS_LABELS[property.status]}
-          colorClassName={PROPERTY_STATUS_COLORS[property.status]}
-        />
+        <div className="shrink-0 self-start sm:self-auto">
+          <StatusBadge
+            status={property.status}
+            label={PROPERTY_STATUS_LABELS[property.status]}
+            colorClassName={PROPERTY_STATUS_COLORS[property.status]}
+          />
+        </div>
       </motion.div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-3">
         {/* Gallery */}
-        <div className="lg:col-span-2">
+        <div className="min-w-0 xl:col-span-2">
           <PropertyGallery
             images={property.images}
             title={property.title}
@@ -297,10 +312,10 @@ export default function PropertyDetailPage() {
         </div>
 
         {/* Specs & Location (stacked vertically next to the gallery) */}
-        <div className="space-y-6">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 md:grid-cols-2 xl:grid-cols-1 xl:space-y-0">
           {/* Specs */}
           <SectionCard title="مشخصات">
-            <dl className="grid grid-cols-2 gap-3 text-sm">
+            <dl className="grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2 sm:gap-3">
               <SpecRow
                 icon={Building2Icon}
                 label="نوع معامله"
@@ -330,12 +345,12 @@ export default function PropertyDetailPage() {
                 label="حومه / روستا"
                 value={property.suburb || "—"}
               />
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">آدرس</p>
-                <p className="text-sm font-medium">{property.address}</p>
+                <p className="text-sm font-medium break-words">{property.address}</p>
               </div>
             </dl>
-            <div className="mt-3">
+            <div className="mt-3 min-w-0">
               <MiniMap lat={property.coordinates?.lat} lng={property.coordinates?.lng} />
             </div>
           </SectionCard>
@@ -343,35 +358,35 @@ export default function PropertyDetailPage() {
       </div>
 
       {/* Key info cards */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-3">
         {/* Price card (moved below the gallery, replacing the former specs & location cards) */}
-        <SectionCard title="قیمت‌گذاری" className="lg:col-span-2">
+        <SectionCard title="قیمت‌گذاری" className="min-w-0 lg:col-span-2">
           <div className="space-y-3">
-            <div>
+            <div className="min-w-0">
               <p className="text-xs text-muted-foreground">
                 {hasRental ? "اجاره ماهانه" : "قیمت کل"}
               </p>
-              <p className="font-heading text-2xl font-bold text-foreground">
+              <p className="font-heading text-xl font-bold break-words text-foreground sm:text-2xl">
                 {formatCurrency(hasRental ? property.rent : property.price)}
               </p>
             </div>
             {hasRental ? (
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-lg bg-muted/50 p-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="min-w-0 rounded-lg bg-muted/50 p-3">
                   <p className="text-xs text-muted-foreground">ودیعه (رهن)</p>
-                  <p className="text-sm font-semibold">
+                  <p className="text-sm font-semibold break-words">
                     {formatCurrency(property.mortgage)}
                   </p>
                 </div>
-                <div className="rounded-lg bg-muted/50 p-3">
+                <div className="min-w-0 rounded-lg bg-muted/50 p-3">
                   <p className="text-xs text-muted-foreground">قیمت فروش</p>
-                  <p className="text-sm font-semibold">
+                  <p className="text-sm font-semibold break-words">
                     {formatCurrency(property.price)}
                   </p>
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs break-words text-muted-foreground">
                 {formatCurrency(property.price, false)}
               </p>
             )}
@@ -379,7 +394,7 @@ export default function PropertyDetailPage() {
         </SectionCard>
 
         {/* Assignment */}
-        <SectionCard title="اطلاعات واگذاری">
+        <SectionCard title="اطلاعات واگذاری" className="min-w-0">
           <div className="space-y-4">
             <div>
               <p className="mb-1.5 text-xs text-muted-foreground">مالک</p>
@@ -388,7 +403,7 @@ export default function PropertyDetailPage() {
                   href={`/customers/${owner.id}`}
                   className="flex items-center gap-2 rounded-lg p-2 transition hover:bg-muted"
                 >
-                  <div className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
                     {getInitials(owner.name) || "?"}
                   </div>
                   <div className="min-w-0">
@@ -408,7 +423,7 @@ export default function PropertyDetailPage() {
               <p className="mb-1.5 text-xs text-muted-foreground">مشاور</p>
               {consultant ? (
                 <div className="flex items-center gap-2">
-                  <Avatar>
+                  <Avatar className="shrink-0">
                     <AvatarFallback>{getInitials(consultant.name)}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
@@ -440,11 +455,13 @@ export default function PropertyDetailPage() {
                 </div>
               </div>
             ) : null}
-            <div className="flex items-center gap-1.5 pt-1 text-xs text-muted-foreground">
-              <PhoneIcon className="size-3.5" />
-              {property.ownerPhoneHidden || owner?.contactRestricted
-                ? "شماره محفوظ — تماس از طریق مشاور فایل"
-                : owner?.phone || owner?.mobile || property.ownerMobile || "بدون شماره تماس"}
+            <div className="flex items-start gap-1.5 pt-1 text-xs text-muted-foreground">
+              <PhoneIcon className="mt-0.5 size-3.5 shrink-0" />
+              <span className="break-words">
+                {property.ownerPhoneHidden || owner?.contactRestricted
+                  ? "شماره محفوظ — تماس از طریق مشاور فایل"
+                  : owner?.phone || owner?.mobile || property.ownerMobile || "بدون شماره تماس"}
+              </span>
             </div>
           </div>
         </SectionCard>
@@ -452,8 +469,8 @@ export default function PropertyDetailPage() {
 
       {/* Description */}
       {property.publicNotes || property.description ? (
-        <SectionCard title="توضیحات عمومی" className="lg:col-span-3">
-          <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+        <SectionCard title="توضیحات عمومی" className="min-w-0">
+          <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
             {property.publicNotes || property.description}
           </p>
         </SectionCard>
@@ -463,16 +480,16 @@ export default function PropertyDetailPage() {
         <SectionCard
           title="توضیحات خصوصی"
           description="فقط برای مشاور این فایل و مدیران قابل مشاهده است"
-          className="lg:col-span-3"
+          className="min-w-0"
         >
-          <p className="whitespace-pre-wrap text-sm text-muted-foreground">
+          <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
             {property.privateNotes}
           </p>
         </SectionCard>
       ) : null}
 
       {property.amenities && property.amenities.length > 0 ? (
-        <SectionCard title="امکانات">
+        <SectionCard title="امکانات" className="min-w-0">
           <div className="flex flex-wrap gap-2">
             {property.amenities.map((item) => (
               <Badge key={item} variant="secondary">
@@ -484,39 +501,39 @@ export default function PropertyDetailPage() {
       ) : null}
 
       {property.ownerName || property.province ? (
-        <SectionCard title="جزئیات تکمیلی">
-          <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        <SectionCard title="جزئیات تکمیلی" className="min-w-0">
+          <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 xl:grid-cols-3">
             {property.province ? (
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">استان</p>
-                <p className="font-medium">{property.province}</p>
+                <p className="font-medium break-words">{property.province}</p>
               </div>
             ) : null}
             {property.ownerName ? (
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">نام مالک</p>
-                <p className="font-medium">{property.ownerName}</p>
+                <p className="font-medium break-words">{property.ownerName}</p>
               </div>
             ) : null}
             {property.ownerPhoneHidden ? (
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">موبایل مالک</p>
-                <p className="font-medium text-muted-foreground">
+                <p className="font-medium break-words text-muted-foreground">
                   شماره محفوظ — تماس از طریق مشاور فایل
                 </p>
               </div>
             ) : property.ownerMobile ? (
-              <div>
+              <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">موبایل مالک</p>
-                <p className="font-medium" dir="ltr">
+                <p className="font-medium break-all" dir="ltr">
                   {property.ownerMobile}
                 </p>
               </div>
             ) : null}
             {property.fullAddress ? (
-              <div className="sm:col-span-2 lg:col-span-3">
+              <div className="min-w-0 sm:col-span-2 xl:col-span-3">
                 <p className="text-xs text-muted-foreground">آدرس کامل</p>
-                <p className="font-medium">{property.fullAddress}</p>
+                <p className="font-medium break-words">{property.fullAddress}</p>
               </div>
             ) : null}
           </dl>
@@ -524,16 +541,20 @@ export default function PropertyDetailPage() {
       ) : null}
 
       {/* Related properties */}
-      <SectionCard title="املاک مشابه" description="آگهی‌های مشابه در همان شهر یا نوع">
+      <SectionCard
+        title="املاک مشابه"
+        description="آگهی‌های مشابه در همان شهر یا نوع"
+        className="min-w-0"
+      >
         {related.length === 0 ? (
           <EmptyState
             title="ملک مشابهی وجود ندارد"
             description="آگهی مشابهی یافت نشد."
           />
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
             {related.map((p, index) => (
-              <Link key={p.id} href={`/properties/${p.id}`}>
+              <Link key={p.id} href={`/properties/${p.id}`} className="min-w-0">
                 <PropertyCard property={p} index={index} className="h-full" />
               </Link>
             ))}
@@ -569,12 +590,14 @@ function SpecRow({
   value: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <dt className="flex items-center gap-1.5 text-muted-foreground">
-        <Icon className="size-3.5" />
-        {label}
+    <div className="flex min-w-0 items-start justify-between gap-2 sm:items-center sm:gap-3">
+      <dt className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
+        <Icon className="size-3.5 shrink-0" />
+        <span className="truncate">{label}</span>
       </dt>
-      <dd className="text-right font-medium text-foreground">{value}</dd>
+      <dd className="max-w-[55%] text-right font-medium break-words text-foreground">
+        {value}
+      </dd>
     </div>
   );
 }
@@ -588,7 +611,7 @@ const MiniMapView = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex aspect-[16/7] items-center justify-center rounded-lg bg-muted">
+      <div className="flex aspect-[4/3] items-center justify-center rounded-lg bg-muted sm:aspect-[16/9] xl:aspect-[16/7]">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-muted border-t-primary" />
       </div>
     ),
@@ -599,7 +622,7 @@ function MiniMap({ lat, lng }: { lat?: number; lng?: number }) {
   const hasCoords = typeof lat === "number" && typeof lng === "number";
   if (!hasCoords) {
     return (
-      <div className="relative flex aspect-[16/7] items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-slate-200 to-slate-300 ring-1 ring-foreground/10 dark:from-slate-800 dark:to-slate-900">
+      <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg bg-gradient-to-br from-slate-200 to-slate-300 ring-1 ring-foreground/10 sm:aspect-[16/9] xl:aspect-[16/7] dark:from-slate-800 dark:to-slate-900">
         <MapPinIcon className="size-7 text-primary" />
         <div className="absolute bottom-2 left-2 rounded-md bg-black/55 px-2 py-0.5 text-[11px] text-white backdrop-blur-sm">
           بدون مختصات
@@ -608,7 +631,7 @@ function MiniMap({ lat, lng }: { lat?: number; lng?: number }) {
     );
   }
   return (
-    <div className="relative aspect-[16/7] overflow-hidden rounded-lg ring-1 ring-foreground/10">
+    <div className="relative aspect-[4/3] overflow-hidden rounded-lg ring-1 ring-foreground/10 sm:aspect-[16/9] xl:aspect-[16/7]">
       <MiniMapView
         interactive={false}
         center={[lng!, lat!]}
@@ -626,7 +649,7 @@ function MiniMap({ lat, lng }: { lat?: number; lng?: number }) {
           },
         ]}
       />
-      <div className="pointer-events-none absolute bottom-2 left-2 z-[500] rounded-md bg-background/80 px-2 py-0.5 text-[11px] text-foreground backdrop-blur-sm">
+      <div className="pointer-events-none absolute bottom-2 left-2 z-[500] max-w-[calc(100%-1rem)] truncate rounded-md bg-background/80 px-2 py-0.5 text-[11px] text-foreground backdrop-blur-sm">
         {lat!.toFixed(4)}, {lng!.toFixed(4)}
       </div>
     </div>

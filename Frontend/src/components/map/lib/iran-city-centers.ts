@@ -11,7 +11,7 @@ import cityCoordinates from "@/components/map/lib/iran-city-coordinates.json";
 
 type LngLat = [number, number];
 
-const CITY_COORDS = cityCoordinates as Record<string, LngLat>;
+const CITY_COORDS = cityCoordinates as unknown as Record<string, LngLat>;
 
 /** Province capital centers (fallback only when the city itself is unknown). */
 const PROVINCE_CENTERS: Record<string, LngLat> = {

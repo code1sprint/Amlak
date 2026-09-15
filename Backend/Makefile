@@ -2,19 +2,24 @@ APP_NAME := amlak-api
 MODULE   := github.com/soheil/amlak/backend
 GO       ?= go
 DOCKER   ?= docker compose
+# Infra only (mongo + redis). Full stack: `make docker-stack` from Backend
+# or `docker compose up --build` from repo root.
+STACK    ?= docker compose -f ../docker-compose.yml
 
-.PHONY: help run build tidy test lint docker-up docker-down docker-build clean
+.PHONY: help run build tidy test lint docker-up docker-down docker-build docker-stack docker-stack-down clean
 
 help:
 	@echo "Available targets:"
-	@echo "  run          - Run API server locally"
-	@echo "  build        - Build API binary"
-	@echo "  tidy         - Tidy go modules"
-	@echo "  test         - Run tests"
-	@echo "  docker-up    - Start docker compose services"
-	@echo "  docker-down  - Stop docker compose services"
-	@echo "  docker-build - Build docker images"
-	@echo "  clean        - Remove build artifacts"
+	@echo "  run               - Run API server locally"
+	@echo "  build             - Build API binary"
+	@echo "  tidy              - Tidy go modules"
+	@echo "  test              - Run tests"
+	@echo "  docker-up         - Start mongo + redis (local API development)"
+	@echo "  docker-down       - Stop mongo + redis"
+	@echo "  docker-build      - Build API image (infra compose context)"
+	@echo "  docker-stack      - Start full stack from repo root compose"
+	@echo "  docker-stack-down - Stop full stack"
+	@echo "  clean             - Remove build artifacts"
 
 run:
 	$(GO) run ./cmd/api
@@ -35,7 +40,13 @@ docker-down:
 	$(DOCKER) down
 
 docker-build:
-	$(DOCKER) build
+	$(STACK) build api
+
+docker-stack:
+	$(STACK) up --build -d
+
+docker-stack-down:
+	$(STACK) down
 
 clean:
 	rm -rf bin/

@@ -1,37 +1,22 @@
-services:
-  api:
-    build:
-      context: .
-      dockerfile: cmd/api/Dockerfile
-    container_name: amlak-api
-    ports:
-      - "${APP_PORT:-8080}:8080"
-    env_file:
-      - .env
-    environment:
-      MONGO_URI: mongodb://mongo:27017
-      REDIS_ADDR: redis:6379
-    depends_on:
-      mongo:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    networks:
-      - amlak-net
-    restart: unless-stopped
+# Infrastructure only — MongoDB + Redis for local `go run ./cmd/api`.
+# Full stack (frontend + API + DB): use the root ../docker-compose.yml
 
+name: amlak-infra
+
+services:
   mongo:
     image: mongo:7
     container_name: amlak-mongo
     ports:
-      - "27017:27017"
+      - "${MONGO_PORT:-27017}:27017"
     volumes:
       - mongo_data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 20s
     networks:
       - amlak-net
     restart: unless-stopped
@@ -40,7 +25,8 @@ services:
     image: redis:7-alpine
     container_name: amlak-redis
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
+    command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis_data:/data
     healthcheck:
@@ -48,6 +34,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 5s
     networks:
       - amlak-net
     restart: unless-stopped

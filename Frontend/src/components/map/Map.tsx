@@ -37,6 +37,11 @@ export interface MapProps {
   showLegend?: boolean;
   /** Show controls (default true). */
   showControls?: boolean;
+  /**
+   * Show the MapLibre marker popup on click (default true).
+   * Disable on small screens when a bottom sheet / side panel already shows details.
+   */
+  showPopup?: boolean;
   /** Legend status items. */
   legendItems?: { label: string; color: string }[];
   /**
@@ -69,6 +74,7 @@ const DEFAULTS = {
   clustering: true,
   showLegend: true,
   showControls: true,
+  showPopup: true,
 } as const;
 
 /**
@@ -91,6 +97,7 @@ export const Map = React.forwardRef<MapRef, MapProps>(function Map(props, ref) {
     clustering = DEFAULTS.clustering,
     showLegend = DEFAULTS.showLegend,
     showControls = DEFAULTS.showControls,
+    showPopup = DEFAULTS.showPopup,
     legendItems,
     resolvePopup,
   } = props;
@@ -120,9 +127,17 @@ export const Map = React.forwardRef<MapRef, MapProps>(function Map(props, ref) {
     (point: ClusterPoint) => {
       const mapInstance = map.current;
       const data = point.data;
-      if (!mapInstance || !data) return;
+      if (!mapInstance || !data || !showPopup) return;
 
       closeActivePopup();
+
+      // Size the tooltip from the map pane, not the viewport — so a narrow
+      // mobile/tablet map (or sidebar layout) never overflows its container.
+      const mapWidth = mapInstance.getContainer().clientWidth;
+      const edgePad = mapWidth < 420 ? 16 : 24;
+      const maxPx = Math.max(200, Math.min(288, mapWidth - edgePad));
+      const compact = mapWidth < 420;
+      const offset = compact ? 36 : 48;
 
       const extra = resolvePopup?.(data.id, data);
       const handle = createPopupContent({
@@ -138,13 +153,14 @@ export const Map = React.forwardRef<MapRef, MapProps>(function Map(props, ref) {
         onViewDetails: extra?.onViewDetails,
         onNavigate: extra?.onNavigate,
         onCopyLocation: extra?.onCopyLocation,
+        compact,
       });
 
       const popup = new maplibregl.Popup({
         closeButton: false,
-        className: "amlak-popup",
-        maxWidth: "320px",
-        offset: 48,
+        className: cn("amlak-popup", compact && "amlak-popup--compact"),
+        maxWidth: `${maxPx}px`,
+        offset,
         anchor: "bottom",
       });
       popup.setDOMContent(handle.element);
@@ -162,8 +178,13 @@ export const Map = React.forwardRef<MapRef, MapProps>(function Map(props, ref) {
         cleanup: () => handle.cleanup(),
       };
     },
-    [map, closeActivePopup, resolvePopup],
+    [map, closeActivePopup, resolvePopup, showPopup],
   );
+
+  // Close any open popup when popups are disabled (e.g. switching to mobile layout).
+  React.useEffect(() => {
+    if (!showPopup) closeActivePopup();
+  }, [showPopup, closeActivePopup]);
 
   const handleMarkerClick = React.useCallback(
     (id: string, point: ClusterPoint) => {

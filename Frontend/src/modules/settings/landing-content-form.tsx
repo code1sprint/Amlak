@@ -367,30 +367,35 @@ export function LandingContentForm() {
   }
 
   return (
-    <form onSubmit={handleSave} className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border bg-card p-4">
-        <div className="flex items-start gap-3">
-          <span className="flex size-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+    <form onSubmit={handleSave} className="min-w-0 space-y-4 sm:space-y-6">
+      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <FileTextIcon className="size-5" />
           </span>
-          <div>
+          <div className="min-w-0">
             <h3 className="font-semibold">محتوای لندینگ</h3>
-            <p className="mt-0.5 text-sm text-muted-foreground">
+            <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
               ویرایش متن‌ها، املاک ویژه و نمایش بخش‌ها. هویت برند از تب
               «هویت آژانس».
             </p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
           <Button
             type="button"
             variant="outline"
+            className="w-full sm:w-auto"
             onClick={() => void refresh()}
             disabled={saving}
           >
             بازنشانی
           </Button>
-          <Button type="submit" disabled={!canUpdate || saving}>
+          <Button
+            type="submit"
+            className="w-full sm:w-auto"
+            disabled={!canUpdate || saving}
+          >
             {saving ? (
               <>
                 <Loader2Icon className="size-4 animate-spin" />
@@ -403,18 +408,38 @@ export function LandingContentForm() {
         </div>
       </div>
 
-      <Tabs defaultValue="visibility">
-        <TabsList className="flex h-auto flex-wrap justify-start gap-1">
-          <TabsTrigger value="visibility">نمایش</TabsTrigger>
-          <TabsTrigger value="seo">سئو</TabsTrigger>
-          <TabsTrigger value="hero">هیرو</TabsTrigger>
-          <TabsTrigger value="featured">املاک ویژه</TabsTrigger>
-          <TabsTrigger value="trusted">شرکا</TabsTrigger>
-          <TabsTrigger value="sections">عناوین</TabsTrigger>
-          <TabsTrigger value="faq">FAQ</TabsTrigger>
-          <TabsTrigger value="agents">مشاوران</TabsTrigger>
-          <TabsTrigger value="cta">CTA</TabsTrigger>
-          <TabsTrigger value="footer">فوتر</TabsTrigger>
+      <Tabs defaultValue="visibility" className="w-full min-w-0">
+        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
+          <TabsTrigger value="visibility" className="text-xs sm:text-sm">
+            نمایش
+          </TabsTrigger>
+          <TabsTrigger value="seo" className="text-xs sm:text-sm">
+            سئو
+          </TabsTrigger>
+          <TabsTrigger value="hero" className="text-xs sm:text-sm">
+            هیرو
+          </TabsTrigger>
+          <TabsTrigger value="featured" className="text-xs sm:text-sm">
+            املاک ویژه
+          </TabsTrigger>
+          <TabsTrigger value="trusted" className="text-xs sm:text-sm">
+            شرکا
+          </TabsTrigger>
+          <TabsTrigger value="sections" className="text-xs sm:text-sm">
+            عناوین
+          </TabsTrigger>
+          <TabsTrigger value="faq" className="text-xs sm:text-sm">
+            FAQ
+          </TabsTrigger>
+          <TabsTrigger value="agents" className="text-xs sm:text-sm">
+            مشاوران
+          </TabsTrigger>
+          <TabsTrigger value="cta" className="text-xs sm:text-sm">
+            CTA
+          </TabsTrigger>
+          <TabsTrigger value="footer" className="text-xs sm:text-sm">
+            فوتر
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="visibility" className="space-y-3 pt-4">

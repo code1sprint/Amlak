@@ -1,0 +1,119 @@
+# AMLAK — full stack (frontend + API + MongoDB + Redis)
+#
+# Usage:
+#   cp .env.example .env
+#   docker compose up --build -d
+#
+# Services:
+#   frontend  http://localhost:${FRONTEND_PORT:-3000}
+#   api       http://localhost:${APP_PORT:-8080}
+#   mongo     localhost:${MONGO_PORT:-27017}
+#   redis     localhost:${REDIS_PORT:-6379}
+
+name: amlak
+
+services:
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
+    container_name: amlak-frontend
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - amlak-net
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile
+    container_name: amlak-api
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    env_file:
+      - path: ./Backend/.env
+        required: false
+      - path: ./.env
+        required: false
+    environment:
+      APP_NAME: ${APP_NAME:-amlak-api}
+      APP_ENV: ${APP_ENV:-production}
+      APP_HOST: 0.0.0.0
+      APP_PORT: 8080
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DATABASE: ${MONGO_DATABASE:-amlak}
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_DB: ${REDIS_DB:-0}
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-168h}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      UPLOAD_DIR: /app/uploads
+      UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-5}
+      UPLOAD_PUBLIC_PATH: /uploads
+    volumes:
+      - api_uploads:/app/uploads
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - amlak-net
+    restart: unless-stopped
+
+  mongo:
+    image: mongo:7
+    container_name: amlak-mongo
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - amlak-net
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: amlak-redis
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - amlak-net
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
+  redis_data:
+  api_uploads:
+
+networks:
+  amlak-net:
+    driver: bridge

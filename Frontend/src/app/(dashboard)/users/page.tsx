@@ -116,13 +116,14 @@ export default function UsersPage() {
   ];
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="space-y-4 p-3 sm:space-y-6 sm:p-4 md:p-6">
       <PageHeader
         title="مدیریت کاربران"
         description="مدیریت کارکنان، مشاوران و نقش‌های سازمانی"
         breadcrumbs={breadcrumbs}
         actions={
           <Button
+            className="w-full sm:w-auto"
             onClick={() => {
               setEditing(null);
               setFormOpen(true);
@@ -162,137 +163,152 @@ export default function UsersPage() {
           description="کاربر جدیدی اضافه کنید یا فیلترها را تغییر دهید."
         />
       ) : (
-        <div className="overflow-hidden rounded-xl border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40">
-              <tr>
-                <th className="px-4 py-3 text-right font-semibold">کاربر</th>
-                <th className="hidden px-4 py-3 text-right font-semibold md:table-cell">
-                  تماس
-                </th>
-                <th className="px-4 py-3 text-right font-semibold">نقش</th>
-                <th className="hidden px-4 py-3 text-right font-semibold sm:table-cell">
-                  وضعیت
-                </th>
-                <th className="hidden px-4 py-3 text-right font-semibold lg:table-cell">
-                  تاریخ عضویت
-                </th>
-                <th className="px-4 py-3 text-center font-semibold">عملیات</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((user, idx) => (
-                <motion.tr
-                  key={user.id}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: idx * 0.03 }}
-                  className="border-t hover:bg-muted/30"
-                >
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-3">
-                      <Avatar>
-                        {resolveMediaUrl(user.avatar, user.updatedAt) ? (
-                          <AvatarImage
-                            src={resolveMediaUrl(user.avatar, user.updatedAt)}
-                            alt={user.name}
-                          />
-                        ) : null}
-                        <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <div className="font-medium">{user.name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {user.email}
+        <>
+          {/* Mobile / tablet card list */}
+          <div className="space-y-3 md:hidden">
+            {users.map((user, idx) => (
+              <UserCard
+                key={user.id}
+                user={user}
+                index={idx}
+                onEdit={() => {
+                  setEditing(user);
+                  setFormOpen(true);
+                }}
+                onToggleStatus={() => setStatusTarget(user)}
+              />
+            ))}
+            {pagination.totalPages > 1 ? (
+              <UsersPagination
+                page={page}
+                pagination={pagination}
+                onPageChange={setPage}
+              />
+            ) : null}
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden overflow-hidden rounded-xl border md:block">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[40rem] text-sm">
+                <thead className="bg-muted/40">
+                  <tr>
+                    <th className="px-4 py-3 text-right font-semibold">کاربر</th>
+                    <th className="px-4 py-3 text-right font-semibold">تماس</th>
+                    <th className="px-4 py-3 text-right font-semibold">نقش</th>
+                    <th className="px-4 py-3 text-right font-semibold">وضعیت</th>
+                    <th className="hidden px-4 py-3 text-right font-semibold lg:table-cell">
+                      تاریخ عضویت
+                    </th>
+                    <th className="px-4 py-3 text-center font-semibold">عملیات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((user, idx) => (
+                    <motion.tr
+                      key={user.id}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ delay: idx * 0.03 }}
+                      className="border-t hover:bg-muted/30"
+                    >
+                      <td className="px-4 py-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <Avatar className="shrink-0">
+                            {resolveMediaUrl(user.avatar, user.updatedAt) ? (
+                              <AvatarImage
+                                src={resolveMediaUrl(
+                                  user.avatar,
+                                  user.updatedAt,
+                                )}
+                                alt={user.name}
+                              />
+                            ) : null}
+                            <AvatarFallback>
+                              {getInitials(user.name)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0">
+                            <div className="truncate font-medium">
+                              {user.name}
+                            </div>
+                            <div className="truncate text-xs text-muted-foreground">
+                              {user.email}
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">
-                    {user.phone || "—"}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${ROLE_COLORS[user.role]}`}
-                    >
-                      {USER_ROLE_LABELS[user.role]}
-                    </span>
-                  </td>
-                  <td className="hidden px-4 py-3 sm:table-cell">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        user.isActive ? "badge-success" : "badge-warning"
-                      }`}
-                    >
-                      {user.isActive ? "فعال" : "غیرفعال"}
-                    </span>
-                  </td>
-                  <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">
-                    {formatDate(user.createdAt)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        onClick={() => {
-                          setEditing(user);
-                          setFormOpen(true);
-                        }}
-                      >
-                        <PencilIcon className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className={`h-8 w-8 ${
-                          user.isActive
-                            ? "text-destructive hover:text-destructive/80"
-                            : "text-emerald-600 hover:text-emerald-500"
-                        }`}
-                        onClick={() => setStatusTarget(user)}
-                        title={user.isActive ? "غیرفعال کردن" : "فعال کردن"}
-                      >
-                        {user.isActive ? (
-                          <UserXIcon className="h-4 w-4" />
-                        ) : (
-                          <UserCheckIcon className="h-4 w-4" />
-                        )}
-                      </Button>
-                    </div>
-                  </td>
-                </motion.tr>
-              ))}
-            </tbody>
-          </table>
-          {pagination.totalPages > 1 ? (
-            <div className="flex items-center justify-between border-t px-4 py-3 text-sm">
-              <span className="text-muted-foreground">
-                صفحه {pagination.page} از {pagination.totalPages} (
-                {pagination.total} کاربر)
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!pagination.hasPrevPage}
-                  onClick={() => setPage(page - 1)}
-                >
-                  قبلی
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!pagination.hasNextPage}
-                  onClick={() => setPage(page + 1)}
-                >
-                  بعدی
-                </Button>
-              </div>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {user.phone || "—"}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${ROLE_COLORS[user.role]}`}
+                        >
+                          {USER_ROLE_LABELS[user.role]}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                            user.isActive ? "badge-success" : "badge-warning"
+                          }`}
+                        >
+                          {user.isActive ? "فعال" : "غیرفعال"}
+                        </span>
+                      </td>
+                      <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">
+                        {formatDate(user.createdAt)}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex justify-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8"
+                            onClick={() => {
+                              setEditing(user);
+                              setFormOpen(true);
+                            }}
+                          >
+                            <PencilIcon className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={`h-8 w-8 ${
+                              user.isActive
+                                ? "text-destructive hover:text-destructive/80"
+                                : "text-emerald-600 hover:text-emerald-500"
+                            }`}
+                            onClick={() => setStatusTarget(user)}
+                            title={
+                              user.isActive ? "غیرفعال کردن" : "فعال کردن"
+                            }
+                          >
+                            {user.isActive ? (
+                              <UserXIcon className="h-4 w-4" />
+                            ) : (
+                              <UserCheckIcon className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
+                      </td>
+                    </motion.tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ) : null}
-        </div>
+            {pagination.totalPages > 1 ? (
+              <UsersPagination
+                page={page}
+                pagination={pagination}
+                onPageChange={setPage}
+                className="border-t"
+              />
+            ) : null}
+          </div>
+        </>
       )}
 
       <UserFormDialog
@@ -329,6 +345,144 @@ interface FormProps {
   editing: User | null;
   onClose: () => void;
   onSubmit: (data: CreateUserInput | UpdateUserInput) => void;
+}
+
+function UserCard({
+  user,
+  index,
+  onEdit,
+  onToggleStatus,
+}: {
+  user: User;
+  index: number;
+  onEdit: () => void;
+  onToggleStatus: () => void;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ delay: index * 0.03 }}
+      className="rounded-xl border bg-card p-3"
+    >
+      <div className="flex items-start gap-3">
+        <Avatar className="shrink-0">
+          {resolveMediaUrl(user.avatar, user.updatedAt) ? (
+            <AvatarImage
+              src={resolveMediaUrl(user.avatar, user.updatedAt)}
+              alt={user.name}
+            />
+          ) : null}
+          <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
+        </Avatar>
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="truncate font-medium leading-snug">{user.name}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {user.email}
+              </p>
+            </div>
+            <div className="flex shrink-0 gap-0.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={onEdit}
+              >
+                <PencilIcon className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className={`h-8 w-8 ${
+                  user.isActive
+                    ? "text-destructive hover:text-destructive/80"
+                    : "text-emerald-600 hover:text-emerald-500"
+                }`}
+                onClick={onToggleStatus}
+                title={user.isActive ? "غیرفعال کردن" : "فعال کردن"}
+              >
+                {user.isActive ? (
+                  <UserXIcon className="h-4 w-4" />
+                ) : (
+                  <UserCheckIcon className="h-4 w-4" />
+                )}
+              </Button>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${ROLE_COLORS[user.role]}`}
+            >
+              {USER_ROLE_LABELS[user.role]}
+            </span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                user.isActive ? "badge-success" : "badge-warning"
+              }`}
+            >
+              {user.isActive ? "فعال" : "غیرفعال"}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-xs text-muted-foreground">
+            {user.phone ? <span>{user.phone}</span> : null}
+            {user.department ? <span>{user.department}</span> : null}
+            <span>عضویت: {formatDate(user.createdAt)}</span>
+          </div>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+function UsersPagination({
+  page,
+  pagination,
+  onPageChange,
+  className,
+}: {
+  page: number;
+  pagination: {
+    page: number;
+    totalPages: number;
+    total: number;
+    hasPrevPage: boolean;
+    hasNextPage: boolean;
+  };
+  onPageChange: (page: number) => void;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`flex flex-col gap-3 px-1 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-4 ${className ?? ""}`}
+    >
+      <span className="text-center text-muted-foreground sm:text-start">
+        صفحه {pagination.page} از {pagination.totalPages} ({pagination.total}{" "}
+        کاربر)
+      </span>
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1 sm:flex-none"
+          disabled={!pagination.hasPrevPage}
+          onClick={() => onPageChange(page - 1)}
+        >
+          قبلی
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1 sm:flex-none"
+          disabled={!pagination.hasNextPage}
+          onClick={() => onPageChange(page + 1)}
+        >
+          بعدی
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
@@ -414,7 +568,7 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
             {editing ? "ویرایش کاربر" : "افزودن کاربر جدید"}
@@ -497,7 +651,7 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="u-role">نقش</Label>
               <SelectField
@@ -520,11 +674,18 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
               />
             </div>
           </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full sm:w-auto"
+              onClick={onClose}
+            >
               انصراف
             </Button>
-            <Button type="submit">{editing ? "ذخیره" : "ایجاد"}</Button>
+            <Button type="submit" className="w-full sm:w-auto">
+              {editing ? "ذخیره" : "ایجاد"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

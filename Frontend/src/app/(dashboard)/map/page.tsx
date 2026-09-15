@@ -8,6 +8,9 @@
  * `next/dynamic` (ssr: false) because MapLibre requires `window`.
  * Clicking a marker opens a preview card with quick details and a link
  * to the property.
+ *
+ * Layout: desktop keeps a side panel; on smaller screens the map is
+ * viewport-tall and the MapLibre tooltip uses a compact responsive card.
  */
 
 import * as React from "react";
@@ -160,6 +163,139 @@ function matchesMapFilters(property: Property, filters: MapFilters): boolean {
   return true;
 }
 
+function PropertyPreviewCard({
+  property,
+  coverUrl,
+  onClose,
+  compact,
+}: {
+  property: Property;
+  coverUrl?: string;
+  onClose: () => void;
+  /** Tighter image / padding for the mobile bottom sheet. */
+  compact?: boolean;
+}) {
+  return (
+    <Card className={cn("overflow-hidden", compact && "border-0 shadow-none")}>
+      <div
+        className={cn(
+          "relative bg-gradient-to-br from-primary/20 to-primary/5",
+          compact ? "aspect-[16/9]" : "aspect-[16/10]",
+        )}
+      >
+        {coverUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={coverUrl}
+            alt={property.title}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center">
+            <span className="text-3xl font-bold text-primary/40">
+              {property.code}
+            </span>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-2 top-2 rounded-full bg-background/80 p-1.5 hover:bg-background"
+          aria-label="بستن"
+        >
+          <XIcon className="h-4 w-4" />
+        </button>
+      </div>
+      <div className={cn("space-y-3", compact ? "p-3 pb-1" : "p-4")}>
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="font-semibold leading-tight">{property.title}</h3>
+          <span
+            className={cn(
+              "shrink-0 rounded-full px-2 py-0.5 text-xs",
+              PROPERTY_STATUS_COLORS[property.status],
+            )}
+          >
+            {PROPERTY_STATUS_LABELS[property.status]}
+          </span>
+        </div>
+        <div className="flex items-center gap-1 text-sm text-muted-foreground">
+          <MapPinIcon className="h-3.5 w-3.5 shrink-0" />
+          <span className="line-clamp-1">
+            {[property.district, property.city, property.province]
+              .filter(Boolean)
+              .join(" - ")}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+          <span className="flex items-center gap-1">
+            <BedDoubleIcon className="h-3.5 w-3.5" /> {property.rooms} خواب
+          </span>
+          <span className="flex items-center gap-1">
+            <MaximizeIcon className="h-3.5 w-3.5" /> {property.area} م²
+          </span>
+        </div>
+        <div className="rounded-lg bg-muted/50 p-3">
+          <div className="text-xs text-muted-foreground">قیمت</div>
+          <div className="text-lg font-bold text-primary">
+            {propertyPriceLabel(property)}
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-1">
+          <Badge variant="secondary" className="text-xs">
+            {PROPERTY_TYPE_LABELS[property.propertyType]}
+          </Badge>
+        </div>
+        {!compact ? (
+          <div className="grid grid-cols-2 gap-2 pt-1 text-xs text-muted-foreground">
+            <div>عرض جغرافیایی: {property.coordinates.lat.toFixed(4)}</div>
+            <div>طول جغرافیایی: {property.coordinates.lng.toFixed(4)}</div>
+          </div>
+        ) : null}
+        <Link href={`/properties/${property.id}`} className="block">
+          <Button className="w-full">مشاهده جزئیات ملک</Button>
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
+function MapSummaryCard({
+  visibleCount,
+  markerCount,
+  visible,
+}: {
+  visibleCount: number;
+  markerCount: number;
+  visible: Property[];
+}) {
+  return (
+    <Card className="p-3 sm:p-4">
+      <h4 className="mb-2 text-sm font-semibold">خلاصه</h4>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm lg:grid-cols-1">
+        <div className="flex justify-between gap-2">
+          <span className="text-muted-foreground">تعداد املاک:</span>
+          <span className="font-medium tabular-nums">{visibleCount}</span>
+        </div>
+        <div className="flex justify-between gap-2">
+          <span className="text-muted-foreground">روی نقشه:</span>
+          <span className="font-medium tabular-nums">{markerCount}</span>
+        </div>
+        {Object.values(PropertyStatus).map((s) => {
+          const count = visible.filter((p) => p.status === s).length;
+          return (
+            <div key={s} className="flex justify-between gap-2">
+              <span className="truncate text-muted-foreground">
+                {PROPERTY_STATUS_LABELS[s]}:
+              </span>
+              <span className="font-medium tabular-nums">{count}</span>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
 export default function PropertyMapPage() {
   const [properties, setProperties] = React.useState<Property[]>([]);
   const [loading, setLoading] = React.useState(true);
@@ -280,47 +416,50 @@ export default function PropertyMapPage() {
   ];
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="space-y-4 sm:space-y-6">
       <PageHeader
         title="نقشه املاک"
         description="مشاهده تمام املاک روی نقشه با مختصات جغرافیایی"
         breadcrumbs={breadcrumbs}
+        className="pb-4 md:pb-6"
         actions={
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <SelectField
-              value={filters.province}
-              onValueChange={setProvince}
-              triggerClassName="h-9 w-[150px]"
-              options={[
-                { value: MAP_FILTER_ALL, label: "همه استان‌ها" },
-                ...IRAN_PROVINCE_NAMES.map((p) => ({ value: p, label: p })),
-              ]}
-            />
-            <SelectField
-              value={filters.city}
-              onValueChange={setCity}
-              disabled={isAllFilter(filters.province)}
-              triggerClassName="h-9 w-[150px]"
-              placeholder={
-                isAllFilter(filters.province)
-                  ? "ابتدا استان"
-                  : "همه شهرها"
-              }
-              options={[
-                {
-                  value: MAP_FILTER_ALL,
-                  label: isAllFilter(filters.province)
-                    ? "ابتدا استان"
-                    : "همه شهرها",
-                },
-                ...provinceCities.map((c) => ({ value: c, label: c })),
-              ]}
-            />
+          <div className="flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
+              <SelectField
+                value={filters.province}
+                onValueChange={setProvince}
+                triggerClassName="h-9 w-full sm:w-[150px]"
+                options={[
+                  { value: MAP_FILTER_ALL, label: "همه استان‌ها" },
+                  ...IRAN_PROVINCE_NAMES.map((p) => ({ value: p, label: p })),
+                ]}
+              />
+              <SelectField
+                value={filters.city}
+                onValueChange={setCity}
+                disabled={isAllFilter(filters.province)}
+                triggerClassName="h-9 w-full sm:w-[150px]"
+                placeholder={
+                  isAllFilter(filters.province) ? "ابتدا استان" : "همه شهرها"
+                }
+                options={[
+                  {
+                    value: MAP_FILTER_ALL,
+                    label: isAllFilter(filters.province)
+                      ? "ابتدا استان"
+                      : "همه شهرها",
+                  },
+                  ...provinceCities.map((c) => ({ value: c, label: c })),
+                ]}
+              />
+            </div>
             <Button
               type="button"
-              variant={filtersOpen || activeFilterCount > 0 ? "default" : "outline"}
+              variant={
+                filtersOpen || activeFilterCount > 0 ? "default" : "outline"
+              }
               size="sm"
-              className="h-9"
+              className="h-9 w-full sm:w-auto"
               onClick={() => setFiltersOpen(true)}
             >
               <SlidersHorizontalIcon />
@@ -349,14 +488,23 @@ export default function PropertyMapPage() {
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
         {/* Map canvas — keep MapLibre mounted so markers reattach after ready. */}
-        <Card className="relative aspect-square overflow-hidden p-0 lg:aspect-auto lg:min-h-[600px]">
+        <Card
+          className={cn(
+            "relative overflow-hidden p-0",
+            // Mobile / tablet: viewport-relative height so the map stays usable.
+            "h-[min(58svh,480px)] min-h-[280px]",
+            "sm:h-[min(62svh,560px)]",
+            // Desktop: fill the side-panel column height.
+            "lg:h-auto lg:min-h-[600px]",
+          )}
+        >
           {loading ? (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/60">
               <div className="h-10 w-10 animate-spin rounded-full border-4 border-muted border-t-primary" />
             </div>
           ) : null}
           {!loading && markers.length === 0 ? (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/80">
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-background/80 p-4">
               <EmptyState
                 icon={MapPinIcon}
                 title="ملکی روی نقشه نیست"
@@ -376,14 +524,15 @@ export default function PropertyMapPage() {
               legendItems={legendItems}
               showLegend={true}
               showControls={true}
+              showPopup={true}
               clustering={true}
               resolvePopup={resolvePopup}
             />
           ) : null}
         </Card>
 
-        {/* Side panel / preview */}
-        <div className="space-y-3">
+        {/* Desktop side panel */}
+        <div className="hidden space-y-3 lg:block">
           <AnimatePresence mode="wait">
             {selected ? (
               <motion.div
@@ -392,86 +541,11 @@ export default function PropertyMapPage() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
               >
-                <Card className="overflow-hidden">
-                  <div className="relative aspect-[16/10] bg-gradient-to-br from-primary/20 to-primary/5">
-                    {selectedCover ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={selectedCover}
-                        alt={selected.title}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center">
-                        <span className="text-3xl font-bold text-primary/40">
-                          {selected.code}
-                        </span>
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setSelected(null)}
-                      className="absolute right-2 top-2 rounded-full bg-background/80 p-1 hover:bg-background"
-                    >
-                      <XIcon className="h-4 w-4" />
-                    </button>
-                  </div>
-                  <div className="space-y-3 p-4">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-semibold leading-tight">
-                        {selected.title}
-                      </h3>
-                      <span
-                        className={cn(
-                          "shrink-0 rounded-full px-2 py-0.5 text-xs",
-                          PROPERTY_STATUS_COLORS[selected.status],
-                        )}
-                      >
-                        {PROPERTY_STATUS_LABELS[selected.status]}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                      <MapPinIcon className="h-3.5 w-3.5" />
-                      {[selected.district, selected.city, selected.province]
-                        .filter(Boolean)
-                        .join(" - ")}
-                    </div>
-                    <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        <BedDoubleIcon className="h-3.5 w-3.5" />{" "}
-                        {selected.rooms} خواب
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <MaximizeIcon className="h-3.5 w-3.5" />{" "}
-                        {selected.area} م²
-                      </span>
-                    </div>
-                    <div className="rounded-lg bg-muted/50 p-3">
-                      <div className="text-xs text-muted-foreground">قیمت</div>
-                      <div className="text-lg font-bold text-primary">
-                        {propertyPriceLabel(selected)}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-1">
-                      <Badge variant="secondary" className="text-xs">
-                        {PROPERTY_TYPE_LABELS[selected.propertyType]}
-                      </Badge>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 pt-1 text-xs text-muted-foreground">
-                      <div>
-                        عرض جغرافیایی:{" "}
-                        {selected.coordinates.lat.toFixed(4)}
-                      </div>
-                      <div>
-                        طول جغرافیایی:{" "}
-                        {selected.coordinates.lng.toFixed(4)}
-                      </div>
-                    </div>
-                    <Link href={`/properties/${selected.id}`} className="block">
-                      <Button className="w-full">مشاهده جزئیات ملک</Button>
-                    </Link>
-                  </div>
-                </Card>
+                <PropertyPreviewCard
+                  property={selected}
+                  coverUrl={selectedCover}
+                  onClose={() => setSelected(null)}
+                />
               </motion.div>
             ) : (
               <Card className="p-6">
@@ -484,31 +558,20 @@ export default function PropertyMapPage() {
             )}
           </AnimatePresence>
 
-          {/* Summary */}
-          <Card className="p-4">
-            <h4 className="mb-2 text-sm font-semibold">خلاصه</h4>
-            <div className="space-y-1.5 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">تعداد املاک:</span>
-                <span className="font-medium">{visible.length}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">روی نقشه:</span>
-                <span className="font-medium">{markers.length}</span>
-              </div>
-              {Object.values(PropertyStatus).map((s) => {
-                const count = visible.filter((p) => p.status === s).length;
-                return (
-                  <div key={s} className="flex justify-between">
-                    <span className="text-muted-foreground">
-                      {PROPERTY_STATUS_LABELS[s]}:
-                    </span>
-                    <span className="font-medium">{count}</span>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
+          <MapSummaryCard
+            visibleCount={visible.length}
+            markerCount={markers.length}
+            visible={visible}
+          />
+        </div>
+
+        {/* Mobile / tablet summary under the map */}
+        <div className="lg:hidden">
+          <MapSummaryCard
+            visibleCount={visible.length}
+            markerCount={markers.length}
+            visible={visible}
+          />
         </div>
       </div>
     </div>

@@ -52,7 +52,7 @@ export function MapControls({ map, className }: MapControlsProps) {
         size="icon"
         onClick={zoomIn}
         aria-label="بزرگ‌نمایی"
-        className="h-9 w-9 rounded-xl bg-background shadow-sm"
+        className="h-8 w-8 rounded-xl bg-background shadow-sm sm:h-9 sm:w-9"
       >
         <Plus className="size-4" />
       </Button>
@@ -62,7 +62,7 @@ export function MapControls({ map, className }: MapControlsProps) {
         size="icon"
         onClick={zoomOut}
         aria-label="کوچک‌نمایی"
-        className="h-9 w-9 rounded-xl bg-background shadow-sm"
+        className="h-8 w-8 rounded-xl bg-background shadow-sm sm:h-9 sm:w-9"
       >
         <Minus className="size-4" />
       </Button>
@@ -72,7 +72,7 @@ export function MapControls({ map, className }: MapControlsProps) {
         size="icon"
         onClick={reset}
         aria-label="بازنشانی نمای نقشه"
-        className="h-9 w-9 rounded-xl bg-background shadow-sm"
+        className="h-8 w-8 rounded-xl bg-background shadow-sm sm:h-9 sm:w-9"
       >
         <LocateFixed className="size-4" />
       </Button>

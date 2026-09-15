@@ -36,6 +36,11 @@ export interface MapPopupContentProps {
   onViewDetails?: () => void;
   onNavigate?: () => void;
   onCopyLocation?: () => void;
+  /**
+   * Force a denser layout (narrow map / phone). When omitted, layout adapts via
+   * CSS based on the popup's own width.
+   */
+  compact?: boolean;
 }
 
 /**
@@ -60,9 +65,9 @@ function splitPriceLabel(
  * The inner popup content — a shadcn-style Card rendered inside a MapLibre
  * Popup via a React portal. Animations use framer-motion (fade + scale + slide).
  *
- * Typography follows the design-system size tokens (`text-card-*` from
- * globals.css) combined with the semantic weight utilities (`.text-display`,
- * `.text-label`, `.font-heading`). No hardcoded pixel sizes are used.
+ * Width is driven by the MapLibre popup `maxWidth` (set from the map container).
+ * Below ~360px the card switches to a denser layout so it stays readable on
+ * phones and narrow map panes.
  */
 export function MapPopupContent({
   code,
@@ -77,6 +82,7 @@ export function MapPopupContent({
   onViewDetails,
   onNavigate,
   onCopyLocation,
+  compact = false,
 }: MapPopupContentProps) {
   const [copied, setCopied] = React.useState(false);
 
@@ -100,10 +106,14 @@ export function MapPopupContent({
       exit={{ opacity: 0, scale: 0.95, y: 4 }}
       transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
       dir="rtl"
-      className="w-72 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl"
+      data-compact={compact ? "true" : undefined}
+      className={cn(
+        "amlak-popup-card w-full max-w-full overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-xl",
+        compact && "amlak-popup-card--compact",
+      )}
     >
       {imageUrl ? (
-        <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
+        <div className="amlak-popup-card__media relative w-full overflow-hidden bg-muted">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={imageUrl}
@@ -113,21 +123,23 @@ export function MapPopupContent({
         </div>
       ) : null}
 
-      {/* Header strip — Property ID + Availability badge (compact, 8px padding) */}
+      {/* Header strip — Property ID + Availability badge */}
       <div
-        className="flex items-center justify-between gap-2 px-3 py-2"
+        className="amlak-popup-card__header flex items-center justify-between gap-2"
         style={{
           background: `linear-gradient(135deg, ${statusColor}26 0%, ${statusColor}0d 100%)`,
         }}
       >
-        <span className="text-label text-card-meta tabular-nums text-foreground/80">
+        <span className="amlak-popup-card__code text-label tabular-nums text-foreground/80 truncate">
           {code}
         </span>
         <span
-          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-card-caption font-semibold leading-tight"
+          className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 font-semibold leading-tight sm:px-2"
           style={{
             backgroundColor: `${statusColor}1a`,
             color: statusColor,
+            fontSize: "var(--popup-caption-size)",
+            lineHeight: "var(--popup-caption-lh)",
           }}
         >
           <span
@@ -135,44 +147,42 @@ export function MapPopupContent({
             style={{ backgroundColor: statusColor }}
             aria-hidden
           />
-          {PROPERTY_STATUS_LABELS[status]}
+          <span className="max-w-[7rem] truncate sm:max-w-none">
+            {PROPERTY_STATUS_LABELS[status]}
+          </span>
         </span>
       </div>
 
       {/* Body */}
-      <div className="space-y-2 p-3">
-        {/* Property name — secondary headline */}
+      <div className="amlak-popup-card__body">
         {title ? (
-          <h3 className="line-clamp-1 font-heading text-card-title font-semibold leading-tight text-foreground">
+          <h3 className="amlak-popup-card__title line-clamp-2 font-heading font-semibold leading-tight text-foreground sm:line-clamp-1">
             {title}
           </h3>
         ) : null}
 
-        {/* Location */}
         {address ? (
-          <p className="flex items-center gap-1 text-card-meta text-muted-foreground">
+          <p className="amlak-popup-card__meta flex items-center gap-1 text-muted-foreground">
             <MapPin className="size-3.5 shrink-0" aria-hidden />
             <span className="line-clamp-1">{address}</span>
           </p>
         ) : null}
 
-        {/* Price — primary visual element (figure large, unit smaller) */}
         {price ? (
-          <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0 pt-1">
-            <span className="text-display text-card-price leading-none text-foreground whitespace-nowrap">
+          <div className="amlak-popup-card__price flex flex-wrap items-baseline gap-x-1.5 gap-y-0 pt-0.5">
+            <span className="text-display leading-none text-foreground break-words">
               {price.figure}
             </span>
             {price.unit ? (
-              <span className="text-card-currency font-medium leading-tight text-muted-foreground">
+              <span className="font-medium leading-tight text-muted-foreground">
                 {price.unit}
               </span>
             ) : null}
           </div>
         ) : null}
 
-        {/* Property metadata */}
         {area !== undefined || rooms !== undefined ? (
-          <div className="flex items-center gap-3 border-t border-border pt-2 text-card-meta">
+          <div className="amlak-popup-card__specs flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-2">
             {area !== undefined ? (
               <span className="inline-flex items-center gap-1">
                 <Maximize className="size-3.5 text-muted-foreground" aria-hidden />
@@ -195,23 +205,23 @@ export function MapPopupContent({
       </div>
 
       {/* Footer actions */}
-      <div className="grid grid-cols-3 gap-1.5 border-t border-border bg-muted/30 p-2">
+      <div className="amlak-popup-card__actions grid grid-cols-3 gap-1 border-t border-border bg-muted/30 sm:gap-1.5">
         <PopupAction
-          icon={<Eye className="size-4" />}
+          icon={<Eye className="size-3.5 sm:size-4" />}
           label="مشاهده"
           onClick={onViewDetails}
         />
         <PopupAction
-          icon={<Navigation className="size-4" />}
+          icon={<Navigation className="size-3.5 sm:size-4" />}
           label="مسیریابی"
           onClick={onNavigate}
         />
         <PopupAction
           icon={
             copied ? (
-              <Check className="size-4 text-success" />
+              <Check className="size-3.5 text-success sm:size-4" />
             ) : (
-              <Copy className="size-4" />
+              <Copy className="size-3.5 sm:size-4" />
             )
           }
           label={copied ? "کپی شد" : "کپی"}
@@ -236,12 +246,16 @@ function PopupAction({ icon, label, onClick, active }: PopupActionProps) {
       type="button"
       onClick={onClick}
       className={cn(
-        "flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-label text-card-meta transition-colors",
+        "flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1.5 text-label transition-colors sm:gap-1 sm:px-1 sm:py-2",
         "hover:bg-background hover:shadow-sm",
         active
           ? "text-success"
           : "text-muted-foreground hover:text-foreground",
       )}
+      style={{
+        fontSize: "var(--popup-meta-size)",
+        lineHeight: "var(--popup-meta-lh)",
+      }}
     >
       {icon}
       <span className="w-full truncate text-center leading-tight">{label}</span>
@@ -264,6 +278,7 @@ export interface PopupContentHandle {
  */
 export function createPopupContent(props: MapPopupContentProps): PopupContentHandle {
   const element = document.createElement("div");
+  element.className = "amlak-popup-root";
   const root: Root = createRoot(element);
   root.render(<MapPopupContent {...props} />);
 

@@ -182,55 +182,59 @@ export default function SettingsPage() {
   ];
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="space-y-4 p-3 sm:space-y-6 sm:p-4 md:p-6">
       <PageHeader
         title="تنظیمات"
         description="مدیریت پروفایل کاربری، هویت آژانس، محتوای سایت، امنیت سازمانی و امنیت حساب"
         breadcrumbs={breadcrumbs}
       />
 
-      <Tabs key={activeTab} defaultValue={activeTab}>
-        <TabsList>
+      <Tabs key={activeTab} defaultValue={activeTab} className="w-full min-w-0">
+        <TabsList className="h-auto w-full flex-wrap justify-start gap-1">
           {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             return (
-              <TabsTrigger key={tab.value} value={tab.value}>
-                <Icon className="h-4 w-4" />
-                {tab.label}
+              <TabsTrigger
+                key={tab.value}
+                value={tab.value}
+                className="shrink-0 gap-1.5 px-2.5 py-1.5 text-xs sm:px-3 sm:text-sm"
+              >
+                <Icon className="size-3.5 sm:size-4" />
+                <span>{tab.label}</span>
               </TabsTrigger>
             );
           })}
         </TabsList>
 
-        <TabsContent value="profile" className="pt-6">
+        <TabsContent value="profile" className="pt-4 sm:pt-6">
           <ProfileTab />
         </TabsContent>
 
         {canViewSystemSettings ? (
-          <TabsContent value="agency" className="pt-6">
+          <TabsContent value="agency" className="pt-4 sm:pt-6">
             <AgencyIdentityForm />
           </TabsContent>
         ) : null}
 
         {canViewSystemSettings ? (
-          <TabsContent value="landing" className="pt-6">
+          <TabsContent value="landing" className="pt-4 sm:pt-6">
             <LandingContentForm />
           </TabsContent>
         ) : null}
 
         {canViewSystemSettings ? (
-          <TabsContent value="system" className="pt-6">
+          <TabsContent value="system" className="pt-4 sm:pt-6">
             <SystemTab />
           </TabsContent>
         ) : null}
 
         {canViewSystemSettings ? (
-          <TabsContent value="org-security" className="pt-6">
+          <TabsContent value="org-security" className="pt-4 sm:pt-6">
             <OrgSecurityForm />
           </TabsContent>
         ) : null}
 
-        <TabsContent value="security" className="pt-6">
+        <TabsContent value="security" className="pt-4 sm:pt-6">
           <SecurityTab />
         </TabsContent>
       </Tabs>
@@ -299,7 +303,7 @@ function ProfileForm({ user }: ProfileFormProps) {
   return (
     <form
       onSubmit={handleSave}
-      className="space-y-4 rounded-xl border bg-card p-6"
+      className="space-y-4 rounded-xl border bg-card p-4 sm:p-6"
     >
       <div className="space-y-2">
         <Label htmlFor="p-name">نام و نام خانوادگی</Label>
@@ -343,8 +347,8 @@ function ProfileForm({ user }: ProfileFormProps) {
         </div>
       </div>
 
-      <div className="flex justify-end pt-2">
-        <Button type="submit" disabled={saving}>
+      <div className="flex justify-stretch pt-2 sm:justify-end">
+        <Button type="submit" disabled={saving} className="w-full sm:w-auto">
           {saving ? "در حال ذخیره..." : "ذخیره تغییرات"}
         </Button>
       </div>
@@ -360,7 +364,7 @@ function ProfileHeader({ user }: { user: User }) {
 
   return (
     <>
-      <div className="flex items-center gap-4 rounded-xl border bg-card p-6">
+      <div className="flex flex-col items-start gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:p-6">
         <div className="relative shrink-0">
           <Avatar className="size-16">
             {avatarUrl ? (
@@ -382,7 +386,9 @@ function ProfileHeader({ user }: { user: User }) {
           </Button>
         </div>
         <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="truncate text-lg font-semibold">{user.name}</h3>
+          <h3 className="truncate text-base font-semibold sm:text-lg">
+            {user.name}
+          </h3>
           <p className="truncate text-sm text-muted-foreground">{user.email}</p>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <Badge variant="secondary">{USER_ROLE_LABELS[user.role]}</Badge>
@@ -400,6 +406,7 @@ function ProfileHeader({ user }: { user: User }) {
               type="button"
               variant="outline"
               size="sm"
+              className="w-full sm:w-auto"
               onClick={() => setCropOpen(true)}
             >
               <CameraIcon className="size-3.5" />
@@ -493,6 +500,7 @@ function SystemTab() {
           />
         </div>
         <Button
+          className="w-full shrink-0 sm:w-auto"
           onClick={() => {
             setEditing(null);
             setFormOpen(true);
@@ -519,93 +527,151 @@ function SystemTab() {
           description="تنظیم جدیدی اضافه کنید یا فیلترها را تغییر دهید."
         />
       ) : (
-        <div className="overflow-hidden rounded-xl border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40">
-              <tr>
-                <th className="px-4 py-3 text-right font-semibold">تنظیم</th>
-                <th className="hidden px-4 py-3 text-right font-semibold md:table-cell">
-                  مقدار
-                </th>
-                <th className="px-4 py-3 text-right font-semibold">دسته</th>
-                <th className="hidden px-4 py-3 text-right font-semibold lg:table-cell">
-                  نوع
-                </th>
-                <th className="hidden px-4 py-3 text-center font-semibold sm:table-cell">
-                  وضعیت
-                </th>
-                <th className="px-4 py-3 text-center font-semibold">عملیات</th>
-              </tr>
-            </thead>
-            <tbody>
-              {settings.map((setting, idx) => (
-                <motion.tr
-                  key={setting.id}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: idx * 0.02 }}
-                  className="border-t hover:bg-muted/30"
-                >
-                  <td className="px-4 py-3">
-                    <div className="font-medium">{setting.label}</div>
-                    <div className="font-mono text-xs text-muted-foreground">
+        <>
+          {/* Mobile / tablet card list */}
+          <div className="space-y-3 md:hidden">
+            {settings.map((setting, idx) => (
+              <motion.div
+                key={setting.id}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: idx * 0.02 }}
+                className="rounded-xl border bg-card p-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium leading-snug">{setting.label}</div>
+                    <div className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
                       {setting.key}
                     </div>
-                  </td>
-                  <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">
-                    <SettingValuePreview setting={setting} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${SETTING_CATEGORY_COLORS[setting.category]}`}
+                  </div>
+                  <div className="flex shrink-0 gap-0.5">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() => {
+                        setEditing(setting);
+                        setFormOpen(true);
+                      }}
                     >
-                      {SETTING_CATEGORY_LABELS[setting.category]}
-                    </span>
-                  </td>
-                  <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">
+                      <PencilIcon className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-destructive hover:text-destructive/80"
+                      onClick={() => setDeleteTarget(setting)}
+                    >
+                      <Trash2Icon className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${SETTING_CATEGORY_COLORS[setting.category]}`}
+                  >
+                    {SETTING_CATEGORY_LABELS[setting.category]}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
                     {SETTING_TYPE_LABELS[setting.type]}
-                  </td>
-                  <td className="hidden px-4 py-3 text-center sm:table-cell">
-                    {setting.isActive ? (
-                      <Badge className="badge-success">
-                        فعال
-                      </Badge>
-                    ) : (
-                      <Badge variant="secondary">غیرفعال</Badge>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        onClick={() => {
-                          setEditing(setting);
-                          setFormOpen(true);
-                        }}
+                  </span>
+                  {setting.isActive ? (
+                    <Badge className="badge-success">فعال</Badge>
+                  ) : (
+                    <Badge variant="secondary">غیرفعال</Badge>
+                  )}
+                </div>
+                <div className="mt-2 text-sm text-muted-foreground">
+                  <SettingValuePreview setting={setting} />
+                </div>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden overflow-x-auto rounded-xl border md:block">
+            <table className="w-full min-w-[40rem] text-sm">
+              <thead className="bg-muted/40">
+                <tr>
+                  <th className="px-4 py-3 text-right font-semibold">تنظیم</th>
+                  <th className="px-4 py-3 text-right font-semibold">مقدار</th>
+                  <th className="px-4 py-3 text-right font-semibold">دسته</th>
+                  <th className="hidden px-4 py-3 text-right font-semibold lg:table-cell">
+                    نوع
+                  </th>
+                  <th className="px-4 py-3 text-center font-semibold">وضعیت</th>
+                  <th className="px-4 py-3 text-center font-semibold">عملیات</th>
+                </tr>
+              </thead>
+              <tbody>
+                {settings.map((setting, idx) => (
+                  <motion.tr
+                    key={setting.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: idx * 0.02 }}
+                    className="border-t hover:bg-muted/30"
+                  >
+                    <td className="px-4 py-3">
+                      <div className="font-medium">{setting.label}</div>
+                      <div className="font-mono text-xs text-muted-foreground">
+                        {setting.key}
+                      </div>
+                    </td>
+                    <td className="max-w-[12rem] px-4 py-3 text-muted-foreground">
+                      <SettingValuePreview setting={setting} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${SETTING_CATEGORY_COLORS[setting.category]}`}
                       >
-                        <PencilIcon className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-destructive hover:text-destructive/80"
-                        onClick={() => setDeleteTarget(setting)}
-                      >
-                        <Trash2Icon className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </td>
-                </motion.tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                        {SETTING_CATEGORY_LABELS[setting.category]}
+                      </span>
+                    </td>
+                    <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">
+                      {SETTING_TYPE_LABELS[setting.type]}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      {setting.isActive ? (
+                        <Badge className="badge-success">فعال</Badge>
+                      ) : (
+                        <Badge variant="secondary">غیرفعال</Badge>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex justify-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={() => {
+                            setEditing(setting);
+                            setFormOpen(true);
+                          }}
+                        >
+                          <PencilIcon className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-destructive hover:text-destructive/80"
+                          onClick={() => setDeleteTarget(setting)}
+                        >
+                          <Trash2Icon className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </td>
+                  </motion.tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <Dialog open={formOpen} onOpenChange={(o) => !o && (setFormOpen(false), setEditing(null))}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
               {editing ? "ویرایش تنظیم" : "افزودن تنظیم جدید"}
@@ -849,11 +915,11 @@ function SecurityTab() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="rounded-xl border bg-card p-6">
+    <div className="mx-auto max-w-2xl space-y-4 sm:space-y-6">
+      <div className="rounded-xl border bg-card p-4 sm:p-6">
         <div className="mb-4 flex items-center gap-2">
-          <KeyRoundIcon className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-semibold">تغییر رمز عبور</h3>
+          <KeyRoundIcon className="h-5 w-5 shrink-0 text-primary" />
+          <h3 className="text-base font-semibold sm:text-lg">تغییر رمز عبور</h3>
         </div>
         <form onSubmit={handleChangePassword} className="space-y-4">
           <div className="space-y-2">
@@ -887,18 +953,18 @@ function SecurityTab() {
               autoComplete="new-password"
             />
           </div>
-          <div className="flex justify-end pt-2">
-            <Button type="submit" disabled={saving}>
+          <div className="flex justify-stretch pt-2 sm:justify-end">
+            <Button type="submit" disabled={saving} className="w-full sm:w-auto">
               {saving ? "در حال ذخیره..." : "تغییر رمز عبور"}
             </Button>
           </div>
         </form>
       </div>
 
-      <div className="rounded-xl border bg-card p-6">
+      <div className="rounded-xl border bg-card p-4 sm:p-6">
         <div className="mb-4 flex items-center gap-2">
-          <ShieldCheckIcon className="h-5 w-5 text-primary" />
-          <h3 className="text-lg font-semibold">ترجیحات امنیتی</h3>
+          <ShieldCheckIcon className="h-5 w-5 shrink-0 text-primary" />
+          <h3 className="text-base font-semibold sm:text-lg">ترجیحات امنیتی</h3>
         </div>
         {twoFactorRequired ? (
           <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-100">
@@ -924,11 +990,11 @@ function SecurityTab() {
         </div>
       </div>
 
-      <div className="rounded-xl border bg-card p-6">
+      <div className="rounded-xl border bg-card p-4 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <MonitorSmartphoneIcon className="h-5 w-5 text-primary" />
-            <h3 className="text-lg font-semibold">نشست‌های فعال</h3>
+            <MonitorSmartphoneIcon className="h-5 w-5 shrink-0 text-primary" />
+            <h3 className="text-base font-semibold sm:text-lg">نشست‌های فعال</h3>
           </div>
           <Button
             type="button"
@@ -996,6 +1062,7 @@ function SecurityTab() {
                   type="button"
                   variant={session.isCurrent ? "outline" : "destructive"}
                   size="sm"
+                  className="w-full shrink-0 sm:w-auto"
                   disabled={revokingId === session.id || loggingOut}
                   onClick={() => setRevokeTarget(session)}
                 >
@@ -1011,9 +1078,10 @@ function SecurityTab() {
           </ul>
         )}
 
-        <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
+        <div className="mt-4 flex flex-col gap-2 border-t pt-4 sm:flex-row sm:flex-wrap">
           <Button
             variant="outline"
+            className="w-full sm:w-auto"
             disabled={loggingOut}
             onClick={() => setLogoutConfirm("current")}
           >
@@ -1022,6 +1090,7 @@ function SecurityTab() {
           </Button>
           <Button
             variant="destructive"
+            className="w-full sm:w-auto"
             disabled={loggingOut || sessions.length === 0}
             onClick={() => setLogoutConfirm("all")}
           >
@@ -1083,15 +1152,18 @@ function SecurityToggle({
   disabled?: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between rounded-lg border p-3">
-      <div className="space-y-0.5">
-        <p className="text-sm font-medium">{title}</p>
-        <p className="text-xs text-muted-foreground">{description}</p>
+    <div className="flex items-start justify-between gap-3 rounded-lg border p-3">
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="text-sm font-medium leading-snug">{title}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {description}
+        </p>
       </div>
       <Switch
         checked={checked}
         disabled={disabled}
         onCheckedChange={onCheckedChange}
+        className="mt-0.5 shrink-0"
       />
     </div>
   );
