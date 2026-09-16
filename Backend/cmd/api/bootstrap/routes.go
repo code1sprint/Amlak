@@ -6,6 +6,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/pkg/middleware"
+	"github.com/soheil/amlak/backend/pkg/storage"
 )
 
 func (a *App) registerMiddleware() {
@@ -23,20 +24,13 @@ func (a *App) registerRoutes() {
 			"env":     a.Config.App.Env,
 			"mongo":   a.Mongo != nil,
 			"redis":   a.Redis != nil,
+			"storage": a.Config.Upload.Driver,
 		}
 		return c.JSON(http.StatusOK, status)
 	})
 
-	// Public static uploads (avatars, etc.)
-	uploadDir := a.Config.Upload.Dir
-	if uploadDir == "" {
-		uploadDir = "./uploads"
-	}
-	publicPath := a.Config.Upload.PublicPath
-	if publicPath == "" {
-		publicPath = "/uploads"
-	}
-	a.Echo.Static(publicPath, uploadDir)
+	// Public media routes: local disk or MinIO (private bucket served via API).
+	storage.RegisterPublicRoutes(a.Echo, a.Store)
 
 	api := a.Echo.Group("/api/v1")
 

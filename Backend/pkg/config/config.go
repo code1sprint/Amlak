@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -52,9 +53,20 @@ type LogConfig struct {
 }
 
 type UploadConfig struct {
-	Dir        string
+	Driver     string // local | minio
+	Dir        string // local only
 	MaxBytes   int64
 	PublicPath string
+	MinIO      MinIOConfig
+}
+
+type MinIOConfig struct {
+	Endpoint  string
+	AccessKey string
+	SecretKey string
+	Bucket    string
+	UseSSL    bool
+	Region    string
 }
 
 func Load(envFiles ...string) (*Config, error) {
@@ -79,6 +91,8 @@ func Load(envFiles ...string) (*Config, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid UPLOAD_MAX_MB: %w", err)
 	}
+
+	useSSL := strings.EqualFold(getEnv("MINIO_USE_SSL", "false"), "true")
 
 	cfg := &Config{
 		App: AppConfig{
@@ -106,9 +120,18 @@ func Load(envFiles ...string) (*Config, error) {
 			Format: getEnv("LOG_FORMAT", "console"),
 		},
 		Upload: UploadConfig{
+			Driver:     getEnv("STORAGE_DRIVER", "local"),
 			Dir:        getEnv("UPLOAD_DIR", "./uploads"),
 			MaxBytes:   maxUploadMB * 1024 * 1024,
 			PublicPath: getEnv("UPLOAD_PUBLIC_PATH", "/uploads"),
+			MinIO: MinIOConfig{
+				Endpoint:  getEnv("MINIO_ENDPOINT", "localhost:9000"),
+				AccessKey: getEnv("MINIO_ACCESS_KEY", "amlakminio"),
+				SecretKey: getEnv("MINIO_SECRET_KEY", "amlakminio123"),
+				Bucket:    getEnv("MINIO_BUCKET", "amlak"),
+				UseSSL:    useSSL,
+				Region:    getEnv("MINIO_REGION", "us-east-1"),
+			},
 		},
 	}
 

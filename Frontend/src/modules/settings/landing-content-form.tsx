@@ -1043,7 +1043,8 @@ export function LandingContentForm() {
           const { url } = await uploadMedia(
             blob,
             "agent",
-            `agent-${draft.agents.items[idx]?.id || idx}.jpg`,
+            `agent-${draft.agents.items[idx]?.id || idx}.webp`,
+            draft.agents.items[idx]?.id || `agent-${idx}`,
           );
           setDraft((prev) => {
             const items = [...prev.agents.items];
@@ -1077,7 +1078,12 @@ export function LandingContentForm() {
         contentClassName="sm:max-w-xl"
         canRemove={Boolean(draft.hero.backgroundImage)}
         onSave={async (blob) => {
-          const { url } = await uploadMedia(blob, "hero", "hero-background.jpg");
+          const { url } = await uploadMedia(
+            blob,
+            "hero",
+            "hero-background.webp",
+            "background",
+          );
           setDraft((prev) => ({
             ...prev,
             hero: { ...prev.hero, backgroundImage: url },

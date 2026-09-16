@@ -8,6 +8,7 @@ import (
 
 	"github.com/soheil/amlak/backend/internal/security"
 	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/imageproc"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
 	"github.com/soheil/amlak/backend/pkg/storage"
 	"golang.org/x/crypto/bcrypt"
@@ -37,11 +38,11 @@ type Service interface {
 
 type service struct {
 	repo   Repository
-	store  *storage.LocalStore
+	store  storage.Store
 	policy security.Service
 }
 
-func NewService(repo Repository, store *storage.LocalStore) Service {
+func NewService(repo Repository, store storage.Store) Service {
 	return &service{repo: repo, store: store}
 }
 
@@ -461,9 +462,10 @@ func (s *service) UploadAvatar(ctx context.Context, userID string, contentType s
 		return nil, err
 	}
 
-	publicPath, err := s.store.SaveAvatar(userID, contentType, r)
+	_ = contentType // content is validated/sniffed inside storage/imageproc
+	publicPath, err := s.store.SaveAvatar(userID, r)
 	if err != nil {
-		return nil, err
+		return nil, imageproc.MapError(err)
 	}
 
 	old := u.Avatar

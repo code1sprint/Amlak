@@ -1260,7 +1260,10 @@ export type UpdateCustomerInput = Partial<CreateCustomerInput>;
 export type CreateLeadInput = Omit<Lead, "id" | "createdAt" | "updatedAt">;
 export type UpdateLeadInput = Partial<CreateLeadInput>;
 
-export type CreatePropertyInput = Omit<Property, "id" | "createdAt" | "updatedAt">;
+export type CreatePropertyInput = Omit<Property, "id" | "createdAt" | "updatedAt"> & {
+  /** Optional pre-allocated publicId from image upload (not Mongo ObjectId). */
+  id?: string;
+};
 export type UpdatePropertyInput = Partial<CreatePropertyInput>;
 
 export type CreateUserInput = Omit<User, "id" | "createdAt"> & {

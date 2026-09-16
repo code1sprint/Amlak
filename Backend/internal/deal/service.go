@@ -15,6 +15,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/internal/property"
 	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/imageproc"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
 	"github.com/soheil/amlak/backend/pkg/storage"
 )
@@ -56,11 +57,11 @@ type service struct {
 	customers  CustomerFacade
 	properties PropertyFacade
 	leads      LeadFacade
-	store      *storage.LocalStore
+	store      storage.Store
 	perms      PermissionChecker
 }
 
-func NewService(repo Repository, customers CustomerFacade, properties PropertyFacade, leads LeadFacade, store *storage.LocalStore, perms PermissionChecker) Service {
+func NewService(repo Repository, customers CustomerFacade, properties PropertyFacade, leads LeadFacade, store storage.Store, perms PermissionChecker) Service {
 	return &service{
 		repo:       repo,
 		customers:  customers,
@@ -439,6 +440,9 @@ func (s *service) Delete(ctx context.Context, id string) error {
 	for _, doc := range d.Documents {
 		_ = s.store.RemoveByPublicPath(doc.FileURL)
 	}
+	if key := dealStorageFolder(d); key != "" {
+		_ = s.store.RemoveDealFiles(key)
+	}
 	return s.repo.Delete(ctx, id)
 }
 
@@ -517,29 +521,46 @@ func (s *service) AddDocument(ctx context.Context, id, docType, fileName, mimeTy
 	if !IsValidDocumentType(docType) {
 		return nil, errormap.New(400, "invalid document type", errormap.ErrValidation)
 	}
-	url, err := s.store.SaveDealFile(mimeType, r)
+	_ = mimeType
+	_ = size
+	folder := dealStorageFolder(d)
+	if folder == "" {
+		return nil, errormap.New(500, "deal storage key is missing", errormap.ErrInternal)
+	}
+	saved, err := s.store.SaveDealFile(folder, r)
 	if err != nil {
-		return nil, errormap.New(400, err.Error(), errormap.ErrValidation)
+		return nil, imageproc.MapError(err)
 	}
 	docID, err := newDocID()
 	if err != nil {
 		return nil, err
 	}
-	if fileName == "" {
-		fileName = filepath.Base(url)
+	storedName := saved.FileName
+	if strings.TrimSpace(fileName) != "" {
+		// Keep original display name but force safe extension for images/PDFs.
+		base := filepath.Base(fileName)
+		base = strings.ReplaceAll(base, "..", "")
+		if saved.MIME == imageproc.MIMEWebP {
+			ext := filepath.Ext(base)
+			base = strings.TrimSuffix(base, ext) + imageproc.ExtWebP
+		} else if saved.MIME == "application/pdf" {
+			ext := filepath.Ext(base)
+			base = strings.TrimSuffix(base, ext) + ".pdf"
+		}
+		storedName = base
 	}
 	d.Documents = append(d.Documents, DealDocument{
 		ID:         docID,
 		Type:       docType,
-		FileName:   fileName,
-		FileURL:    url,
-		MimeType:   mimeType,
-		SizeBytes:  size,
+		FileName:   storedName,
+		FileURL:    saved.URL,
+		MimeType:   saved.MIME,
+		SizeBytes:  saved.Size,
 		UploadedAt: time.Now().UTC(),
 		UploadedBy: requestctx.UserID(ctx),
 	})
 	if err := s.repo.Update(ctx, d); err != nil {
-		_ = s.store.RemoveByPublicPath(url)
+		_ = s.store.RemoveByPublicPath(saved.URL)
 		return nil, err
 	}
 	return ToResponse(d), nil
@@ -897,6 +918,24 @@ func firstNonEmpty(values ...string) string {
 		if strings.TrimSpace(v) != "" {
 			return strings.TrimSpace(v)
 		}
+	}
+	return ""
+}
+
+// dealStorageFolder is the MinIO/local prefix for deal files.
+// Prefer human-readable deal Code (stored in Mongo); fall back to API id.
+func dealStorageFolder(d *Deal) string {
+	if d == nil {
+		return ""
+	}
+	if code := strings.TrimSpace(d.Code); code != "" {
+		if _, err := storage.SanitizeKeySegment(code); err == nil {
+			return code
+		}
+	}
+	id := strings.TrimSpace(d.ID)
+	if _, err := storage.SanitizeKeySegment(id); err == nil {
+		return id
 	}
 	return ""
 }

@@ -1,0 +1,128 @@
+package storage
+
+import (
+	"fmt"
+	"path"
+	"strings"
+	"unicode"
+)
+
+// Object key layout (MinIO / local), keyed by the same business ids stored in Mongo:
+//
+//	properties/{propertyPublicId}/{file}
+//	users/{userPublicId}/avatar.webp
+//	agency/logo-{light|dark}.webp
+//	landing/{kind}/{mediaId}.webp
+//	deals/{dealCodeOrId}/{file}
+//
+// Lookup: read the entity id from Mongo → list/open that prefix in the bucket.
+
+const (
+	PrefixProperties = "properties"
+	PrefixUsers      = "users"
+	PrefixAgency     = "agency"
+	PrefixLanding    = "landing"
+	PrefixDeals      = "deals"
+)
+
+// SanitizeKeySegment validates a single path segment used as an entity folder name.
+// Allows letters, digits, '-', '_' (covers publicId hex and codes like P-12 / D-0001).
+func SanitizeKeySegment(id string) (string, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return "", fmt.Errorf("id is required")
+	}
+	if len(id) > 64 {
+		return "", fmt.Errorf("id too long")
+	}
+	if strings.Contains(id, "..") || strings.ContainsAny(id, "/\\") {
+		return "", fmt.Errorf("invalid id")
+	}
+	for _, r := range id {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' || r == '_' {
+			continue
+		}
+		return "", fmt.Errorf("invalid id")
+	}
+	return id, nil
+}
+
+func PropertyPrefix(propertyID string) (string, error) {
+	id, err := SanitizeKeySegment(propertyID)
+	if err != nil {
+		return "", err
+	}
+	return path.Join(PrefixProperties, id), nil
+}
+
+func PropertyObjectKey(propertyID, filename string) (string, error) {
+	prefix, err := PropertyPrefix(propertyID)
+	if err != nil {
+		return "", err
+	}
+	filename = path.Base(strings.TrimSpace(filename))
+	if filename == "" || filename == "." || filename == ".." {
+		return "", fmt.Errorf("invalid filename")
+	}
+	return path.Join(prefix, filename), nil
+}
+
+func UserAvatarKey(userID string) (string, error) {
+	id, err := SanitizeKeySegment(userID)
+	if err != nil {
+		return "", err
+	}
+	return path.Join(PrefixUsers, id, "avatar.webp"), nil
+}
+
+func UserAvatarPrefix(userID string) (string, error) {
+	id, err := SanitizeKeySegment(userID)
+	if err != nil {
+		return "", err
+	}
+	return path.Join(PrefixUsers, id) + "/", nil
+}
+
+func AgencyLogoKey(variant string) (string, error) {
+	variant = strings.ToLower(strings.TrimSpace(variant))
+	if variant != "light" && variant != "dark" {
+		return "", fmt.Errorf("invalid logo variant")
+	}
+	return path.Join(PrefixAgency, "logo-"+variant+".webp"), nil
+}
+
+func LandingObjectKey(kind, mediaID string) (string, error) {
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	if kind == "" {
+		kind = "general"
+	}
+	kind, err := SanitizeKeySegment(kind)
+	if err != nil {
+		return "", err
+	}
+	id, err := SanitizeKeySegment(mediaID)
+	if err != nil {
+		return "", err
+	}
+	return path.Join(PrefixLanding, kind, id+".webp"), nil
+}
+
+func DealPrefix(dealID string) (string, error) {
+	id, err := SanitizeKeySegment(dealID)
+	if err != nil {
+		return "", err
+	}
+	return path.Join(PrefixDeals, id), nil
+}
+
+func DealObjectKey(dealID, filename string) (string, error) {
+	prefix, err := DealPrefix(dealID)
+	if err != nil {
+		return "", err
+	}
+	filename = path.Base(strings.TrimSpace(filename))
+	if filename == "" || filename == "." || filename == ".." {
+		return "", fmt.Errorf("invalid filename")
+	}
+	return path.Join(prefix, filename), nil
+}

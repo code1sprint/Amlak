@@ -20,6 +20,7 @@ type LandingContextValue = {
     file: Blob,
     kind?: "hero" | "agent" | "blog" | "og" | "featured" | "general",
     filename?: string,
+    mediaId?: string,
   ) => Promise<{ url: string }>;
 };
 
@@ -72,7 +73,8 @@ export function LandingContentProvider({
         | "featured"
         | "general" = "general",
       filename = "image.jpg",
-    ) => landingService.uploadLandingMedia(file, kind, filename),
+      mediaId?: string,
+    ) => landingService.uploadLandingMedia(file, kind, filename, mediaId),
     [],
   );
 

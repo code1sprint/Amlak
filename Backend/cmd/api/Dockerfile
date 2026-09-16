@@ -1,7 +1,7 @@
 # Deprecated: use Backend/Dockerfile (repo root compose points there).
 # Kept so older docs / scripts that reference cmd/api/Dockerfile still build.
 
-FROM golang:1.25-alpine AS builder
+FROM golang:1.26-alpine AS builder
 
 WORKDIR /app
 
