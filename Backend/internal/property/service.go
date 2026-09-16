@@ -10,6 +10,7 @@ import (
 
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/imageproc"
 	"github.com/soheil/amlak/backend/pkg/phone"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
 	"github.com/soheil/amlak/backend/pkg/storage"
@@ -30,7 +31,7 @@ type Service interface {
 	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPropertiesResponse, error)
 	CheckCode(ctx context.Context, code, excludeID string) (*CheckCodeResponse, error)
-	UploadImages(ctx context.Context, files []UploadedFile) (*UploadImagesResponse, error)
+	UploadImages(ctx context.Context, propertyID string, files []UploadedFile) (*UploadImagesResponse, error)
 	EnsureIndexes(ctx context.Context) error
 	ConsultantIDsForOwner(ctx context.Context, ownerCustomerID string) ([]string, error)
 }
@@ -43,10 +44,10 @@ type UploadedFile struct {
 type service struct {
 	repo      Repository
 	customers CustomerChecker
-	store     *storage.LocalStore
+	store     storage.Store
 }
 
-func NewService(repo Repository, customers CustomerChecker, store *storage.LocalStore) Service {
+func NewService(repo Repository, customers CustomerChecker, store storage.Store) Service {
 	return &service{repo: repo, customers: customers, store: store}
 }
 
@@ -248,6 +249,9 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 		if len(req.Images) == 0 {
 			return errormap.New(400, "at least one image is required", errormap.ErrValidation)
 		}
+		if len(req.Images) > imageproc.MaxFilesPerRequest {
+			return errormap.New(400, imageproc.CodeTooManyImages+": maximum "+strconv.Itoa(imageproc.MaxFilesPerRequest)+" images per property", errormap.ErrValidation)
+		}
 		return nil
 	}
 
@@ -379,6 +383,9 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	if len(req.Images) == 0 {
 		return errormap.New(400, "at least one image is required", errormap.ErrValidation)
 	}
+	if len(req.Images) > imageproc.MaxFilesPerRequest {
+		return errormap.New(400, imageproc.CodeTooManyImages+": maximum "+strconv.Itoa(imageproc.MaxFilesPerRequest)+" images per property", errormap.ErrValidation)
+	}
 	return nil
 }
 
@@ -454,9 +461,22 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 	}
 
 	now := time.Now().UTC()
-	publicID, err := NewPublicID()
-	if err != nil {
-		return nil, err
+	publicID := strings.TrimSpace(req.ID)
+	if publicID != "" {
+		if _, err := storage.SanitizeKeySegment(publicID); err != nil {
+			return nil, errormap.New(400, "invalid property id", errormap.ErrValidation)
+		}
+		if existing, err := s.repo.FindByID(ctx, publicID); err == nil && existing != nil {
+			return nil, errormap.New(409, "property id already exists", errormap.ErrConflict)
+		} else if err != nil && err != errormap.ErrNotFound {
+			return nil, err
+		}
+	} else {
+		var err error
+		publicID, err = NewPublicID()
+		if err != nil {
+			return nil, err
+		}
 	}
 	p := &Property{
 		ID:                     publicID,
@@ -614,8 +634,10 @@ func (s *service) Delete(ctx context.Context, id string) error {
 		return err
 	}
 	if s.store != nil {
-		for _, img := range p.Images {
-			_ = s.store.RemoveByPublicPath(img)
+		if err := s.store.RemovePropertyFiles(p.ID); err != nil {
+			for _, img := range p.Images {
+				_ = s.store.RemoveByPublicPath(img)
+			}
 		}
 	}
 	return nil
@@ -706,6 +728,12 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	setBool(&p.Elevator, req.Elevator)
 	setBool(&p.Warehouse, req.Warehouse)
 	if req.Images != nil {
+		if len(req.Images) == 0 {
+			return nil, errormap.New(400, "at least one image is required", errormap.ErrValidation)
+		}
+		if len(req.Images) > imageproc.MaxFilesPerRequest {
+			return nil, errormap.New(400, imageproc.CodeTooManyImages+": maximum "+strconv.Itoa(imageproc.MaxFilesPerRequest)+" images per property", errormap.ErrValidation)
+		}
 		p.Images = req.Images
 	}
 	if req.Coordinates != nil {
@@ -902,7 +930,7 @@ func (s *service) List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPr
 	}, nil
 }
 
-func (s *service) UploadImages(ctx context.Context, files []UploadedFile) (*UploadImagesResponse, error) {
+func (s *service) UploadImages(ctx context.Context, propertyID string, files []UploadedFile) (*UploadImagesResponse, error) {
 	_ = ctx
 	if s.store == nil {
 		return nil, errormap.ErrInternal
@@ -910,20 +938,28 @@ func (s *service) UploadImages(ctx context.Context, files []UploadedFile) (*Uplo
 	if len(files) == 0 {
 		return nil, errormap.New(400, "at least one image is required (multipart field: images)", errormap.ErrValidation)
 	}
+	if len(files) > imageproc.MaxFilesPerRequest {
+		return nil, errormap.New(400, imageproc.CodeTooManyImages+": maximum "+strconv.Itoa(imageproc.MaxFilesPerRequest)+" images per request", errormap.ErrValidation)
+	}
+
+	propertyID = strings.TrimSpace(propertyID)
+	if propertyID == "" {
+		var err error
+		propertyID, err = NewPublicID()
+		if err != nil {
+			return nil, err
+		}
+	} else if _, err := storage.SanitizeKeySegment(propertyID); err != nil {
+		return nil, errormap.New(400, "invalid property id", errormap.ErrValidation)
+	}
+
 	urls := make([]string, 0, len(files))
 	for _, f := range files {
-		publicPath, err := s.store.SavePropertyImage(f.ContentType, f.Reader)
+		publicPath, err := s.store.SavePropertyImage(propertyID, f.Reader)
 		if err != nil {
-			msg := err.Error()
-			if strings.Contains(msg, "file too large") {
-				return nil, errormap.New(400, "file too large", errormap.ErrValidation)
-			}
-			if strings.Contains(msg, "unsupported") {
-				return nil, errormap.New(400, "unsupported image type (jpeg, png, webp, gif)", errormap.ErrValidation)
-			}
-			return nil, err
+			return nil, imageproc.MapError(err)
 		}
 		urls = append(urls, publicPath)
 	}
-	return &UploadImagesResponse{URLs: urls}, nil
+	return &UploadImagesResponse{URLs: urls, PropertyID: propertyID}, nil
 }

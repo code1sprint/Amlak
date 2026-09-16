@@ -1,6 +1,8 @@
 package property
 
 type CreatePropertyRequest struct {
+	// ID is an optional pre-allocated publicId (from image upload). Not Mongo ObjectID.
+	ID              string      `json:"id" validate:"omitempty"`
 	Code            string      `json:"code" validate:"omitempty"`
 	Title           string      `json:"title" validate:"required,min=2"`
 	Address         string      `json:"address" validate:"omitempty"`
@@ -277,7 +279,8 @@ type PaginatedPropertiesResponse struct {
 }
 
 type UploadImagesResponse struct {
-	URLs []string `json:"urls"`
+	URLs       []string `json:"urls"`
+	PropertyID string   `json:"propertyId"`
 }
 
 type CheckCodeResponse struct {

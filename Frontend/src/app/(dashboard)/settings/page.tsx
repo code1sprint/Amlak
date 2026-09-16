@@ -421,7 +421,7 @@ function ProfileHeader({ user }: { user: User }) {
         onOpenChange={setCropOpen}
         canRemove={Boolean(user.avatar)}
         onSave={async (blob) => {
-          await uploadAvatar(blob, "avatar.jpg");
+          await uploadAvatar(blob, "avatar.webp");
           toast.success("آواتار به‌روزرسانی شد");
         }}
         onRemove={async () => {

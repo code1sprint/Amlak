@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/imageproc"
 	"github.com/soheil/amlak/backend/pkg/storage"
 )
 
@@ -23,10 +24,10 @@ type Service interface {
 
 type service struct {
 	repo  Repository
-	store *storage.LocalStore
+	store storage.Store
 }
 
-func NewService(repo Repository, store *storage.LocalStore) Service {
+func NewService(repo Repository, store storage.Store) Service {
 	return &service{repo: repo, store: store}
 }
 
@@ -171,9 +172,10 @@ func (s *service) UploadLogo(ctx context.Context, variant string, contentType st
 		return nil, err
 	}
 
-	publicPath, err := s.store.SaveLogo(variant, contentType, r)
+	_ = contentType // content is validated/sniffed inside storage/imageproc
+	publicPath, err := s.store.SaveLogo(variant, r)
 	if err != nil {
-		return nil, err
+		return nil, imageproc.MapError(err)
 	}
 
 	var old string

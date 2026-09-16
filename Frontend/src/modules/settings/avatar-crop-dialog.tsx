@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Avatar crop dialog — pick image, zoom/pan crop (1:1), export JPEG, upload.
+ * Avatar crop dialog — pick image, zoom/pan crop, export optimized WebP, upload.
  */
 
 import * as React from "react";
@@ -19,6 +19,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import {
+  IMAGE_ACCEPT_ATTR,
+  IMAGE_MAX_INPUT_BYTES,
+  IMAGE_OUTPUT_MIME,
+  IMAGE_QUALITY,
+  compressImageToWebP,
+  persianErrorMessage,
+  validateImageFile,
+} from "@/lib/image";
 
 async function createImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -33,8 +42,8 @@ async function createImage(url: string): Promise<HTMLImageElement> {
 async function getCroppedBlob(
   imageSrc: string,
   pixelCrop: Area,
-  mime = "image/jpeg",
-  quality = 0.92,
+  mime = IMAGE_OUTPUT_MIME,
+  quality = IMAGE_QUALITY,
 ): Promise<Blob> {
   const image = await createImage(imageSrc);
   const canvas = document.createElement("canvas");
@@ -57,19 +66,19 @@ async function getCroppedBlob(
     height,
   );
 
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) {
-          reject(new Error("Failed to export image"));
-          return;
-        }
-        resolve(blob);
-      },
-      mime,
-      quality,
-    );
-  });
+  const tryBlob = (type: string, q: number) =>
+    new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((blob) => resolve(blob), type, q);
+    });
+
+  let blob = await tryBlob(mime, quality);
+  if (!blob || !blob.type.startsWith("image/")) {
+    blob = await tryBlob("image/jpeg", quality);
+  }
+  if (!blob) {
+    throw new Error("Failed to export image");
+  }
+  return blob;
 }
 
 export interface AvatarCropDialogProps {
@@ -78,15 +87,11 @@ export interface AvatarCropDialogProps {
   onSave: (blob: Blob) => Promise<void>;
   onRemove?: () => Promise<void>;
   canRemove?: boolean;
-  /** Defaults to profile-avatar copy. */
   title?: string;
   description?: string;
   removeLabel?: string;
-  /** Crop aspect ratio. Default 1 (square avatar). Use 16/9 for hero banners. */
   aspect?: number;
-  /** Default `round` for avatars; use `rect` for banners. */
   cropShape?: "rect" | "round";
-  /** Override dialog width (e.g. `sm:max-w-xl` for wide crops). */
   contentClassName?: string;
 }
 
@@ -128,12 +133,10 @@ export function AvatarCropDialog({
 
   function handleFile(file: File | undefined) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("فقط فایل تصویری مجاز است");
-      return;
-    }
-    if (file.size > 8 * 1024 * 1024) {
-      toast.error("حجم فایل نباید بیش از ۸ مگابایت باشد");
+    try {
+      validateImageFile(file);
+    } catch (err) {
+      toast.error(persianErrorMessage(err));
       return;
     }
     if (imageSrc) URL.revokeObjectURL(imageSrc);
@@ -149,11 +152,14 @@ export function AvatarCropDialog({
     }
     setSaving(true);
     try {
-      const blob = await getCroppedBlob(imageSrc, croppedAreaPixels);
-      await onSave(blob);
+      const cropped = await getCroppedBlob(imageSrc, croppedAreaPixels);
+      // Re-run through shared compressor for consistent WebP + size limits.
+      const optimized = await compressImageToWebP(cropped);
+      await onSave(optimized.file);
+      URL.revokeObjectURL(optimized.previewUrl);
       onOpenChange(false);
-    } catch {
-      toast.error("ذخیره تصویر ناموفق بود");
+    } catch (err) {
+      toast.error(persianErrorMessage(err) || "ذخیره تصویر ناموفق بود");
     } finally {
       setSaving(false);
     }
@@ -172,6 +178,8 @@ export function AvatarCropDialog({
     }
   }
 
+  const maxMb = Math.round(IMAGE_MAX_INPUT_BYTES / (1024 * 1024));
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -186,7 +194,7 @@ export function AvatarCropDialog({
         <input
           ref={inputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
+          accept={IMAGE_ACCEPT_ATTR}
           className="hidden"
           onChange={(e) => handleFile(e.target.files?.[0])}
         />
@@ -254,7 +262,7 @@ export function AvatarCropDialog({
             className="flex h-48 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-muted/40 text-sm text-muted-foreground transition-colors hover:bg-muted/70"
           >
             <ImagePlusIcon className="size-8 opacity-70" />
-            انتخاب تصویر از دستگاه
+            انتخاب تصویر از دستگاه (حداکثر {maxMb}MB)
           </button>
         )}
 
@@ -287,7 +295,7 @@ export function AvatarCropDialog({
               disabled={!imageSrc || saving || removing}
               onClick={() => void handleSave()}
             >
-              {saving ? "در حال آپلود..." : "ذخیره"}
+              {saving ? "در حال آماده‌سازی و آپلود..." : "ذخیره"}
             </Button>
           </div>
         </DialogFooter>

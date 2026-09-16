@@ -25,7 +25,7 @@ export async function updateAgency(
 export async function uploadAgencyLogo(
   file: Blob,
   variant: "light" | "dark",
-  filename = "logo.jpg",
+  filename = "logo.webp",
 ): Promise<AgencyProfile> {
   const form = new FormData();
   form.append("logo", file, filename);

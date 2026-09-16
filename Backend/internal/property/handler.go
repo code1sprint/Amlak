@@ -8,8 +8,8 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/imageproc"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
-	"github.com/soheil/amlak/backend/pkg/storage"
 )
 
 type Handler struct {
@@ -121,6 +121,11 @@ func (h *Handler) UploadImages(c echo.Context) error {
 		return errormap.Map(errormap.New(400, "multipart form required", errormap.ErrValidation))
 	}
 
+	propertyID := strings.TrimSpace(c.FormValue("propertyId"))
+	if propertyID == "" {
+		propertyID = strings.TrimSpace(c.QueryParam("propertyId"))
+	}
+
 	headers := form.File["images"]
 	if len(headers) == 0 {
 		// single-file alias
@@ -128,6 +133,9 @@ func (h *Handler) UploadImages(c echo.Context) error {
 	}
 	if len(headers) == 0 {
 		return errormap.Map(errormap.New(400, "image file is required (multipart field: images)", errormap.ErrValidation))
+	}
+	if len(headers) > imageproc.MaxFilesPerRequest {
+		return errormap.Map(errormap.New(400, imageproc.CodeTooManyImages+": maximum "+strconv.Itoa(imageproc.MaxFilesPerRequest)+" images per request", errormap.ErrValidation))
 	}
 
 	files := make([]UploadedFile, 0, len(headers))
@@ -139,31 +147,15 @@ func (h *Handler) UploadImages(c echo.Context) error {
 	}()
 
 	for _, fh := range headers {
-		ct := fh.Header.Get("Content-Type")
-		if storage.ExtFromContentType(ct) == "" {
-			name := strings.ToLower(fh.Filename)
-			switch {
-			case strings.HasSuffix(name, ".jpg"), strings.HasSuffix(name, ".jpeg"):
-				ct = "image/jpeg"
-			case strings.HasSuffix(name, ".png"):
-				ct = "image/png"
-			case strings.HasSuffix(name, ".webp"):
-				ct = "image/webp"
-			case strings.HasSuffix(name, ".gif"):
-				ct = "image/gif"
-			default:
-				return errormap.Map(errormap.New(400, "unsupported image type (jpeg, png, webp, gif)", errormap.ErrValidation))
-			}
-		}
 		src, err := fh.Open()
 		if err != nil {
 			return errormap.Map(err)
 		}
 		closers = append(closers, src)
-		files = append(files, UploadedFile{ContentType: ct, Reader: src})
+		files = append(files, UploadedFile{ContentType: fh.Header.Get("Content-Type"), Reader: src})
 	}
 
-	res, err := h.service.UploadImages(c.Request().Context(), files)
+	res, err := h.service.UploadImages(c.Request().Context(), propertyID, files)
 	if err != nil {
 		return errormap.Map(err)
 	}

@@ -102,15 +102,27 @@ export async function getPropertyById(id: string): Promise<Property | null> {
   }
 }
 
-/** Upload property gallery images; returns public URL paths. */
-export async function uploadPropertyImages(files: File[]): Promise<string[]> {
-  if (files.length === 0) return [];
+/** Upload property gallery images into properties/{propertyId}/… ; returns URLs + id. */
+export async function uploadPropertyImages(
+  files: File[],
+  propertyId?: string,
+): Promise<{ urls: string[]; propertyId: string }> {
+  if (files.length === 0) return { urls: [], propertyId: propertyId ?? "" };
   const form = new FormData();
   for (const file of files) {
     form.append("images", file);
   }
-  const res = await apiUpload<{ urls: string[] }>("/api/v1/properties/images", form);
-  return res.urls ?? [];
+  if (propertyId) {
+    form.append("propertyId", propertyId);
+  }
+  const res = await apiUpload<{ urls: string[]; propertyId: string }>(
+    "/api/v1/properties/images",
+    form,
+  );
+  return {
+    urls: res.urls ?? [],
+    propertyId: res.propertyId ?? propertyId ?? "",
+  };
 }
 
 /** Create a new property. */

@@ -32,11 +32,15 @@ export async function uploadLandingMedia(
     | "og"
     | "featured"
     | "general" = "general",
-  filename = "image.jpg",
+  filename = "image.webp",
+  mediaId?: string,
 ): Promise<{ url: string }> {
   const form = new FormData();
   form.append("file", file, filename);
   form.append("kind", kind);
+  if (mediaId) {
+    form.append("id", mediaId);
+  }
   return apiUpload<{ url: string }>("/api/v1/landing/media", form);
 }
 

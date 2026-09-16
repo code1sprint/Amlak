@@ -433,15 +433,22 @@ export function PropertyWizard({
         .filter((f): f is File => Boolean(f));
 
       let uploadedUrls: string[] = [];
+      let allocatedPropertyId = isEdit ? property?.id : undefined;
       if (newFiles.length > 0) {
-        uploadedUrls = await uploadPropertyImages(newFiles);
+        toast.message(`در حال آپلود ${newFiles.length} تصویر...`);
+        const uploaded = await uploadPropertyImages(newFiles, allocatedPropertyId);
+        uploadedUrls = uploaded.urls;
+        allocatedPropertyId = uploaded.propertyId || allocatedPropertyId;
       }
       payload.images = [...existingUrls, ...uploadedUrls];
 
       const saved =
         isEdit && property?.id
           ? await updateProperty(property.id, payload)
-          : await createProperty(payload);
+          : await createProperty({
+              ...payload,
+              ...(allocatedPropertyId ? { id: allocatedPropertyId } : {}),
+            });
 
       toast.success(
         isEdit ? "ملک با موفقیت به‌روزرسانی شد" : "ملک با موفقیت ایجاد شد",

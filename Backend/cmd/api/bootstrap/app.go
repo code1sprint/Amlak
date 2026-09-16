@@ -33,6 +33,7 @@ type App struct {
 	Mongo  *database.Mongo
 	Redis  *database.Redis
 	JWT    *jwt.Manager
+	Store  storage.Store
 
 	AuthHandler       *auth.Handler
 	AuthService       auth.Service
@@ -77,13 +78,13 @@ func NewApp(ctx context.Context) (*App, error) {
 
 	jwtManager := jwt.NewManager(cfg.JWT)
 
-	localStore, err := storage.NewLocal(cfg.Upload)
+	fileStore, err := storage.New(cfg.Upload)
 	if err != nil {
 		return nil, fmt.Errorf("init upload storage: %w", err)
 	}
 
 	userRepo := user.NewRepository(mongoDB)
-	userService := user.NewService(userRepo, localStore)
+	userService := user.NewService(userRepo, fileStore)
 	userHandler := user.NewHandler(userService)
 
 	customerRepo := customer.NewRepository(mongoDB)
@@ -99,12 +100,12 @@ func NewApp(ctx context.Context) (*App, error) {
 	leadHandler := lead.NewHandler(leadService)
 
 	propertyRepo := property.NewRepository(mongoDB)
-	propertyService := property.NewService(propertyRepo, customerService, localStore)
+	propertyService := property.NewService(propertyRepo, customerService, fileStore)
 	customerService.SetOwnerLookup(propertyService)
 	propertyHandler := property.NewHandler(propertyService)
 
 	dealRepo := deal.NewRepository(mongoDB)
-	dealService := deal.NewService(dealRepo, customerService, propertyService, leadService, localStore, permService)
+	dealService := deal.NewService(dealRepo, customerService, propertyService, leadService, fileStore, permService)
 	dealHandler := deal.NewHandler(dealService)
 
 	locationHandler, err := location.NewHandler()
@@ -113,11 +114,11 @@ func NewApp(ctx context.Context) (*App, error) {
 	}
 
 	agencyRepo := agency.NewRepository(mongoDB)
-	agencyService := agency.NewService(agencyRepo, localStore)
+	agencyService := agency.NewService(agencyRepo, fileStore)
 	agencyHandler := agency.NewHandler(agencyService)
 
 	landingRepo := landing.NewRepository(mongoDB)
-	landingService := landing.NewService(landingRepo, localStore, propertyRepo)
+	landingService := landing.NewService(landingRepo, fileStore, propertyRepo)
 	landingHandler := landing.NewHandler(landingService)
 
 	securityRepo := security.NewRepository(mongoDB)
@@ -190,6 +191,7 @@ func NewApp(ctx context.Context) (*App, error) {
 		Mongo:             mongoDB,
 		Redis:             redisDB,
 		JWT:               jwtManager,
+		Store:             fileStore,
 		AuthHandler:       authHandler,
 		AuthService:       authService,
 		UserHandler:       userHandler,

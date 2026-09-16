@@ -116,7 +116,7 @@ export async function updateMe(
 }
 
 /** Upload avatar image (multipart field: avatar). */
-export async function uploadAvatar(file: Blob, filename = "avatar.jpg"): Promise<User> {
+export async function uploadAvatar(file: Blob, filename = "avatar.webp"): Promise<User> {
   const form = new FormData();
   form.append("avatar", file, filename);
   return apiUpload<User>("/api/v1/users/me/avatar", form);

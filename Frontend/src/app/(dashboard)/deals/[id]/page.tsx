@@ -249,9 +249,30 @@ export default function DealDetailPage() {
     if (!deal || !file) return;
     setBusy(true);
     try {
+      let uploadFile = file;
+      if (file.type.startsWith("image/")) {
+        toast.message("در حال آماده‌سازی تصویر...");
+        const { compressImageToWebP, persianErrorMessage } = await import(
+          "@/lib/image"
+        );
+        try {
+          const optimized = await compressImageToWebP(file);
+          uploadFile = optimized.file;
+          URL.revokeObjectURL(optimized.previewUrl);
+        } catch (err) {
+          toast.error(persianErrorMessage(err));
+          return;
+        }
+      } else if (
+        file.type !== "application/pdf" &&
+        !file.name.toLowerCase().endsWith(".pdf")
+      ) {
+        toast.error("فقط PDF یا تصویر (JPEG/PNG/WebP) مجاز است.");
+        return;
+      }
       const updated = await dealService.uploadDealDocument(
         deal.id,
-        file,
+        uploadFile,
         uploadType,
       );
       setDeal(updated);
@@ -759,7 +780,7 @@ export default function DealDetailPage() {
                 <Input
                   type="file"
                   className="hidden"
-                  accept=".pdf,image/*"
+                  accept=".pdf,image/jpeg,image/jpg,image/png,image/webp"
                   disabled={busy}
                   onChange={(e) => {
                     const f = e.target.files?.[0] ?? null;

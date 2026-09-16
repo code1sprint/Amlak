@@ -471,7 +471,7 @@ export function AgencyIdentityForm() {
         canRemove={false}
         onSave={async (blob) => {
           if (!cropVariant) return;
-          await uploadLogo(blob, cropVariant, `logo-${cropVariant}.jpg`);
+          await uploadLogo(blob, cropVariant, `logo-${cropVariant}.webp`);
           toast.success(
             cropVariant === "light"
               ? "لوگوی روشن به‌روزرسانی شد"

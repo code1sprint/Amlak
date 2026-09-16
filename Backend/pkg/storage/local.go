@@ -1,16 +1,17 @@
 package storage
 
 import (
-	"crypto/rand"
-	"encoding/hex"
+	"bytes"
+	"context"
 	"fmt"
 	"io"
+	"mime"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/soheil/amlak/backend/pkg/config"
+	"github.com/soheil/amlak/backend/pkg/imageproc"
 )
 
 type LocalStore struct {
@@ -24,29 +25,23 @@ func NewLocal(cfg config.UploadConfig) (*LocalStore, error) {
 	if dir == "" {
 		dir = "./uploads"
 	}
-	if err := os.MkdirAll(filepath.Join(dir, "avatars"), 0o755); err != nil {
-		return nil, fmt.Errorf("create upload dir: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Join(dir, "properties"), 0o755); err != nil {
-		return nil, fmt.Errorf("create property upload dir: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Join(dir, "logos"), 0o755); err != nil {
-		return nil, fmt.Errorf("create logos dir: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Join(dir, "landing"), 0o755); err != nil {
-		return nil, fmt.Errorf("create landing dir: %w", err)
-	}
-	if err := os.MkdirAll(filepath.Join(dir, "deals"), 0o755); err != nil {
-		return nil, fmt.Errorf("create deals dir: %w", err)
+	for _, sub := range []string{PrefixProperties, PrefixUsers, PrefixAgency, PrefixLanding, PrefixDeals} {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0o755); err != nil {
+			return nil, fmt.Errorf("create upload dir %s: %w", sub, err)
+		}
 	}
 	public := cfg.PublicPath
 	if public == "" {
 		public = "/uploads"
 	}
+	maxBytes := cfg.MaxBytes
+	if maxBytes <= 0 {
+		maxBytes = imageproc.MaxInputBytes
+	}
 	return &LocalStore{
 		dir:        dir,
 		publicPath: strings.TrimRight(public, "/"),
-		maxBytes:   cfg.MaxBytes,
+		maxBytes:   maxBytes,
 	}, nil
 }
 
@@ -62,296 +57,213 @@ func (s *LocalStore) MaxBytes() int64 {
 	return s.maxBytes
 }
 
-// SaveAvatar writes avatar bytes for a user and returns the public URL path.
-// contentTypeOrExt may be a MIME type (image/jpeg) or an extension (.jpg).
-func (s *LocalStore) SaveAvatar(userID, contentTypeOrExt string, r io.Reader) (string, error) {
-	ext := ExtFromContentType(contentTypeOrExt)
-	if ext == "" {
-		ext = normalizeExt(contentTypeOrExt)
+func (s *LocalStore) SaveAvatar(userID string, r io.Reader) (string, error) {
+	processed, err := imageproc.Process(r, s.maxBytes)
+	if err != nil {
+		return "", err
 	}
-	filename := userID + ext
-	rel := filepath.ToSlash(filepath.Join("avatars", filename))
-	abs := filepath.Join(s.dir, "avatars", filename)
-
-	// Remove previous extensions for this user.
 	_ = s.RemoveAvatarFiles(userID)
 
-	f, err := os.Create(abs)
+	key, err := UserAvatarKey(userID)
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
-
-	limited := r
-	if s.maxBytes > 0 {
-		limited = io.LimitReader(r, s.maxBytes+1)
-	}
-	n, err := io.Copy(f, limited)
-	if err != nil {
-		_ = os.Remove(abs)
+	if err := s.writeKey(key, processed.Data); err != nil {
 		return "", err
 	}
-	if s.maxBytes > 0 && n > s.maxBytes {
-		_ = os.Remove(abs)
-		return "", fmt.Errorf("file too large")
-	}
-
-	return s.publicPath + "/" + rel, nil
+	return s.publicURL(key), nil
 }
 
-// RemoveByPublicPath deletes a file given its public URL path (e.g. /uploads/avatars/id.jpg).
 func (s *LocalStore) RemoveByPublicPath(public string) error {
-	public = strings.TrimSpace(public)
-	if public == "" {
-		return nil
-	}
-	prefix := s.publicPath + "/"
-	if !strings.HasPrefix(public, prefix) {
-		return nil
-	}
-	rel := strings.TrimPrefix(public, prefix)
-	rel = filepath.Clean("/" + rel)
-	rel = strings.TrimPrefix(rel, "/")
-	if rel == "" || strings.Contains(rel, "..") {
+	rel, ok := s.relFromPublic(public)
+	if !ok {
 		return nil
 	}
 	abs := filepath.Join(s.dir, filepath.FromSlash(rel))
 	return os.Remove(abs)
 }
 
-// SaveLogo writes a brand logo (light or dark) and returns the public URL path.
-func (s *LocalStore) SaveLogo(variant, contentTypeOrExt string, r io.Reader) (string, error) {
-	variant = strings.ToLower(strings.TrimSpace(variant))
-	if variant != "light" && variant != "dark" {
-		return "", fmt.Errorf("invalid logo variant")
+func (s *LocalStore) SaveLogo(variant string, r io.Reader) (string, error) {
+	processed, err := imageproc.Process(r, s.maxBytes)
+	if err != nil {
+		return "", err
 	}
-	ext := ExtFromContentType(contentTypeOrExt)
-	if ext == "" {
-		ext = normalizeExt(contentTypeOrExt)
-	}
-	filename := "logo-" + variant + ext
-	rel := filepath.ToSlash(filepath.Join("logos", filename))
-	abs := filepath.Join(s.dir, "logos", filename)
-
 	_ = s.RemoveLogoFiles(variant)
 
-	f, err := os.Create(abs)
+	key, err := AgencyLogoKey(variant)
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
-
-	limited := r
-	if s.maxBytes > 0 {
-		limited = io.LimitReader(r, s.maxBytes+1)
-	}
-	n, err := io.Copy(f, limited)
-	if err != nil {
-		_ = os.Remove(abs)
+	if err := s.writeKey(key, processed.Data); err != nil {
 		return "", err
 	}
-	if s.maxBytes > 0 && n > s.maxBytes {
-		_ = os.Remove(abs)
-		return "", fmt.Errorf("file too large")
-	}
-
-	return s.publicPath + "/" + rel, nil
+	return s.publicURL(key), nil
 }
 
-// SaveLandingMedia writes a landing CMS image and returns the public URL path.
-func (s *LocalStore) SaveLandingMedia(kind, id, contentTypeOrExt string, r io.Reader) (string, error) {
-	kind = strings.ToLower(strings.TrimSpace(kind))
-	if kind == "" {
-		kind = "general"
-	}
-	id = strings.TrimSpace(id)
-	if id == "" {
-		return "", fmt.Errorf("id is required")
-	}
-	ext := ExtFromContentType(contentTypeOrExt)
-	if ext == "" {
-		ext = normalizeExt(contentTypeOrExt)
-	}
-	subdir := filepath.Join("landing", kind)
-	if err := os.MkdirAll(filepath.Join(s.dir, subdir), 0o755); err != nil {
-		return "", err
-	}
-	filename := id + ext
-	rel := filepath.ToSlash(filepath.Join(subdir, filename))
-	abs := filepath.Join(s.dir, subdir, filename)
-
-	f, err := os.Create(abs)
+func (s *LocalStore) SaveLandingMedia(kind, id string, r io.Reader) (string, error) {
+	processed, err := imageproc.Process(r, s.maxBytes)
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
-
-	limited := r
-	if s.maxBytes > 0 {
-		limited = io.LimitReader(r, s.maxBytes+1)
-	}
-	n, err := io.Copy(f, limited)
+	key, err := LandingObjectKey(kind, id)
 	if err != nil {
-		_ = os.Remove(abs)
 		return "", err
 	}
-	if s.maxBytes > 0 && n > s.maxBytes {
-		_ = os.Remove(abs)
-		return "", fmt.Errorf("file too large")
+	if err := s.writeKey(key, processed.Data); err != nil {
+		return "", err
 	}
-
-	return s.publicPath + "/" + rel, nil
+	return s.publicURL(key), nil
 }
 
 func (s *LocalStore) RemoveLogoFiles(variant string) error {
-	pattern := filepath.Join(s.dir, "logos", "logo-"+variant+".*")
-	matches, err := filepath.Glob(pattern)
+	key, err := AgencyLogoKey(variant)
 	if err != nil {
 		return err
 	}
-	for _, m := range matches {
-		_ = os.Remove(m)
-	}
-	return nil
+	return os.Remove(filepath.Join(s.dir, filepath.FromSlash(key)))
 }
 
 func (s *LocalStore) RemoveAvatarFiles(userID string) error {
-	pattern := filepath.Join(s.dir, "avatars", userID+".*")
-	matches, err := filepath.Glob(pattern)
+	prefix, err := UserAvatarPrefix(userID)
 	if err != nil {
 		return err
 	}
-	for _, m := range matches {
-		_ = os.Remove(m)
+	dir := filepath.Join(s.dir, filepath.FromSlash(strings.TrimSuffix(prefix, "/")))
+	return os.RemoveAll(dir)
+}
+
+func (s *LocalStore) SavePropertyImage(propertyID string, r io.Reader) (string, error) {
+	processed, err := imageproc.Process(r, s.maxBytes)
+	if err != nil {
+		return "", err
+	}
+	key, err := PropertyObjectKey(propertyID, serverFilename(imageproc.ExtWebP))
+	if err != nil {
+		return "", err
+	}
+	if err := s.writeKey(key, processed.Data); err != nil {
+		return "", err
+	}
+	return s.publicURL(key), nil
+}
+
+func (s *LocalStore) SaveDealFile(dealID string, r io.Reader) (*DealFileResult, error) {
+	raw, err := imageproc.ReadAllLimited(r, s.maxBytes)
+	if err != nil {
+		return nil, err
+	}
+
+	if imageproc.IsPDF(raw) {
+		filename := serverFilename(".pdf")
+		key, err := DealObjectKey(dealID, filename)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.writeKey(key, raw); err != nil {
+			return nil, err
+		}
+		return &DealFileResult{
+			URL:      s.publicURL(key),
+			MIME:     "application/pdf",
+			Size:     int64(len(raw)),
+			FileName: filename,
+		}, nil
+	}
+
+	processed, err := imageproc.Process(bytes.NewReader(raw), s.maxBytes)
+	if err != nil {
+		return nil, err
+	}
+	filename := serverFilename(imageproc.ExtWebP)
+	key, err := DealObjectKey(dealID, filename)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.writeKey(key, processed.Data); err != nil {
+		return nil, err
+	}
+	return &DealFileResult{
+		URL:      s.publicURL(key),
+		MIME:     imageproc.MIMEWebP,
+		Size:     int64(len(processed.Data)),
+		FileName: filename,
+	}, nil
+}
+
+func (s *LocalStore) RemovePropertyFiles(propertyID string) error {
+	prefix, err := PropertyPrefix(propertyID)
+	if err != nil {
+		return err
+	}
+	return os.RemoveAll(filepath.Join(s.dir, filepath.FromSlash(prefix)))
+}
+
+func (s *LocalStore) RemoveDealFiles(dealID string) error {
+	prefix, err := DealPrefix(dealID)
+	if err != nil {
+		return err
+	}
+	return os.RemoveAll(filepath.Join(s.dir, filepath.FromSlash(prefix)))
+}
+
+func (s *LocalStore) Open(ctx context.Context, public string) (io.ReadCloser, string, error) {
+	_ = ctx
+	rel, ok := s.relFromPublic(public)
+	if !ok {
+		return nil, "", os.ErrNotExist
+	}
+	abs := filepath.Join(s.dir, filepath.FromSlash(rel))
+	f, err := os.Open(abs)
+	if err != nil {
+		return nil, "", err
+	}
+	ct := mime.TypeByExtension(filepath.Ext(abs))
+	if ct == "" {
+		ct = "application/octet-stream"
+	}
+	return f, ct, nil
+}
+
+func (s *LocalStore) publicURL(key string) string {
+	key = strings.TrimPrefix(strings.ReplaceAll(key, "\\", "/"), "/")
+	return s.publicPath + "/" + key
+}
+
+func (s *LocalStore) writeKey(key string, data []byte) error {
+	abs := filepath.Join(s.dir, filepath.FromSlash(key))
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil {
+		return err
+	}
+	return s.writeBytes(abs, data)
+}
+
+func (s *LocalStore) relFromPublic(public string) (string, bool) {
+	public = strings.TrimSpace(public)
+	if public == "" {
+		return "", false
+	}
+	prefix := s.publicPath + "/"
+	if !strings.HasPrefix(public, prefix) {
+		return "", false
+	}
+	rel := strings.TrimPrefix(public, prefix)
+	rel = filepath.Clean("/" + rel)
+	rel = strings.TrimPrefix(rel, "/")
+	if rel == "" || strings.Contains(rel, "..") {
+		return "", false
+	}
+	return rel, true
+}
+
+func (s *LocalStore) writeBytes(abs string, data []byte) error {
+	f, err := os.Create(abs)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if _, err := f.Write(data); err != nil {
+		_ = os.Remove(abs)
+		return err
 	}
 	return nil
-}
-
-func normalizeExt(ext string) string {
-	ext = strings.ToLower(strings.TrimSpace(ext))
-	if ext == "" {
-		return ".jpg"
-	}
-	if !strings.HasPrefix(ext, ".") {
-		ext = "." + ext
-	}
-	switch ext {
-	case ".jpeg":
-		return ".jpg"
-	case ".jpg", ".png", ".webp", ".gif":
-		return ext
-	default:
-		return ".jpg"
-	}
-}
-
-func ExtFromContentType(ct string) string {
-	switch strings.ToLower(ct) {
-	case "image/jpeg", "image/jpg":
-		return ".jpg"
-	case "image/png":
-		return ".png"
-	case "image/webp":
-		return ".webp"
-	case "image/gif":
-		return ".gif"
-	case "application/pdf":
-		return ".pdf"
-	default:
-		return ""
-	}
-}
-
-func randomHex(n int) string {
-	b := make([]byte, n)
-	if _, err := rand.Read(b); err != nil {
-		return fmt.Sprintf("%d", time.Now().UnixNano())
-	}
-	return hex.EncodeToString(b)
-}
-
-// SavePropertyImage writes a property gallery image and returns the public URL path.
-func (s *LocalStore) SavePropertyImage(contentTypeOrExt string, r io.Reader) (string, error) {
-	ext := ExtFromContentType(contentTypeOrExt)
-	if ext == "" {
-		ext = normalizeExt(contentTypeOrExt)
-	}
-	switch ext {
-	case ".jpg", ".png", ".webp", ".gif":
-	default:
-		return "", fmt.Errorf("unsupported image type")
-	}
-
-	filename := fmt.Sprintf("%d_%s%s", time.Now().UnixNano(), randomHex(6), ext)
-	rel := filepath.ToSlash(filepath.Join("properties", filename))
-	abs := filepath.Join(s.dir, "properties", filename)
-
-	f, err := os.Create(abs)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-
-	limited := r
-	if s.maxBytes > 0 {
-		limited = io.LimitReader(r, s.maxBytes+1)
-	}
-	n, err := io.Copy(f, limited)
-	if err != nil {
-		_ = os.Remove(abs)
-		return "", err
-	}
-	if s.maxBytes > 0 && n > s.maxBytes {
-		_ = os.Remove(abs)
-		return "", fmt.Errorf("file too large")
-	}
-
-	return s.publicPath + "/" + rel, nil
-}
-
-// SaveDealFile writes a deal document (PDF/image) and returns the public URL path.
-func (s *LocalStore) SaveDealFile(contentTypeOrExt string, r io.Reader) (string, error) {
-	ext := ExtFromContentType(contentTypeOrExt)
-	if ext == "" {
-		ext = normalizeExt(contentTypeOrExt)
-	}
-	ct := strings.ToLower(strings.TrimSpace(contentTypeOrExt))
-	if ct == "application/pdf" {
-		ext = ".pdf"
-	}
-	switch ext {
-	case ".jpg", ".png", ".webp", ".gif", ".pdf":
-	default:
-		return "", fmt.Errorf("unsupported deal file type")
-	}
-
-	if err := os.MkdirAll(filepath.Join(s.dir, "deals"), 0o755); err != nil {
-		return "", err
-	}
-
-	filename := fmt.Sprintf("%d_%s%s", time.Now().UnixNano(), randomHex(6), ext)
-	rel := filepath.ToSlash(filepath.Join("deals", filename))
-	abs := filepath.Join(s.dir, "deals", filename)
-
-	f, err := os.Create(abs)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-
-	limited := r
-	if s.maxBytes > 0 {
-		limited = io.LimitReader(r, s.maxBytes+1)
-	}
-	n, err := io.Copy(f, limited)
-	if err != nil {
-		_ = os.Remove(abs)
-		return "", err
-	}
-	if s.maxBytes > 0 && n > s.maxBytes {
-		_ = os.Remove(abs)
-		return "", fmt.Errorf("file too large")
-	}
-
-	return s.publicPath + "/" + rel, nil
 }

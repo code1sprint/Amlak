@@ -8,24 +8,25 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/imageproc"
 	"github.com/soheil/amlak/backend/pkg/storage"
 )
 
 type Service interface {
 	Get(ctx context.Context) (*LandingResponse, error)
 	Update(ctx context.Context, req UpdateLandingRequest) (*LandingResponse, error)
-	UploadMedia(ctx context.Context, kind string, contentType string, r io.Reader) (*MediaUploadResponse, error)
+	UploadMedia(ctx context.Context, kind, mediaID string, contentType string, r io.Reader) (*MediaUploadResponse, error)
 	EnsureIndexes(ctx context.Context) error
 	EnsureDefault(ctx context.Context) error
 }
 
 type service struct {
 	repo       Repository
-	store      *storage.LocalStore
+	store      storage.Store
 	properties PropertyFinder
 }
 
-func NewService(repo Repository, store *storage.LocalStore, properties PropertyFinder) Service {
+func NewService(repo Repository, store storage.Store, properties PropertyFinder) Service {
 	return &service{repo: repo, store: store, properties: properties}
 }
 
@@ -168,7 +169,7 @@ func (s *service) Update(ctx context.Context, req UpdateLandingRequest) (*Landin
 	return ToResponse(l), nil
 }
 
-func (s *service) UploadMedia(ctx context.Context, kind string, contentType string, r io.Reader) (*MediaUploadResponse, error) {
+func (s *service) UploadMedia(ctx context.Context, kind, mediaID string, contentType string, r io.Reader) (*MediaUploadResponse, error) {
 	if s.store == nil {
 		return nil, errormap.New(500, "upload storage is not configured", errormap.ErrInternal)
 	}
@@ -181,14 +182,25 @@ func (s *service) UploadMedia(ctx context.Context, kind string, contentType stri
 		return nil, errormap.New(400, "kind must be hero, agent, blog, og, featured, or general", errormap.ErrValidation)
 	}
 
-	id := uuid.NewString()
-	publicPath, err := s.store.SaveLandingMedia(kind, id, contentType, r)
-	if err != nil {
-		msg := err.Error()
-		if strings.Contains(msg, "file too large") {
-			return nil, errormap.New(400, "file too large", errormap.ErrValidation)
+	mediaID = strings.TrimSpace(mediaID)
+	if mediaID == "" {
+		switch kind {
+		case "hero":
+			mediaID = "background"
+		case "og":
+			mediaID = "default"
+		default:
+			mediaID = uuid.NewString()
 		}
-		return nil, err
+	}
+	if _, err := storage.SanitizeKeySegment(mediaID); err != nil {
+		return nil, errormap.New(400, "invalid media id", errormap.ErrValidation)
+	}
+
+	_ = contentType // content is validated/sniffed inside storage/imageproc
+	publicPath, err := s.store.SaveLandingMedia(kind, mediaID, r)
+	if err != nil {
+		return nil, imageproc.MapError(err)
 	}
 	return &MediaUploadResponse{URL: publicPath}, nil
 }
