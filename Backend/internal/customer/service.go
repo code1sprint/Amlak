@@ -113,6 +113,20 @@ func (s *service) Create(ctx context.Context, req CreateCustomerRequest) (*Custo
 		tags = []string{}
 	}
 
+	callerID := requestctx.UserID(ctx)
+	callerRole := requestctx.UserRole(ctx)
+	assignee := strings.TrimSpace(req.AssignedConsultantID)
+	switch callerRole {
+	case user.RoleSuperAdmin, user.RoleManager:
+		// managers may assign freely
+	default:
+		if assignee == "" {
+			assignee = callerID
+		} else if assignee != callerID {
+			return nil, errormap.New(403, "cannot assign customer to another consultant", errormap.ErrForbidden)
+		}
+	}
+
 	c := &Customer{
 		Name:                 strings.TrimSpace(req.Name),
 		Phone:                strings.TrimSpace(req.Phone),
@@ -121,7 +135,7 @@ func (s *service) Create(ctx context.Context, req CreateCustomerRequest) (*Custo
 		NationalCode:         nationalCode,
 		Roles:                roles,
 		Notes:                strings.TrimSpace(req.Notes),
-		AssignedConsultantID: strings.TrimSpace(req.AssignedConsultantID),
+		AssignedConsultantID: assignee,
 		Tags:                 tags,
 		IsActive:             isActive,
 		CreatedAt:            now,
@@ -220,7 +234,21 @@ func (s *service) Update(ctx context.Context, id string, req UpdateCustomerReque
 		c.Notes = strings.TrimSpace(*req.Notes)
 	}
 	if req.AssignedConsultantID != nil {
-		c.AssignedConsultantID = strings.TrimSpace(*req.AssignedConsultantID)
+		next := strings.TrimSpace(*req.AssignedConsultantID)
+		callerRole := requestctx.UserRole(ctx)
+		callerID := requestctx.UserID(ctx)
+		switch callerRole {
+		case user.RoleSuperAdmin, user.RoleManager:
+			c.AssignedConsultantID = next
+		default:
+			if next != "" && next != callerID {
+				return nil, errormap.New(403, "cannot assign customer to another consultant", errormap.ErrForbidden)
+			}
+			if next == "" {
+				next = callerID
+			}
+			c.AssignedConsultantID = next
+		}
 	}
 	if req.Tags != nil {
 		c.Tags = req.Tags

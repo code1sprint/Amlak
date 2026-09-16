@@ -17,6 +17,7 @@ type Config struct {
 	JWT    JWTConfig
 	Log    LogConfig
 	Upload UploadConfig
+	CORS   CORSConfig
 }
 
 type AppConfig struct {
@@ -28,6 +29,11 @@ type AppConfig struct {
 
 func (a AppConfig) Addr() string {
 	return fmt.Sprintf("%s:%s", a.Host, a.Port)
+}
+
+func (a AppConfig) IsProduction() bool {
+	env := strings.ToLower(strings.TrimSpace(a.Env))
+	return env == "production" || env == "prod"
 }
 
 type MongoConfig struct {
@@ -68,6 +74,13 @@ type MinIOConfig struct {
 	UseSSL    bool
 	Region    string
 }
+
+type CORSConfig struct {
+	// Origins is a comma-separated allowlist. Use "*" only for local experiments.
+	Origins []string
+}
+
+const defaultJWTSecret = "change-me-in-production"
 
 func Load(envFiles ...string) (*Config, error) {
 	_ = godotenv.Load(envFiles...)
@@ -111,7 +124,7 @@ func Load(envFiles ...string) (*Config, error) {
 			DB:       redisDB,
 		},
 		JWT: JWTConfig{
-			Secret:     getEnv("JWT_SECRET", "change-me-in-production"),
+			Secret:     getEnv("JWT_SECRET", defaultJWTSecret),
 			AccessTTL:  accessTTL,
 			RefreshTTL: refreshTTL,
 		},
@@ -133,9 +146,51 @@ func Load(envFiles ...string) (*Config, error) {
 				Region:    getEnv("MINIO_REGION", "us-east-1"),
 			},
 		},
+		CORS: CORSConfig{
+			Origins: splitCSV(getEnv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")),
+		},
+	}
+
+	if err := cfg.Validate(); err != nil {
+		return nil, err
 	}
 
 	return cfg, nil
+}
+
+func (c *Config) Validate() error {
+	if c == nil {
+		return fmt.Errorf("nil config")
+	}
+	secret := strings.TrimSpace(c.JWT.Secret)
+	if secret == "" || secret == defaultJWTSecret {
+		if c.App.IsProduction() {
+			return fmt.Errorf("JWT_SECRET must be set to a strong non-default value in production")
+		}
+	}
+	if c.App.IsProduction() && len(secret) < 32 {
+		return fmt.Errorf("JWT_SECRET must be at least 32 characters in production")
+	}
+	if c.App.IsProduction() {
+		for _, o := range c.CORS.Origins {
+			if o == "*" {
+				return fmt.Errorf("CORS_ORIGINS must not be '*' in production")
+			}
+		}
+	}
+	return nil
+}
+
+func splitCSV(raw string) []string {
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func getEnv(key, fallback string) string {

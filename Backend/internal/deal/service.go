@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
@@ -54,6 +55,8 @@ type Service interface {
 	Stats(ctx context.Context, primaryConsultantID, from, to string) (*DealStatsSummary, error)
 	AddDocument(ctx context.Context, id, docType, fileName, mimeType string, size int64, r io.Reader) (*DealResponse, error)
 	DeleteDocument(ctx context.Context, id, docID string) (*DealResponse, error)
+	// AuthorizeFileAccess enforces CanViewDeal for objects under deals/{folder}/…
+	AuthorizeFileAccess(ctx context.Context, dealFolder string) error
 	EnsureIndexes(ctx context.Context) error
 	SetUserLookup(lookup UserLookup)
 	Repo() Repository
@@ -100,6 +103,30 @@ func (s *service) requireAccess(ctx context.Context, d *Deal) error {
 		return errDealForbidden()
 	}
 	return nil
+}
+
+// AuthorizeFileAccess looks up a deal by storage folder (code, then id) and
+// applies the same object-level ACL as GetByID / document APIs.
+func (s *service) AuthorizeFileAccess(ctx context.Context, dealFolder string) error {
+	dealFolder = strings.TrimSpace(dealFolder)
+	if dealFolder == "" {
+		return errormap.New(404, "file not found", errormap.ErrNotFound)
+	}
+	d, err := s.repo.FindByCode(ctx, dealFolder)
+	if err != nil {
+		if !errors.Is(err, errormap.ErrNotFound) {
+			return err
+		}
+		d, err = s.repo.FindByID(ctx, dealFolder)
+		if err != nil {
+			if errors.Is(err, errormap.ErrNotFound) {
+				// Do not serve orphan deal files; hide existence from callers without ACL.
+				return errDealForbidden()
+			}
+			return err
+		}
+	}
+	return s.requireAccess(ctx, d)
 }
 
 func (s *service) hasReassign(ctx context.Context) (bool, error) {

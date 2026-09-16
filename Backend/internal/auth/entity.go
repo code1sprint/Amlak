@@ -22,6 +22,7 @@ type SessionMeta struct {
 type Session struct {
 	ID           string
 	UserID       string
+	FamilyID     string // refresh rotation family; reuse of an old token revokes the family
 	RefreshToken string
 	UserAgent    string
 	IP           string

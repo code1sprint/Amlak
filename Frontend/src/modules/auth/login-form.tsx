@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { safeInternalPath } from "@/lib/safe-redirect";
 
 interface LoginFormProps {
   /** Called after a successful login; defaults to router.replace. */
@@ -43,8 +44,8 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   // Redirect already-authenticated visitors away from the login page.
   React.useEffect(() => {
     if (isAuthenticated) {
-      const redirect = searchParams.get("redirect");
-      router.replace(redirect ? decodeURIComponent(redirect) : "/dashboard");
+      const redirect = safeInternalPath(searchParams.get("redirect"));
+      router.replace(redirect);
     }
   }, [isAuthenticated, router, searchParams]);
 
@@ -59,11 +60,11 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
     try {
       const user = await login(email, password);
       toast.success(`خوش آمدید، ${user.name}`);
-      const redirect = searchParams.get("redirect");
+      const redirect = safeInternalPath(searchParams.get("redirect"));
       if (onSuccess) {
         onSuccess();
       } else {
-        router.replace(redirect ? decodeURIComponent(redirect) : "/dashboard");
+        router.replace(redirect);
       }
     } catch {
       /* error already surfaced via authError in the store */

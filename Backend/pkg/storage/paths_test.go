@@ -41,6 +41,23 @@ func TestObjectKeys(t *testing.T) {
 	}
 	k, err = DealObjectKey("D-0001", "x.pdf")
 	if err != nil || k != "deals/D-0001/x.pdf" {
-		t.Fatalf("deal key: %q %v", k, err)
+		t.Fatalf("DealObjectKey: %v %q", err, k)
+	}
+}
+
+func TestDealFolderFromObjectKey(t *testing.T) {
+	folder, ok := DealFolderFromObjectKey("deals/D-0001/file.pdf")
+	if !ok || folder != "D-0001" {
+		t.Fatalf("got %q ok=%v", folder, ok)
+	}
+	folder, ok = DealFolderFromPublicPath("/uploads", "/uploads/deals/abc123/x.webp")
+	if !ok || folder != "abc123" {
+		t.Fatalf("public path got %q ok=%v", folder, ok)
+	}
+	if _, ok := DealFolderFromObjectKey("users/u1/avatar.webp"); ok {
+		t.Fatal("users prefix must not parse as deal folder")
+	}
+	if _, ok := DealFolderFromObjectKey("deals/"); ok {
+		t.Fatal("empty folder must fail")
 	}
 }

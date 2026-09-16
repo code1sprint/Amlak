@@ -495,12 +495,10 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
   const [role, setRole] = React.useState<UR>(UserRole.CONSULTANT);
   const [department, setDepartment] = React.useState("");
 
-  const canRevealPassword =
+  const canResetPassword =
     currentUser?.role === UserRole.SUPER_ADMIN &&
     !!editing &&
-    editing.role !== UserRole.SUPER_ADMIN &&
-    typeof editing.password === "string" &&
-    editing.password.length > 0;
+    editing.role !== UserRole.SUPER_ADMIN;
 
   React.useEffect(() => {
     if (editing) {
@@ -509,7 +507,7 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
       setPhone(editing.phone || "");
       setRole(editing.role);
       setDepartment(editing.department || "");
-      setPassword(editing.password ?? "");
+      setPassword("");
       setShowPassword(false);
     } else {
       setName("");
@@ -540,9 +538,7 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
         avatar: editing.avatar ?? "",
       };
       const nextPassword = password.trim();
-      const unchanged =
-        canRevealPassword && nextPassword === (editing.password ?? "").trim();
-      if (nextPassword && !unchanged) {
+      if (nextPassword) {
         payload.password = nextPassword;
       }
       onSubmit(payload);
@@ -561,8 +557,8 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
   }
 
   const passwordLabel = editing
-    ? canRevealPassword
-      ? "رمز عبور"
+    ? canResetPassword
+      ? "رمز عبور جدید (اختیاری)"
       : "رمز عبور جدید (اختیاری)"
     : "رمز عبور";
 
@@ -613,9 +609,7 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
                 className="pl-9 text-left"
                 placeholder={
                   editing
-                    ? canRevealPassword
-                      ? undefined
-                      : "خالی بگذارید اگر تغییر نمی‌دهید"
+                    ? "خالی بگذارید اگر تغییر نمی‌دهید"
                     : "حداقل ۶ کاراکتر"
                 }
               />
@@ -632,10 +626,10 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
                 )}
               </button>
             </div>
-            {canRevealPassword ? (
+            {editing && canResetPassword ? (
               <p className="text-xs text-muted-foreground">
-                رمز فعلی برای مدیر ارشد قابل مشاهده است؛ در صورت تغییر، همین‌جا
-                ذخیره می‌شود.
+                رمزهای قبلی قابل بازیابی نیستند؛ برای تغییر، رمز جدید را اینجا
+                وارد کنید.
               </p>
             ) : null}
           </div>

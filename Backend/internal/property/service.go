@@ -2,6 +2,7 @@ package property
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -987,7 +988,6 @@ func (s *service) List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPr
 }
 
 func (s *service) UploadImages(ctx context.Context, propertyID string, files []UploadedFile) (*UploadImagesResponse, error) {
-	_ = ctx
 	if s.store == nil {
 		return nil, errormap.ErrInternal
 	}
@@ -1007,6 +1007,13 @@ func (s *service) UploadImages(ctx context.Context, propertyID string, files []U
 		}
 	} else if _, err := storage.SanitizeKeySegment(propertyID); err != nil {
 		return nil, errormap.New(400, "invalid property id", errormap.ErrValidation)
+	} else if existing, err := s.repo.FindByID(ctx, propertyID); err == nil && existing != nil {
+		access := accessFromProperty(existing)
+		if !CanManagePropertyFromCtx(ctx, access) {
+			return nil, manageForbiddenErr()
+		}
+	} else if err != nil && !errors.Is(err, errormap.ErrNotFound) {
+		return nil, err
 	}
 
 	urls := make([]string, 0, len(files))

@@ -35,9 +35,7 @@ func ToResponseForViewer(u *User, pol *security.Policy, viewerRole string) *User
 		CreatedAt:           u.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:           u.UpdatedAt.UTC().Format(time.RFC3339),
 	}
-	if CanRevealPassword(viewerRole, u.Role) && u.PasswordPlain != "" {
-		res.Password = u.PasswordPlain
-	}
+	_ = viewerRole // passwords are never returned in API responses
 	return res
 }
 

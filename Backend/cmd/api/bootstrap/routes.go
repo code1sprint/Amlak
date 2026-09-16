@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v4"
+	"github.com/soheil/amlak/backend/internal/deal"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/pkg/middleware"
 	"github.com/soheil/amlak/backend/pkg/storage"
@@ -13,24 +14,29 @@ func (a *App) registerMiddleware() {
 	a.Echo.Use(middleware.RequestID())
 	a.Echo.Use(middleware.Recover(a.Log))
 	a.Echo.Use(middleware.ZapLogger(a.Log))
-	a.Echo.Use(middleware.CORS())
+	a.Echo.Use(middleware.SecureHeaders())
+	a.Echo.Use(middleware.CORS(a.Config.CORS.Origins...))
 }
 
 func (a *App) registerRoutes() {
 	a.Echo.GET("/health", func(c echo.Context) error {
 		status := map[string]any{
-			"status":  "ok",
-			"service": a.Config.App.Name,
-			"env":     a.Config.App.Env,
-			"mongo":   a.Mongo != nil,
-			"redis":   a.Redis != nil,
-			"storage": a.Config.Upload.Driver,
+			"status": "ok",
+		}
+		if !a.Config.App.IsProduction() {
+			status["service"] = a.Config.App.Name
+			status["env"] = a.Config.App.Env
+			status["mongo"] = a.Mongo != nil
+			status["redis"] = a.Redis != nil
+			status["storage"] = a.Config.Upload.Driver
 		}
 		return c.JSON(http.StatusOK, status)
 	})
 
-	// Public media routes: local disk or MinIO (private bucket served via API).
-	storage.RegisterPublicRoutes(a.Echo, a.Store)
+	// Media routes: public marketing assets; deals require JWT + object ACL.
+	jwtUpload := middleware.JWTAuth(a.JWT, a.AuthService, a.AuthService)
+	dealFileACL := deal.FileAccessMiddleware(a.DealService, a.Config.Upload.PublicPath)
+	storage.RegisterPublicRoutes(a.Echo, a.Store, jwtUpload, dealFileACL)
 
 	api := a.Echo.Group("/api/v1")
 
@@ -43,7 +49,7 @@ func (a *App) registerRoutes() {
 	api.GET("/landing", a.LandingHandler.Get)
 
 	protected := api.Group("")
-	protected.Use(middleware.JWTAuth(a.JWT, a.AuthService))
+	protected.Use(middleware.JWTAuth(a.JWT, a.AuthService, a.AuthService))
 
 	authProtected := protected.Group("/auth")
 	a.AuthHandler.RegisterProtectedRoutes(authProtected)

@@ -63,9 +63,25 @@ func Recover(log *zap.Logger) echo.MiddlewareFunc {
 	})
 }
 
-func CORS() echo.MiddlewareFunc {
-	return echomw.CORSWithConfig(echomw.CORSConfig{
-		AllowOrigins: []string{"*"},
+func CORS(allowedOrigins ...string) echo.MiddlewareFunc {
+	origins := make([]string, 0, len(allowedOrigins))
+	for _, o := range allowedOrigins {
+		o = strings.TrimSpace(o)
+		if o != "" {
+			origins = append(origins, o)
+		}
+	}
+	if len(origins) == 0 {
+		origins = []string{"http://localhost:3000", "http://127.0.0.1:3000"}
+	}
+	allowAll := false
+	for _, o := range origins {
+		if o == "*" {
+			allowAll = true
+			break
+		}
+	}
+	cfg := echomw.CORSConfig{
 		AllowMethods: []string{
 			http.MethodGet,
 			http.MethodHead,
@@ -81,12 +97,44 @@ func CORS() echo.MiddlewareFunc {
 			echo.HeaderAccept,
 			echo.HeaderAuthorization,
 			echo.HeaderXRequestID,
-			"X-Refresh-Token",
+			"X-Session-Key",
+			"X-Refresh-Token", // legacy alias during client transition
+			"X-Requested-With",
+			"X-CSRF-Token",
 		},
-	})
+		ExposeHeaders: []string{
+			echo.HeaderXRequestID,
+		},
+	}
+	if allowAll {
+		// Credentials cannot be paired with wildcard origins.
+		cfg.AllowOrigins = []string{"*"}
+		cfg.AllowCredentials = false
+	} else {
+		cfg.AllowOrigins = origins
+		cfg.AllowCredentials = true
+	}
+	return echomw.CORSWithConfig(cfg)
 }
 
-func JWTAuth(manager *jwt.Manager, sessions SessionValidator) echo.MiddlewareFunc {
+// SecureHeaders sets baseline browser security headers on API responses.
+func SecureHeaders() echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c echo.Context) error {
+			h := c.Response().Header()
+			h.Set("X-Content-Type-Options", "nosniff")
+			h.Set("X-Frame-Options", "DENY")
+			h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+			h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+			h.Set("Cross-Origin-Opener-Policy", "same-origin")
+			// API responses are not HTML; a restrictive CSP still helps if content-type is confused.
+			h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+			return next(c)
+		}
+	}
+}
+
+func JWTAuth(manager *jwt.Manager, sessions SessionValidator, principals PrincipalResolver) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
 			header := c.Request().Header.Get(echo.HeaderAuthorization)
@@ -117,8 +165,20 @@ func JWTAuth(manager *jwt.Manager, sessions SessionValidator) echo.MiddlewareFun
 				}
 			}
 
+			role := claims.Role
+			if principals != nil {
+				liveRole, active, err := principals.ResolvePrincipal(c.Request().Context(), claims.UserID)
+				if err != nil {
+					return echo.NewHTTPError(http.StatusInternalServerError, "principal check failed")
+				}
+				if !active || liveRole == "" {
+					return echo.NewHTTPError(http.StatusUnauthorized, "account is inactive")
+				}
+				role = liveRole
+			}
+
 			ctx := requestctx.WithUserID(c.Request().Context(), claims.UserID)
-			ctx = requestctx.WithUserRole(ctx, claims.Role)
+			ctx = requestctx.WithUserRole(ctx, role)
 			requestctx.SetEchoContext(c, ctx)
 
 			return next(c)
@@ -129,6 +189,11 @@ func JWTAuth(manager *jwt.Manager, sessions SessionValidator) echo.MiddlewareFun
 // SessionValidator checks whether a JWT-bound session is still active.
 type SessionValidator interface {
 	SessionActive(ctx context.Context, sessionID, userID string) (bool, error)
+}
+
+// PrincipalResolver loads the authoritative role/active state for authorization.
+type PrincipalResolver interface {
+	ResolvePrincipal(ctx context.Context, userID string) (role string, active bool, err error)
 }
 
 // PermissionChecker looks up whether a role has a module/action grant.

@@ -2,7 +2,7 @@ package auth
 
 import (
 	"net/http"
-	"strings"
+	"time"
 
 	"github.com/labstack/echo/v4"
 	"github.com/soheil/amlak/backend/pkg/errormap"
@@ -11,10 +11,20 @@ import (
 
 type Handler struct {
 	service Service
+	cookies CookieSettings
 }
 
-func NewHandler(service Service) *Handler {
-	return &Handler{service: service}
+func NewHandler(service Service, cookies CookieSettings) *Handler {
+	if cookies.Path == "" {
+		cookies.Path = "/api/v1/auth"
+	}
+	// SameSite=None requires Secure; always set Secure so cross-origin SPA refresh works
+	// (browsers treat http://localhost as a secure context for this purpose).
+	cookies.Secure = true
+	if cookies.MaxAge <= 0 {
+		cookies.MaxAge = 168 * time.Hour
+	}
+	return &Handler{service: service, cookies: cookies}
 }
 
 func (h *Handler) RegisterRoutes(g *echo.Group) {
@@ -38,6 +48,13 @@ func clientMeta(c echo.Context) SessionMeta {
 	}
 }
 
+func (h *Handler) writeTokenResponse(c echo.Context, res *TokenResponse, status int) error {
+	if res != nil {
+		setRefreshCookie(c, res.RefreshToken, h.cookies)
+	}
+	return c.JSON(status, res)
+}
+
 func (h *Handler) Login(c echo.Context) error {
 	var req LoginRequest
 	if err := c.Bind(&req); err != nil {
@@ -51,32 +68,42 @@ func (h *Handler) Login(c echo.Context) error {
 	if err != nil {
 		return errormap.Map(err)
 	}
-	return c.JSON(http.StatusOK, res)
+	return h.writeTokenResponse(c, res, http.StatusOK)
 }
 
 func (h *Handler) Refresh(c echo.Context) error {
-	var req RefreshRequest
-	if err := c.Bind(&req); err != nil {
-		return errormap.Map(errormap.ErrBadRequest)
-	}
-	if err := c.Validate(&req); err != nil {
+	if err := requireCSRFHeader(c); err != nil {
 		return err
 	}
+	var req RefreshRequest
+	_ = c.Bind(&req)
 
-	res, err := h.service.Refresh(c.Request().Context(), req, clientMeta(c))
+	token := resolveRefreshToken(c, req.RefreshToken)
+	if token == "" {
+		return errormap.Map(errormap.New(401, "refresh token required", errormap.ErrUnauthorized))
+	}
+
+	res, err := h.service.Refresh(c.Request().Context(), RefreshRequest{RefreshToken: token}, clientMeta(c))
 	if err != nil {
+		clearRefreshCookie(c, h.cookies)
 		return errormap.Map(err)
 	}
-	return c.JSON(http.StatusOK, res)
+	return h.writeTokenResponse(c, res, http.StatusOK)
 }
 
 func (h *Handler) Logout(c echo.Context) error {
+	if err := requireCSRFHeader(c); err != nil {
+		return err
+	}
 	var req LogoutRequest
 	_ = c.Bind(&req)
 
-	if err := h.service.Logout(c.Request().Context(), req.RefreshToken); err != nil {
+	token := resolveRefreshToken(c, req.RefreshToken)
+	if err := h.service.Logout(c.Request().Context(), token); err != nil {
+		clearRefreshCookie(c, h.cookies)
 		return errormap.Map(err)
 	}
+	clearRefreshCookie(c, h.cookies)
 	return c.JSON(http.StatusOK, LogoutResponse{
 		OK:      true,
 		Message: "logged out",
@@ -91,6 +118,7 @@ func (h *Handler) LogoutAll(c echo.Context) error {
 	if err := h.service.LogoutAll(c.Request().Context(), userID); err != nil {
 		return errormap.Map(err)
 	}
+	clearRefreshCookie(c, h.cookies)
 	return c.JSON(http.StatusOK, LogoutResponse{
 		OK:      true,
 		Message: "logged out from all sessions",
@@ -114,7 +142,7 @@ func (h *Handler) ChangePassword(c echo.Context) error {
 	if err != nil {
 		return errormap.Map(err)
 	}
-	return c.JSON(http.StatusOK, res)
+	return h.writeTokenResponse(c, res, http.StatusOK)
 }
 
 func (h *Handler) ListSessions(c echo.Context) error {
@@ -122,10 +150,7 @@ func (h *Handler) ListSessions(c echo.Context) error {
 	if userID == "" {
 		return errormap.Map(errormap.ErrUnauthorized)
 	}
-	current := strings.TrimSpace(c.Request().Header.Get("X-Refresh-Token"))
-	if current == "" {
-		current = strings.TrimSpace(c.QueryParam("refreshToken"))
-	}
+	current := resolveRefreshToken(c, "")
 	res, err := h.service.ListSessions(c.Request().Context(), userID, current)
 	if err != nil {
 		return errormap.Map(err)

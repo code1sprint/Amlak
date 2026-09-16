@@ -25,6 +25,8 @@ type Service interface {
 	RevokeSession(ctx context.Context, userID, sessionID string) error
 	// SessionActive reports whether the session still exists for the user (JWT middleware).
 	SessionActive(ctx context.Context, sessionID, userID string) (bool, error)
+	// ResolvePrincipal returns the live role/active flag from the user store (never trust JWT role alone).
+	ResolvePrincipal(ctx context.Context, userID string) (role string, active bool, err error)
 }
 
 type service struct {
@@ -34,6 +36,7 @@ type service struct {
 	policy   security.Service
 	notify   security.Notifier
 	pwLimit  *passwordAttemptLimiter
+	loginLimit *loginAttemptLimiter
 }
 
 func NewService(
@@ -47,12 +50,13 @@ func NewService(
 		notify = security.NewLogNotifier(nil)
 	}
 	return &service{
-		users:    users,
-		sessions: sessions,
-		jwt:      jwtManager,
-		policy:   policy,
-		notify:   notify,
-		pwLimit:  newPasswordAttemptLimiter(),
+		users:      users,
+		sessions:   sessions,
+		jwt:        jwtManager,
+		policy:     policy,
+		notify:     notify,
+		pwLimit:    newPasswordAttemptLimiter(),
+		loginLimit: newLoginAttemptLimiter(),
 	}
 }
 
@@ -68,21 +72,30 @@ func (s *service) policyOrDefault(ctx context.Context) *security.Policy {
 }
 
 func (s *service) Login(ctx context.Context, req LoginRequest, meta SessionMeta) (*TokenResponse, error) {
-	u, err := s.users.FindEntityByEmail(ctx, strings.ToLower(strings.TrimSpace(req.Email)))
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	if !s.loginLimit.Allow(meta.IP, email) {
+		return nil, errormap.New(429, "too many login attempts; try again later", errormap.ErrForbidden)
+	}
+
+	u, err := s.users.FindEntityByEmail(ctx, email)
 	if err != nil {
 		if errors.Is(err, errormap.ErrNotFound) {
+			s.loginLimit.Fail(meta.IP, email)
 			return nil, errormap.New(401, "invalid email or password", errormap.ErrUnauthorized)
 		}
 		return nil, err
 	}
 	if !u.IsActive {
+		s.loginLimit.Fail(meta.IP, email)
 		return nil, errormap.New(401, "account is inactive", errormap.ErrUnauthorized)
 	}
 	if !s.users.VerifyPassword(u, req.Password) {
+		s.loginLimit.Fail(meta.IP, email)
 		return nil, errormap.New(401, "invalid email or password", errormap.ErrUnauthorized)
 	}
+	s.loginLimit.Reset(meta.IP, email)
 
-	pair, err := s.issueTokens(ctx, u, meta)
+	pair, err := s.issueTokens(ctx, u, meta, "")
 	if err != nil {
 		return nil, err
 	}
@@ -103,21 +116,28 @@ func (s *service) Login(ctx context.Context, req LoginRequest, meta SessionMeta)
 
 func (s *service) Refresh(ctx context.Context, req RefreshRequest, meta SessionMeta) (*TokenResponse, error) {
 	hash := hashToken(req.RefreshToken)
-	session, err := s.sessions.FindSessionByRefreshToken(ctx, hash)
+	session, err := s.sessions.ConsumeSessionByRefreshToken(ctx, hash)
 	if err != nil {
 		if errors.Is(err, errormap.ErrNotFound) {
+			// Reuse of a rotated refresh token → revoke the whole family (theft signal).
+			if familyID, userID, findErr := s.sessions.FindRotatedRefresh(ctx, hash); findErr == nil {
+				if familyID != "" {
+					_ = s.sessions.DeleteSessionsByFamilyID(ctx, familyID)
+				} else if userID != "" {
+					_ = s.sessions.DeleteSessionsByUserID(ctx, userID)
+				}
+				return nil, errormap.New(401, "refresh token reuse detected", errormap.ErrUnauthorized)
+			}
 			return nil, errormap.New(401, "invalid refresh token", errormap.ErrUnauthorized)
 		}
 		return nil, err
 	}
 	if time.Now().UTC().After(session.ExpiresAt) {
-		_ = s.sessions.DeleteSession(ctx, session.ID)
 		return nil, errormap.New(401, "refresh token expired", errormap.ErrUnauthorized)
 	}
 
 	pol := s.policyOrDefault(ctx)
 	if idleExpired(session, pol) {
-		_ = s.sessions.DeleteSession(ctx, session.ID)
 		return nil, errormap.New(401, "session idle timeout", errormap.ErrUnauthorized)
 	}
 
@@ -126,7 +146,6 @@ func (s *service) Refresh(ctx context.Context, req RefreshRequest, meta SessionM
 		return nil, errormap.New(401, "invalid refresh token", errormap.ErrUnauthorized)
 	}
 	if !u.IsActive {
-		_ = s.sessions.DeleteSession(ctx, session.ID)
 		return nil, errormap.New(401, "account is inactive", errormap.ErrUnauthorized)
 	}
 
@@ -138,8 +157,13 @@ func (s *service) Refresh(ctx context.Context, req RefreshRequest, meta SessionM
 		meta.IP = session.IP
 	}
 
-	_ = s.sessions.DeleteSession(ctx, session.ID)
-	pair, err := s.issueTokens(ctx, u, meta)
+	familyID := session.FamilyID
+	if familyID == "" {
+		familyID = session.ID
+	}
+	_ = s.sessions.RecordRotatedRefresh(ctx, hash, familyID, session.UserID, session.ExpiresAt)
+
+	pair, err := s.issueTokens(ctx, u, meta, familyID)
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +228,7 @@ func (s *service) ChangePassword(ctx context.Context, userID string, req ChangeP
 		})
 	}
 
-	pair, err := s.issueTokens(ctx, u, meta)
+	pair, err := s.issueTokens(ctx, u, meta, "")
 	if err != nil {
 		return nil, err
 	}
@@ -325,9 +349,26 @@ func lastSeenTouchInterval(pol *security.Policy) time.Duration {
 	return interval
 }
 
-func (s *service) issueTokens(ctx context.Context, u *user.User, meta SessionMeta) (*TokenPair, error) {
+func (s *service) ResolvePrincipal(ctx context.Context, userID string) (role string, active bool, err error) {
+	if userID == "" {
+		return "", false, nil
+	}
+	u, err := s.users.FindEntityByID(ctx, userID)
+	if err != nil {
+		if errors.Is(err, errormap.ErrNotFound) {
+			return "", false, nil
+		}
+		return "", false, err
+	}
+	return u.Role, u.IsActive, nil
+}
+
+func (s *service) issueTokens(ctx context.Context, u *user.User, meta SessionMeta, familyID string) (*TokenPair, error) {
 	now := time.Now().UTC()
 	sessionID := primitive.NewObjectID().Hex()
+	if familyID == "" {
+		familyID = sessionID
+	}
 
 	pol := s.policyOrDefault(ctx)
 	if pol.MaxConcurrentSessions > 0 {
@@ -357,6 +398,7 @@ func (s *service) issueTokens(ctx context.Context, u *user.User, meta SessionMet
 	session := &Session{
 		ID:           sessionID,
 		UserID:       u.ID,
+		FamilyID:     familyID,
 		RefreshToken: hashToken(refresh),
 		UserAgent:    strings.TrimSpace(meta.UserAgent),
 		IP:           strings.TrimSpace(meta.IP),

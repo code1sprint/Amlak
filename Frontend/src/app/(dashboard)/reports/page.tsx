@@ -169,34 +169,6 @@ export default function ReportsPage() {
     [],
   );
 
-  // #region agent log
-  React.useEffect(() => {
-    fetch("http://127.0.0.1:7724/ingest/6ce7667d-ebc5-4364-8266-14e146ebe6a1", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Debug-Session-Id": "baea77",
-      },
-      body: JSON.stringify({
-        sessionId: "baea77",
-        runId: "post-fix",
-        hypothesisId: "A,B,E",
-        location: "reports/page.tsx:propertyType",
-        message: "property type chart inputs after fix",
-        data: {
-          seriesKeys: ["value"],
-          dataRows: propertyTypeData,
-          rowKeys: propertyTypeData.map((d) => Object.keys(d)),
-          hasNonAsciiKeys: false,
-          colorsPropPassed: true,
-          colors: propertyTypeColors,
-        },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {});
-  }, [propertyTypeData, propertyTypeColors]);
-  // #endregion
-
   // Consultant performance — requires users loaded via fetchUsers()
   const consultantData = React.useMemo(
     () =>
@@ -210,31 +182,6 @@ export default function ReportsPage() {
         })),
     [users],
   );
-
-  // #region agent log
-  React.useEffect(() => {
-    fetch("http://127.0.0.1:7724/ingest/6ce7667d-ebc5-4364-8266-14e146ebe6a1", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Debug-Session-Id": "baea77",
-      },
-      body: JSON.stringify({
-        sessionId: "baea77",
-        runId: "post-fix",
-        hypothesisId: "F",
-        location: "reports/page.tsx:consultant",
-        message: "consultant chart inputs after fix",
-        data: {
-          usersCount: users.length,
-          consultantCount: consultantData.length,
-          consultantNames: consultantData.map((d) => d.name),
-        },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {});
-  }, [users, consultantData]);
-  // #endregion
 
   const reportRows = [
     { metric: "مشتریان جدید", value: customers, change: "+۸٪", positive: true },

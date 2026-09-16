@@ -43,6 +43,7 @@ type App struct {
 	CustomerHandler   *customer.Handler
 	LeadHandler       *lead.Handler
 	DealHandler       *deal.Handler
+	DealService       deal.Service
 	PropertyHandler   *property.Handler
 	LocationHandler   *location.Handler
 	PermissionHandler *permission.Handler
@@ -141,7 +142,11 @@ func NewApp(ctx context.Context) (*App, error) {
 
 	authRepo := auth.NewRepository(mongoDB)
 	authService := auth.NewService(userService, authRepo, jwtManager, securityService, security.NewLogNotifier(log))
-	authHandler := auth.NewHandler(authService)
+	authHandler := auth.NewHandler(authService, auth.CookieSettings{
+		Secure: true,
+		MaxAge: cfg.JWT.RefreshTTL,
+		Path:   "/api/v1/auth",
+	})
 
 	if mongoDB != nil {
 		if err := userService.EnsureIndexes(ctx); err != nil {
@@ -211,6 +216,7 @@ func NewApp(ctx context.Context) (*App, error) {
 		CustomerHandler:   customerHandler,
 		LeadHandler:       leadHandler,
 		DealHandler:       dealHandler,
+		DealService:       dealService,
 		PropertyHandler:   propertyHandler,
 		LocationHandler:   locationHandler,
 		PermissionHandler: permHandler,
