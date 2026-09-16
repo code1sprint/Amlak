@@ -100,6 +100,48 @@ func (s *LocalStore) SaveLogo(variant string, r io.Reader) (string, error) {
 	return s.publicURL(key), nil
 }
 
+func (s *LocalStore) SaveFavicon(r io.Reader) (url32, url180 string, err error) {
+	webpSizes, pngSizes, err := imageproc.ProcessSquares(r, s.maxBytes, []int{
+		imageproc.FaviconEdge16,
+		imageproc.FaviconEdge32,
+		imageproc.FaviconEdge180,
+	})
+	if err != nil {
+		return "", "", err
+	}
+	_ = s.RemoveFaviconFiles()
+
+	for _, edge := range []int{imageproc.FaviconEdge16, imageproc.FaviconEdge32, imageproc.FaviconEdge180} {
+		res := webpSizes[edge]
+		if res == nil {
+			return "", "", fmt.Errorf("missing favicon size %d", edge)
+		}
+		key, keyErr := AgencyFaviconKey(edge)
+		if keyErr != nil {
+			return "", "", keyErr
+		}
+		if writeErr := s.writeKey(key, res.Data); writeErr != nil {
+			return "", "", writeErr
+		}
+	}
+	for _, edge := range []int{imageproc.FaviconEdge16, imageproc.FaviconEdge32} {
+		res := pngSizes[edge]
+		if res == nil {
+			return "", "", fmt.Errorf("missing favicon png size %d", edge)
+		}
+		key, keyErr := AgencyFaviconPNGKey(edge)
+		if keyErr != nil {
+			return "", "", keyErr
+		}
+		if writeErr := s.writeKey(key, res.Data); writeErr != nil {
+			return "", "", writeErr
+		}
+	}
+	key32, _ := AgencyFaviconPNGKey(imageproc.FaviconEdge32)
+	key180, _ := AgencyFaviconKey(imageproc.FaviconEdge180)
+	return s.publicURL(key32), s.publicURL(key180), nil
+}
+
 func (s *LocalStore) SaveLandingMedia(kind, id string, r io.Reader) (string, error) {
 	processed, err := imageproc.Process(r, s.maxBytes)
 	if err != nil {
@@ -121,6 +163,35 @@ func (s *LocalStore) RemoveLogoFiles(variant string) error {
 		return err
 	}
 	return os.Remove(filepath.Join(s.dir, filepath.FromSlash(key)))
+}
+
+func (s *LocalStore) RemoveFaviconFiles() error {
+	var first error
+	for _, edge := range []int{imageproc.FaviconEdge16, imageproc.FaviconEdge32, imageproc.FaviconEdge180} {
+		key, err := AgencyFaviconKey(edge)
+		if err != nil {
+			if first == nil {
+				first = err
+			}
+			continue
+		}
+		if remErr := os.Remove(filepath.Join(s.dir, filepath.FromSlash(key))); remErr != nil && !os.IsNotExist(remErr) && first == nil {
+			first = remErr
+		}
+	}
+	for _, edge := range []int{imageproc.FaviconEdge16, imageproc.FaviconEdge32} {
+		key, err := AgencyFaviconPNGKey(edge)
+		if err != nil {
+			if first == nil {
+				first = err
+			}
+			continue
+		}
+		if remErr := os.Remove(filepath.Join(s.dir, filepath.FromSlash(key))); remErr != nil && !os.IsNotExist(remErr) && first == nil {
+			first = remErr
+		}
+	}
+	return first
 }
 
 func (s *LocalStore) RemoveAvatarFiles(userID string) error {

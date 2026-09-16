@@ -20,9 +20,16 @@ type Repository interface {
 	EnsureIndexes(ctx context.Context) error
 	Create(ctx context.Context, d *Deal) error
 	FindByID(ctx context.Context, id string) (*Deal, error)
+	FindByIDIncludingDeleted(ctx context.Context, id string) (*Deal, error)
 	FindByCode(ctx context.Context, code string) (*Deal, error)
 	Update(ctx context.Context, d *Deal) error
 	Delete(ctx context.Context, id string) error
+	SoftDelete(ctx context.Context, id string, deletedBy, deletedByName, deletedByRole, statusAtDelete string) error
+	ClearSoftDelete(ctx context.Context, id string) error
+	MarkUserPurged(ctx context.Context, id string, at time.Time) error
+	ListTrash(ctx context.Context, deletedBy string, page, limit int) ([]*Deal, int64, error)
+	ListDeletionLog(ctx context.Context, excludeDeletedBy string, page, limit int) ([]*Deal, int64, error)
+	AutoPurgeExpired(ctx context.Context, olderThan time.Time) (int64, error)
 	List(ctx context.Context, q ListDealsQuery) ([]*Deal, int64, error)
 	Count(ctx context.Context) (int64, error)
 	CountActiveByProperty(ctx context.Context, propertyID, excludeDealID string) (int64, error)
@@ -122,6 +129,18 @@ type dealDoc struct {
 	CreatedBy           string             `bson:"createdBy"`
 	CreatedAt           time.Time          `bson:"createdAt"`
 	UpdatedAt           time.Time          `bson:"updatedAt"`
+
+	DeletedAt      *time.Time `bson:"deletedAt,omitempty"`
+	DeletedBy      string     `bson:"deletedBy,omitempty"`
+	DeletedByName  string     `bson:"deletedByName,omitempty"`
+	DeletedByRole  string     `bson:"deletedByRole,omitempty"`
+	UserPurgedAt   *time.Time `bson:"userPurgedAt,omitempty"`
+	StatusAtDelete string     `bson:"statusAtDelete,omitempty"`
+
+	OriginalConsultantID   string     `bson:"originalConsultantId,omitempty"`
+	OriginalConsultantName string     `bson:"originalConsultantName,omitempty"`
+	OwnershipTransferredAt *time.Time `bson:"ownershipTransferredAt,omitempty"`
+	OwnershipTransferredBy string     `bson:"ownershipTransferredBy,omitempty"`
 }
 
 func NewRepository(db *database.Mongo) Repository {
@@ -145,6 +164,9 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 		{Keys: bson.D{{Key: "parties.customerId", Value: 1}}},
 		{Keys: bson.D{{Key: "createdAt", Value: -1}}},
 		{Keys: bson.D{{Key: "closedAt", Value: -1}}, Options: options.Index().SetSparse(true)},
+		{Keys: bson.D{{Key: "deletedAt", Value: 1}}},
+		{Keys: bson.D{{Key: "deletedBy", Value: 1}}},
+		{Keys: bson.D{{Key: "userPurgedAt", Value: 1}}},
 	})
 	return err
 }
@@ -177,6 +199,25 @@ func (r *mongoRepository) FindByID(ctx context.Context, id string) (*Deal, error
 		return nil, errormap.ErrNotFound
 	}
 	var doc dealDoc
+	err = r.col.FindOne(ctx, bson.M{"_id": oid, "deletedAt": nil}).Decode(&doc)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, errormap.ErrNotFound
+		}
+		return nil, err
+	}
+	return fromDoc(&doc), nil
+}
+
+func (r *mongoRepository) FindByIDIncludingDeleted(ctx context.Context, id string) (*Deal, error) {
+	if r.col == nil {
+		return nil, errormap.ErrInternal
+	}
+	oid, err := primitive.ObjectIDFromHex(id)
+	if err != nil {
+		return nil, errormap.ErrNotFound
+	}
+	var doc dealDoc
 	err = r.col.FindOne(ctx, bson.M{"_id": oid}).Decode(&doc)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
@@ -192,7 +233,7 @@ func (r *mongoRepository) FindByCode(ctx context.Context, code string) (*Deal, e
 		return nil, errormap.ErrInternal
 	}
 	var doc dealDoc
-	err := r.col.FindOne(ctx, bson.M{"code": strings.TrimSpace(code)}).Decode(&doc)
+	err := r.col.FindOne(ctx, bson.M{"code": strings.TrimSpace(code), "deletedAt": nil}).Decode(&doc)
 	if err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, errormap.ErrNotFound
@@ -226,6 +267,162 @@ func (r *mongoRepository) Update(ctx context.Context, d *Deal) error {
 	return nil
 }
 
+func (r *mongoRepository) SoftDelete(ctx context.Context, id string, deletedBy, deletedByName, deletedByRole, statusAtDelete string) error {
+	if r.col == nil {
+		return errormap.ErrInternal
+	}
+	oid, err := primitive.ObjectIDFromHex(strings.TrimSpace(id))
+	if err != nil {
+		return errormap.ErrNotFound
+	}
+	now := time.Now().UTC()
+	res, err := r.col.UpdateOne(ctx,
+		bson.M{"_id": oid, "deletedAt": nil},
+		bson.M{"$set": bson.M{
+			"deletedAt":      now,
+			"deletedBy":      deletedBy,
+			"deletedByName":  deletedByName,
+			"deletedByRole":  deletedByRole,
+			"statusAtDelete": statusAtDelete,
+			"userPurgedAt":   nil,
+			"updatedAt":      now,
+		}},
+	)
+	if err != nil {
+		return err
+	}
+	if res.MatchedCount == 0 {
+		return errormap.ErrNotFound
+	}
+	return nil
+}
+
+func (r *mongoRepository) ClearSoftDelete(ctx context.Context, id string) error {
+	if r.col == nil {
+		return errormap.ErrInternal
+	}
+	oid, err := primitive.ObjectIDFromHex(strings.TrimSpace(id))
+	if err != nil {
+		return errormap.ErrNotFound
+	}
+	now := time.Now().UTC()
+	res, err := r.col.UpdateOne(ctx,
+		bson.M{"_id": oid},
+		bson.M{
+			"$unset": bson.M{
+				"deletedAt":      "",
+				"deletedBy":      "",
+				"deletedByName":  "",
+				"deletedByRole":  "",
+				"userPurgedAt":   "",
+				"statusAtDelete": "",
+			},
+			"$set": bson.M{"updatedAt": now},
+		},
+	)
+	if err != nil {
+		return err
+	}
+	if res.MatchedCount == 0 {
+		return errormap.ErrNotFound
+	}
+	return nil
+}
+
+func (r *mongoRepository) MarkUserPurged(ctx context.Context, id string, at time.Time) error {
+	if r.col == nil {
+		return errormap.ErrInternal
+	}
+	oid, err := primitive.ObjectIDFromHex(strings.TrimSpace(id))
+	if err != nil {
+		return errormap.ErrNotFound
+	}
+	res, err := r.col.UpdateOne(ctx,
+		bson.M{"_id": oid, "deletedAt": bson.M{"$ne": nil}, "userPurgedAt": nil},
+		bson.M{"$set": bson.M{"userPurgedAt": at.UTC(), "updatedAt": at.UTC()}},
+	)
+	if err != nil {
+		return err
+	}
+	if res.MatchedCount == 0 {
+		return errormap.ErrNotFound
+	}
+	return nil
+}
+
+func (r *mongoRepository) ListTrash(ctx context.Context, deletedBy string, page, limit int) ([]*Deal, int64, error) {
+	if r.col == nil {
+		return nil, 0, errormap.ErrInternal
+	}
+	filter := bson.M{
+		"deletedAt":    bson.M{"$ne": nil},
+		"deletedBy":    deletedBy,
+		"userPurgedAt": nil,
+	}
+	return r.listFiltered(ctx, filter, page, limit, "deletedAt")
+}
+
+func (r *mongoRepository) ListDeletionLog(ctx context.Context, excludeDeletedBy string, page, limit int) ([]*Deal, int64, error) {
+	if r.col == nil {
+		return nil, 0, errormap.ErrInternal
+	}
+	filter := bson.M{
+		"deletedAt": bson.M{"$ne": nil},
+		"deletedBy": bson.M{"$ne": excludeDeletedBy},
+	}
+	return r.listFiltered(ctx, filter, page, limit, "deletedAt")
+}
+
+func (r *mongoRepository) AutoPurgeExpired(ctx context.Context, olderThan time.Time) (int64, error) {
+	if r.col == nil {
+		return 0, nil
+	}
+	res, err := r.col.UpdateMany(ctx,
+		bson.M{
+			"deletedAt":     bson.M{"$ne": nil, "$lte": olderThan},
+			"userPurgedAt":  nil,
+			"deletedByRole": bson.M{"$ne": "SUPER_ADMIN"},
+		},
+		bson.M{"$set": bson.M{"userPurgedAt": time.Now().UTC()}},
+	)
+	if err != nil {
+		return 0, err
+	}
+	return res.ModifiedCount, nil
+}
+
+func (r *mongoRepository) listFiltered(ctx context.Context, filter bson.M, page, limit int, sortField string) ([]*Deal, int64, error) {
+	total, err := r.col.CountDocuments(ctx, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = 10
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	skip := int64((page - 1) * limit)
+	opts := options.Find().SetSkip(skip).SetLimit(int64(limit)).SetSort(bson.D{{Key: sortField, Value: -1}})
+	cur, err := r.col.Find(ctx, filter, opts)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer cur.Close(ctx)
+	var items []*Deal
+	for cur.Next(ctx) {
+		var doc dealDoc
+		if err := cur.Decode(&doc); err != nil {
+			return nil, 0, err
+		}
+		items = append(items, fromDoc(&doc))
+	}
+	return items, total, cur.Err()
+}
+
 func (r *mongoRepository) Delete(ctx context.Context, id string) error {
 	if r.col == nil {
 		return errormap.ErrInternal
@@ -248,7 +445,7 @@ func (r *mongoRepository) Count(ctx context.Context) (int64, error) {
 	if r.col == nil {
 		return 0, errormap.ErrInternal
 	}
-	return r.col.CountDocuments(ctx, bson.M{})
+	return r.col.CountDocuments(ctx, bson.M{"deletedAt": nil})
 }
 
 func (r *mongoRepository) CountActiveByProperty(ctx context.Context, propertyID, excludeDealID string) (int64, error) {
@@ -258,6 +455,7 @@ func (r *mongoRepository) CountActiveByProperty(ctx context.Context, propertyID,
 	filter := bson.M{
 		"propertyId": propertyID,
 		"status":     bson.M{"$in": ActivePipelineStatuses},
+		"deletedAt":  nil,
 	}
 	if excludeDealID != "" {
 		if oid, err := primitive.ObjectIDFromHex(excludeDealID); err == nil {
@@ -272,8 +470,9 @@ func (r *mongoRepository) CountOpenByLead(ctx context.Context, leadID, excludeDe
 		return 0, errormap.ErrInternal
 	}
 	filter := bson.M{
-		"leadId": leadID,
-		"status": bson.M{"$nin": []string{StatusClosed, StatusCancelled}},
+		"leadId":    leadID,
+		"status":    bson.M{"$nin": []string{StatusClosed, StatusCancelled}},
+		"deletedAt": nil,
 	}
 	if excludeDealID != "" {
 		if oid, err := primitive.ObjectIDFromHex(excludeDealID); err == nil {
@@ -486,7 +685,7 @@ func applyDealOwnershipFilter(filter bson.M, primaryConsultantID, viewerID strin
 }
 
 func buildListFilter(q ListDealsQuery) bson.M {
-	filter := bson.M{}
+	filter := bson.M{"deletedAt": nil}
 	ands := make([]bson.M, 0, 4)
 	if q.Search != "" {
 		term := strings.TrimSpace(q.Search)
@@ -680,6 +879,16 @@ func toDoc(d *Deal) *dealDoc {
 		CreatedBy:         d.CreatedBy,
 		CreatedAt:         d.CreatedAt,
 		UpdatedAt:         d.UpdatedAt,
+		DeletedAt:         d.DeletedAt,
+		DeletedBy:         d.DeletedBy,
+		DeletedByName:     d.DeletedByName,
+		DeletedByRole:     d.DeletedByRole,
+		UserPurgedAt:      d.UserPurgedAt,
+		StatusAtDelete:    d.StatusAtDelete,
+		OriginalConsultantID:   d.OriginalConsultantID,
+		OriginalConsultantName: d.OriginalConsultantName,
+		OwnershipTransferredAt: d.OwnershipTransferredAt,
+		OwnershipTransferredBy: d.OwnershipTransferredBy,
 	}
 	if d.ID != "" {
 		if oid, err := primitive.ObjectIDFromHex(d.ID); err == nil {
@@ -786,5 +995,15 @@ func fromDoc(doc *dealDoc) *Deal {
 		CreatedBy:         doc.CreatedBy,
 		CreatedAt:         doc.CreatedAt,
 		UpdatedAt:         doc.UpdatedAt,
+		DeletedAt:         doc.DeletedAt,
+		DeletedBy:         doc.DeletedBy,
+		DeletedByName:     doc.DeletedByName,
+		DeletedByRole:     doc.DeletedByRole,
+		UserPurgedAt:      doc.UserPurgedAt,
+		StatusAtDelete:    doc.StatusAtDelete,
+		OriginalConsultantID:   doc.OriginalConsultantID,
+		OriginalConsultantName: doc.OriginalConsultantName,
+		OwnershipTransferredAt: doc.OwnershipTransferredAt,
+		OwnershipTransferredBy: doc.OwnershipTransferredBy,
 	}
 }

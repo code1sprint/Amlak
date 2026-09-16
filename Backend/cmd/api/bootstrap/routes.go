@@ -71,6 +71,7 @@ func (a *App) registerRoutes() {
 	customers.POST("", a.CustomerHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleCustomers, permission.ActionCreate))
 	customers.PUT("/:id", a.CustomerHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleCustomers, permission.ActionUpdate))
 	customers.PATCH("/:id/status", a.CustomerHandler.UpdateStatus, middleware.RequirePermission(a.PermissionService, permission.ModuleCustomers, permission.ActionUpdate))
+	customers.DELETE("/:id", a.CustomerHandler.Delete, middleware.RequirePermission(a.PermissionService, permission.ModuleCustomers, permission.ActionUpdate))
 
 	leads := protected.Group("/leads")
 	leads.GET("", a.LeadHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionView))
@@ -98,6 +99,16 @@ func (a *App) registerRoutes() {
 	properties.PUT("/:id", a.PropertyHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionUpdate))
 	properties.DELETE("/:id", a.PropertyHandler.Delete, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionDelete))
 
+	trashGroup := protected.Group("/trash")
+	trashGroup.GET("", a.TrashHandler.ListTrash)
+	trashGroup.POST("/:entityType/:id/restore", a.TrashHandler.Restore)
+	trashGroup.DELETE("/:entityType/:id", a.TrashHandler.Purge)
+
+	adminDeletion := protected.Group("/admin/deletion-log")
+	adminDeletion.GET("", a.TrashHandler.ListDeletionLog)
+	adminDeletion.POST("/:entityType/:id/recover", a.TrashHandler.AdminRecover)
+	adminDeletion.DELETE("/:entityType/:id", a.TrashHandler.AdminHardDelete)
+
 	locations := protected.Group("/locations")
 	locations.GET("", a.LocationHandler.All)
 	locations.GET("/provinces", a.LocationHandler.ListProvinces)
@@ -116,6 +127,8 @@ func (a *App) registerRoutes() {
 	agency := protected.Group("/agency")
 	agency.PUT("", a.AgencyHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleSettings, permission.ActionUpdate))
 	agency.POST("/logo", a.AgencyHandler.UploadLogo, middleware.RequirePermission(a.PermissionService, permission.ModuleSettings, permission.ActionUpdate))
+	// Favicon upload is SUPER_ADMIN-only (enforced inside agency service).
+	agency.POST("/favicon", a.AgencyHandler.UploadFavicon)
 
 	landingGroup := protected.Group("/landing")
 	landingGroup.PUT("", a.LandingHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleSettings, permission.ActionUpdate))

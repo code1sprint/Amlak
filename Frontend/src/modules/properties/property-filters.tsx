@@ -29,6 +29,7 @@ import { usePropertyStore } from "@/store/property-store";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Switch } from "@/components/ui/switch";
 import {
   Select,
@@ -298,10 +299,8 @@ export function PropertyFilters({
             </FilterField>
 
             <FilterField label="حداقل قیمت">
-              <Input
-                type="number"
-                min={0}
-                step="any"
+              <NumberInput
+                allowDecimal
                 placeholder="0"
                 value={draft.minPrice ?? ""}
                 onChange={(e) =>
@@ -312,10 +311,8 @@ export function PropertyFilters({
               />
             </FilterField>
             <FilterField label="حداکثر قیمت">
-              <Input
-                type="number"
-                min={0}
-                step="any"
+              <NumberInput
+                allowDecimal
                 placeholder="∞"
                 value={draft.maxPrice ?? ""}
                 onChange={(e) =>
@@ -327,10 +324,8 @@ export function PropertyFilters({
             </FilterField>
 
             <FilterField label="حداقل متراژ (م²)">
-              <Input
-                type="number"
-                min={0}
-                step="any"
+              <NumberInput
+                allowDecimal
                 placeholder="0"
                 value={draft.minArea ?? ""}
                 onChange={(e) =>
@@ -341,10 +336,8 @@ export function PropertyFilters({
               />
             </FilterField>
             <FilterField label="حداکثر متراژ (م²)">
-              <Input
-                type="number"
-                min={0}
-                step="any"
+              <NumberInput
+                allowDecimal
                 placeholder="∞"
                 value={draft.maxArea ?? ""}
                 onChange={(e) =>

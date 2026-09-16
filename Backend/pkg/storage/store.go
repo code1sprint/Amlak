@@ -20,6 +20,9 @@ type Store interface {
 
 	SaveAvatar(userID string, r io.Reader) (string, error)
 	SaveLogo(variant string, r io.Reader) (string, error)
+	// SaveFavicon writes standard favicon sizes (16 / 32 / 180) and returns
+	// public URLs for the 32px (browser) and 180px (apple-touch) icons.
+	SaveFavicon(r io.Reader) (url32, url180 string, err error)
 	SaveLandingMedia(kind, id string, r io.Reader) (string, error)
 	SavePropertyImage(propertyID string, r io.Reader) (string, error)
 	SaveDealFile(dealID string, r io.Reader) (*DealFileResult, error)
@@ -27,6 +30,7 @@ type Store interface {
 	RemoveByPublicPath(public string) error
 	RemoveAvatarFiles(userID string) error
 	RemoveLogoFiles(variant string) error
+	RemoveFaviconFiles() error
 	RemovePropertyFiles(propertyID string) error
 	RemoveDealFiles(dealID string) error
 

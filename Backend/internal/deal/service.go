@@ -14,6 +14,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/lead"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/internal/property"
+	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/imageproc"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
@@ -39,6 +40,10 @@ type PermissionChecker interface {
 	HasPermission(ctx context.Context, role, module, action string) (bool, error)
 }
 
+type UserLookup interface {
+	FindEntityByID(ctx context.Context, id string) (*user.User, error)
+}
+
 type Service interface {
 	Create(ctx context.Context, req CreateDealRequest) (*DealResponse, error)
 	GetByID(ctx context.Context, id string) (*DealResponse, error)
@@ -50,6 +55,8 @@ type Service interface {
 	AddDocument(ctx context.Context, id, docType, fileName, mimeType string, size int64, r io.Reader) (*DealResponse, error)
 	DeleteDocument(ctx context.Context, id, docID string) (*DealResponse, error)
 	EnsureIndexes(ctx context.Context) error
+	SetUserLookup(lookup UserLookup)
+	Repo() Repository
 }
 
 type service struct {
@@ -59,6 +66,7 @@ type service struct {
 	leads      LeadFacade
 	store      storage.Store
 	perms      PermissionChecker
+	users      UserLookup
 }
 
 func NewService(repo Repository, customers CustomerFacade, properties PropertyFacade, leads LeadFacade, store storage.Store, perms PermissionChecker) Service {
@@ -70,6 +78,14 @@ func NewService(repo Repository, customers CustomerFacade, properties PropertyFa
 		store:      store,
 		perms:      perms,
 	}
+}
+
+func (s *service) SetUserLookup(lookup UserLookup) {
+	s.users = lookup
+}
+
+func (s *service) Repo() Repository {
+	return s.repo
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
@@ -437,13 +453,15 @@ func (s *service) Delete(ctx context.Context, id string) error {
 	if d.Status != StatusDraft && d.Status != StatusCancelled {
 		return errormap.New(400, "only draft or cancelled deals can be deleted", errormap.ErrValidation)
 	}
-	for _, doc := range d.Documents {
-		_ = s.store.RemoveByPublicPath(doc.FileURL)
+	deletedBy := requestctx.UserID(ctx)
+	deletedByRole := requestctx.UserRole(ctx)
+	deletedByName := deletedBy
+	if s.users != nil && deletedBy != "" {
+		if u, err := s.users.FindEntityByID(ctx, deletedBy); err == nil && u != nil {
+			deletedByName = u.Name
+		}
 	}
-	if key := dealStorageFolder(d); key != "" {
-		_ = s.store.RemoveDealFiles(key)
-	}
-	return s.repo.Delete(ctx, id)
+	return s.repo.SoftDelete(ctx, id, deletedBy, deletedByName, deletedByRole, d.Status)
 }
 
 func (s *service) List(ctx context.Context, q ListDealsQuery) (*PaginatedDealsResponse, error) {

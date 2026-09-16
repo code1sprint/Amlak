@@ -17,6 +17,7 @@ import {
   PropertyStatus,
 } from "@/types";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   PROPERTY_STATUS_VALUES,
@@ -67,42 +68,35 @@ export function ParticipationTermsStep({
           />
         </Field>
         <Field label="تعداد طبقات مجاز" htmlFor="allowedFloors" required error={pErrors?.allowedFloors?.message}>
-          <Input
+          <NumberInput
             id="allowedFloors"
-            type="number"
-            min={0}
             {...register("participation.allowedFloors")}
           />
         </Field>
         <Field label="تراکم مجاز (%)" htmlFor="allowedDensity" required error={pErrors?.allowedDensity?.message}>
-          <Input
+          <NumberInput
             id="allowedDensity"
-            type="number"
-            min={0}
+            allowDecimal
             {...register("participation.allowedDensity")}
           />
         </Field>
         <Field label="سطح اشغال (%)" htmlFor="occupancyRatio" required error={pErrors?.occupancyRatio?.message}>
-          <Input
+          <NumberInput
             id="occupancyRatio"
-            type="number"
-            min={0}
+            allowDecimal
             {...register("participation.occupancyRatio")}
           />
         </Field>
         <Field label="تعداد واحد قابل ساخت" htmlFor="buildableUnits" required error={pErrors?.buildableUnits?.message}>
-          <Input
+          <NumberInput
             id="buildableUnits"
-            type="number"
-            min={0}
             {...register("participation.buildableUnits")}
           />
         </Field>
         <Field label="متراژ تقریبی مفید کل" htmlFor="approxUsefulArea" required error={pErrors?.approxUsefulArea?.message}>
-          <Input
+          <NumberInput
             id="approxUsefulArea"
-            type="number"
-            min={0}
+            allowDecimal
             {...register("participation.approxUsefulArea")}
           />
         </Field>
@@ -111,28 +105,22 @@ export function ParticipationTermsStep({
       <SectionTitle title="سهم‌بندی مشارکت" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="درصد سهم مالکین" htmlFor="ownersSharePercent" required error={pErrors?.ownersSharePercent?.message}>
-          <Input
+          <NumberInput
             id="ownersSharePercent"
-            type="number"
-            min={0}
-            max={100}
+            allowDecimal
             {...register("participation.ownersSharePercent")}
           />
         </Field>
         <Field label="درصد سهم سازنده" htmlFor="builderSharePercent" required error={pErrors?.builderSharePercent?.message}>
-          <Input
+          <NumberInput
             id="builderSharePercent"
-            type="number"
-            min={0}
-            max={100}
+            allowDecimal
             {...register("participation.builderSharePercent")}
           />
         </Field>
         <Field label="مبلغ بلاعوض کل پروژه" htmlFor="totalBlaavaz" required error={pErrors?.totalBlaavaz?.message}>
-          <Input
+          <NumberInput
             id="totalBlaavaz"
-            type="number"
-            min={0}
             {...register("participation.totalBlaavaz")}
           />
         </Field>
@@ -153,10 +141,8 @@ export function ParticipationTermsStep({
           />
         </Field>
         <Field label="مبلغ متریال مورد انتظار" htmlFor="expectedMaterialCost" required error={pErrors?.expectedMaterialCost?.message}>
-          <Input
+          <NumberInput
             id="expectedMaterialCost"
-            type="number"
-            min={0}
             {...register("participation.expectedMaterialCost")}
           />
         </Field>
@@ -295,7 +281,7 @@ export function ParticipationFinalizeStep({
                 options={PROPERTY_STATUS_VALUES.filter(
                   (v) =>
                     v === PropertyStatus.AVAILABLE ||
-                    v === PropertyStatus.ARCHIVED,
+                    v === PropertyStatus.DRAFT,
                 ).map((v) => ({
                   value: v as PropertyStatus,
                   label: PROPERTY_STATUS_LABELS[v as PropertyStatus],

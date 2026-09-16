@@ -15,7 +15,7 @@ import {
 } from "@/constants";
 import { PropertyStatus, PropertyType } from "@/types";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import {
   Dialog,
   DialogContent,
@@ -281,10 +281,8 @@ export function MapFiltersDialog({
           <div className="hidden sm:block" aria-hidden />
 
           <FilterField label="حداقل قیمت">
-            <Input
-              type="number"
-              min={0}
-              step="any"
+            <NumberInput
+              allowDecimal
               placeholder="0"
               value={draft.minPrice ?? ""}
               onChange={(e) =>
@@ -296,10 +294,8 @@ export function MapFiltersDialog({
             />
           </FilterField>
           <FilterField label="حداکثر قیمت">
-            <Input
-              type="number"
-              min={0}
-              step="any"
+            <NumberInput
+              allowDecimal
               placeholder="∞"
               value={draft.maxPrice ?? ""}
               onChange={(e) =>
@@ -312,10 +308,8 @@ export function MapFiltersDialog({
           </FilterField>
 
           <FilterField label="حداقل متراژ (م²)">
-            <Input
-              type="number"
-              min={0}
-              step="any"
+            <NumberInput
+              allowDecimal
               placeholder="0"
               value={draft.minArea ?? ""}
               onChange={(e) =>
@@ -327,10 +321,8 @@ export function MapFiltersDialog({
             />
           </FilterField>
           <FilterField label="حداکثر متراژ (م²)">
-            <Input
-              type="number"
-              min={0}
-              step="any"
+            <NumberInput
+              allowDecimal
               placeholder="∞"
               value={draft.maxArea ?? ""}
               onChange={(e) =>

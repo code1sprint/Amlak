@@ -39,7 +39,7 @@ const PROVINCE_CENTERS: Record<string, LngLat> = {
   "سیستان و بلوچستان": [60.8629, 29.4963],
   کردستان: [46.9989, 35.3113],
   زنجان: [48.4846, 36.6736],
-  اردبیل: [48.2951, 38.2498],
+  اردبیل: [48.2972, 38.2516],
   سمنان: [53.3971, 35.5769],
   "چهارمحال و بختیاری": [50.8642, 32.3256],
   "کهگیلویه و بویراحمد": [51.6061, 30.668],
@@ -87,7 +87,7 @@ export function lookupProvinceCenter(province?: string | null): LngLat | null {
 }
 
 /**
- * Sync center: city coords if known, otherwise province, otherwise Tehran.
+ * Sync center: city coords if known, otherwise province, otherwise Ardabil.
  * Prefer `resolveMapCenterForLocation` when opening the map so unknown cities
  * are geocoded instead of falling back to the province capital.
  */
@@ -102,8 +102,15 @@ export function getMapCenterForLocation(
   );
 }
 
+/** City-specific initial zooms (MapLibre). Default city zoom is a bit tighter. */
+const CITY_ZOOM: Record<string, number> = {
+  // Whole urban core + nearby villages (matches property-picker reference framing)
+  اردبیل: 12,
+};
+
 export function getMapZoomForLocation(city?: string | null): number {
-  return city?.trim() ? 13 : 10;
+  if (!city?.trim()) return 10;
+  return CITY_ZOOM[normalizePlaceName(city)] ?? 13;
 }
 
 function cacheKey(city: string, province?: string | null): string {

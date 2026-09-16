@@ -33,7 +33,7 @@ export interface LocationPickerProps {
   value?: LatLng | null;
   /** Fired whenever the user picks or moves the location. */
   onChange: (coords: LatLng) => void;
-  /** Optional initial center in MapLibre `[lng, lat]` order. Defaults to `value` or Tehran. */
+  /** Optional initial center in MapLibre `[lng, lat]` order. Defaults to `value` or Ardabil. */
   center?: [number, number];
   /** Optional initial zoom level. */
   zoom?: number;
@@ -72,7 +72,7 @@ export function LocationPicker({
   zoom,
   className,
 }: LocationPickerProps) {
-  // Initial center: prefer the current value, then the explicit prop, then Tehran.
+  // Initial center: prefer the current value, then the explicit prop, then Ardabil.
   const initialCenter: [number, number] = value
     ? [value.lng, value.lat]
     : center ?? DEFAULT_CENTER;
@@ -96,7 +96,7 @@ export function LocationPicker({
   const markerRef = React.useRef<maplibregl.Marker | null>(null);
 
   // When the parent changes the preferred center (e.g. city selected) and there
-  // is no pin yet, fly the camera there instead of staying on Tehran.
+  // is no pin yet, fly the camera there instead of staying on Ardabil.
   React.useEffect(() => {
     const mapInstance = map.current;
     if (!mapInstance || !ready) return;

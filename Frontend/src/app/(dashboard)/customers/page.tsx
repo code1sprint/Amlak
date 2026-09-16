@@ -185,7 +185,7 @@ export default function CustomersPage() {
     if (!target) return;
     try {
       await deleteCustomer(target.id);
-      toast.success("مشتری حذف شد");
+      toast.success("به سطل زباله منتقل شد");
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "حذف مشتری ناموفق بود",
@@ -455,7 +455,7 @@ export default function CustomersPage() {
         title="حذف مشتری؟"
         description={
           deleteTarget
-            ? `«${deleteTarget.name}» برای همیشه حذف خواهد شد.`
+            ? `«${deleteTarget.name}» به سطل زباله منتقل می‌شود و تا ۳۰ روز قابل بازیابی است.`
             : ""
         }
         confirmText="حذف"

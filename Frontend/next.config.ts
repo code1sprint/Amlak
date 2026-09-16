@@ -10,6 +10,14 @@ try {
 }
 
 const nextConfig: NextConfig = {
+  async rewrites() {
+    return [
+      {
+        source: "/uploads/:path*",
+        destination: `${apiUrl.replace(/\/$/, "")}/uploads/:path*`,
+      },
+    ];
+  },
   // Required for the production Docker image (copies `.next/standalone`).
   output: "standalone",
   // Pin Turbopack root so it does not mis-resolve `next` and panic into an

@@ -131,7 +131,14 @@ function NavList({
     () =>
       NAV_ITEMS.filter((item) => {
         // Self-service routes stay visible regardless of SETTINGS matrix.
-        if (item.href === "/dashboard" || item.href === "/settings") return true;
+        if (
+          item.alwaysAllow ||
+          item.href === "/dashboard" ||
+          item.href === "/settings" ||
+          item.href === "/trash"
+        ) {
+          return true;
+        }
         if (!hasPermission(item.module, PermissionAction.VIEW)) return false;
         if (item.roles?.length) {
           if (!currentUser || !item.roles.includes(currentUser.role)) {
@@ -302,7 +309,12 @@ function DesktopSidebar() {
         className="absolute -end-3 top-20 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground"
       >
         <ChevronLeftIcon
-          className={cn("size-3.5 transition-transform", collapsed && "rotate-180")}
+          className={cn(
+            "size-3.5 transition-transform",
+            // RTL sidebar sits on the right (border-l): point toward the edge
+            // when expanded (collapse), and inward when collapsed (expand).
+            !collapsed && "rotate-180",
+          )}
         />
       </button>
     </motion.aside>

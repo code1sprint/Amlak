@@ -1,6 +1,5 @@
 "use client";
 
-import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
   BellRing,
@@ -11,12 +10,15 @@ import {
   LayoutDashboard,
   LifeBuoy,
   MapPin,
+  ScrollText,
   Search,
   Settings,
   ShieldCheck,
+  Trash2,
   UserCog,
   Users,
 } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 /**
  * Registry mapping the icon *names* declared in `NAV_ITEMS` (constants) to
@@ -38,6 +40,8 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   FolderArchive,
   ShieldCheck,
   LifeBuoy,
+  Trash2,
+  ScrollText,
 };
 
 /** Resolve an icon name to its Lucide component, falling back to a dot. */

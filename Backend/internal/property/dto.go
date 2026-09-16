@@ -20,7 +20,7 @@ type CreatePropertyRequest struct {
 	Warehouse       bool        `json:"warehouse"`
 	Images          []string    `json:"images" validate:"omitempty"`
 	Coordinates     Coordinates `json:"coordinates"`
-	Status          string      `json:"status" validate:"omitempty,oneof=AVAILABLE RESERVED SOLD RENTED ARCHIVED"`
+	Status          string      `json:"status" validate:"omitempty,oneof=AVAILABLE RESERVED SOLD RENTED ARCHIVED DRAFT"`
 	OwnerCustomerID string      `json:"ownerCustomerId" validate:"omitempty"`
 	OwnerID         string      `json:"ownerId" validate:"omitempty"` // frontend alias
 	ConsultantID    string      `json:"consultantId" validate:"omitempty"`
@@ -93,7 +93,7 @@ type UpdatePropertyRequest struct {
 	Warehouse       *bool        `json:"warehouse" validate:"omitempty"`
 	Images          []string     `json:"images" validate:"omitempty"`
 	Coordinates     *Coordinates `json:"coordinates" validate:"omitempty"`
-	Status          *string      `json:"status" validate:"omitempty,oneof=AVAILABLE RESERVED SOLD RENTED ARCHIVED"`
+	Status          *string      `json:"status" validate:"omitempty,oneof=AVAILABLE RESERVED SOLD RENTED ARCHIVED DRAFT"`
 	OwnerCustomerID *string      `json:"ownerCustomerId" validate:"omitempty"`
 	OwnerID         *string      `json:"ownerId" validate:"omitempty"`
 	ConsultantID    *string      `json:"consultantId" validate:"omitempty"`
@@ -258,6 +258,12 @@ type PropertyResponse struct {
 
 	CreatedAt string `json:"createdAt"`
 	UpdatedAt string `json:"updatedAt"`
+
+	// SUPER_ADMIN-only ownership transfer audit (omitted for other roles).
+	OriginalConsultantID   string `json:"originalConsultantId,omitempty"`
+	OriginalConsultantName string `json:"originalConsultantName,omitempty"`
+	OwnershipTransferredAt string `json:"ownershipTransferredAt,omitempty"`
+	OwnershipTransferredBy string `json:"ownershipTransferredBy,omitempty"`
 }
 
 type PaginationMeta struct {

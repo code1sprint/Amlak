@@ -57,7 +57,7 @@ export default function NewPropertyPage() {
     <div className="space-y-6">
       <PageHeader
         title="افزودن ملک جدید"
-        description="اطلاعات ملک را مرحله‌به‌مرحله تکمیل کنید."
+        description="اطلاعات ملک را مرحله‌ به‌ مرحله تکمیل کنید."
         breadcrumbs={[
           { label: "خانه", href: "/dashboard" },
           { label: "املاک", href: "/properties" },

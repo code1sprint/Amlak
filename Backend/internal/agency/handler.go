@@ -66,3 +66,22 @@ func (h *Handler) UploadLogo(c echo.Context) error {
 	}
 	return c.JSON(http.StatusOK, res)
 }
+
+func (h *Handler) UploadFavicon(c echo.Context) error {
+	file, err := c.FormFile("favicon")
+	if err != nil {
+		return errormap.Map(errormap.New(400, "favicon file is required (multipart field: favicon)", errormap.ErrValidation))
+	}
+
+	src, err := file.Open()
+	if err != nil {
+		return errormap.Map(err)
+	}
+	defer src.Close()
+
+	res, err := h.service.UploadFavicon(c.Request().Context(), file.Header.Get("Content-Type"), io.Reader(src))
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}

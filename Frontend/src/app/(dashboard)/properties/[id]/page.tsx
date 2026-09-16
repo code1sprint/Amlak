@@ -38,7 +38,7 @@ import {
   USER_ROLE_LABELS,
 } from "@/constants";
 import type { Customer, Property, User } from "@/types";
-import { PermissionAction, PermissionModule } from "@/types";
+import { PermissionAction, PermissionModule, UserRole } from "@/types";
 import * as propertyService from "@/services/property-service";
 import * as customerService from "@/services/customer-service";
 import { usePropertyStore } from "@/store/property-store";
@@ -55,7 +55,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
-import { formatCurrency, getInitials } from "@/utils/format";
+import { formatCurrency, formatDate, getInitials } from "@/utils/format";
 import { PropertyGallery } from "@/modules/properties/property-gallery";
 import { PropertyCard } from "@/modules/properties/property-card";
 import {
@@ -149,7 +149,7 @@ export default function PropertyDetailPage() {
   const handleDelete = async () => {
     try {
       await deleteProperty(id);
-      toast.success("ملک حذف شد");
+      toast.success("به سطل زباله منتقل شد");
       router.push("/properties");
     } catch (err) {
       toast.error(
@@ -250,6 +250,25 @@ export default function PropertyDetailPage() {
           </div>
         }
       />
+
+      {currentUser?.role === UserRole.SUPER_ADMIN &&
+      property.originalConsultantName ? (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
+          <p className="font-medium text-amber-900 dark:text-amber-100">
+            سند انتقال مالکیت (فقط مدیر ارشد)
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            ثبت‌کننده قبلی:{" "}
+            <span className="font-medium text-foreground">
+              {property.originalConsultantName}
+            </span>
+            {property.ownershipTransferredAt
+              ? ` — انتقال در ${formatDate(property.ownershipTransferredAt)}`
+              : ""}
+            . پس از بازیابی، این فایل به نام مدیر ارشد ثبت شده است.
+          </p>
+        </div>
+      ) : null}
 
       {/* Header banner */}
       <motion.div
@@ -564,7 +583,7 @@ export default function PropertyDetailPage() {
         open={deleteOpen}
         variant="danger"
         title="حذف ملک؟"
-        description={`«${property.title}» برای همیشه حذف خواهد شد.`}
+        description={`«${property.title}» به سطل زباله منتقل می‌شود و تا ۳۰ روز قابل بازیابی است.`}
         confirmText="حذف"
         onCancel={() => setDeleteOpen(false)}
         onConfirm={handleDelete}

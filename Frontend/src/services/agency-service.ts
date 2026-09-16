@@ -32,3 +32,13 @@ export async function uploadAgencyLogo(
   form.append("variant", variant);
   return apiUpload<AgencyProfile>("/api/v1/agency/logo", form);
 }
+
+/** Upload favicon (SUPER_ADMIN only). Multipart field: favicon. */
+export async function uploadAgencyFavicon(
+  file: Blob,
+  filename = "favicon.webp",
+): Promise<AgencyProfile> {
+  const form = new FormData();
+  form.append("favicon", file, filename);
+  return apiUpload<AgencyProfile>("/api/v1/agency/favicon", form);
+}

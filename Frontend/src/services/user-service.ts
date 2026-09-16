@@ -71,7 +71,7 @@ export async function setUserActive(
   });
 }
 
-/** @deprecated Prefer setUserActive */
+/** Deactivate user only — hard delete of accounts is not supported. Prefer setUserActive. */
 export async function deleteUser(id: string): Promise<boolean> {
   await setUserActive(id, false);
   return true;

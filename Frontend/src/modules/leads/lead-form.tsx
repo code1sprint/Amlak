@@ -32,6 +32,7 @@ import {
 import { useLeadStore } from "@/store/lead-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -294,10 +295,8 @@ export function LeadForm({
           label={intent === LeadIntent.RENT ? "سقف اجاره / رهن" : "سقف بودجه"}
           htmlFor="budget"
         >
-          <Input
+          <NumberInput
             id="budget"
-            type="number"
-            min={0}
             placeholder="0"
             {...register(
               intent === LeadIntent.RENT ? "rentMax" : "budgetMax",

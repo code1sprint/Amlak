@@ -34,6 +34,18 @@ type Customer struct {
 	IsActive             bool
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
+
+	DeletedAt      *time.Time
+	DeletedBy      string
+	DeletedByName  string
+	DeletedByRole  string
+	UserPurgedAt   *time.Time
+	StatusAtDelete string
+
+	OriginalConsultantID   string
+	OriginalConsultantName string
+	OwnershipTransferredAt *time.Time
+	OwnershipTransferredBy string
 }
 
 func IsValidRole(role string) bool {

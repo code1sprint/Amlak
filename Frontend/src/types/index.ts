@@ -67,6 +67,7 @@ export enum PropertyStatus {
   SOLD = "SOLD",
   RENTED = "RENTED",
   ARCHIVED = "ARCHIVED",
+  DRAFT = "DRAFT",
 }
 
 /** Transaction / listing deal type on a property form. */
@@ -699,6 +700,11 @@ export interface Property {
   publicNotes?: string;
   coverImageIndex?: number;
   participation?: ParticipationDetails;
+  /** SUPER_ADMIN-only audit after ownership transfer on recovery. */
+  originalConsultantId?: string;
+  originalConsultantName?: string;
+  ownershipTransferredAt?: ISODateString;
+  ownershipTransferredBy?: string;
 }
 
 /** A staff member (consultant / admin / assistant). */
@@ -797,6 +803,10 @@ export interface AgencyProfile {
   tagline: string;
   logoLightUrl: string;
   logoDarkUrl: string;
+  /** 32×32 browser favicon (WebP). */
+  faviconUrl: string;
+  /** 180×180 apple-touch-icon (WebP). */
+  faviconAppleUrl: string;
   primaryColor: string;
   phone: string;
   mobile: string;

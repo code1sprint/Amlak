@@ -16,10 +16,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { PermissionAction, PermissionModule } from "@/constants";
+import { PermissionAction, PermissionModule, UserRole } from "@/constants";
 import type { AgencyProfile } from "@/types";
 import { useAgency } from "@/components/agency-provider";
 import { usePermissionStore } from "@/store/permission-store";
+import { useUserStore } from "@/store/user-store";
 import { AvatarCropDialog } from "@/modules/settings/avatar-crop-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,18 +94,22 @@ function LogoPreview({
 }
 
 export function AgencyIdentityForm() {
-  const { agency, loading, update, uploadLogo, refresh } = useAgency();
+  const { agency, loading, update, uploadLogo, uploadFavicon, refresh } =
+    useAgency();
   const hasPermission = usePermissionStore((s) => s.hasPermission);
+  const currentUser = useUserStore((s) => s.currentUser);
   const canUpdate = hasPermission(
     PermissionModule.SETTINGS,
     PermissionAction.UPDATE,
   );
+  const canEditFavicon = currentUser?.role === UserRole.SUPER_ADMIN;
 
   const [form, setForm] = React.useState<AgencyProfile>(agency);
   const [saving, setSaving] = React.useState(false);
   const [cropVariant, setCropVariant] = React.useState<"light" | "dark" | null>(
     null,
   );
+  const [cropFavicon, setCropFavicon] = React.useState(false);
 
   React.useEffect(() => {
     setForm(agency);
@@ -306,6 +311,26 @@ export function AgencyIdentityForm() {
         </div>
       </div>
 
+      {canEditFavicon ? (
+        <div className="rounded-xl border bg-card p-4 sm:p-6">
+          <div className="mb-4 flex items-center gap-2">
+            <CameraIcon className="h-5 w-5 shrink-0 text-primary" />
+            <h3 className="text-base font-semibold sm:text-lg">فاوآیکون</h3>
+          </div>
+          <p className="mb-3 text-xs text-muted-foreground">
+            فقط مدیر ارشد می‌تواند فاوآیکون را تنظیم کند. تصویر مربعی برش
+            می‌خورد و با سایزهای استاندارد ۱۶×۱۶، ۳۲×۳۲ و ۱۸۰×۱۸۰ ذخیره می‌شود.
+          </p>
+          <LogoPreview
+            src={form.faviconUrl || form.logoDarkUrl}
+            label="فاوآیکون مرورگر (۳۲×۳۲) / اپل (۱۸۰×۱۸۰)"
+            cacheKey={form.updatedAt}
+            disabled={!canEditFavicon}
+            onChange={() => setCropFavicon(true)}
+          />
+        </div>
+      ) : null}
+
       <div className="rounded-xl border bg-card p-4 sm:p-6">
         <div className="mb-4 flex items-center gap-2">
           <PhoneIcon className="h-5 w-5 shrink-0 text-primary" />
@@ -478,6 +503,21 @@ export function AgencyIdentityForm() {
               : "لوگوی تیره به‌روزرسانی شد",
           );
           setCropVariant(null);
+        }}
+      />
+
+      <AvatarCropDialog
+        open={cropFavicon}
+        onOpenChange={setCropFavicon}
+        canRemove={false}
+        title="برش فاوآیکون"
+        description="لوگو را مربعی برش دهید؛ سرور آن را با سایزهای استاندارد فاوآیکون (۱۶، ۳۲ و ۱۸۰ پیکسل) ذخیره می‌کند."
+        cropShape="rect"
+        aspect={1}
+        onSave={async (blob) => {
+          await uploadFavicon(blob, "favicon.webp");
+          toast.success("فاوآیکون به‌روزرسانی شد");
+          setCropFavicon(false);
         }}
       />
     </form>

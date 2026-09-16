@@ -122,7 +122,7 @@ export default function PropertiesPage() {
     if (!target) return;
     try {
       await deleteProperty(target.id);
-      toast.success("ملک حذف شد");
+      toast.success("به سطل زباله منتقل شد");
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "حذف ملک ناموفق بود",
@@ -486,7 +486,7 @@ export default function PropertiesPage() {
         title="حذف ملک؟"
         description={
           deleteTarget
-            ? `«${deleteTarget.title}» برای همیشه حذف خواهد شد.`
+            ? `«${deleteTarget.title}» به سطل زباله منتقل می‌شود و تا ۳۰ روز قابل بازیابی است.`
             : ""
         }
         confirmText="حذف"

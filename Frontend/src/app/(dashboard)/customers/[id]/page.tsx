@@ -167,7 +167,7 @@ export default function CustomerDetailPage() {
     setDeleting(true);
     try {
       await deleteCustomer(id);
-      toast.success("مشتری حذف شد");
+      toast.success("به سطل زباله منتقل شد");
       router.push("/customers");
     } catch (err) {
       toast.error(
@@ -631,7 +631,7 @@ export default function CustomerDetailPage() {
         open={deleteOpen}
         variant="danger"
         title="حذف مشتری؟"
-        description={`«${customer.name}» برای همیشه حذف خواهد شد.`}
+        description={`«${customer.name}» به سطل زباله منتقل می‌شود و تا ۳۰ روز قابل بازیابی است.`}
         confirmText="حذف"
         onCancel={() => setDeleteOpen(false)}
         onConfirm={handleDelete}
