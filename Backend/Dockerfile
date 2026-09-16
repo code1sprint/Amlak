@@ -30,7 +30,6 @@ WORKDIR /app
 RUN apk add --no-cache ca-certificates tzdata wget \
     && addgroup -S amlak \
     && adduser -S amlak -G amlak \
-    && mkdir -p /app/uploads \
     && chown -R amlak:amlak /app
 
 COPY --from=builder /out/amlak-api /app/amlak-api
@@ -39,7 +38,6 @@ USER amlak
 
 ENV APP_HOST=0.0.0.0 \
     APP_PORT=8080 \
-    UPLOAD_DIR=/app/uploads \
     UPLOAD_PUBLIC_PATH=/uploads
 
 EXPOSE 8080

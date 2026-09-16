@@ -17,6 +17,7 @@ type Config struct {
 	JWT    JWTConfig
 	Log    LogConfig
 	Upload UploadConfig
+	CORS   CORSConfig
 }
 
 type AppConfig struct {
@@ -24,6 +25,11 @@ type AppConfig struct {
 	Env  string
 	Host string
 	Port string
+}
+
+type CORSConfig struct {
+	// Origins is the allow-list for browser CORS. Empty means allow all (dev only).
+	Origins []string
 }
 
 func (a AppConfig) Addr() string {
@@ -93,11 +99,16 @@ func Load(envFiles ...string) (*Config, error) {
 	}
 
 	useSSL := strings.EqualFold(getEnv("MINIO_USE_SSL", "false"), "true")
+	appEnv := getEnv("APP_ENV", "development")
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" && !isProduction(appEnv) {
+		jwtSecret = "change-me-in-production"
+	}
 
 	cfg := &Config{
 		App: AppConfig{
 			Name: getEnv("APP_NAME", "amlak-api"),
-			Env:  getEnv("APP_ENV", "development"),
+			Env:  appEnv,
 			Host: getEnv("APP_HOST", "0.0.0.0"),
 			Port: getEnv("APP_PORT", "8080"),
 		},
@@ -111,7 +122,7 @@ func Load(envFiles ...string) (*Config, error) {
 			DB:       redisDB,
 		},
 		JWT: JWTConfig{
-			Secret:     getEnv("JWT_SECRET", "change-me-in-production"),
+			Secret:     jwtSecret,
 			AccessTTL:  accessTTL,
 			RefreshTTL: refreshTTL,
 		},
@@ -126,16 +137,72 @@ func Load(envFiles ...string) (*Config, error) {
 			PublicPath: getEnv("UPLOAD_PUBLIC_PATH", "/uploads"),
 			MinIO: MinIOConfig{
 				Endpoint:  getEnv("MINIO_ENDPOINT", "localhost:9000"),
-				AccessKey: getEnv("MINIO_ACCESS_KEY", "amlakminio"),
-				SecretKey: getEnv("MINIO_SECRET_KEY", "amlakminio123"),
+				AccessKey: getEnv("MINIO_ACCESS_KEY", ""),
+				SecretKey: getEnv("MINIO_SECRET_KEY", ""),
 				Bucket:    getEnv("MINIO_BUCKET", "amlak"),
 				UseSSL:    useSSL,
 				Region:    getEnv("MINIO_REGION", "us-east-1"),
 			},
 		},
+		CORS: CORSConfig{
+			Origins: splitCSV(getEnv("CORS_ORIGINS", "")),
+		},
+	}
+
+	if err := cfg.validate(); err != nil {
+		return nil, err
 	}
 
 	return cfg, nil
+}
+
+func isProduction(env string) bool {
+	switch strings.ToLower(strings.TrimSpace(env)) {
+	case "production", "prod":
+		return true
+	default:
+		return false
+	}
+}
+
+func splitCSV(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func (c *Config) validate() error {
+	if !isProduction(c.App.Env) {
+		return nil
+	}
+	secret := strings.TrimSpace(c.JWT.Secret)
+	if secret == "" || secret == "change-me-in-production" {
+		return fmt.Errorf("JWT_SECRET must be set to a strong non-default value when APP_ENV=production")
+	}
+	if len(c.CORS.Origins) == 0 {
+		return fmt.Errorf("CORS_ORIGINS must be set (comma-separated allow-list) when APP_ENV=production")
+	}
+	for _, o := range c.CORS.Origins {
+		if o == "*" {
+			return fmt.Errorf("CORS_ORIGINS must not include '*' when APP_ENV=production")
+		}
+	}
+	if strings.EqualFold(c.Upload.Driver, "minio") {
+		if strings.TrimSpace(c.Upload.MinIO.AccessKey) == "" || strings.TrimSpace(c.Upload.MinIO.SecretKey) == "" {
+			return fmt.Errorf("MINIO_ACCESS_KEY and MINIO_SECRET_KEY are required when STORAGE_DRIVER=minio in production")
+		}
+	}
+	return nil
 }
 
 func getEnv(key, fallback string) string {

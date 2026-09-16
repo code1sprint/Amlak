@@ -1,79 +1,104 @@
-# AMLAK — full stack (frontend + API + MongoDB + Redis + MinIO)
+# AMLAK — production Docker Compose (single project)
 #
 # Usage:
-#   cp .env.example .env
+#   cp .env.production.example .env
+#   # fill secrets — never commit .env
+#   ./deploy/nginx/generate-self-signed.sh   # bootstrap TLS only; replace with LE
 #   docker compose up --build -d
 #
-# Persistence note:
-#   Named volumes (mongo_data, redis_data, minio_data) survive `docker compose down`.
-#   Do NOT use `docker compose down -v` on production — that deletes volumes.
-#
-# Services:
-#   frontend       http://localhost:${FRONTEND_PORT:-3000}
-#   api            http://localhost:${APP_PORT:-8080}
-#   mongo          localhost:${MONGO_PORT:-27017}
-#   redis          localhost:${REDIS_PORT:-6379}
-#   minio (S3 API) localhost:${MINIO_API_PORT:-9000}
-#   minio console  localhost:${MINIO_CONSOLE_PORT:-9001}
+# Public ports: Nginx 80/443 only.
+# Persistence: named volumes survive `docker compose down` (never use -v in prod).
 
 name: amlak
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
-  frontend:
-    build:
-      context: ./Frontend
-      dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080}
-    container_name: amlak-frontend
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: amlak-nginx
     ports:
-      - "${FRONTEND_PORT:-3000}:3000"
-    environment:
-      NODE_ENV: production
-      PORT: 3000
-      HOSTNAME: 0.0.0.0
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./deploy/nginx/snippets:/etc/nginx/amlak/snippets:ro
+      - ./deploy/nginx/certs:/etc/nginx/certs:ro
+      - certbot_www:/var/www/certbot:ro
     depends_on:
+      frontend:
+        condition: service_healthy
       api:
         condition: service_healthy
     networks:
       - amlak-net
     restart: unless-stopped
+    logging: *default-logging
+    healthcheck:
+      # BusyBox wget follows 301→HTTPS and fails on self-signed; match the redirect instead.
+      test: ["CMD-SHELL", "wget -S -O /dev/null http://127.0.0.1/ 2>&1 | grep -q 'HTTP/1.1 301'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.amlakepaliz.ir}
+    container_name: amlak-frontend
+    expose:
+      - "3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+    networks:
+      - amlak-net
+    restart: unless-stopped
+    logging: *default-logging
 
   api:
     build:
       context: ./Backend
       dockerfile: Dockerfile
     container_name: amlak-api
-    ports:
-      - "${APP_PORT:-8080}:8080"
+    expose:
+      - "8080"
     env_file:
-      - path: ./Backend/.env
-        required: false
       - path: ./.env
-        required: false
+        required: true
     environment:
       APP_NAME: ${APP_NAME:-amlak-api}
       APP_ENV: ${APP_ENV:-production}
       APP_HOST: 0.0.0.0
       APP_PORT: 8080
-      MONGO_URI: mongodb://mongo:27017
+      MONGO_URI: mongodb://${MONGO_USERNAME}:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
       MONGO_DATABASE: ${MONGO_DATABASE:-amlak}
       REDIS_ADDR: redis:6379
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
       REDIS_DB: ${REDIS_DB:-0}
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
       JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-168h}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://amlakepaliz.ir,https://crm.amlakepaliz.ir}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOG_FORMAT: ${LOG_FORMAT:-json}
       UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-5}
       UPLOAD_PUBLIC_PATH: /uploads
-      STORAGE_DRIVER: ${STORAGE_DRIVER:-minio}
+      STORAGE_DRIVER: minio
       MINIO_ENDPOINT: minio:9000
-      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:-amlakminio}
-      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-amlakminio123}
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?MINIO_ROOT_USER is required}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
       MINIO_BUCKET: ${MINIO_BUCKET:-amlak}
-      MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
+      MINIO_USE_SSL: "false"
       MINIO_REGION: ${MINIO_REGION:-us-east-1}
     depends_on:
       mongo:
@@ -85,34 +110,46 @@ services:
     networks:
       - amlak-net
     restart: unless-stopped
+    logging: *default-logging
 
   mongo:
     image: mongo:7
     container_name: amlak-mongo
-    ports:
-      - "${MONGO_PORT:-27017}:27017"
+    # --auth is required so existing volumes (where MONGO_INITDB_* is a no-op) still enforce credentials.
+    # Fresh empty volumes: MONGO_INITDB_* creates the root user on first boot.
+    # Existing unauthenticated volumes: see docs/DEPLOYMENT.md (Mongo auth migration).
+    command: ["mongod", "--bind_ip_all", "--auth"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USERNAME:?MONGO_USERNAME is required}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?MONGO_PASSWORD is required}
+      MONGO_INITDB_DATABASE: ${MONGO_DATABASE:-amlak}
     volumes:
       - mongo_data:/data/db
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      test:
+        [
+          "CMD-SHELL",
+          'mongosh --quiet -u "$$MONGO_INITDB_ROOT_USERNAME" -p "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "db.adminCommand({ ping: 1 }).ok" | grep -q 1',
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 20s
+      start_period: 25s
     networks:
       - amlak-net
     restart: unless-stopped
+    logging: *default-logging
 
   redis:
     image: redis:7-alpine
     container_name: amlak-redis
-    ports:
-      - "${REDIS_PORT:-6379}:6379"
-    command: ["redis-server", "--appendonly", "yes"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", 'redis-cli -a "$$REDIS_PASSWORD" ping | grep -q PONG']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -120,17 +157,15 @@ services:
     networks:
       - amlak-net
     restart: unless-stopped
+    logging: *default-logging
 
   minio:
     image: minio/minio:RELEASE.2025-09-07T16-13-09Z
     container_name: amlak-minio
     command: server /data --console-address ":9001"
-    ports:
-      - "${MINIO_API_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-amlakminio}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-amlakminio123}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER is required}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD is required}
     volumes:
       - minio_data:/data
     healthcheck:
@@ -142,11 +177,13 @@ services:
     networks:
       - amlak-net
     restart: unless-stopped
+    logging: *default-logging
 
 volumes:
   mongo_data:
   redis_data:
   minio_data:
+  certbot_www:
 
 networks:
   amlak-net:

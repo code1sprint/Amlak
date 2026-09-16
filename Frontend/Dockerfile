@@ -8,6 +8,8 @@ WORKDIR /app
 
 RUN apk add --no-cache libc6-compat
 
+RUN npm config set registry https://package-mirror.liara.ir/repository/npm/
+
 COPY package.json package-lock.json ./
 RUN npm ci
 

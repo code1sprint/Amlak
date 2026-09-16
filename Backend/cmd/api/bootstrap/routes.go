@@ -10,10 +10,13 @@ import (
 )
 
 func (a *App) registerMiddleware() {
+	// Trust a single reverse-proxy hop (Nginx). Do not trust arbitrary client XFF chains.
+	a.Echo.IPExtractor = echo.ExtractIPFromRealIPHeader()
+
 	a.Echo.Use(middleware.RequestID())
 	a.Echo.Use(middleware.Recover(a.Log))
 	a.Echo.Use(middleware.ZapLogger(a.Log))
-	a.Echo.Use(middleware.CORS())
+	a.Echo.Use(middleware.CORS(a.Config.CORS.Origins...))
 }
 
 func (a *App) registerRoutes() {

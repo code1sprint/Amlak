@@ -63,9 +63,15 @@ func Recover(log *zap.Logger) echo.MiddlewareFunc {
 	})
 }
 
-func CORS() echo.MiddlewareFunc {
+// CORS configures browser cross-origin access.
+// Pass an explicit allow-list in production. An empty list keeps "*" for local development only.
+func CORS(origins ...string) echo.MiddlewareFunc {
+	allow := origins
+	if len(allow) == 0 {
+		allow = []string{"*"}
+	}
 	return echomw.CORSWithConfig(echomw.CORSConfig{
-		AllowOrigins: []string{"*"},
+		AllowOrigins: allow,
 		AllowMethods: []string{
 			http.MethodGet,
 			http.MethodHead,

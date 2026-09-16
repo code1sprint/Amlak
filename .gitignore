@@ -1,6 +1,14 @@
-# Local env for docker compose (copy from .env.example)
+# Local env for docker compose (copy from .env.example / .env.production.example)
 .env
 .env.local
+.env.production
+!.env.example
+!.env.production.example
+
+# TLS private material (self-signed or Let's Encrypt copies)
+deploy/nginx/certs/*.pem
+deploy/nginx/certs/*.key
+deploy/nginx/certs/*.crt
 
 # OS / IDE
 .DS_Store
