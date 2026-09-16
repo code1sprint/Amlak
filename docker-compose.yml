@@ -43,14 +43,7 @@ services:
     build:
       context: ./Backend
       dockerfile: Dockerfile
-      args:
-        HTTP_PROXY: http://host.docker.internal:10808
-        HTTPS_PROXY: http://host.docker.internal:10808
-      extra_hosts:
-        - "host.docker.internal:host-gateway"
     container_name: amlak-api
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     ports:
       - "${APP_PORT:-8080}:8080"
     env_file:

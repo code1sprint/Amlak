@@ -5,12 +5,10 @@
 # -----------------------------------------------------------------------------
 FROM golang:1.26-alpine AS builder
 
-WORKDIR /src
+ENV GOPROXY=https://mirror.abrha.net/repository/go/,direct
+ENV GOSUMDB=off
 
-ARG HTTP_PROXY
-ARG HTTPS_PROXY
-ENV HTTP_PROXY=${HTTP_PROXY}
-ENV HTTPS_PROXY=${HTTPS_PROXY}
+WORKDIR /src
 
 RUN apk add --no-cache git ca-certificates tzdata
 
