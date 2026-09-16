@@ -108,10 +108,10 @@ export function ChoiceButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "rounded-lg border px-3 py-2 text-sm transition-colors",
+        "rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
         selected
-          ? "border-primary bg-primary/10 text-primary"
-          : "border-border/60 bg-card text-muted-foreground hover:bg-muted/50",
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-border/60 bg-card text-foreground hover:bg-muted/50",
         className,
       )}
     >

@@ -31,7 +31,7 @@ import { cn } from "@/lib/utils";
 function propertyPlace(p: Property): string {
   const full = p.fullAddress?.trim();
   if (full) return full;
-  return [p.district, p.suburb, p.city].filter(Boolean).join("، ") || p.address;
+  return [p.district, p.city].filter(Boolean).join("، ") || p.address;
 }
 
 function propertyThumb(p: Property): string | undefined {

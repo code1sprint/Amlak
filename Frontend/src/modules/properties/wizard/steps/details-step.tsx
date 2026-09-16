@@ -198,13 +198,12 @@ export function DetailsStep({
       <SectionTitle title="اطلاعات نگهبان و موقعیت ملک" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="نام نگهبان" htmlFor="guardName" required error={errors.guardName?.message}>
+        <Field label="نام نگهبان" htmlFor="guardName" error={errors.guardName?.message}>
           <Input id="guardName" {...register("guardName")} />
         </Field>
         <Field
           label="شماره تماس نگهبان"
           htmlFor="guardPhone"
-          required
           error={errors.guardPhone?.message}
         >
           <Controller

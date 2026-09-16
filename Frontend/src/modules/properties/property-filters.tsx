@@ -15,9 +15,6 @@ import { FilterXIcon } from "lucide-react";
 import {
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
-  SUBURB_KIND_VALUES,
-  SUBURB_URBAN_FILTER,
-  SUBURB_URBAN_LABEL,
   USER_ROLE_LABELS,
   IRAN_PROVINCE_NAMES,
   getCitiesForProvince,
@@ -80,9 +77,7 @@ export function PropertyFilters({
   };
 
   const handleReset = () => {
-    const cleared: PropertySearchFilters = {
-      suburb: SUBURB_URBAN_FILTER,
-    };
+    const cleared: PropertySearchFilters = {};
     setDraft(cleared);
     setAdvancedFilters(cleared);
   };
@@ -171,37 +166,6 @@ export function PropertyFilters({
                   })
                 }
               />
-            </FilterField>
-
-            <FilterField label="حومه / روستا">
-              <Select
-                value={draft.suburb ?? SUBURB_URBAN_FILTER}
-                onValueChange={(v) =>
-                  update({
-                    suburb: v == null ? SUBURB_URBAN_FILTER : v,
-                  })
-                }
-                items={[
-                  { value: SENTINEL, label: "همه" },
-                  { value: SUBURB_URBAN_FILTER, label: SUBURB_URBAN_LABEL },
-                  ...SUBURB_KIND_VALUES.map((v) => ({ value: v, label: v })),
-                ]}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder={SUBURB_URBAN_LABEL} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={SENTINEL}>همه</SelectItem>
-                  <SelectItem value={SUBURB_URBAN_FILTER}>
-                    {SUBURB_URBAN_LABEL}
-                  </SelectItem>
-                  {SUBURB_KIND_VALUES.map((v) => (
-                    <SelectItem key={v} value={v}>
-                      {v}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </FilterField>
 
             <FilterField label="نوع ملک">
@@ -463,12 +427,8 @@ function FilterField({
 export function countActivePropertyFilters(
   filters: PropertySearchFilters,
 ): number {
-  return Object.entries(filters).filter(([key, v]) => {
+  return Object.entries(filters).filter(([, v]) => {
     if (v === undefined || v === null || v === "") return false;
-    // Baseline defaults — not counted as “active”.
-    if (key === "suburb" && (v === SUBURB_URBAN_FILTER || v === SENTINEL)) {
-      return false;
-    }
     return true;
   }).length;
 }

@@ -8,7 +8,6 @@ import { MapPinIcon } from "lucide-react";
 import {
   BUILDING_YEAR_SPAN,
   IRAN_PROVINCE_NAMES,
-  SUBURB_KIND_VALUES,
   TEHRAN_DISTRICTS,
   UNITS_PER_FLOOR_OPTIONS,
   getCitiesForProvince,
@@ -60,24 +59,12 @@ export function LocationStep({
   } = form;
   const province = watch("province");
   const city = watch("city");
-  const suburb = watch("suburb");
   const coordinates = watch("coordinates");
   const [pickerOpen, setPickerOpen] = React.useState(false);
-  const [showSuburbNotice, setShowSuburbNotice] = React.useState(false);
   const cities = React.useMemo(
     () => getCitiesForProvince(province || ""),
     [province],
   );
-
-  React.useEffect(() => {
-    if (suburb !== "حومه" && suburb !== "روستا") {
-      setShowSuburbNotice(false);
-      return;
-    }
-    setShowSuburbNotice(true);
-    const timer = window.setTimeout(() => setShowSuburbNotice(false), 10_000);
-    return () => window.clearTimeout(timer);
-  }, [suburb]);
 
   // Prefer the selected city's lat/lng — never open on province capital when
   // the city itself can be resolved (local dataset or geocode API).
@@ -139,7 +126,7 @@ export function LocationStep({
     <div className="space-y-6">
       <SectionTitle title="موقعیت جغرافیایی" />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Field label="استان" required error={errors.province?.message}>
           <Controller
             control={control}
@@ -206,33 +193,6 @@ export function LocationStep({
             />
           )}
         </Field>
-        <Field label="حومه / روستا" error={errors.suburb?.message}>
-          <div className="space-y-2">
-            <Controller
-              control={control}
-              name="suburb"
-              render={({ field }) => (
-                <RHFSelect
-                  value={field.value || (SENTINEL as never)}
-                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-                  placeholder="انتخاب"
-                  options={[
-                    { value: SENTINEL, label: "—" },
-                    ...SUBURB_KIND_VALUES.map((v) => ({ value: v, label: v })),
-                  ]}
-                />
-              )}
-            />
-            {showSuburbNotice ? (
-              <p
-                role="note"
-                className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-amber-200"
-              >
-                حتماً اطلاعات تکمیلی {suburb} را در توضیحات ملک بنویسید.
-              </p>
-            ) : null}
-          </div>
-        </Field>
       </div>
 
       <SectionTitle title="آدرس و پلاک" />
@@ -245,10 +205,16 @@ export function LocationStep({
           <Input id="alley" {...register("alley")} />
         </Field>
         <Field label="پلاک" htmlFor="plaque" required error={errors.plaque?.message}>
-          <Input id="plaque" {...register("plaque")} />
+          <Input id="plaque" type="number" min={0} inputMode="numeric" {...register("plaque")} />
         </Field>
         <Field label="شماره واحد" htmlFor="unitNumber" required error={errors.unitNumber?.message}>
-          <Input id="unitNumber" {...register("unitNumber")} />
+          <Input
+            id="unitNumber"
+            type="number"
+            min={0}
+            inputMode="numeric"
+            {...register("unitNumber")}
+          />
         </Field>
       </div>
 

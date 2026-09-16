@@ -63,7 +63,7 @@ func propertyToFeaturedItem(p *property.Property, index int) FeaturedPropertyIte
 	place := strings.TrimSpace(p.FullAddress)
 	if place == "" {
 		parts := make([]string, 0, 3)
-		for _, part := range []string{p.District, p.Suburb, p.City} {
+		for _, part := range []string{p.District, p.City} {
 			part = strings.TrimSpace(part)
 			if part != "" {
 				parts = append(parts, part)

@@ -29,9 +29,6 @@ import {
   PROPERTY_CONDITION_LABELS,
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
-  SUBURB_KIND_VALUES,
-  SUBURB_URBAN_FILTER,
-  SUBURB_URBAN_LABEL,
   UNIT_POSITION_LABELS,
   USAGE_TYPE_LABELS,
   ArchitectureStyle,
@@ -61,7 +58,6 @@ interface SmartFilter {
   province: string;
   city: string;
   district: string;
-  suburb: string;
   dealType: DealType | "ALL";
   propertyType: PropertyType | "ALL";
   usageType: UsageType | "ALL";
@@ -87,7 +83,6 @@ const DEFAULT_FILTER: SmartFilter = {
   province: "ALL",
   city: "ALL",
   district: "ALL",
-  suburb: SUBURB_URBAN_FILTER,
   dealType: "ALL",
   propertyType: "ALL",
   usageType: "ALL",
@@ -253,13 +248,6 @@ function matchesFilter(p: Property, f: SmartFilter): boolean {
   if (f.district !== "ALL" && f.district.trim() && !(p.district || "").includes(f.district.trim())) {
     return false;
   }
-  if (f.suburb !== "ALL") {
-    if (f.suburb === SUBURB_URBAN_FILTER) {
-      if (p.suburb === "حومه" || p.suburb === "روستا") return false;
-    } else if ((p.suburb || "") !== f.suburb) {
-      return false;
-    }
-  }
   if (f.dealType !== "ALL" && p.dealType !== f.dealType) return false;
   if (f.propertyType !== "ALL" && p.propertyType !== f.propertyType) return false;
   if (f.usageType !== "ALL" && p.usageType !== f.usageType) return false;
@@ -355,7 +343,6 @@ export default function SmartSearchPage() {
       if (key === "province") {
         next.city = "ALL";
         next.district = "ALL";
-        next.suburb = SUBURB_URBAN_FILTER;
       }
       return next;
     });
@@ -395,8 +382,6 @@ export default function SmartSearchPage() {
         if (k === "parking" || k === "elevator" || k === "warehouse") {
           return sum + (v ? 1 : 0);
         }
-        // "—" (داخل شهر) is the baseline default — don't count it as active.
-        if (k === "suburb" && v === SUBURB_URBAN_FILTER) return sum;
         if (v !== "ALL" && v !== "") return sum + 1;
         return sum;
       }, 0),
@@ -514,16 +499,6 @@ export default function SmartSearchPage() {
                     placeholder="مثلاً سعادت‌آباد"
                   />
                 </div>
-                <FilterSelect
-                  label="حومه / روستا"
-                  value={filter.suburb}
-                  onChange={(v) => update("suburb", v)}
-                  options={[
-                    { value: "ALL", label: "همه" },
-                    { value: SUBURB_URBAN_FILTER, label: SUBURB_URBAN_LABEL },
-                    ...SUBURB_KIND_VALUES.map((v) => ({ value: v, label: v })),
-                  ]}
-                />
               </FilterSection>
 
               <FilterSection title="نوع معامله و ملک">

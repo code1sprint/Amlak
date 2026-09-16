@@ -342,15 +342,6 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	if err := requireTrimmed(req.CabinetType, "cabinetType"); err != nil {
 		return err
 	}
-	if err := requireTrimmed(req.GuardName, "guardName"); err != nil {
-		return err
-	}
-	if err := requireTrimmed(req.GuardPhone, "guardPhone"); err != nil {
-		return err
-	}
-	if !phone.IsValidIranMobile(req.GuardPhone) {
-		return errormap.New(400, "invalid guard phone", errormap.ErrValidation)
-	}
 	if err := requireTrimmed(req.PropertyCondition, "propertyCondition"); err != nil {
 		return err
 	}
@@ -436,15 +427,8 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 	}
 
 	code := strings.TrimSpace(req.Code)
-	if code == "" || code == "P-" {
-		n, err := s.repo.Count(ctx)
-		if err != nil {
-			return nil, err
-		}
-		code = NextCode(n)
-	} else if existing, err := s.repo.FindByCode(ctx, code); err == nil && existing != nil {
-		return nil, errormap.New(409, "property code already exists", errormap.ErrConflict)
-	} else if err != nil && err != errormap.ErrNotFound {
+	code, err = s.allocateUniqueCode(ctx, code)
+	if err != nil {
 		return nil, err
 	}
 
@@ -485,7 +469,6 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		Address:                strings.TrimSpace(req.Address),
 		City:                   strings.TrimSpace(req.City),
 		District:               strings.TrimSpace(req.District),
-		Suburb:                 strings.TrimSpace(req.Suburb),
 		Area:                   req.Area,
 		Price:                  req.Price,
 		Mortgage:               req.Mortgage,
@@ -548,15 +531,22 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		UpdatedAt:              now,
 	}
 
-	if err := s.repo.Create(ctx, p); err != nil {
-		if err == errormap.ErrConflict {
-			return nil, errormap.New(409, "property code already exists", err)
+	for attempt := 0; attempt < 5; attempt++ {
+		if err := s.repo.Create(ctx, p); err == nil {
+			resp := ToResponse(p)
+			ApplyOwnerPhonePrivacyFromCtx(ctx, resp)
+			return resp, nil
+		} else if err != errormap.ErrConflict {
+			return nil, err
 		}
-		return nil, err
+		// Concurrent create collision — bump to next free sequential code and retry.
+		next, allocErr := s.allocateUniqueCode(ctx, "")
+		if allocErr != nil {
+			return nil, allocErr
+		}
+		p.Code = next
 	}
-	resp := ToResponse(p)
-	ApplyOwnerPhonePrivacyFromCtx(ctx, resp)
-	return resp, nil
+	return nil, errormap.New(409, "property code already exists", errormap.ErrConflict)
 }
 
 func (s *service) GetByID(ctx context.Context, id string) (*PropertyResponse, error) {
@@ -575,7 +565,11 @@ func (s *service) GetByID(ctx context.Context, id string) (*PropertyResponse, er
 func (s *service) CheckCode(ctx context.Context, code, excludeID string) (*CheckCodeResponse, error) {
 	code = strings.TrimSpace(code)
 	if code == "" || code == "P-" {
-		return &CheckCodeResponse{Available: true, Code: code}, nil
+		next, err := s.allocateUniqueCode(ctx, "")
+		if err != nil {
+			return nil, err
+		}
+		return &CheckCodeResponse{Available: true, Code: next, Suggestion: next}, nil
 	}
 	existing, err := s.repo.FindByCode(ctx, code)
 	if err != nil {
@@ -589,30 +583,51 @@ func (s *service) CheckCode(ctx context.Context, code, excludeID string) (*Check
 		return &CheckCodeResponse{Available: true, Code: code}, nil
 	}
 
-	suggestion, sugErr := s.suggestUniqueCode(ctx, code)
+	suggestion, sugErr := s.allocateUniqueCode(ctx, code)
 	if sugErr != nil {
 		return &CheckCodeResponse{Available: false, Code: code}, nil
 	}
 	return &CheckCodeResponse{Available: false, Code: code, Suggestion: suggestion}, nil
 }
 
-func (s *service) suggestUniqueCode(ctx context.Context, preferred string) (string, error) {
-	n, err := s.repo.Count(ctx)
-	if err != nil {
-		return "", err
-	}
-	start := n + 1
-	for i := int64(0); i < 100; i++ {
-		candidate := NextCode(start + i - 1)
-		if candidate == preferred {
-			continue
+// allocateUniqueCode picks preferred when free; otherwise bumps the numeric
+// sequence by one until a free P-NNNN code is found. Empty / "P-" → max+1.
+func (s *service) allocateUniqueCode(ctx context.Context, preferred string) (string, error) {
+	preferred = strings.TrimSpace(preferred)
+	var start int64
+	if preferred == "" || preferred == "P-" {
+		maxN, err := s.repo.MaxCodeNumber(ctx)
+		if err != nil {
+			return "", err
 		}
-		existing, findErr := s.repo.FindByCode(ctx, candidate)
-		if findErr == errormap.ErrNotFound {
+		start = maxN + 1
+	} else if n, ok := ParseCodeNumber(preferred); ok {
+		start = n
+	} else {
+		// Non-standard code: use as-is if free, else fall back to next sequential.
+		existing, err := s.repo.FindByCode(ctx, preferred)
+		if err == errormap.ErrNotFound {
+			return preferred, nil
+		}
+		if err != nil {
+			return "", err
+		}
+		_ = existing
+		maxN, err := s.repo.MaxCodeNumber(ctx)
+		if err != nil {
+			return "", err
+		}
+		start = maxN + 1
+	}
+
+	for i := int64(0); i < 1000; i++ {
+		candidate := FormatCode(start + i)
+		existing, err := s.repo.FindByCode(ctx, candidate)
+		if err == errormap.ErrNotFound {
 			return candidate, nil
 		}
-		if findErr != nil {
-			return "", findErr
+		if err != nil {
+			return "", err
 		}
 		_ = existing
 	}
@@ -716,7 +731,6 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	setStr(&p.Address, req.Address)
 	setStr(&p.City, req.City)
 	setStr(&p.District, req.District)
-	setStr(&p.Suburb, req.Suburb)
 	setFloat(&p.Area, req.Area)
 	setFloat(&p.Price, req.Price)
 	setFloat(&p.Mortgage, req.Mortgage)

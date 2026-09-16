@@ -630,7 +630,6 @@ export interface Property {
   address: string;
   city: string;
   district: string;
-  suburb?: string;
   area: number;
   price: number;
   mortgage: number;

@@ -480,7 +480,7 @@ export default function FollowUpsPage() {
   const pageActions = (
     <Button onClick={openCreate} disabled={!canCreate}>
       <PlusIcon className="size-4" />
-      New activity
+      فعالیت جدید
     </Button>
   );
 

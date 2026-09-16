@@ -3,7 +3,6 @@ package property
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -27,6 +26,8 @@ type Repository interface {
 	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, q ListPropertiesQuery) ([]*Property, int64, error)
 	Count(ctx context.Context) (int64, error)
+	// MaxCodeNumber returns the highest numeric suffix among P-NNNN codes (0 if none).
+	MaxCodeNumber(ctx context.Context) (int64, error)
 	DistinctConsultantIDsByOwner(ctx context.Context, ownerCustomerID string) ([]string, error)
 }
 
@@ -42,7 +43,6 @@ type propertyDoc struct {
 	Address         string             `bson:"address"`
 	City            string             `bson:"city"`
 	District        string             `bson:"district"`
-	Suburb          string             `bson:"suburb"`
 	Area            float64            `bson:"area"`
 	Price           float64            `bson:"price"`
 	Mortgage        float64            `bson:"mortgage"`
@@ -304,6 +304,43 @@ func (r *mongoRepository) Count(ctx context.Context) (int64, error) {
 	return r.col.CountDocuments(ctx, bson.M{})
 }
 
+func (r *mongoRepository) MaxCodeNumber(ctx context.Context) (int64, error) {
+	if r.col == nil {
+		return 0, errormap.ErrInternal
+	}
+	pipeline := mongo.Pipeline{
+		{{Key: "$match", Value: bson.M{"code": bson.M{"$regex": "^P-[0-9]+$"}}}},
+		{{Key: "$project", Value: bson.M{
+			"n": bson.M{"$convert": bson.M{
+				"input":   bson.M{"$substrBytes": bson.A{"$code", 2, 32}},
+				"to":      "long",
+				"onError": int64(0),
+				"onNull":  int64(0),
+			}},
+		}}},
+		{{Key: "$group", Value: bson.M{"_id": nil, "max": bson.M{"$max": "$n"}}}},
+	}
+	cur, err := r.col.Aggregate(ctx, pipeline)
+	if err != nil {
+		return 0, err
+	}
+	defer cur.Close(ctx)
+
+	var row struct {
+		Max int64 `bson:"max"`
+	}
+	if cur.Next(ctx) {
+		if err := cur.Decode(&row); err != nil {
+			return 0, err
+		}
+		return row.Max, nil
+	}
+	if err := cur.Err(); err != nil {
+		return 0, err
+	}
+	return 0, nil
+}
+
 func (r *mongoRepository) DistinctConsultantIDsByOwner(ctx context.Context, ownerCustomerID string) ([]string, error) {
 	if r.col == nil {
 		return nil, errormap.ErrInternal
@@ -350,7 +387,6 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 			{"fullAddress": bson.M{"$regex": term, "$options": "i"}},
 			{"city": bson.M{"$regex": term, "$options": "i"}},
 			{"district": bson.M{"$regex": term, "$options": "i"}},
-			{"suburb": bson.M{"$regex": term, "$options": "i"}},
 			{"province": bson.M{"$regex": term, "$options": "i"}},
 			{"ownerName": bson.M{"$regex": term, "$options": "i"}},
 			{"ownerMobile": bson.M{"$regex": term, "$options": "i"}},
@@ -379,14 +415,6 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 	}
 	if q.District != "" {
 		filter["district"] = bson.M{"$regex": q.District, "$options": "i"}
-	}
-	if q.Suburb != "" {
-		if q.Suburb == "__urban__" {
-			// Inside city: suburb is empty / missing (not حومه or روستا).
-			filter["suburb"] = bson.M{"$nin": []string{"حومه", "روستا"}}
-		} else {
-			filter["suburb"] = q.Suburb
-		}
 	}
 	if q.Code != "" {
 		filter["code"] = q.Code
@@ -508,7 +536,6 @@ func toDoc(p *Property) *propertyDoc {
 		Address:                strings.TrimSpace(p.Address),
 		City:                   strings.TrimSpace(p.City),
 		District:               strings.TrimSpace(p.District),
-		Suburb:                 strings.TrimSpace(p.Suburb),
 		Area:                   p.Area,
 		Price:                  p.Price,
 		Mortgage:               p.Mortgage,
@@ -581,7 +608,6 @@ func fromDoc(doc *propertyDoc) *Property {
 		Address:                doc.Address,
 		City:                   doc.City,
 		District:               doc.District,
-		Suburb:                 doc.Suburb,
 		Area:                   doc.Area,
 		Price:                  doc.Price,
 		Mortgage:               doc.Mortgage,
@@ -645,6 +671,3 @@ func fromDoc(doc *propertyDoc) *Property {
 	}
 }
 
-func NextCode(n int64) string {
-	return fmt.Sprintf("P-%04d", n+1)
-}

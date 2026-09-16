@@ -98,7 +98,6 @@ type Property struct {
 	Address         string
 	City            string
 	District        string
-	Suburb          string
 	Area            float64
 	Price           float64
 	Mortgage        float64

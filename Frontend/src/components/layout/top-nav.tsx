@@ -11,7 +11,6 @@ import {
   MailIcon,
   MenuIcon,
   PhoneIcon,
-  SearchIcon,
   SettingsIcon,
   ShieldCheckIcon,
   UserIcon,
@@ -22,7 +21,6 @@ import { useUIStore } from "@/store/ui-store";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Avatar,
   AvatarFallback,
@@ -36,6 +34,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { GlobalSearchPalette } from "@/components/layout/global-search-palette";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { ConfirmDialog } from "@/components/shared";
 import { cn } from "@/lib/utils";
@@ -114,37 +113,6 @@ function useBreadcrumbs() {
     }
     return trail;
   }, [pathname, propertyCode]);
-}
-
-/** Expandable global search input. */
-function GlobalSearch() {
-  const [open, setOpen] = React.useState(false);
-  const [value, setValue] = React.useState("");
-
-  return (
-    <div className="relative hidden items-center md:flex">
-      {open ? (
-        <Input
-          autoFocus
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onBlur={() => !value && setOpen(false)}
-          placeholder="جستجوی مشتریان، املاک…"
-          className="h-9 w-64"
-          aria-label="جستجوی سراسری"
-        />
-      ) : (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={() => setOpen(true)}
-          aria-label="باز کردن جستجو"
-        >
-          <SearchIcon className="size-4" />
-        </Button>
-      )}
-    </div>
-  );
 }
 
 /** Bell icon with a notifications dropdown. */
@@ -385,7 +353,7 @@ export function TopNav() {
 
       {/* Right cluster */}
       <div className="flex items-center gap-1">
-        <GlobalSearch />
+        <GlobalSearchPalette />
         <NotificationsMenu />
         <ThemeSwitcher />
         <div className="mx-1 h-6 w-px bg-border" />

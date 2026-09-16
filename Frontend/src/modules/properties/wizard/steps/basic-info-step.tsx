@@ -24,8 +24,13 @@ import {
 
 export function BasicInfoStep({
   form,
+  codeReadOnly = false,
+  isEdit = false,
 }: {
   form: UseFormReturn<PropertyFormValues>;
+  /** When true, code is auto-assigned / locked and not editable. */
+  codeReadOnly?: boolean;
+  isEdit?: boolean;
 }) {
   const {
     register,
@@ -79,15 +84,29 @@ export function BasicInfoStep({
             {...register("title")}
           />
         </Field>
-        <Field label="کد ملک" htmlFor="code" required error={errors.code?.message}>
+        <Field
+          label="کد ملک"
+          htmlFor="code"
+          required
+          error={errors.code?.message}
+        >
           <Input
             id="code"
-            placeholder="P-001"
+            placeholder="P-0001"
             dir="ltr"
             className="text-left"
+            disabled={codeReadOnly}
+            readOnly={codeReadOnly}
             aria-invalid={Boolean(errors.code)}
             {...register("code")}
           />
+          {codeReadOnly ? (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {isEdit
+                ? "کد ملک قابل ویرایش نیست"
+                : "کد به‌صورت خودکار و ترتیبی اختصاص داده می‌شود"}
+            </p>
+          ) : null}
         </Field>
       </div>
 

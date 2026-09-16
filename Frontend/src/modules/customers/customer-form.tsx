@@ -267,7 +267,7 @@ export function CustomerForm({
         <Field label="ایمیل" htmlFor="email" error={errors.email?.message}>
           <Input id="email" type="email" placeholder="name@example.com" {...register("email")} />
         </Field>
-        <Field label="تلفن ثابت" htmlFor="phone" required error={errors.phone?.message}>
+        <Field label="تلفن ثابت" htmlFor="phone" error={errors.phone?.message}>
           <Input id="phone" inputMode="numeric" placeholder="02122001001" {...register("phone")} />
         </Field>
         <Field label="موبایل" htmlFor="mobile" required error={errors.mobile?.message}>

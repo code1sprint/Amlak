@@ -30,7 +30,6 @@ func ToResponse(p *Property) *PropertyResponse {
 		Address:                p.Address,
 		City:                   p.City,
 		District:               p.District,
-		Suburb:                 p.Suburb,
 		Area:                   p.Area,
 		Price:                  p.Price,
 		Mortgage:               p.Mortgage,

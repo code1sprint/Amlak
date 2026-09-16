@@ -91,7 +91,13 @@ export function ParticipationLocationStep({
           <Input id="p-alley" {...register("participation.alley")} />
         </Field>
         <Field label="پلاک" htmlFor="p-plaque" required error={pErrors?.plaque?.message}>
-          <Input id="p-plaque" {...register("participation.plaque")} />
+          <Input
+            id="p-plaque"
+            type="number"
+            min={0}
+            inputMode="numeric"
+            {...register("participation.plaque")}
+          />
         </Field>
       </div>
 

@@ -17,7 +17,6 @@ import { apiRequest, apiUpload } from "@/services/http-client";
 export interface PropertySearchFilters {
   city?: string;
   district?: string;
-  suburb?: string;
   propertyType?: PropertyType;
   status?: PropertyStatus;
   minPrice?: number;
@@ -31,11 +30,6 @@ export interface PropertySearchFilters {
   consultantId?: string;
   province?: string;
   dealType?: string;
-}
-
-function suburbQueryParam(suburb?: string): string | undefined {
-  if (!suburb || suburb === "__all__") return undefined;
-  return suburb;
 }
 
 function toApiBody(data: CreatePropertyInput | UpdatePropertyInput) {
@@ -172,7 +166,6 @@ export async function searchProperties(
       city: filters.city,
       province: filters.province,
       district: filters.district,
-      suburb: suburbQueryParam(filters.suburb),
       consultantId: filters.consultantId,
       minPrice: filters.minPrice,
       maxPrice: filters.maxPrice,
@@ -190,7 +183,37 @@ export async function searchProperties(
 export type PropertyCodeCheckResult = {
   available: boolean;
   suggestion?: string;
+  /** Next sequential code when requesting an empty / placeholder code. */
+  code?: string;
 };
+
+/** Next free sequential property code (P-0001, P-0002, …). */
+export async function getNextPropertyCode(): Promise<string> {
+  try {
+    const res = await apiRequest<{
+      available: boolean;
+      code: string;
+      suggestion?: string;
+    }>("/api/v1/properties/check-code", {
+      query: { code: "P-" },
+    });
+    const next = (res.suggestion || res.code || "").trim();
+    if (next && next !== "P-") return next;
+  } catch {
+    // fall through
+  }
+
+  try {
+    const page = await apiRequest<PaginatedResponse<Property>>(
+      "/api/v1/properties",
+      { query: { limit: 1 } },
+    );
+    const n = (page.pagination?.total ?? 0) + 1;
+    return `P-${String(n).padStart(4, "0")}`;
+  } catch {
+    return "P-0001";
+  }
+}
 
 async function isCodeTaken(code: string, excludeId?: string): Promise<boolean> {
   const trimmed = code.trim();
@@ -261,7 +284,8 @@ export async function checkPropertyCodeAvailable(
 ): Promise<PropertyCodeCheckResult> {
   const trimmed = code.trim();
   if (!trimmed || trimmed === "P-") {
-    return { available: true };
+    const next = await getNextPropertyCode();
+    return { available: true, code: next, suggestion: next };
   }
 
   try {
@@ -275,7 +299,7 @@ export async function checkPropertyCodeAvailable(
         excludeId: excludeId || undefined,
       },
     });
-    if (res.available) return { available: true };
+    if (res.available) return { available: true, code: res.code };
     return {
       available: false,
       suggestion:

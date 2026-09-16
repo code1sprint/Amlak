@@ -27,11 +27,10 @@ export const customerSchema = z.object({
     .string({ message: "نام الزامی است" })
     .trim()
     .min(2, "نام باید حداقل ۲ کاراکتر باشد"),
-  phone: z
-    .string({ message: "تلفن الزامی است" })
-    .trim()
-    .min(1, "تلفن الزامی است")
-    .regex(PHONE_REGEX, "تلفن معتبر وارد کنید (۱۱ رقم، شروع با ۰)"),
+  phone: optionalString(
+    PHONE_REGEX,
+    "تلفن معتبر وارد کنید (۱۱ رقم، شروع با ۰)",
+  ),
   mobile: z
     .string({ message: "موبایل الزامی است" })
     .trim()

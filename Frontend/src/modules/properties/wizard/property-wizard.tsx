@@ -29,7 +29,7 @@ import {
 import { usePropertyStore } from "@/store/property-store";
 import { useArchiveStore } from "@/store/archive-store";
 import { useUserStore } from "@/store/user-store";
-import { uploadPropertyImages, checkPropertyCodeAvailable } from "@/services/property-service";
+import { uploadPropertyImages, checkPropertyCodeAvailable, getNextPropertyCode } from "@/services/property-service";
 import { resolveMediaUrl } from "@/utils/media";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -202,6 +202,19 @@ export function PropertyWizard({
     setStep(0);
   }, [property, reset]);
 
+  // Auto-assign next sequential code on create (field is read-only).
+  React.useEffect(() => {
+    if (isEdit) return;
+    let cancelled = false;
+    void getNextPropertyCode().then((code) => {
+      if (cancelled || !code) return;
+      setValue("code", code, { shouldDirty: false, shouldValidate: true });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isEdit, property, setValue]);
+
   // Default primary consultant to the signed-in user on create.
   React.useEffect(() => {
     if (property?.id || !currentUser?.id) return;
@@ -308,19 +321,34 @@ export function PropertyWizard({
                 shouldDirty: true,
                 shouldValidate: true,
               });
-              setError("code", {
-                type: "manual",
-                message: `کد «${code}» تکراری بود؛ به «${suggestion}» تغییر کرد`,
-              });
-              toast.error(
+              if (isEdit) {
+                setError("code", {
+                  type: "manual",
+                  message: `کد «${code}» تکراری بود؛ به «${suggestion}» تغییر کرد`,
+                });
+                toast.error(
+                  <span className="leading-relaxed">
+                    کد ملک{" "}
+                    <span className="font-semibold text-amber-300">{code}</span>{" "}
+                    تکراری است؛ کد{" "}
+                    <span className="font-semibold text-amber-300">
+                      {suggestion}
+                    </span>{" "}
+                    جایگزین شد — در صورت تمایل تغییر دهید
+                  </span>,
+                );
+                if (!missing.includes(FIELD_LABELS.code!)) {
+                  missing.push(FIELD_LABELS.code!);
+                }
+                return { ok: false, missing, duplicateCode: true };
+              }
+              toast.message(
                 <span className="leading-relaxed">
-                  کد ملک{" "}
-                  <span className="font-semibold text-amber-300">{code}</span>{" "}
-                  تکراری است؛ کد{" "}
+                  کد ملک به{" "}
                   <span className="font-semibold text-amber-300">
                     {suggestion}
                   </span>{" "}
-                  جایگزین شد — در صورت تمایل تغییر دهید
+                  به‌روز شد
                 </span>,
               );
             } else {
@@ -335,11 +363,11 @@ export function PropertyWizard({
                   تغییر دهید
                 </span>,
               );
+              if (!missing.includes(FIELD_LABELS.code!)) {
+                missing.push(FIELD_LABELS.code!);
+              }
+              return { ok: false, missing, duplicateCode: true };
             }
-            if (!missing.includes(FIELD_LABELS.code!)) {
-              missing.push(FIELD_LABELS.code!);
-            }
-            return { ok: false, missing, duplicateCode: true };
           }
         } catch {
           toast.error("بررسی یکتایی کد ملک ناموفق بود؛ دوباره تلاش کنید");
@@ -509,7 +537,9 @@ export function PropertyWizard({
         className="rounded-xl border border-border/60 bg-card p-4 sm:p-6"
         noValidate
       >
-        {step === 0 ? <BasicInfoStep form={form} /> : null}
+        {step === 0 ? (
+          <BasicInfoStep form={form} codeReadOnly isEdit={isEdit} />
+        ) : null}
 
         {!isParticipation && step === 1 ? <LocationStep form={form} /> : null}
         {!isParticipation && step === 2 ? <PricingStep form={form} /> : null}

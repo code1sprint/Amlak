@@ -24,24 +24,24 @@ export const ACTIVITY_STATUS_VALUES = Object.values(ActivityStatus);
 export const activitySchema = z.object({
   type: z.enum(ACTIVITY_TYPE_VALUES),
   title: z
-    .string({ message: "Title is required" })
+    .string({ message: "عنوان الزامی است" })
     .trim()
-    .min(2, "Title must be at least 2 characters"),
+    .min(2, "عنوان باید حداقل ۲ کاراکتر باشد"),
   description: z.string().trim().optional().or(z.literal("")),
   customerId: z
-    .string({ message: "Customer is required" })
+    .string({ message: "انتخاب مشتری الزامی است" })
     .trim()
-    .min(1, "Customer is required"),
+    .min(1, "انتخاب مشتری الزامی است"),
   consultantId: z.string().trim().optional().or(z.literal("")),
   /** datetime-local input value, e.g. "2026-07-05T16:00". */
   scheduledAt: z
-    .string({ message: "Scheduled date is required" })
+    .string({ message: "تاریخ زمان‌بندی الزامی است" })
     .trim()
-    .min(1, "Scheduled date is required")
+    .min(1, "تاریخ زمان‌بندی الزامی است")
     .refine((value) => {
       const date = new Date(value);
       return !Number.isNaN(date.getTime());
-    }, "Enter a valid date and time"),
+    }, "تاریخ و ساعت معتبر وارد کنید"),
   status: z.enum(ACTIVITY_STATUS_VALUES),
 });
 

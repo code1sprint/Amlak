@@ -31,8 +31,11 @@ export function WizardStepper({
                 className={cn(
                   "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors",
                   done && "bg-primary text-primary-foreground",
-                  active && "bg-primary/15 text-primary ring-2 ring-primary/40",
-                  !done && !active && "bg-muted text-muted-foreground",
+                  active &&
+                    "bg-primary text-primary-foreground ring-2 ring-primary/50 ring-offset-2 ring-offset-background",
+                  !done &&
+                    !active &&
+                    "border border-border bg-muted text-foreground",
                 )}
               >
                 {done ? <CheckIcon className="size-4" /> : index + 1}

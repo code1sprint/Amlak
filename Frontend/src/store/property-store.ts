@@ -16,7 +16,6 @@ import type {
 } from "@/types";
 import type { PropertySearchFilters } from "@/services/property-service";
 import * as propertyService from "@/services/property-service";
-import { SUBURB_URBAN_FILTER } from "@/constants";
 
 /** Display mode for the property grid. */
 export type PropertyViewMode = "card" | "table";
@@ -87,7 +86,7 @@ export const usePropertyStore = create<PropertyState>((set, get) => {
     error: null,
     pagination: initialPagination,
     search: "",
-    advancedFilters: { suburb: SUBURB_URBAN_FILTER },
+    advancedFilters: {},
     page: 1,
     limit: 12,
     sortBy: "createdAt",

@@ -209,7 +209,7 @@ export function HeroSection() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="mx-auto mt-6 max-w-2xl text-pretty text-base leading-8 text-muted-foreground sm:text-lg"
+            className="mx-auto mt-6 max-w-2xl text-pretty text-base leading-8 text-foreground/80 sm:text-lg dark:text-muted-foreground"
           >
             {hero.subtitle}
           </motion.p>

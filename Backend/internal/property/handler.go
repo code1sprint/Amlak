@@ -54,7 +54,6 @@ func (h *Handler) List(c echo.Context) error {
 		City:            strings.TrimSpace(c.QueryParam("city")),
 		Province:        strings.TrimSpace(c.QueryParam("province")),
 		District:        strings.TrimSpace(c.QueryParam("district")),
-		Suburb:          strings.TrimSpace(c.QueryParam("suburb")),
 		Code:            strings.TrimSpace(c.QueryParam("code")),
 		MinPrice:        parseOptionalFloat(c.QueryParam("minPrice")),
 		MaxPrice:        parseOptionalFloat(c.QueryParam("maxPrice")),

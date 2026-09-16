@@ -37,8 +37,8 @@ export function ConfirmDialog({
   onCancel,
   title = "آیا مطمئن هستید؟",
   description,
-  confirmText = "Confirm",
-  cancelText = "Cancel",
+  confirmText = "تأیید",
+  cancelText = "انصراف",
   variant = "default",
 }: ConfirmDialogProps) {
   const isDanger = variant === "danger";

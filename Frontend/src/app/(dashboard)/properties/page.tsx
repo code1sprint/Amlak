@@ -190,7 +190,6 @@ export default function PropertiesPage() {
           <span className="text-muted-foreground">
             {row.original.city}
             {row.original.district ? ` · ${row.original.district}` : ""}
-            {row.original.suburb ? ` · ${row.original.suburb}` : ""}
           </span>
         ),
       },

@@ -8,7 +8,6 @@ type CreatePropertyRequest struct {
 	Address         string      `json:"address" validate:"omitempty"`
 	City            string      `json:"city" validate:"omitempty"`
 	District        string      `json:"district" validate:"omitempty"`
-	Suburb          string      `json:"suburb" validate:"omitempty"`
 	Area            float64     `json:"area" validate:"omitempty"`
 	Price           float64     `json:"price" validate:"omitempty"`
 	Mortgage        float64     `json:"mortgage" validate:"omitempty"`
@@ -82,7 +81,6 @@ type UpdatePropertyRequest struct {
 	Address         *string      `json:"address" validate:"omitempty"`
 	City            *string      `json:"city" validate:"omitempty"`
 	District        *string      `json:"district" validate:"omitempty"`
-	Suburb          *string      `json:"suburb" validate:"omitempty"`
 	Area            *float64     `json:"area" validate:"omitempty"`
 	Price           *float64     `json:"price" validate:"omitempty"`
 	Mortgage        *float64     `json:"mortgage" validate:"omitempty"`
@@ -164,7 +162,6 @@ type ListPropertiesQuery struct {
 	City            string
 	Province        string
 	District        string
-	Suburb          string
 	Code            string
 	MinPrice        *float64
 	MaxPrice        *float64
@@ -189,7 +186,6 @@ type PropertyResponse struct {
 	Address         string      `json:"address"`
 	City            string      `json:"city"`
 	District        string      `json:"district"`
-	Suburb          string      `json:"suburb,omitempty"`
 	Area            float64     `json:"area"`
 	Price           float64     `json:"price"`
 	Mortgage        float64     `json:"mortgage"`

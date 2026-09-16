@@ -285,7 +285,7 @@ export default function PropertyDetailPage() {
             <p className="mt-1 flex items-start gap-1 text-sm text-muted-foreground sm:mt-0.5 sm:items-center">
               <MapPinIcon className="mt-0.5 size-3.5 shrink-0 sm:mt-0" />
               <span className="break-words">
-                {[property.city, property.district, property.suburb]
+                {[property.city, property.district]
                   .filter(Boolean)
                   .join("، ")}
               </span>
@@ -340,11 +340,6 @@ export default function PropertyDetailPage() {
             <dl className="space-y-3 text-sm">
               <SpecRow icon={MapPinIcon} label="شهر" value={property.city} />
               <SpecRow icon={MapPinIcon} label="منطقه" value={property.district || "—"} />
-              <SpecRow
-                icon={MapPinIcon}
-                label="حومه / روستا"
-                value={property.suburb || "—"}
-              />
               <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">آدرس</p>
                 <p className="text-sm font-medium break-words">{property.address}</p>
@@ -525,8 +520,10 @@ export default function PropertyDetailPage() {
             ) : property.ownerMobile ? (
               <div className="min-w-0">
                 <p className="text-xs text-muted-foreground">موبایل مالک</p>
-                <p className="font-medium break-all" dir="ltr">
-                  {property.ownerMobile}
+                <p className="font-medium break-all">
+                  <span dir="ltr" className="inline-block">
+                    {property.ownerMobile}
+                  </span>
                 </p>
               </div>
             ) : null}
@@ -649,7 +646,7 @@ function MiniMap({ lat, lng }: { lat?: number; lng?: number }) {
           },
         ]}
       />
-      <div className="pointer-events-none absolute bottom-2 left-2 z-[500] max-w-[calc(100%-1rem)] truncate rounded-md bg-background/80 px-2 py-0.5 text-[11px] text-foreground backdrop-blur-sm">
+      <div className="pointer-events-none absolute bottom-2 left-2 z-10 max-w-[calc(100%-1rem)] truncate rounded-md bg-background/80 px-2 py-0.5 text-[11px] text-foreground backdrop-blur-sm">
         {lat!.toFixed(4)}, {lng!.toFixed(4)}
       </div>
     </div>

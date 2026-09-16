@@ -37,7 +37,7 @@ import {
   isValidIranMobile,
   normalizeIranMobile,
 } from "@/utils/phone";
-import { BUILDING_YEAR_SPAN, SUBURB_KIND_VALUES } from "@/constants";
+import { BUILDING_YEAR_SPAN } from "@/constants";
 import { isValidBuildingYear } from "@/lib/jalali";
 
 export const PROPERTY_TYPE_VALUES = Object.values(PropertyType);
@@ -174,7 +174,6 @@ export const propertyWizardSchema = z
     province: z.string().trim().default(""),
     city: z.string().trim().default(""),
     district: z.string().trim().default(""),
-    suburb: emptyableEnum(SUBURB_KIND_VALUES),
     street: z.string().trim().default(""),
     alley: z.string().trim().default(""),
     plaque: z.string().trim().default(""),
@@ -497,20 +496,6 @@ export const propertyWizardSchema = z
     requireEnum(data.facadeMaterial, ctx, ["facadeMaterial"], "متریال نما الزامی است");
     requireEnum(data.flooringType, ctx, ["flooringType"], "کفپوش الزامی است");
     requireEnum(data.cabinetType, ctx, ["cabinetType"], "نوع کابینت الزامی است");
-    requireTrimmed(data.guardName, ctx, ["guardName"], "نام نگهبان الزامی است");
-    if (!data.guardPhone?.trim()) {
-      ctx.addIssue({
-        code: "custom",
-        message: "شماره تماس نگهبان الزامی است",
-        path: ["guardPhone"],
-      });
-    } else if (!isValidIranMobile(data.guardPhone)) {
-      ctx.addIssue({
-        code: "custom",
-        message: "شماره موبایل نگهبان معتبر نیست",
-        path: ["guardPhone"],
-      });
-    }
     requireEnum(data.propertyCondition, ctx, ["propertyCondition"], "وضعیت کلی ملک الزامی است");
     requireEnum(data.unitPosition, ctx, ["unitPosition"], "موقعیت واحد الزامی است");
 
@@ -572,7 +557,6 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
     "province",
     "city",
     "district",
-    "suburb",
     "street",
     "alley",
     "plaque",
@@ -740,7 +724,6 @@ export const propertyDefaultValues: PropertyFormValues = {
   province: "تهران",
   city: "",
   district: "",
-  suburb: "",
   street: "",
   alley: "",
   plaque: "",
@@ -813,10 +796,6 @@ export function propertyToFormValues(
     province: property.province ?? "تهران",
     city: property.city ?? "",
     district: property.district ?? "",
-    suburb:
-      property.suburb === "حومه" || property.suburb === "روستا"
-        ? property.suburb
-        : "",
     street: property.street ?? "",
     alley: property.alley ?? "",
     plaque: property.plaque ?? "",
@@ -890,7 +869,6 @@ function buildAddress(values: PropertyFormValues): string {
     const parts = [
       values.city,
       values.district,
-      values.suburb,
       values.participation.neighborhood,
       values.participation.street,
       values.participation.alley,
@@ -901,7 +879,6 @@ function buildAddress(values: PropertyFormValues): string {
   const parts = [
     values.city,
     values.district,
-    values.suburb,
     values.street,
     values.alley,
     values.plaque,
@@ -990,9 +967,7 @@ export function formValuesToCreateInput(
     address: buildAddress(values),
     city: values.city,
     district: values.district,
-    suburb: values.suburb,
-    area,
-    price: price ?? 0,
+    area,    price: price ?? 0,
     mortgage: values.mortgage ?? 0,
     rent: values.rent ?? 0,
     propertyType: isParticipation

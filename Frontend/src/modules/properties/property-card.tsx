@@ -54,7 +54,7 @@ export function PropertyCard({
     undefined;
   const hasRental = property.mortgage > 0 || property.rent > 0;
 
-  const location = [property.suburb, property.district, property.city]
+  const location = [property.district, property.city]
     .filter(Boolean)
     .join("، ");
 

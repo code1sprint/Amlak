@@ -181,11 +181,13 @@
 }
 
 .dark {
-  --brand-primary: oklch(0.72 0.10 18);               /* readable on dark surfaces */
-  --brand-primary-hover: oklch(0.62 0.10 18);         /* pressed — slightly darker */
-  --brand-primary-foreground: oklch(0.18 0.04 15);
-  --brand-secondary: oklch(0.55 0.10 24);
-  --brand-secondary-hover: oklch(0.48 0.10 24);
+  /* Solid fills + light label text (same pattern as light mode) so primary
+     buttons stay readable; chroma kept high enough for accents on dark UI. */
+  --brand-primary: oklch(0.52 0.145 18);
+  --brand-primary-hover: oklch(0.44 0.13 18);
+  --brand-primary-foreground: oklch(0.985 0.004 20);
+  --brand-secondary: oklch(0.62 0.12 24);
+  --brand-secondary-hover: oklch(0.54 0.12 24);
   --brand-secondary-foreground: oklch(0.985 0.004 20);
   --brand-tint: oklch(0.26 0.03 18);
   --brand-tint-strong: oklch(0.30 0.04 18);
@@ -206,14 +208,14 @@
   --accent: var(--brand-tint);
   --accent-foreground: oklch(0.95 0.008 20);
 
-  --destructive: oklch(0.68 0.14 18);
-  --destructive-foreground: oklch(0.18 0.04 15);
-  --success: oklch(0.70 0.10 161);
-  --success-foreground: oklch(0.18 0.04 160);
-  --warning: oklch(0.78 0.11 70);
-  --warning-foreground: oklch(0.22 0.04 70);
-  --info: oklch(0.70 0.08 255);
-  --info-foreground: oklch(0.18 0.04 255);
+  --destructive: oklch(0.58 0.16 18);
+  --destructive-foreground: oklch(0.985 0.004 20);
+  --success: oklch(0.55 0.12 161);
+  --success-foreground: oklch(0.985 0.004 160);
+  --warning: oklch(0.68 0.13 70);
+  --warning-foreground: oklch(0.18 0.04 70);
+  --info: oklch(0.55 0.10 255);
+  --info-foreground: oklch(0.985 0.004 255);
 
   --success-muted: color-mix(in oklab, var(--success) 22%, transparent);
   --success-muted-foreground: oklch(0.82 0.08 161);
