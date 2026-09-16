@@ -409,38 +409,70 @@ export function LandingContentForm() {
       </div>
 
       <Tabs defaultValue="visibility" className="w-full min-w-0">
-        <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
-          <TabsTrigger value="visibility" className="text-xs sm:text-sm">
-            نمایش
-          </TabsTrigger>
-          <TabsTrigger value="seo" className="text-xs sm:text-sm">
-            سئو
-          </TabsTrigger>
-          <TabsTrigger value="hero" className="text-xs sm:text-sm">
-            هیرو
-          </TabsTrigger>
-          <TabsTrigger value="featured" className="text-xs sm:text-sm">
-            املاک ویژه
-          </TabsTrigger>
-          <TabsTrigger value="trusted" className="text-xs sm:text-sm">
-            شرکا
-          </TabsTrigger>
-          <TabsTrigger value="sections" className="text-xs sm:text-sm">
-            عناوین
-          </TabsTrigger>
-          <TabsTrigger value="faq" className="text-xs sm:text-sm">
-            FAQ
-          </TabsTrigger>
-          <TabsTrigger value="agents" className="text-xs sm:text-sm">
-            مشاوران
-          </TabsTrigger>
-          <TabsTrigger value="cta" className="text-xs sm:text-sm">
-            CTA
-          </TabsTrigger>
-          <TabsTrigger value="footer" className="text-xs sm:text-sm">
-            فوتر
-          </TabsTrigger>
-        </TabsList>
+        <div className="min-w-0 overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch] lg:overflow-visible">
+          <TabsList className="inline-flex h-auto w-max max-w-none gap-1 p-1 lg:flex lg:w-full lg:flex-wrap lg:justify-start">
+            <TabsTrigger
+              value="visibility"
+              className="flex-none px-3 py-2 text-xs whitespace-nowrap sm:text-sm lg:min-w-0 lg:flex-1"
+            >
+              نمایش
+            </TabsTrigger>
+            <TabsTrigger
+              value="seo"
+              className="flex-none px-3 py-2 text-xs whitespace-nowrap sm:text-sm lg:min-w-0 lg:flex-1"
+            >
+              سئو
+            </TabsTrigger>
+            <TabsTrigger
+              value="hero"
+              className="flex-none px-3 py-2 text-xs whitespace-nowrap sm:text-sm lg:min-w-0 lg:flex-1"
+            >
+              هیرو
+            </TabsTrigger>
+            <TabsTrigger
+              value="featured"
+              className="flex-none px-3 py-2 text-xs whitespace-nowrap sm:text-sm lg:min-w-0 lg:flex-1"
+            >
+              املاک ویژه
+            </TabsTrigger>
+            <TabsTrigger
+              value="trusted"
+              className="flex-none px-3 py-2 text-xs whitespace-nowrap sm:text-sm lg:min-w-0 lg:flex-1"
+            >
+              شرکا
+            </TabsTrigger>
+            <TabsTrigger
+              value="sections"
+              className="flex-none px-3 py-2 text-xs whitespace-nowrap sm:text-sm lg:min-w-0 lg:flex-1"
+            >
+              عناوین
+            </TabsTrigger>
+            <TabsTrigger
+              value="faq"
+              className="flex-none px-3 py-2 text-xs whitespace-nowrap sm:text-sm lg:min-w-0 lg:flex-1"
+            >
+              FAQ
+            </TabsTrigger>
+            <TabsTrigger
+              value="agents"
+              className="flex-none px-3 py-2 text-xs whitespace-nowrap sm:text-sm lg:min-w-0 lg:flex-1"
+            >
+              مشاوران
+            </TabsTrigger>
+            <TabsTrigger
+              value="cta"
+              className="flex-none px-3 py-2 text-xs whitespace-nowrap sm:text-sm lg:min-w-0 lg:flex-1"
+            >
+              CTA
+            </TabsTrigger>
+            <TabsTrigger
+              value="footer"
+              className="flex-none px-3 py-2 text-xs whitespace-nowrap sm:text-sm lg:min-w-0 lg:flex-1"
+            >
+              فوتر
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="visibility" className="space-y-3 pt-4">
           <div className="grid gap-3 sm:grid-cols-2">

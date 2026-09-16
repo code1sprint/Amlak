@@ -181,21 +181,6 @@ export default function SettingsPage() {
     { label: "تنظیمات" },
   ];
 
-  const tabsListRef = React.useRef<HTMLDivElement>(null);
-
-  React.useEffect(() => {
-    const list = tabsListRef.current;
-    if (!list) return;
-    const active = list.querySelector<HTMLElement>(
-      '[data-slot="tabs-trigger"][data-active]',
-    );
-    active?.scrollIntoView({
-      behavior: "smooth",
-      inline: "center",
-      block: "nearest",
-    });
-  }, [activeTab, visibleTabs.length]);
-
   return (
     <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
@@ -210,29 +195,24 @@ export default function SettingsPage() {
           if (typeof value !== "string") return;
           router.replace(`/settings?tab=${value}`);
         }}
-        className="min-w-0 gap-0"
+        className="w-full"
       >
-        <div className="-mx-4 min-w-0 px-4 sm:mx-0 sm:px-0">
-          <div className="overflow-x-auto overscroll-x-contain xl:overflow-visible">
-            <TabsList
-              ref={tabsListRef}
-              className="show-scrollbar flex h-auto w-max min-w-full justify-start gap-1 p-1 xl:w-full xl:flex-wrap"
-            >
-              {visibleTabs.map((tab) => {
-                const Icon = tab.icon;
-                return (
-                  <TabsTrigger
-                    key={tab.value}
-                    value={tab.value}
-                    className="h-9 shrink-0 gap-1.5 px-2.5 text-xs sm:px-3 sm:text-sm"
-                  >
-                    <Icon className="size-4 shrink-0" />
-                    <span className="whitespace-nowrap">{tab.label}</span>
-                  </TabsTrigger>
-                );
-              })}
-            </TabsList>
-          </div>
+        <div className="min-w-0 overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch] lg:overflow-visible">
+          <TabsList className="inline-flex h-auto w-max max-w-none gap-1 p-1 lg:flex lg:w-full">
+            {visibleTabs.map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <TabsTrigger
+                  key={tab.value}
+                  value={tab.value}
+                  className="flex-none gap-1.5 px-3 py-2 text-xs sm:text-sm lg:min-w-0 lg:flex-1"
+                >
+                  <Icon className="size-4 shrink-0" />
+                  <span className="whitespace-nowrap lg:truncate">{tab.label}</span>
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
         </div>
 
         <TabsContent value="profile" className="pt-4 sm:pt-6">
