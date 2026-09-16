@@ -2,7 +2,10 @@
  * AMLAK CRM — HTTP Client
  * -----------------------
  * Thin fetch wrapper for the Go API. Handles base URL, JSON, bearer tokens,
- * and a single refresh retry on 401.
+ * and a single refresh retry on 401 (with cross-tab coordination).
+ *
+ * Refresh uses HttpOnly cookie (credentials: "include") + CSRF header.
+ * Access token remains in localStorage / Authorization Bearer.
  */
 
 import {
@@ -10,6 +13,7 @@ import {
   getAccessToken,
   getRefreshToken,
   saveTokens,
+  stripStoredRefreshToken,
 } from "@/services/auth-token";
 
 const API_BASE =
@@ -17,11 +21,21 @@ const API_BASE =
   "http://localhost:8080";
 
 /** Browser event fired when the server rejects the session (revoked / expired). */
-export const SESSION_EXPIRED_EVENT = "amlak:session-expired";
+export const SESSION_EXPIRED_EVENT = "amlak:auth-expired";
+/** @deprecated legacy event name kept for one release during transition */
+const LEGACY_SESSION_EXPIRED_EVENT = "amlak:session-expired";
+
+const REFRESH_LOCK = "amlak-auth-refresh";
+const REFRESH_CHANNEL = "amlak-auth-refresh";
+
+/** Custom header required by the API for cookie-auth mutating endpoints (CSRF). */
+const CSRF_HEADER = "X-Requested-With";
+const CSRF_VALUE = "XMLHttpRequest";
 
 function notifySessionExpired(): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+  window.dispatchEvent(new CustomEvent(LEGACY_SESSION_EXPIRED_EVENT));
 }
 
 export class ApiError extends Error {
@@ -43,8 +57,10 @@ type RequestOptions = {
   /** Skip refresh retry (used by refresh itself). */
   skipRefresh?: boolean;
   query?: Record<string, string | number | boolean | undefined | null>;
-  /** Extra request headers (e.g. X-Refresh-Token). */
+  /** Extra request headers (e.g. X-Session-Key). */
   headers?: Record<string, string>;
+  /** Send cookies (refresh HttpOnly). Default true. */
+  credentials?: RequestCredentials;
 };
 
 function buildUrl(path: string, query?: RequestOptions["query"]): string {
@@ -83,37 +99,66 @@ function errorMessage(status: number, body: unknown): string {
 
 let refreshPromise: Promise<boolean> | null = null;
 
-async function tryRefresh(): Promise<boolean> {
-  if (refreshPromise) return refreshPromise;
-  refreshPromise = (async () => {
-    const refreshToken = getRefreshToken();
-    if (!refreshToken) return false;
-    try {
-      const res = await fetch(buildUrl("/api/v1/auth/refresh"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ refreshToken }),
-      });
-      const body = await parseBody(res);
-      if (!res.ok) {
-        clearAuthStorage();
-        notifySessionExpired();
-        return false;
-      }
-      const data = body as {
-        accessToken: string;
-        refreshToken: string;
-      };
-      saveTokens(data.accessToken, data.refreshToken);
-      return true;
-    } catch {
+async function performRefresh(): Promise<boolean> {
+  // Prefer legacy localStorage refresh once (migration), else rely on HttpOnly cookie.
+  const legacyRefresh = getRefreshToken();
+  try {
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      [CSRF_HEADER]: CSRF_VALUE,
+    };
+    const res = await fetch(buildUrl("/api/v1/auth/refresh"), {
+      method: "POST",
+      headers,
+      credentials: "include",
+      body: JSON.stringify(legacyRefresh ? { refreshToken: legacyRefresh } : {}),
+    });
+    const body = await parseBody(res);
+    if (!res.ok) {
       clearAuthStorage();
       notifySessionExpired();
       return false;
-    } finally {
-      refreshPromise = null;
     }
-  })();
+    const data = body as {
+      accessToken: string;
+      refreshToken?: string;
+    };
+    if (!data.accessToken) {
+      clearAuthStorage();
+      notifySessionExpired();
+      return false;
+    }
+    saveTokens(data.accessToken);
+    stripStoredRefreshToken();
+    try {
+      const bc = new BroadcastChannel(REFRESH_CHANNEL);
+      bc.postMessage({ type: "refreshed" });
+      bc.close();
+    } catch {
+      /* BroadcastChannel unavailable */
+    }
+    return true;
+  } catch {
+    clearAuthStorage();
+    notifySessionExpired();
+    return false;
+  }
+}
+
+async function tryRefresh(): Promise<boolean> {
+  if (refreshPromise) return refreshPromise;
+
+  const run = async (): Promise<boolean> => {
+    if (typeof navigator !== "undefined" && "locks" in navigator) {
+      return navigator.locks.request(REFRESH_LOCK, performRefresh);
+    }
+    return performRefresh();
+  };
+
+  refreshPromise = run().finally(() => {
+    refreshPromise = null;
+  });
   return refreshPromise;
 }
 
@@ -121,8 +166,15 @@ export async function apiRequest<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
-  const { method = "GET", body, auth = true, skipRefresh = false, query, headers: extraHeaders } =
-    options;
+  const {
+    method = "GET",
+    body,
+    auth = true,
+    skipRefresh = false,
+    query,
+    headers: extraHeaders,
+    credentials = "include",
+  } = options;
 
   const headers: Record<string, string> = {
     Accept: "application/json",
@@ -140,6 +192,7 @@ export async function apiRequest<T>(
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+    credentials,
   });
 
   if (res.status === 401 && auth && !skipRefresh) {
@@ -177,6 +230,7 @@ export async function apiUpload<T>(
     method,
     headers,
     body: formData,
+    credentials: "include",
   });
 
   if (res.status === 401 && auth && !skipRefresh) {
@@ -194,6 +248,52 @@ export async function apiUpload<T>(
   return parsed as T;
 }
 
+/** Authenticated GET of a binary/media URL (e.g. private deal documents). */
+export async function fetchAuthenticatedBlob(pathOrUrl: string): Promise<Blob> {
+  const url = pathOrUrl.startsWith("http")
+    ? pathOrUrl
+    : buildUrl(pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`);
+
+  const headers: Record<string, string> = {};
+  const token = getAccessToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  let res = await fetch(url, { method: "GET", headers, credentials: "include" });
+  if (res.status === 401) {
+    const ok = await tryRefresh();
+    if (!ok) {
+      notifySessionExpired();
+      throw new ApiError(401, "unauthorized");
+    }
+    const retryHeaders: Record<string, string> = {};
+    const next = getAccessToken();
+    if (next) retryHeaders.Authorization = `Bearer ${next}`;
+    res = await fetch(url, { method: "GET", headers: retryHeaders, credentials: "include" });
+  }
+  if (!res.ok) {
+    throw new ApiError(res.status, `download failed (${res.status})`);
+  }
+  return res.blob();
+}
+
+/** Open a private media URL in a new tab using the current access token. */
+export async function openAuthenticatedMedia(pathOrUrl: string): Promise<void> {
+  const blob = await fetchAuthenticatedBlob(pathOrUrl);
+  const objectUrl = URL.createObjectURL(blob);
+  const opened = window.open(objectUrl, "_blank", "noopener,noreferrer");
+  if (!opened) {
+    // Popup blocked — fall back to same-tab navigation.
+    window.location.assign(objectUrl);
+    return;
+  }
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+}
+
 export function getApiBase(): string {
   return API_BASE;
+}
+
+/** CSRF header pair for cookie-authenticated auth mutations (logout / refresh). */
+export function csrfHeaders(): Record<string, string> {
+  return { [CSRF_HEADER]: CSRF_VALUE };
 }

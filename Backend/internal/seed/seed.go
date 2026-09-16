@@ -18,17 +18,16 @@ func DefaultUsers() ([]*user.User, error) {
 	now := time.Now().UTC()
 	mk := func(name, email, phone, role, avatar, dept string, created time.Time) *user.User {
 		return &user.User{
-			Name:          name,
-			Email:         email,
-			PasswordHash:  hash,
-			PasswordPlain: DemoPassword,
-			Phone:         phone,
-			Role:          role,
-			Avatar:        avatar,
-			Department:    dept,
-			IsActive:      true,
-			CreatedAt:     created,
-			UpdatedAt:     now,
+			Name:         name,
+			Email:        email,
+			PasswordHash: hash,
+			Phone:        phone,
+			Role:         role,
+			Avatar:       avatar,
+			Department:   dept,
+			IsActive:     true,
+			CreatedAt:    created,
+			UpdatedAt:    now,
 		}
 	}
 	return []*user.User{
@@ -110,7 +109,7 @@ func Run(ctx context.Context, users user.Service, perms permission.Service) erro
 	if err := users.SeedIfEmpty(ctx, seedUsers); err != nil {
 		return err
 	}
-	if _, err := users.BackfillRevealablePasswords(ctx, DemoPassword); err != nil {
+	if _, err := users.ScrubPasswordPlain(ctx); err != nil {
 		return err
 	}
 	if err := perms.SeedIfEmpty(ctx, DefaultPermissions()); err != nil {

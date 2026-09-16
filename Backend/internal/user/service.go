@@ -31,8 +31,8 @@ type Service interface {
 	VerifyPassword(u *User, password string) bool
 	EnsureIndexes(ctx context.Context) error
 	SeedIfEmpty(ctx context.Context, users []*User) error
-	// BackfillRevealablePasswords sets PasswordPlain when empty and hash matches plain (e.g. demo seed).
-	BackfillRevealablePasswords(ctx context.Context, plain string) (int, error)
+	// ScrubPasswordPlain removes any historically stored recoverable plaintext passwords.
+	ScrubPasswordPlain(ctx context.Context) (int, error)
 	SetPolicy(policy security.Service)
 }
 
@@ -77,6 +77,9 @@ func (s *service) EnsureIndexes(ctx context.Context) error {
 	if _, err := s.repo.BackfillPublicIDs(ctx); err != nil {
 		return err
 	}
+	if _, err := s.ScrubPasswordPlain(ctx); err != nil {
+		return err
+	}
 	return s.repo.EnsureIndexes(ctx)
 }
 
@@ -91,6 +94,7 @@ func (s *service) SeedIfEmpty(ctx context.Context, users []*User) error {
 	}
 	for _, u := range users {
 		u.SecurityEmailAlerts = true
+		u.PasswordPlain = ""
 		if err := s.repo.Create(ctx, u); err != nil {
 			return err
 		}
@@ -98,32 +102,9 @@ func (s *service) SeedIfEmpty(ctx context.Context, users []*User) error {
 	return nil
 }
 
-// BackfillRevealablePasswords fills passwordPlain for users that still only have a bcrypt hash,
-// when the hash matches the given plaintext (typically the demo seed password).
-func (s *service) BackfillRevealablePasswords(ctx context.Context, plain string) (int, error) {
-	plain = strings.TrimSpace(plain)
-	if plain == "" {
-		return 0, nil
-	}
-	users, _, err := s.repo.List(ctx, ListUsersQuery{Page: 1, Limit: 500})
-	if err != nil {
-		return 0, err
-	}
-	updated := 0
-	for _, u := range users {
-		if u == nil || strings.TrimSpace(u.PasswordPlain) != "" {
-			continue
-		}
-		if !s.VerifyPassword(u, plain) {
-			continue
-		}
-		u.PasswordPlain = plain
-		if err := s.repo.Update(ctx, u); err != nil {
-			return updated, err
-		}
-		updated++
-	}
-	return updated, nil
+// ScrubPasswordPlain removes any historically stored recoverable plaintext passwords.
+func (s *service) ScrubPasswordPlain(ctx context.Context) (int, error) {
+	return s.repo.ScrubPasswordPlain(ctx)
 }
 
 func (s *service) Create(ctx context.Context, req CreateUserRequest) (*UserResponse, error) {
@@ -158,7 +139,6 @@ func (s *service) Create(ctx context.Context, req CreateUserRequest) (*UserRespo
 		Name:                strings.TrimSpace(req.Name),
 		Email:               email,
 		PasswordHash:        hash,
-		PasswordPlain:       req.Password,
 		Phone:               strings.TrimSpace(req.Phone),
 		Role:                req.Role,
 		Avatar:              req.Avatar,
@@ -228,7 +208,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdateUserRequest) 
 			return nil, err
 		}
 		u.PasswordHash = hash
-		u.PasswordPlain = *req.Password
+		u.PasswordPlain = "" // never persist recoverable plaintext
 	}
 
 	if req.Role != nil && *req.Role != u.Role {
@@ -352,7 +332,7 @@ func (s *service) ChangePassword(ctx context.Context, userID, currentPassword, n
 		return err
 	}
 	u.PasswordHash = hash
-	u.PasswordPlain = newPassword
+	u.PasswordPlain = "" // never persist recoverable plaintext
 	u.UpdatedAt = time.Now().UTC()
 	return s.repo.Update(ctx, u)
 }

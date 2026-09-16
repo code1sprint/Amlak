@@ -21,8 +21,7 @@ type User struct {
 	Name         string
 	Email        string
 	PasswordHash string
-	// PasswordPlain is a recoverable copy for SUPER_ADMIN reveal of staff accounts.
-	// Never returned for SUPER_ADMIN targets or to non–SUPER_ADMIN callers.
+	// PasswordPlain is deprecated and must never be persisted; kept only for BSON decode of legacy docs.
 	PasswordPlain string
 	Phone         string
 	Role          string
@@ -46,18 +45,11 @@ func IsValidRole(role string) bool {
 	return false
 }
 
-// PasswordRevealableRoles are staff roles whose password may be shown to SUPER_ADMIN.
+// PasswordRevealableRoles kept for compatibility with older admin UX docs.
 var PasswordRevealableRoles = []string{RoleManager, RoleConsultant, RoleAssistant}
 
-// CanRevealPassword reports whether viewerRole may see targetRole's stored plaintext password.
+// CanRevealPassword always returns false — recoverable plaintext passwords are not stored.
 func CanRevealPassword(viewerRole, targetRole string) bool {
-	if viewerRole != RoleSuperAdmin {
-		return false
-	}
-	for _, r := range PasswordRevealableRoles {
-		if targetRole == r {
-			return true
-		}
-	}
+	_, _ = viewerRole, targetRole
 	return false
 }

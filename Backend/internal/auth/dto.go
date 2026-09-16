@@ -15,7 +15,8 @@ type TokenResponse struct {
 }
 
 type RefreshRequest struct {
-	RefreshToken string `json:"refreshToken" validate:"required"`
+	// Optional when the HttpOnly refresh cookie is present.
+	RefreshToken string `json:"refreshToken" validate:"omitempty"`
 }
 
 type LogoutRequest struct {

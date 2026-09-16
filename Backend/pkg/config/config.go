@@ -27,13 +27,13 @@ type AppConfig struct {
 	Port string
 }
 
-type CORSConfig struct {
-	// Origins is the allow-list for browser CORS. Empty means allow all (dev only).
-	Origins []string
-}
-
 func (a AppConfig) Addr() string {
 	return fmt.Sprintf("%s:%s", a.Host, a.Port)
+}
+
+func (a AppConfig) IsProduction() bool {
+	env := strings.ToLower(strings.TrimSpace(a.Env))
+	return env == "production" || env == "prod"
 }
 
 type MongoConfig struct {
@@ -75,6 +75,14 @@ type MinIOConfig struct {
 	Region    string
 }
 
+type CORSConfig struct {
+	// Origins is the allow-list for browser CORS.
+	// Empty falls back to localhost in middleware (dev). Production requires an explicit list.
+	Origins []string
+}
+
+const defaultJWTSecret = "change-me-in-production"
+
 func Load(envFiles ...string) (*Config, error) {
 	_ = godotenv.Load(envFiles...)
 
@@ -101,8 +109,8 @@ func Load(envFiles ...string) (*Config, error) {
 	useSSL := strings.EqualFold(getEnv("MINIO_USE_SSL", "false"), "true")
 	appEnv := getEnv("APP_ENV", "development")
 	jwtSecret := os.Getenv("JWT_SECRET")
-	if jwtSecret == "" && !isProduction(appEnv) {
-		jwtSecret = "change-me-in-production"
+	if jwtSecret == "" && !isProductionEnv(appEnv) {
+		jwtSecret = defaultJWTSecret
 	}
 
 	cfg := &Config{
@@ -145,18 +153,47 @@ func Load(envFiles ...string) (*Config, error) {
 			},
 		},
 		CORS: CORSConfig{
-			Origins: splitCSV(getEnv("CORS_ORIGINS", "")),
+			Origins: splitCSV(getEnv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")),
 		},
 	}
 
-	if err := cfg.validate(); err != nil {
+	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
 
 	return cfg, nil
 }
 
-func isProduction(env string) bool {
+func (c *Config) Validate() error {
+	if c == nil {
+		return fmt.Errorf("nil config")
+	}
+	secret := strings.TrimSpace(c.JWT.Secret)
+	if c.App.IsProduction() {
+		if secret == "" || secret == defaultJWTSecret {
+			return fmt.Errorf("JWT_SECRET must be set to a strong non-default value when APP_ENV=production")
+		}
+		if len(secret) < 32 {
+			return fmt.Errorf("JWT_SECRET must be at least 32 characters in production")
+		}
+		if len(c.CORS.Origins) == 0 {
+			return fmt.Errorf("CORS_ORIGINS must be set (comma-separated allow-list) when APP_ENV=production")
+		}
+		for _, o := range c.CORS.Origins {
+			if o == "*" {
+				return fmt.Errorf("CORS_ORIGINS must not be '*' in production")
+			}
+		}
+		if strings.EqualFold(c.Upload.Driver, "minio") {
+			if strings.TrimSpace(c.Upload.MinIO.AccessKey) == "" || strings.TrimSpace(c.Upload.MinIO.SecretKey) == "" {
+				return fmt.Errorf("MINIO_ACCESS_KEY and MINIO_SECRET_KEY are required when STORAGE_DRIVER=minio in production")
+			}
+		}
+	}
+	return nil
+}
+
+func isProductionEnv(env string) bool {
 	switch strings.ToLower(strings.TrimSpace(env)) {
 	case "production", "prod":
 		return true
@@ -179,30 +216,6 @@ func splitCSV(raw string) []string {
 		}
 	}
 	return out
-}
-
-func (c *Config) validate() error {
-	if !isProduction(c.App.Env) {
-		return nil
-	}
-	secret := strings.TrimSpace(c.JWT.Secret)
-	if secret == "" || secret == "change-me-in-production" {
-		return fmt.Errorf("JWT_SECRET must be set to a strong non-default value when APP_ENV=production")
-	}
-	if len(c.CORS.Origins) == 0 {
-		return fmt.Errorf("CORS_ORIGINS must be set (comma-separated allow-list) when APP_ENV=production")
-	}
-	for _, o := range c.CORS.Origins {
-		if o == "*" {
-			return fmt.Errorf("CORS_ORIGINS must not include '*' when APP_ENV=production")
-		}
-	}
-	if strings.EqualFold(c.Upload.Driver, "minio") {
-		if strings.TrimSpace(c.Upload.MinIO.AccessKey) == "" || strings.TrimSpace(c.Upload.MinIO.SecretKey) == "" {
-			return fmt.Errorf("MINIO_ACCESS_KEY and MINIO_SECRET_KEY are required when STORAGE_DRIVER=minio in production")
-		}
-	}
-	return nil
 }
 
 func getEnv(key, fallback string) string {

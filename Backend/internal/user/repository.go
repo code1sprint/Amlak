@@ -19,6 +19,7 @@ const collectionName = "users"
 type Repository interface {
 	EnsureIndexes(ctx context.Context) error
 	BackfillPublicIDs(ctx context.Context) (int, error)
+	ScrubPasswordPlain(ctx context.Context) (int, error)
 	Create(ctx context.Context, u *User) error
 	FindByID(ctx context.Context, id string) (*User, error)
 	FindByEmail(ctx context.Context, email string) (*User, error)
@@ -73,6 +74,20 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 		{Keys: bson.D{{Key: "isActive", Value: 1}}},
 	})
 	return err
+}
+
+func (r *mongoRepository) ScrubPasswordPlain(ctx context.Context) (int, error) {
+	if r.col == nil {
+		return 0, nil
+	}
+	res, err := r.col.UpdateMany(ctx,
+		bson.M{"passwordPlain": bson.M{"$exists": true, "$ne": ""}},
+		bson.M{"$unset": bson.M{"passwordPlain": ""}},
+	)
+	if err != nil {
+		return 0, err
+	}
+	return int(res.ModifiedCount), nil
 }
 
 // BackfillPublicIDs assigns publicId to legacy documents that lack one.

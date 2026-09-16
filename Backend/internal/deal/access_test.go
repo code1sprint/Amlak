@@ -1,6 +1,10 @@
 package deal
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/soheil/amlak/backend/pkg/errormap"
+)
 
 func TestCanViewDeal(t *testing.T) {
 	if !CanViewDeal("u1", "MANAGER", "u2", nil) {
@@ -29,5 +33,16 @@ func TestCanEditCollaborators(t *testing.T) {
 	}
 	if CanEditCollaborators("u2", "CONSULTANT", "u1") {
 		t.Fatal("collaborator must not edit collaborators list")
+	}
+}
+
+func TestErrDealForbiddenStatus(t *testing.T) {
+	err := errDealForbidden()
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	mapped := errormap.Map(err)
+	if mapped.Code != 403 {
+		t.Fatalf("want 403, got %d", mapped.Code)
 	}
 }

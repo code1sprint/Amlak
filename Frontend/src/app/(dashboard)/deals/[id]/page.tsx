@@ -40,7 +40,7 @@ import {
 } from "@/types";
 import * as customerService from "@/services/customer-service";
 import * as dealService from "@/services/deal-service";
-import { ApiError, getApiBase } from "@/services/http-client";
+import { ApiError, openAuthenticatedMedia } from "@/services/http-client";
 import { usePermissionStore } from "@/store/permission-store";
 import { useUserStore } from "@/store/user-store";
 import {
@@ -805,14 +805,17 @@ export default function DealDetailPage() {
                 className="flex items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2 text-sm"
               >
                 <div>
-                  <a
-                    href={`${getApiBase()}${doc.fileUrl}`}
-                    target="_blank"
-                    rel="noreferrer"
+                  <button
+                    type="button"
                     className="font-medium hover:underline"
+                    onClick={() => {
+                      void openAuthenticatedMedia(doc.fileUrl).catch(() => {
+                        toast.error("دریافت فایل ممکن نشد");
+                      });
+                    }}
                   >
                     {doc.fileName}
-                  </a>
+                  </button>
                   <p className="text-muted-foreground">
                     {DEAL_DOCUMENT_TYPE_LABELS[doc.type]} ·{" "}
                     {formatJalali(doc.uploadedAt)}

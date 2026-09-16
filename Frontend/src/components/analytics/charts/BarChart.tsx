@@ -103,96 +103,6 @@ export function BarChart({
 
   const isHorizontal = layout === "horizontal";
 
-  // #region agent log
-  const chartWrapRef = React.useRef<HTMLDivElement | null>(null);
-  React.useEffect(() => {
-    if (title !== "املاک بر اساس نوع") return;
-
-    fetch("http://127.0.0.1:7724/ingest/6ce7667d-ebc5-4364-8266-14e146ebe6a1", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Debug-Session-Id": "baea77",
-      },
-      body: JSON.stringify({
-        sessionId: "baea77",
-        runId: "post-fix-3",
-        hypothesisId: "J",
-        location: "BarChart.tsx:property-type",
-        message: "BarChart props (vertical + explicit height)",
-        data: {
-          title,
-          layout,
-          isHorizontal,
-          isCategorical,
-          isEmpty,
-          dataLength: data.length,
-          values: data.map((d) => d.value),
-          colorsProvided: Boolean(colors?.length),
-          height,
-        },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {});
-
-    const t = window.setTimeout(() => {
-      const root = chartWrapRef.current;
-      const nodes = root
-        ? root.querySelectorAll(
-            ".recharts-rectangle, path.recharts-rectangle, .recharts-bar-rectangle",
-          )
-        : [];
-      const ticks = root ? root.querySelectorAll(".recharts-cartesian-axis-tick") : [];
-      const svg = root ? root.querySelector("svg") : null;
-      const bars = Array.from(nodes).slice(0, 12).map((el) => {
-        const path = el as SVGPathElement;
-        let bbox: { x: number; y: number; w: number; h: number } | null = null;
-        if (typeof path.getBBox === "function") {
-          try {
-            const b = path.getBBox();
-            bbox = { x: b.x, y: b.y, w: b.width, h: b.height };
-          } catch {
-            bbox = null;
-          }
-        }
-        return { fill: path.getAttribute("fill"), bbox };
-      });
-      fetch("http://127.0.0.1:7724/ingest/6ce7667d-ebc5-4364-8266-14e146ebe6a1", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Debug-Session-Id": "baea77",
-        },
-        body: JSON.stringify({
-          sessionId: "baea77",
-          runId: "post-fix-3",
-          hypothesisId: "J",
-          location: "BarChart.tsx:dom-probe",
-          message: "DOM bar/tick probe after vertical+height fix",
-          data: {
-            barCount: nodes.length,
-            tickCount: ticks.length,
-            bars,
-            wrapSize: root
-              ? { w: root.clientWidth, h: root.clientHeight }
-              : null,
-            svgSize: svg
-              ? {
-                  w: Number(svg.getAttribute("width")),
-                  h: Number(svg.getAttribute("height")),
-                }
-              : null,
-          },
-          timestamp: Date.now(),
-        }),
-      }).catch(() => {});
-    }, 900);
-    return () => window.clearTimeout(t);
-    // Probe once per mount for this chart title.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  // #endregion
-
   return (
     <AnalyticsCard
       title={title}
@@ -216,7 +126,7 @@ export function BarChart({
       errorMessage={errorMessage}
       placeholderHeight={height}
     >
-      <div ref={chartWrapRef} className="w-full">
+      <div className="w-full">
         <ChartContainer config={config} height={height}>
           <RechartsBarChart
             data={data}

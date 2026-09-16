@@ -148,3 +148,39 @@ func DealObjectKey(dealID, filename string) (string, error) {
 	}
 	return path.Join(prefix, filename), nil
 }
+
+// DealFolderFromObjectKey extracts the deal storage folder (code or id) from an
+// object key such as "deals/D-0001/file.pdf". Returns false if not a deal object.
+func DealFolderFromObjectKey(objectKey string) (string, bool) {
+	key := strings.TrimPrefix(strings.TrimSpace(objectKey), "/")
+	if !strings.HasPrefix(key, PrefixDeals+"/") {
+		return "", false
+	}
+	rest := strings.TrimPrefix(key, PrefixDeals+"/")
+	folder, _, ok := strings.Cut(rest, "/")
+	if !ok || folder == "" {
+		// Exact "deals/{folder}" with no file segment — still a folder id.
+		folder = rest
+	}
+	folder = strings.TrimSpace(folder)
+	if folder == "" || folder == "." || folder == ".." {
+		return "", false
+	}
+	if _, err := SanitizeKeySegment(folder); err != nil {
+		return "", false
+	}
+	return folder, true
+}
+
+// DealFolderFromPublicPath extracts the deal folder from a public URL path
+// (e.g. "/uploads/deals/D-0001/x.pdf").
+func DealFolderFromPublicPath(publicPrefix, reqPath string) (string, bool) {
+	prefix := strings.TrimRight(strings.TrimSpace(publicPrefix), "/")
+	if prefix == "" {
+		prefix = "/uploads"
+	}
+	reqPath = strings.TrimSpace(reqPath)
+	rel := strings.TrimPrefix(reqPath, prefix)
+	rel = strings.TrimPrefix(rel, "/")
+	return DealFolderFromObjectKey(rel)
+}

@@ -3,7 +3,7 @@
  */
 
 import type { User, UserRole } from "@/types";
-import { apiRequest, ApiError } from "@/services/http-client";
+import { apiRequest, ApiError, csrfHeaders } from "@/services/http-client";
 import {
   clearAuthStorage,
   getAccessToken,
@@ -11,17 +11,20 @@ import {
   readStoredUserJson,
   saveStoredUser,
   saveTokens,
+  stripStoredRefreshToken,
 } from "@/services/auth-token";
 
-/** Demo password for seeded accounts (matches backend seed). */
-export const DEMO_PASSWORD = "123456";
+/** Demo password for seeded accounts (development only; stripped from production builds). */
+export const DEMO_PASSWORD =
+  process.env.NODE_ENV === "production" ? "" : "123456";
 
 /** @deprecated kept for compatibility — session is token-based now. */
-export const SESSION_KEY = "amlak-auth-session";
+export const SESSION_KEY = "amlak.session.legacy";
 
 export type AuthTokenResponse = {
   accessToken: string;
-  refreshToken: string;
+  /** Present in JSON for API clients; browser session uses HttpOnly cookie. */
+  refreshToken?: string;
   expiresAt: string;
   user: User;
 };
@@ -35,7 +38,9 @@ const DEMO_EMAILS: Record<UserRole, string> = {
 };
 
 function persistSession(res: AuthTokenResponse): User {
-  saveTokens(res.accessToken, res.refreshToken);
+  // Access only in localStorage; refresh is Set-Cookie HttpOnly from the API.
+  saveTokens(res.accessToken);
+  stripStoredRefreshToken();
   saveStoredUser(JSON.stringify(res.user));
   return res.user;
 }
@@ -88,13 +93,10 @@ export async function resolveSession(): Promise<User | null> {
       clearAuthStorage();
       return null;
     }
-    try {
-      const fresh = await apiRequest<User>("/api/v1/users/me", { method: "GET" });
-      saveStoredUser(JSON.stringify(fresh));
-      return fresh;
-    } catch {
-      return user;
-    }
+    // Always prefer server identity; never keep a stale role from localStorage alone.
+    const fresh = await apiRequest<User>("/api/v1/users/me", { method: "GET" });
+    saveStoredUser(JSON.stringify(fresh));
+    return fresh;
   } catch {
     clearAuthStorage();
     return null;
@@ -119,16 +121,15 @@ export async function getDemoUserForRole(role: UserRole): Promise<User | null> {
 }
 
 export async function logoutRemote(): Promise<void> {
-  const refreshToken = getRefreshToken();
+  const legacyRefresh = getRefreshToken();
   try {
-    if (refreshToken) {
-      await apiRequest<{ ok: boolean }>("/api/v1/auth/logout", {
-        method: "POST",
-        body: { refreshToken },
-        auth: false,
-        skipRefresh: true,
-      });
-    }
+    await apiRequest<{ ok: boolean }>("/api/v1/auth/logout", {
+      method: "POST",
+      body: legacyRefresh ? { refreshToken: legacyRefresh } : {},
+      auth: false,
+      skipRefresh: true,
+      headers: csrfHeaders(),
+    });
   } catch {
     /* always clear local session even if API fails */
   } finally {
@@ -178,20 +179,31 @@ export type AuthSession = {
 
 /** List active refresh sessions for the current user. */
 export async function listSessions(): Promise<AuthSession[]> {
-  const refresh = getRefreshToken();
+  // Current session is detected server-side via the HttpOnly refresh cookie.
   const res = await apiRequest<{ sessions: AuthSession[] }>("/api/v1/auth/sessions", {
     method: "GET",
-    headers: refresh ? { "X-Refresh-Token": refresh } : undefined,
   });
   return res.sessions ?? [];
 }
 
-/** Revoke a single session by id. If it is the current device, clear local auth. */
+/** Revoke a single session by id. If it is the current device, clear local auth + cookie. */
 export async function revokeSession(sessionId: string, isCurrent: boolean): Promise<void> {
   await apiRequest<{ ok: boolean }>(`/api/v1/auth/sessions/${sessionId}`, {
     method: "DELETE",
   });
   if (isCurrent) {
+    // Session row is already gone; still hit logout to clear the HttpOnly refresh cookie.
+    try {
+      await apiRequest<{ ok: boolean }>("/api/v1/auth/logout", {
+        method: "POST",
+        body: {},
+        auth: false,
+        skipRefresh: true,
+        headers: csrfHeaders(),
+      });
+    } catch {
+      /* ignore */
+    }
     clearAuthStorage();
   }
 }

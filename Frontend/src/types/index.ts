@@ -726,11 +726,6 @@ export interface User {
   securityEmailAlerts?: boolean;
   /** True when org policy requires 2FA for this role. */
   twoFactorRequired?: boolean;
-  /**
-   * Recoverable password — only present for SUPER_ADMIN viewers on
-   * MANAGER / CONSULTANT / ASSISTANT targets.
-   */
-  password?: string;
 }
 
 /** A timeline / follow-up activity attached to a customer. */
