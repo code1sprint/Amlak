@@ -326,8 +326,8 @@ export default function DealsPage() {
         })}
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="flex-1">
+      <div className="flex flex-col gap-3">
+        <div className="min-w-0 flex-1">
           <SearchBar
             value={searchBox}
             onChange={setSearchBox}
@@ -337,92 +337,96 @@ export default function DealsPage() {
           />
         </div>
 
-        <div className="inline-flex items-center rounded-lg border border-border/60 bg-card p-0.5">
-          <Button
-            variant={viewMode === "list" ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setViewMode("list")}
-            aria-label="نمایش لیست"
-            aria-pressed={viewMode === "list"}
-          >
-            <ListIcon />
-            لیست
-          </Button>
-          <Button
-            variant={viewMode === "kanban" ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setViewMode("kanban")}
-            aria-label="نمایش کانبان"
-            aria-pressed={viewMode === "kanban"}
-          >
-            <Columns3Icon />
-            کانبان
-          </Button>
-        </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="inline-flex w-full items-center rounded-lg border border-border/60 bg-card p-0.5 sm:w-auto">
+            <Button
+              variant={viewMode === "list" ? "secondary" : "ghost"}
+              size="sm"
+              className="flex-1 sm:flex-none"
+              onClick={() => setViewMode("list")}
+              aria-label="نمایش لیست"
+              aria-pressed={viewMode === "list"}
+            >
+              <ListIcon />
+              لیست
+            </Button>
+            <Button
+              variant={viewMode === "kanban" ? "secondary" : "ghost"}
+              size="sm"
+              className="flex-1 sm:flex-none"
+              onClick={() => setViewMode("kanban")}
+              aria-label="نمایش کانبان"
+              aria-pressed={viewMode === "kanban"}
+            >
+              <Columns3Icon />
+              کانبان
+            </Button>
+          </div>
 
-        {viewMode === "kanban" ? (
-          <DealKanbanCancelledToggle
-            show={showCancelled}
-            onChange={setShowCancelled}
-          />
-        ) : null}
+          {viewMode === "kanban" ? (
+            <DealKanbanCancelledToggle
+              show={showCancelled}
+              onChange={setShowCancelled}
+            />
+          ) : null}
 
-        <Select
-          value={filters.type ?? SENTINEL}
-          onValueChange={(v) =>
-            setFilters({
-              ...filters,
-              type: pickSelectValue(v) as DealType | undefined,
-            })
-          }
-          items={[
-            { value: SENTINEL, label: "همه انواع" },
-            ...Object.values(DealType).map((type) => ({
-              value: type,
-              label: DEAL_TYPE_LABELS[type],
-            })),
-          ]}
-        >
-          <SelectTrigger className="w-full sm:w-40">
-            <SelectValue placeholder="نوع معامله" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={SENTINEL}>همه انواع</SelectItem>
-            {Object.values(DealType).map((type) => (
-              <SelectItem key={type} value={type}>
-                {DEAL_TYPE_LABELS[type]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        {isManager ? (
           <Select
-            value={filters.primaryConsultantId ?? SENTINEL}
+            value={filters.type ?? SENTINEL}
             onValueChange={(v) =>
               setFilters({
                 ...filters,
-                primaryConsultantId: pickSelectValue(v),
+                type: pickSelectValue(v) as DealType | undefined,
               })
             }
             items={[
-              { value: SENTINEL, label: "همه مشاوران" },
-              ...consultants.map((u) => ({ value: u.id, label: u.name })),
+              { value: SENTINEL, label: "همه انواع" },
+              ...Object.values(DealType).map((type) => ({
+                value: type,
+                label: DEAL_TYPE_LABELS[type],
+              })),
             ]}
           >
-            <SelectTrigger className="w-full sm:w-44">
-              <SelectValue placeholder="مشاور" />
+            <SelectTrigger className="w-full sm:w-40">
+              <SelectValue placeholder="نوع معامله" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={SENTINEL}>همه مشاوران</SelectItem>
-              {consultants.map((u) => (
-                <SelectItem key={u.id} value={u.id}>
-                  {u.name}
+              <SelectItem value={SENTINEL}>همه انواع</SelectItem>
+              {Object.values(DealType).map((type) => (
+                <SelectItem key={type} value={type}>
+                  {DEAL_TYPE_LABELS[type]}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        ) : null}
+
+          {isManager ? (
+            <Select
+              value={filters.primaryConsultantId ?? SENTINEL}
+              onValueChange={(v) =>
+                setFilters({
+                  ...filters,
+                  primaryConsultantId: pickSelectValue(v),
+                })
+              }
+              items={[
+                { value: SENTINEL, label: "همه مشاوران" },
+                ...consultants.map((u) => ({ value: u.id, label: u.name })),
+              ]}
+            >
+              <SelectTrigger className="w-full sm:w-44">
+                <SelectValue placeholder="مشاور" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={SENTINEL}>همه مشاوران</SelectItem>
+                {consultants.map((u) => (
+                  <SelectItem key={u.id} value={u.id}>
+                    {u.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+        </div>
       </div>
 
       {viewMode === "kanban" ? (
