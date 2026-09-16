@@ -107,6 +107,8 @@ export interface NavItem {
    * the module VIEW permission check).
    */
   roles?: UserRole[];
+  /** When true, any authenticated user may open the route. */
+  alwaysAllow?: boolean;
 }
 
 /** Primary sidebar navigation entries. */
@@ -120,6 +122,14 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "آرشیو", href: "/archive", icon: "FolderArchive", module: PermissionModule.ACTIVITIES },
   { label: "قیف و لید", href: "/leads", icon: "Kanban", module: PermissionModule.LEADS },
   { label: "معاملات", href: "/deals", icon: "Handshake", module: PermissionModule.DEALS },
+  { label: "سطل زباله", href: "/trash", icon: "Trash2", module: PermissionModule.SETTINGS, alwaysAllow: true },
+  {
+    label: "لاگ حذف",
+    href: "/admin/deletion-log",
+    icon: "ScrollText",
+    module: PermissionModule.USERS,
+    roles: [UserRole.SUPER_ADMIN],
+  },
   { label: "گزارش‌ها", href: "/reports", icon: "BarChart3", module: PermissionModule.REPORTS },
   { label: "کاربران", href: "/users", icon: "UserCog", module: PermissionModule.USERS },
   {
@@ -152,6 +162,7 @@ export const PROPERTY_STATUS_COLORS: Record<PropertyStatus, string> = {
   [PropertyStatus.SOLD]: "badge-destructive",
   [PropertyStatus.RENTED]: "badge-info",
   [PropertyStatus.ARCHIVED]: "badge-neutral",
+  [PropertyStatus.DRAFT]: "badge-violet",
 };
 
 export const ACTIVITY_STATUS_COLORS: Record<ActivityStatus, string> = {
@@ -196,6 +207,7 @@ export const PROPERTY_STATUS_LABELS: Record<PropertyStatus, string> = {
   [PropertyStatus.SOLD]: "فروخته شده",
   [PropertyStatus.RENTED]: "اجاره داده شده",
   [PropertyStatus.ARCHIVED]: "آرشیو",
+  [PropertyStatus.DRAFT]: "پیش‌نویس",
 };
 
 export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {

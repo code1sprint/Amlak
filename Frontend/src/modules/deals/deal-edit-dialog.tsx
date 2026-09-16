@@ -25,6 +25,7 @@ import * as dealService from "@/services/deal-service";
 import { ApiError } from "@/services/http-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -201,22 +202,16 @@ export function DealEditDialog({
               <>
                 <div className="space-y-1.5">
                   <Label htmlFor="deal-mortgage">رهن (ریال)</Label>
-                  <Input
+                  <NumberInput
                     id="deal-mortgage"
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
                     value={mortgageAmount}
                     onChange={(e) => setMortgageAmount(e.target.value)}
                   />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="deal-rent">اجاره ماهانه (ریال)</Label>
-                  <Input
+                  <NumberInput
                     id="deal-rent"
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
                     value={rentAmount}
                     onChange={(e) => setRentAmount(e.target.value)}
                   />
@@ -225,11 +220,8 @@ export function DealEditDialog({
             ) : (
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="deal-price">مبلغ توافقی (ریال)</Label>
-                <Input
+                <NumberInput
                   id="deal-price"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
                   value={agreedPrice}
                   onChange={(e) => setAgreedPrice(e.target.value)}
                 />
@@ -248,11 +240,8 @@ export function DealEditDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="deal-commission">کمیسیون کل (ریال)</Label>
-              <Input
+              <NumberInput
                 id="deal-commission"
-                type="number"
-                inputMode="numeric"
-                min={0}
                 value={commissionTotal}
                 onChange={(e) => setCommissionTotal(e.target.value)}
               />

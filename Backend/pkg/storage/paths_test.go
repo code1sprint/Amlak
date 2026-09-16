@@ -31,6 +31,10 @@ func TestObjectKeys(t *testing.T) {
 	if err != nil || k != "agency/logo-light.webp" {
 		t.Fatalf("logo key: %q %v", k, err)
 	}
+	k, err = AgencyFaviconKey(32)
+	if err != nil || k != "agency/favicon-32.webp" {
+		t.Fatalf("favicon key: %q %v", k, err)
+	}
 	k, err = LandingObjectKey("hero", "background")
 	if err != nil || k != "landing/hero/background.webp" {
 		t.Fatalf("landing key: %q %v", k, err)

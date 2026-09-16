@@ -64,7 +64,8 @@ export function GlobalSearchPalette() {
 
   React.useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      // Use e.code (physical KeyK) so Ctrl/Cmd+K works on Persian layouts too.
+      if ((e.metaKey || e.ctrlKey) && e.code === "KeyK") {
         e.preventDefault();
         setOpen((prev) => !prev);
       }

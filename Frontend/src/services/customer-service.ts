@@ -70,9 +70,9 @@ export async function setCustomerActive(
   });
 }
 
-/** Soft-disable (no hard delete on API). */
+/** Soft-delete → trash (recoverable). */
 export async function deleteCustomer(id: string): Promise<boolean> {
-  await setCustomerActive(id, false);
+  await apiRequest(`/api/v1/customers/${id}`, { method: "DELETE" });
   return true;
 }
 

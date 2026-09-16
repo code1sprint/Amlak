@@ -7,19 +7,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { blockNonNumericKey } from "@/components/ui/number-input";
 import type { PropertyFormValues } from "@/modules/properties/property-schema";
 import { Field, SectionTitle } from "../wizard-fields";
+import { toLatinDigits } from "@/utils/phone";
 
 type MoneyFieldName = Extract<
   Path<PropertyFormValues>,
   "price" | "pricePerMeter" | "mortgage" | "rent"
 >;
-
-function toLatinDigits(value: string): string {
-  return value
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - "۰".charCodeAt(0)))
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - "٠".charCodeAt(0)));
-}
 
 /** Parse a grouped money string into a non-negative integer (or undefined). */
 function parseMoneyInput(raw: string): number | undefined {
@@ -54,9 +50,18 @@ function MoneyInput({
       autoComplete="off"
       disabled={disabled}
       value={formatMoneyInput(value)}
+      onKeyDown={(e) => blockNonNumericKey(e)}
       onChange={(e) => onChange(parseMoneyInput(e.target.value))}
     />
   );
+}
+
+/** Resolve area as a positive number, or undefined when empty / zero. */
+function resolveArea(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null || raw === "") return undefined;
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return undefined;
+  return n;
 }
 
 export function PricingStep({
@@ -73,9 +78,31 @@ export function PricingStep({
   } = form;
   const dealType = watch("dealType");
   const priceNegotiable = watch("priceNegotiable");
+  const area = resolveArea(watch("area"));
   const isRent = dealType === DealType.RENT;
 
-  const moneyField = (name: MoneyFieldName, id: string, disabled?: boolean) => (
+  /** Keep price ↔ pricePerMeter in sync from area when either money field changes. */
+  const syncFromPricePerMeter = (next: number | undefined) => {
+    if (area === undefined || next === undefined) return;
+    setValue("price", Math.round(area * next), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
+
+  const syncFromPrice = (next: number | undefined) => {
+    if (area === undefined || next === undefined) return;
+    setValue("pricePerMeter", Math.round(next / area), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
+
+  const moneyField = (
+    name: MoneyFieldName,
+    id: string,
+    disabled?: boolean,
+  ) => (
     <Controller
       name={name}
       control={control}
@@ -83,7 +110,11 @@ export function PricingStep({
         <MoneyInput
           id={id}
           value={field.value as number | undefined}
-          onChange={(next) => field.onChange(next)}
+          onChange={(next) => {
+            field.onChange(next);
+            if (name === "pricePerMeter") syncFromPricePerMeter(next);
+            else if (name === "price") syncFromPrice(next);
+          }}
           disabled={disabled}
         />
       )}

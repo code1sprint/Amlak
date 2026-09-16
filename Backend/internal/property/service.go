@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/soheil/amlak/backend/internal/customer"
+	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/imageproc"
 	"github.com/soheil/amlak/backend/pkg/phone"
@@ -20,6 +21,10 @@ type CustomerChecker interface {
 	GetByID(ctx context.Context, id string) (*customer.CustomerResponse, error)
 	// GetOwnerContact returns unredacted name/mobile for internal property writes.
 	GetOwnerContact(ctx context.Context, id string) (name, mobile string, err error)
+}
+
+type UserLookup interface {
+	FindEntityByID(ctx context.Context, id string) (*user.User, error)
 }
 
 type Service interface {
@@ -34,6 +39,8 @@ type Service interface {
 	UploadImages(ctx context.Context, propertyID string, files []UploadedFile) (*UploadImagesResponse, error)
 	EnsureIndexes(ctx context.Context) error
 	ConsultantIDsForOwner(ctx context.Context, ownerCustomerID string) ([]string, error)
+	SetUserLookup(lookup UserLookup)
+	Repo() Repository
 }
 
 type UploadedFile struct {
@@ -45,10 +52,19 @@ type service struct {
 	repo      Repository
 	customers CustomerChecker
 	store     storage.Store
+	users     UserLookup
 }
 
 func NewService(repo Repository, customers CustomerChecker, store storage.Store) Service {
 	return &service{repo: repo, customers: customers, store: store}
+}
+
+func (s *service) SetUserLookup(lookup UserLookup) {
+	s.users = lookup
+}
+
+func (s *service) Repo() Repository {
+	return s.repo
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
@@ -554,11 +570,15 @@ func (s *service) GetByID(ctx context.Context, id string) (*PropertyResponse, er
 	if err != nil {
 		return nil, err
 	}
+	if p.Status == StatusDraft && requestctx.UserRole(ctx) != user.RoleSuperAdmin {
+		return nil, errormap.ErrNotFound
+	}
 	if err := requireCanView(ctx, accessFromProperty(p)); err != nil {
 		return nil, err
 	}
 	resp := ToResponse(p)
 	ApplyOwnerPhonePrivacyFromCtx(ctx, resp)
+	stripOwnershipAuditUnlessSuperAdmin(ctx, resp)
 	return resp, nil
 }
 
@@ -645,17 +665,36 @@ func (s *service) Delete(ctx context.Context, id string) error {
 	if err := requireCanFullManage(ctx, p.ConsultantID); err != nil {
 		return err
 	}
-	if err := s.repo.Delete(ctx, id); err != nil {
-		return err
-	}
-	if s.store != nil {
-		if err := s.store.RemovePropertyFiles(p.ID); err != nil {
-			for _, img := range p.Images {
-				_ = s.store.RemoveByPublicPath(img)
-			}
+	deletedBy := requestctx.UserID(ctx)
+	deletedByRole := requestctx.UserRole(ctx)
+	deletedByName := deletedBy
+	if s.users != nil && deletedBy != "" {
+		if u, err := s.users.FindEntityByID(ctx, deletedBy); err == nil && u != nil {
+			deletedByName = u.Name
 		}
 	}
-	return nil
+	return s.repo.SoftDelete(ctx, id, deletedBy, deletedByName, deletedByRole, p.Status)
+}
+
+func stripOwnershipAuditUnlessSuperAdmin(ctx context.Context, resp *PropertyResponse) {
+	if resp == nil || requestctx.UserRole(ctx) == user.RoleSuperAdmin {
+		return
+	}
+	resp.OriginalConsultantID = ""
+	resp.OriginalConsultantName = ""
+	resp.OwnershipTransferredAt = ""
+	resp.OwnershipTransferredBy = ""
+}
+
+func (s *service) actorName(ctx context.Context, id string) string {
+	if s.users == nil || id == "" {
+		return id
+	}
+	u, err := s.users.FindEntityByID(ctx, id)
+	if err != nil || u == nil {
+		return id
+	}
+	return u.Name
 }
 
 // SetStatusInternal updates listing status for trusted internal callers (e.g. Deal).
@@ -938,6 +977,9 @@ func (s *service) List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPr
 	}
 	data := ToResponseList(items)
 	ApplyOwnerPhonePrivacyListFromCtx(ctx, data)
+	for _, item := range data {
+		stripOwnershipAuditUnlessSuperAdmin(ctx, item)
+	}
 	return &PaginatedPropertiesResponse{
 		Data:       data,
 		Pagination: BuildPagination(page, limit, total),

@@ -41,13 +41,6 @@ import { cn } from "@/lib/utils";
 import { resolveMediaUrl } from "@/utils/media";
 import { getPropertyById } from "@/services/property-service";
 
-/** Mock notification list shown inside the bell dropdown. */
-const MOCK_NOTIFICATIONS = [
-  { id: "1", title: "سرنخ جدید واگذار شد", description: "یک سرنخ خریدار به شما اختصاص یافت.", time: "۲ دقیقه پیش" },
-  { id: "2", title: "یادآوری پیگیری", description: "تماس با سارا احمدی برنامه‌ریزی شده است.", time: "۱ ساعت پیش" },
-  { id: "3", title: "به‌روزرسانی وضعیت ملک", description: "ویلای الهیه به‌عنوان رزرو شده علامت‌گذاری شد.", time: "۳ ساعت پیش" },
-];
-
 const PATH_SEGMENT_LABELS: Record<string, string> = {
   new: "جدید",
   edit: "ویرایش",
@@ -115,41 +108,64 @@ function useBreadcrumbs() {
   }, [pathname, propertyCode]);
 }
 
-/** Bell icon with a notifications dropdown. */
+/** Bell icon — disabled until notifications ship in a future release. */
 function NotificationsMenu() {
+  const [hintVisible, setHintVisible] = React.useState(false);
+  const dismissTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearDismissTimer = React.useCallback(() => {
+    if (dismissTimer.current) {
+      clearTimeout(dismissTimer.current);
+      dismissTimer.current = null;
+    }
+  }, []);
+
+  const showHint = React.useCallback(() => {
+    clearDismissTimer();
+    setHintVisible(true);
+    dismissTimer.current = setTimeout(() => {
+      setHintVisible(false);
+      dismissTimer.current = null;
+    }, 10_000);
+  }, [clearDismissTimer]);
+
+  React.useEffect(() => () => clearDismissTimer(), [clearDismissTimer]);
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button variant="ghost" size="icon-sm" aria-label="اعلان‌ها" className="relative">
-            <BellIcon className="size-4" />
-            <span className="absolute top-1 right-1 size-1.5 rounded-full bg-destructive" />
-          </Button>
-        }
-      />
-      <DropdownMenuContent align="end" className="w-80">
-        <DropdownMenuLabel className="flex items-center justify-between">
-          <span>اعلان‌ها</span>
-          <span className="text-xs font-normal text-muted-foreground">
-            {MOCK_NOTIFICATIONS.length} مورد جدید
-          </span>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {MOCK_NOTIFICATIONS.map((n) => (
-          <DropdownMenuItem key={n.id} className="flex-col items-start gap-0.5 py-2">
-            <div className="flex w-full items-center justify-between gap-2">
-              <span className="text-sm font-medium text-foreground">{n.title}</span>
-              <span className="text-xs text-muted-foreground">{n.time}</span>
-            </div>
-            <span className="text-xs text-muted-foreground">{n.description}</span>
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem className="justify-center text-sm text-primary">
-          مشاهده همه اعلان‌ها
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div
+      className="relative"
+      onMouseEnter={showHint}
+      onMouseLeave={() => {
+        clearDismissTimer();
+        setHintVisible(false);
+      }}
+      onFocus={showHint}
+      onBlur={() => {
+        clearDismissTimer();
+        setHintVisible(false);
+      }}
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        aria-label="اعلان‌ها"
+        aria-disabled="true"
+        disabled
+        className="relative cursor-not-allowed opacity-45"
+      >
+        <BellIcon className="size-4" />
+      </Button>
+      <span
+        role="tooltip"
+        className={cn(
+          "pointer-events-none absolute top-full z-50 mt-2 whitespace-nowrap rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md transition-opacity duration-500 end-0",
+          hintVisible ? "opacity-100" : "opacity-0",
+        )}
+      >
+        در آپدیت بعدی اضافه می‌شود
+      </span>
+    </div>
   );
 }
 

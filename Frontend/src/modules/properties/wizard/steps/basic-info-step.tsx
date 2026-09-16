@@ -9,6 +9,7 @@ import {
 } from "@/constants";
 import { DealType, PropertyType, UsageType } from "@/types";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import {
   DEAL_TYPE_VALUES,
   PROPERTY_TYPE_VALUES,
@@ -159,21 +160,16 @@ export function BasicInfoStep({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="متراژ (متر مربع)" htmlFor="area" required error={errors.area?.message}>
-              <Input
+              <NumberInput
                 id="area"
-                type="number"
-                min={0}
-                step="any"
+                allowDecimal
                 placeholder="0"
                 {...register("area")}
               />
             </Field>
             <Field label="تعداد خواب" htmlFor="rooms" required error={errors.rooms?.message}>
-              <Input
+              <NumberInput
                 id="rooms"
-                type="number"
-                min={0}
-                step="1"
                 placeholder="0"
                 {...register("rooms")}
               />

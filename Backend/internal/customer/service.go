@@ -5,9 +5,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
 )
+
+type UserLookup interface {
+	FindEntityByID(ctx context.Context, id string) (*user.User, error)
+}
 
 type Service interface {
 	Create(ctx context.Context, req CreateCustomerRequest) (*CustomerResponse, error)
@@ -15,15 +20,19 @@ type Service interface {
 	GetOwnerContact(ctx context.Context, id string) (name, mobile string, err error)
 	Update(ctx context.Context, id string, req UpdateCustomerRequest) (*CustomerResponse, error)
 	UpdateStatus(ctx context.Context, id string, isActive bool) (*CustomerResponse, error)
+	SoftDelete(ctx context.Context, id string) error
 	List(ctx context.Context, q ListCustomersQuery) (*PaginatedCustomersResponse, error)
 	EnsureIndexes(ctx context.Context) error
 	EnsureRoles(ctx context.Context, id string, roles []string) error
 	SetOwnerLookup(lookup OwnerPropertyLookup)
+	SetUserLookup(lookup UserLookup)
+	Repo() Repository
 }
 
 type service struct {
 	repo        Repository
 	ownerLookup OwnerPropertyLookup
+	users       UserLookup
 }
 
 func NewService(repo Repository) Service {
@@ -32,6 +41,14 @@ func NewService(repo Repository) Service {
 
 func (s *service) SetOwnerLookup(lookup OwnerPropertyLookup) {
 	s.ownerLookup = lookup
+}
+
+func (s *service) SetUserLookup(lookup UserLookup) {
+	s.users = lookup
+}
+
+func (s *service) Repo() Repository {
+	return s.repo
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
@@ -234,6 +251,29 @@ func (s *service) UpdateStatus(ctx context.Context, id string, isActive bool) (*
 		return nil, err
 	}
 	return s.toPrivateResponse(ctx, c)
+}
+
+func (s *service) SoftDelete(ctx context.Context, id string) error {
+	c, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := s.requireCanManage(ctx, c.ID); err != nil {
+		return err
+	}
+	deletedBy := requestctx.UserID(ctx)
+	deletedByRole := requestctx.UserRole(ctx)
+	deletedByName := deletedBy
+	if s.users != nil && deletedBy != "" {
+		if u, err := s.users.FindEntityByID(ctx, deletedBy); err == nil && u != nil {
+			deletedByName = u.Name
+		}
+	}
+	statusAtDelete := "inactive"
+	if c.IsActive {
+		statusAtDelete = "active"
+	}
+	return s.repo.SoftDelete(ctx, id, deletedBy, deletedByName, deletedByRole, statusAtDelete)
 }
 
 // EnsureRoles adds missing roles to a customer without removing existing ones.

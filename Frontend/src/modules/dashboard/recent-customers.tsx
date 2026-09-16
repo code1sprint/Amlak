@@ -41,7 +41,7 @@ export function RecentCustomers({ customers, loading }: RecentCustomersProps) {
       ) : customers.length === 0 ? (
         <EmptyState title="هنوز مشتری‌ای ثبت نشده است" description="مشتریان جدید اینجا نمایش داده می‌شوند." />
       ) : (
-        <ul className="divide-y divide-border/60">
+        <ul className="show-scrollbar max-h-[420px] divide-y divide-border/60 overflow-y-auto overscroll-contain">
           {customers.map((customer, index) => (
             <li key={customer.id}>
               <Link
@@ -68,7 +68,7 @@ export function RecentCustomers({ customers, loading }: RecentCustomersProps) {
                     </Badge>
                   ))}
                 </div>
-                <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
               </Link>
             </li>
           ))}

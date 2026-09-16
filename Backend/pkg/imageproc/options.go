@@ -32,6 +32,8 @@ const (
 	// MIMEWebP is the content type of every processed image result.
 	MIMEWebP = "image/webp"
 
+	MIMEPNG = "image/png"
+
 	// ExtWebP is the storage extension for every processed image.
 	ExtWebP = ".webp"
 )

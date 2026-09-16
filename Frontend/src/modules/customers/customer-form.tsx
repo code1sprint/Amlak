@@ -38,6 +38,7 @@ import { useCustomerStore } from "@/store/customer-store";
 import * as leadService from "@/services/lead-service";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -350,9 +351,7 @@ export function CustomerForm({
                 />
               </Field>
               <Field label={leadIntent === LeadIntent.RENT ? "سقف اجاره / رهن" : "سقف بودجه"}>
-                <Input
-                  type="number"
-                  min={0}
+                <NumberInput
                   value={leadBudgetMax}
                   onChange={(e) => setLeadBudgetMax(e.target.value)}
                   placeholder="0"

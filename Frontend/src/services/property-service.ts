@@ -138,7 +138,7 @@ export async function updateProperty(
   });
 }
 
-/** Hard-delete a property from the database. */
+/** Soft-delete a property (moves to trash). */
 export async function deleteProperty(id: string): Promise<boolean> {
   await apiRequest<null>(`/api/v1/properties/${id}`, {
     method: "DELETE",

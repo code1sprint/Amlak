@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
-import { BookUserIcon, StarIcon, UserPlusIcon } from "lucide-react";
+import { BookUserIcon, SearchIcon, StarIcon, UserPlusIcon } from "lucide-react";
 
 import {
   FILE_OWNERSHIP_LABELS,
@@ -39,7 +39,7 @@ import {
   PROPERTY_STATUS_VALUES,
   type PropertyFormValues,
 } from "@/modules/properties/property-schema";
-import { sanitizePhoneInput } from "@/utils/phone";
+import { sanitizePhoneInput, toLatinDigits } from "@/utils/phone";
 import { resolveMediaUrl } from "@/utils/media";
 import {
   ChoiceButton,
@@ -83,6 +83,7 @@ export function OwnerGalleryStep({
 
   const [ownerDialogOpen, setOwnerDialogOpen] = React.useState(false);
   const [contactPickerOpen, setContactPickerOpen] = React.useState(false);
+  const [contactSearch, setContactSearch] = React.useState("");
   const fileOwnership = watch("fileOwnership");
   const isConfidential = watch("isConfidential");
   const followerIds = watch("followerIds") ?? [];
@@ -145,7 +146,19 @@ export function OwnerGalleryStep({
       shouldValidate: true,
     });
     setContactPickerOpen(false);
+    setContactSearch("");
   };
+
+  const filteredContacts = React.useMemo(() => {
+    const q = toLatinDigits(contactSearch).trim().toLowerCase();
+    if (!q) return owners;
+    return owners.filter((c) => {
+      const name = (c.name ?? "").toLowerCase();
+      const mobile = toLatinDigits(c.mobile ?? "").toLowerCase();
+      const phone = toLatinDigits(c.phone ?? "").toLowerCase();
+      return name.includes(q) || mobile.includes(q) || phone.includes(q);
+    });
+  }, [owners, contactSearch]);
 
   const toggleFollower = (id: string) => {
     if (!canFullManage) return;
@@ -282,7 +295,7 @@ export function OwnerGalleryStep({
                   options={PROPERTY_STATUS_VALUES.filter(
                     (v) =>
                       v === PropertyStatus.AVAILABLE ||
-                      v === PropertyStatus.ARCHIVED,
+                      v === PropertyStatus.DRAFT,
                   ).map((v) => ({
                     value: v as PropertyStatus,
                     label: PROPERTY_STATUS_LABELS[v as PropertyStatus],
@@ -389,7 +402,13 @@ export function OwnerGalleryStep({
         ) : null}
       </div>
 
-      <Dialog open={contactPickerOpen} onOpenChange={setContactPickerOpen}>
+      <Dialog
+        open={contactPickerOpen}
+        onOpenChange={(open) => {
+          setContactPickerOpen(open);
+          if (!open) setContactSearch("");
+        }}
+      >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>دفترچه مخاطب</DialogTitle>
@@ -397,11 +416,23 @@ export function OwnerGalleryStep({
               یکی از مشتریان را به‌عنوان مالک انتخاب کنید.
             </DialogDescription>
           </DialogHeader>
+          <div className="relative">
+            <SearchIcon className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={contactSearch}
+              onChange={(e) => setContactSearch(e.target.value)}
+              placeholder="جستجو با نام یا شماره…"
+              className="ps-8"
+              autoFocus
+            />
+          </div>
           <div className="max-h-[50vh] space-y-1 overflow-y-auto">
             {owners.length === 0 ? (
               <p className="text-sm text-muted-foreground">مخاطبی یافت نشد.</p>
+            ) : filteredContacts.length === 0 ? (
+              <p className="text-sm text-muted-foreground">نتیجه‌ای برای این جستجو نیست.</p>
             ) : (
-              owners.map((c) => (
+              filteredContacts.map((c) => (
                 <button
                   key={c.id}
                   type="button"

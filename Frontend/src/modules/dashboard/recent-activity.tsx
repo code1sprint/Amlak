@@ -55,7 +55,7 @@ export function RecentActivity({ activities, loading, customerNameById }: Recent
       ) : activities.length === 0 ? (
         <EmptyState title="فعالیتی ثبت نشده است" description="تعاملات جدید اینجا نمایش داده می‌شوند." />
       ) : (
-        <ol className="max-h-[420px] divide-y divide-border/60 overflow-y-auto">
+        <ol className="show-scrollbar max-h-[420px] divide-y divide-border/60 overflow-y-auto overscroll-contain">
           {activities.map((activity) => {
             const Icon = ACTIVITY_ICONS[activity.type] ?? NotebookPenIcon;
             const customer = customerNameById[activity.customerId] ?? "مشتری ناشناخته";

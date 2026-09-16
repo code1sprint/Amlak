@@ -12,6 +12,7 @@ import {
 import { LandPosition, OwnershipModel } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import type { PropertyFormValues } from "@/modules/properties/property-schema";
 import {
@@ -91,11 +92,8 @@ export function ParticipationLocationStep({
           <Input id="p-alley" {...register("participation.alley")} />
         </Field>
         <Field label="پلاک" htmlFor="p-plaque" required error={pErrors?.plaque?.message}>
-          <Input
+          <NumberInput
             id="p-plaque"
-            type="number"
-            min={0}
-            inputMode="numeric"
             {...register("participation.plaque")}
           />
         </Field>
@@ -104,13 +102,12 @@ export function ParticipationLocationStep({
       <SectionTitle title="اطلاعات کلی ملک" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="متراژ زمین / عرصه" htmlFor="landArea" required error={pErrors?.landArea?.message}>
-          <Input id="landArea" type="number" min={0} {...register("participation.landArea")} />
+          <NumberInput id="landArea" allowDecimal {...register("participation.landArea")} />
         </Field>
         <Field label="بر زمین / عرض" htmlFor="landFrontage" required error={pErrors?.landFrontage?.message}>
-          <Input
+          <NumberInput
             id="landFrontage"
-            type="number"
-            min={0}
+            allowDecimal
             {...register("participation.landFrontage")}
           />
         </Field>
@@ -226,10 +223,9 @@ export function ParticipationOwnersStep({
               />
             </Field>
             <Field label="متراژ سهم از زمین" htmlFor={`owner-share-${index}`} required>
-              <Input
+              <NumberInput
                 id={`owner-share-${index}`}
-                type="number"
-                min={0}
+                allowDecimal
                 {...register(`participation.owners.${index}.shareArea`)}
               />
             </Field>
@@ -240,10 +236,8 @@ export function ParticipationOwnersStep({
               />
             </Field>
             <Field label="مبلغ قرض‌الحسنه (بلاعوض)" htmlFor={`owner-qarz-${index}`} required>
-              <Input
+              <NumberInput
                 id={`owner-qarz-${index}`}
-                type="number"
-                min={0}
                 {...register(`participation.owners.${index}.qarzAmount`)}
               />
             </Field>

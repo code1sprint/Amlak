@@ -7,8 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/imageproc"
+	"github.com/soheil/amlak/backend/pkg/requestctx"
 	"github.com/soheil/amlak/backend/pkg/storage"
 )
 
@@ -18,6 +20,7 @@ type Service interface {
 	Get(ctx context.Context) (*AgencyResponse, error)
 	Update(ctx context.Context, req UpdateAgencyRequest) (*AgencyResponse, error)
 	UploadLogo(ctx context.Context, variant string, contentType string, r io.Reader) (*AgencyResponse, error)
+	UploadFavicon(ctx context.Context, contentType string, r io.Reader) (*AgencyResponse, error)
 	EnsureIndexes(ctx context.Context) error
 	EnsureDefault(ctx context.Context) error
 }
@@ -58,6 +61,7 @@ func (s *service) Get(ctx context.Context) (*AgencyResponse, error) {
 func (s *service) getOrDefault(ctx context.Context) (*Agency, error) {
 	a, err := s.repo.Get(ctx)
 	if err == nil {
+		normalizeFavicon(a)
 		return a, nil
 	}
 	def := DefaultPaliz()
@@ -69,6 +73,22 @@ func (s *service) getOrDefault(ctx context.Context) (*Agency, error) {
 		return def, nil
 	}
 	return def, nil
+}
+
+func normalizeFavicon(a *Agency) {
+	if a == nil {
+		return
+	}
+	if strings.TrimSpace(a.FaviconURL) == "" {
+		if a.LogoDarkURL != "" {
+			a.FaviconURL = a.LogoDarkURL
+		} else {
+			a.FaviconURL = "/favicon.svg"
+		}
+	}
+	if strings.TrimSpace(a.FaviconAppleURL) == "" {
+		a.FaviconAppleURL = a.FaviconURL
+	}
 }
 
 func (s *service) Update(ctx context.Context, req UpdateAgencyRequest) (*AgencyResponse, error) {
@@ -194,6 +214,47 @@ func (s *service) UploadLogo(ctx context.Context, variant string, contentType st
 	}
 	if old != "" && old != publicPath && strings.HasPrefix(old, s.store.PublicPath()+"/") {
 		_ = s.store.RemoveByPublicPath(old)
+	}
+	return ToResponse(a), nil
+}
+
+func (s *service) UploadFavicon(ctx context.Context, contentType string, r io.Reader) (*AgencyResponse, error) {
+	if requestctx.UserRole(ctx) != user.RoleSuperAdmin {
+		return nil, errormap.ErrForbidden
+	}
+	if s.store == nil {
+		return nil, errormap.New(500, "upload storage is not configured", errormap.ErrInternal)
+	}
+
+	a, err := s.getOrDefault(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	_ = contentType
+	url32, url180, err := s.store.SaveFavicon(r)
+	if err != nil {
+		return nil, imageproc.MapError(err)
+	}
+
+	old32, old180 := a.FaviconURL, a.FaviconAppleURL
+	a.FaviconURL = url32
+	a.FaviconAppleURL = url180
+	a.UpdatedAt = time.Now().UTC()
+
+	if err := s.repo.Upsert(ctx, a); err != nil {
+		_ = s.store.RemoveByPublicPath(url32)
+		_ = s.store.RemoveByPublicPath(url180)
+		_ = s.store.RemoveFaviconFiles()
+		return nil, err
+	}
+
+	prefix := s.store.PublicPath() + "/"
+	if old32 != "" && old32 != url32 && strings.HasPrefix(old32, prefix) {
+		_ = s.store.RemoveByPublicPath(old32)
+	}
+	if old180 != "" && old180 != url180 && old180 != old32 && strings.HasPrefix(old180, prefix) {
+		_ = s.store.RemoveByPublicPath(old180)
 	}
 	return ToResponse(a), nil
 }

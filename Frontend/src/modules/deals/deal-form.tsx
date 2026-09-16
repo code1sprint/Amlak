@@ -34,6 +34,7 @@ import { useDealStore } from "@/store/deal-store";
 import { ApiError } from "@/services/http-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -500,21 +501,13 @@ export function DealForm({
         {isRent ? (
           <>
             <Field label="رهن (ریال)" error={errors.mortgageAmount?.message}>
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
+              <NumberInput
                 placeholder="اختیاری"
                 {...register("mortgageAmount")}
               />
             </Field>
             <Field label="اجاره ماهانه (ریال)" error={errors.rentAmount?.message}>
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
+              <NumberInput
                 placeholder="اختیاری"
                 {...register("rentAmount")}
               />
@@ -526,11 +519,7 @@ export function DealForm({
             hint="برای مشارکت در MVP مبلغ اجباری نیست"
             error={errors.agreedPrice?.message}
           >
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1}
+            <NumberInput
               placeholder="اختیاری"
               {...register("agreedPrice")}
             />
@@ -541,22 +530,14 @@ export function DealForm({
             hint="می‌توانید بعداً در جزئیات تکمیل کنید"
             error={errors.agreedPrice?.message}
           >
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1}
+            <NumberInput
               placeholder="اختیاری"
               {...register("agreedPrice")}
             />
           </Field>
         )}
         <Field label="کمیسیون کل (ریال)" error={errors.commissionTotal?.message}>
-          <Input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step={1}
+          <NumberInput
             placeholder="اختیاری"
             {...register("commissionTotal")}
           />

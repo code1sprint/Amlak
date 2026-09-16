@@ -27,6 +27,11 @@ const ALWAYS_ALLOW: RouteAccessRule[] = [
     module: PermissionModule.SETTINGS,
     alwaysAllow: true,
   },
+  {
+    href: "/trash",
+    module: PermissionModule.SETTINGS,
+    alwaysAllow: true,
+  },
 ];
 
 function fromNavItems(): RouteAccessRule[] {
@@ -35,6 +40,7 @@ function fromNavItems(): RouteAccessRule[] {
       href: item.href,
       module: item.module,
       roles: item.roles,
+      alwaysAllow: item.alwaysAllow,
     }),
   );
 }

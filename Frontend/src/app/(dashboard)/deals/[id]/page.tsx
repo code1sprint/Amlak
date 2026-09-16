@@ -303,7 +303,7 @@ export default function DealDetailPage() {
     setBusy(true);
     try {
       await dealService.deleteDeal(deal.id);
-      toast.success("معامله حذف شد");
+      toast.success("به سطل زباله منتقل شد");
       router.push("/deals");
     } catch (err) {
       toastDealError(err, "حذف ناموفق بود");
@@ -865,7 +865,7 @@ export default function DealDetailPage() {
         onCancel={() => setDeleteOpen(false)}
         onConfirm={() => void onDeleteDeal()}
         title="حذف معامله؟"
-        description="این عمل قابل بازگشت نیست."
+        description="معامله به سطل زباله منتقل می‌شود و تا ۳۰ روز قابل بازیابی است."
         confirmText="حذف"
         cancelText="انصراف"
         variant="danger"

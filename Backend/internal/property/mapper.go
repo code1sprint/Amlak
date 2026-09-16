@@ -23,7 +23,7 @@ func ToResponse(p *Property) *PropertyResponse {
 		followers = []string{}
 	}
 
-	return &PropertyResponse{
+	resp := &PropertyResponse{
 		ID:                     p.ID,
 		Code:                   p.Code,
 		Title:                  p.Title,
@@ -94,6 +94,15 @@ func ToResponse(p *Property) *PropertyResponse {
 		CreatedAt:              p.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:              p.UpdatedAt.UTC().Format(time.RFC3339),
 	}
+	if p.OriginalConsultantID != "" || p.OriginalConsultantName != "" {
+		resp.OriginalConsultantID = p.OriginalConsultantID
+		resp.OriginalConsultantName = p.OriginalConsultantName
+		if p.OwnershipTransferredAt != nil {
+			resp.OwnershipTransferredAt = p.OwnershipTransferredAt.UTC().Format(time.RFC3339)
+		}
+		resp.OwnershipTransferredBy = p.OwnershipTransferredBy
+	}
+	return resp
 }
 
 func ToResponseList(items []*Property) []*PropertyResponse {

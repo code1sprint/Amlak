@@ -13,6 +13,9 @@ export const DEFAULT_AGENCY: AgencyProfile = {
   tagline: "خرید، فروش و اجارهٔ املاک با استانداردی لوکس و حرفه‌ای",
   logoLightUrl: "/images/light.png",
   logoDarkUrl: "/images/dark.png",
+  /** Default tab icon for light browser chrome (dark mark). Dark chrome uses favicon-light-*. */
+  faviconUrl: "/favicon-dark-32.png",
+  faviconAppleUrl: "/apple-touch-icon.png",
   primaryColor: "#480010",
   phone: "021-91002030",
   mobile: "",

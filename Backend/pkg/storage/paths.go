@@ -12,6 +12,8 @@ import (
 //	properties/{propertyPublicId}/{file}
 //	users/{userPublicId}/avatar.webp
 //	agency/logo-{light|dark}.webp
+//	agency/favicon-{16|32|180}.webp
+//	agency/favicon-{16|32}.png   (browser tab icons)
 //	landing/{kind}/{mediaId}.webp
 //	deals/{dealCodeOrId}/{file}
 //
@@ -89,6 +91,26 @@ func AgencyLogoKey(variant string) (string, error) {
 		return "", fmt.Errorf("invalid logo variant")
 	}
 	return path.Join(PrefixAgency, "logo-"+variant+".webp"), nil
+}
+
+// AgencyFaviconKey returns the object key for a standard square favicon size.
+func AgencyFaviconKey(edge int) (string, error) {
+	switch edge {
+	case 16, 32, 180:
+		return path.Join(PrefixAgency, fmt.Sprintf("favicon-%d.webp", edge)), nil
+	default:
+		return "", fmt.Errorf("invalid favicon size")
+	}
+}
+
+// AgencyFaviconPNGKey returns the PNG object key for browser tab favicon sizes.
+func AgencyFaviconPNGKey(edge int) (string, error) {
+	switch edge {
+	case 16, 32:
+		return path.Join(PrefixAgency, fmt.Sprintf("favicon-%d.png", edge)), nil
+	default:
+		return "", fmt.Errorf("invalid favicon png size")
+	}
 }
 
 func LandingObjectKey(kind, mediaID string) (string, error) {

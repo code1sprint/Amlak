@@ -23,6 +23,7 @@ import { geocodeCity } from "@/services/property-service";
 import { buildingYearOptions, toPersianDigits } from "@/lib/jalali";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Textarea } from "@/components/ui/textarea";
 import type { PropertyFormValues } from "@/modules/properties/property-schema";
 import {
@@ -205,16 +206,10 @@ export function LocationStep({
           <Input id="alley" {...register("alley")} />
         </Field>
         <Field label="پلاک" htmlFor="plaque" required error={errors.plaque?.message}>
-          <Input id="plaque" type="number" min={0} inputMode="numeric" {...register("plaque")} />
+          <NumberInput id="plaque" {...register("plaque")} />
         </Field>
         <Field label="شماره واحد" htmlFor="unitNumber" required error={errors.unitNumber?.message}>
-          <Input
-            id="unitNumber"
-            type="number"
-            min={0}
-            inputMode="numeric"
-            {...register("unitNumber")}
-          />
+          <NumberInput id="unitNumber" {...register("unitNumber")} />
         </Field>
       </div>
 
@@ -227,10 +222,8 @@ export function LocationStep({
           required
           error={errors.buildingFloors?.message}
         >
-          <Input
+          <NumberInput
             id="buildingFloors"
-            type="number"
-            min={0}
             {...register("buildingFloors")}
           />
         </Field>
@@ -253,7 +246,7 @@ export function LocationStep({
         </Field>
         <Field label="طبقه این واحد" htmlFor="floor" required error={errors.floor?.message}>
           <div className="space-y-2">
-            <Input id="floor" type="number" step="1" {...register("floor")} />
+            <NumberInput id="floor" allowNegative {...register("floor")} />
             <div className="flex gap-2">
               <Button
                 type="button"

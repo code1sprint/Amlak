@@ -5,6 +5,10 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { AgencyProvider } from "@/components/agency-provider";
 import { LandingContentProvider } from "@/components/landing-content-provider";
 import { Toaster } from "@/components/ui/sonner";
+import {
+  agencyIconMetadata,
+  fetchAgencyForMetadata,
+} from "@/lib/agency-icons";
 
 /**
  * Vazirmatn — the single Persian font standard for the whole application.
@@ -39,15 +43,15 @@ export const viewport: Viewport = {
   ],
 };
 
-export const metadata: Metadata = {
-  title: "املاک پالیز | خرید، فروش و اجاره املاک",
-  description:
-    "جستجوی هوشمند املاک، نقشهٔ تعاملی و مشاوران حرفه‌ای در املاک پالیز — خرید، فروش و اجاره با استانداردی لوکس.",
-  icons: {
-    icon: [{ url: "/images/dark.png", type: "image/png" }],
-    apple: [{ url: "/images/dark.png" }],
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const agency = await fetchAgencyForMetadata();
+  return {
+    title: "املاک پالیز | خرید، فروش و اجاره املاک",
+    description:
+      "جستجوی هوشمند املاک، نقشهٔ تعاملی و مشاوران حرفه‌ای در املاک پالیز — خرید، فروش و اجاره با استانداردی لوکس.",
+    icons: agencyIconMetadata(agency),
+  };
+}
 
 export default function RootLayout({
   children,

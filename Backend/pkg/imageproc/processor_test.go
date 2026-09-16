@@ -64,6 +64,39 @@ func TestProcessJPEGToWebP(t *testing.T) {
 	}
 }
 
+func TestProcessSquaresFaviconSizes(t *testing.T) {
+	raw := solidPNG(t, 400, 200)
+	webpSizes, pngSizes, err := imageproc.ProcessSquares(bytes.NewReader(raw), imageproc.MaxInputBytes, []int{
+		imageproc.FaviconEdge16,
+		imageproc.FaviconEdge32,
+		imageproc.FaviconEdge180,
+	})
+	if err != nil {
+		t.Fatalf("ProcessSquares: %v", err)
+	}
+	for _, edge := range []int{16, 32, 180} {
+		res := webpSizes[edge]
+		if res == nil {
+			t.Fatalf("missing size %d", edge)
+		}
+		if res.Width != edge || res.Height != edge {
+			t.Fatalf("size %d: got %dx%d", edge, res.Width, res.Height)
+		}
+		if res.MIME != imageproc.MIMEWebP {
+			t.Fatalf("size %d mime = %s", edge, res.MIME)
+		}
+	}
+	for _, edge := range []int{16, 32} {
+		res := pngSizes[edge]
+		if res == nil {
+			t.Fatalf("missing png size %d", edge)
+		}
+		if res.MIME != imageproc.MIMEPNG {
+			t.Fatalf("png size %d mime = %s", edge, res.MIME)
+		}
+	}
+}
+
 func TestProcessDownscalesLargeImage(t *testing.T) {
 	raw := solidJPEG(t, 2400, 1800, 85)
 	res, err := imageproc.Process(bytes.NewReader(raw), imageproc.MaxInputBytes)

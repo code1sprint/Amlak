@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/labstack/echo/v4"
 	"github.com/soheil/amlak/backend/internal/agency"
@@ -16,6 +17,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/property"
 	"github.com/soheil/amlak/backend/internal/security"
 	"github.com/soheil/amlak/backend/internal/seed"
+	"github.com/soheil/amlak/backend/internal/trash"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/config"
 	"github.com/soheil/amlak/backend/pkg/database"
@@ -51,6 +53,10 @@ type App struct {
 	LandingService    landing.Service
 	SecurityHandler   *security.Handler
 	SecurityService   security.Service
+	TrashHandler      *trash.Handler
+	TrashService      trash.Service
+
+	purgeCancel context.CancelFunc
 }
 
 func NewApp(ctx context.Context) (*App, error) {
@@ -107,6 +113,13 @@ func NewApp(ctx context.Context) (*App, error) {
 	dealRepo := deal.NewRepository(mongoDB)
 	dealService := deal.NewService(dealRepo, customerService, propertyService, leadService, fileStore, permService)
 	dealHandler := deal.NewHandler(dealService)
+
+	propertyService.SetUserLookup(userService)
+	dealService.SetUserLookup(userService)
+	customerService.SetUserLookup(userService)
+
+	trashService := trash.NewService(propertyService, dealService, customerService, userService, fileStore)
+	trashHandler := trash.NewHandler(trashService)
 
 	locationHandler, err := location.NewHandler()
 	if err != nil {
@@ -208,15 +221,56 @@ func NewApp(ctx context.Context) (*App, error) {
 		LandingService:    landingService,
 		SecurityHandler:   securityHandler,
 		SecurityService:   securityService,
+		TrashHandler:      trashHandler,
+		TrashService:      trashService,
 	}
 
 	app.registerMiddleware()
 	app.registerRoutes()
+	app.startTrashPurgeJob()
 
 	return app, nil
 }
 
+func (a *App) startTrashPurgeJob() {
+	if a.TrashService == nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.purgeCancel = cancel
+	go func() {
+		// Run once shortly after boot, then daily.
+		timer := time.NewTimer(2 * time.Minute)
+		defer timer.Stop()
+		ticker := time.NewTicker(24 * time.Hour)
+		defer ticker.Stop()
+		run := func() {
+			if err := a.TrashService.RunAutoPurge(context.Background()); err != nil && a.Log != nil {
+				a.Log.Warn("trash auto-purge failed", zap.Error(err))
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+			run()
+		}
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				run()
+			}
+		}
+	}()
+}
+
 func (a *App) Close(ctx context.Context) error {
+	if a.purgeCancel != nil {
+		a.purgeCancel()
+	}
+
 	var firstErr error
 
 	if a.Redis != nil {

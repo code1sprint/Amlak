@@ -89,6 +89,13 @@ func (h *Handler) UpdateStatus(c echo.Context) error {
 	return c.JSON(http.StatusOK, res)
 }
 
+func (h *Handler) Delete(c echo.Context) error {
+	if err := h.service.SoftDelete(c.Request().Context(), c.Param("id")); err != nil {
+		return errormap.Map(err)
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
 func parseIntDefault(raw string, fallback int) int {
 	if raw == "" {
 		return fallback

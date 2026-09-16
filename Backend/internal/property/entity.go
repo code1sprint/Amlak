@@ -17,6 +17,7 @@ const (
 	StatusSold      = "SOLD"
 	StatusRented    = "RENTED"
 	StatusArchived  = "ARCHIVED"
+	StatusDraft     = "DRAFT"
 )
 
 var ValidStatuses = []string{
@@ -25,6 +26,7 @@ var ValidStatuses = []string{
 	StatusSold,
 	StatusRented,
 	StatusArchived,
+	StatusDraft,
 }
 
 const (
@@ -165,6 +167,18 @@ type Property struct {
 
 	CreatedAt time.Time
 	UpdatedAt time.Time
+
+	DeletedAt      *time.Time
+	DeletedBy      string
+	DeletedByName  string
+	DeletedByRole  string
+	UserPurgedAt   *time.Time
+	StatusAtDelete string
+
+	OriginalConsultantID   string
+	OriginalConsultantName string
+	OwnershipTransferredAt *time.Time
+	OwnershipTransferredBy string
 }
 
 func IsValidDealType(v string) bool {
