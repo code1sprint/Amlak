@@ -48,28 +48,28 @@ export function DealBoardCard({
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       className={cn(
-        "rounded-xl bg-card p-3 ring-1 ring-foreground/10 transition-shadow",
-        draggable && canMove && "cursor-grab active:cursor-grabbing",
+        "min-w-0 rounded-xl bg-card p-2.5 ring-1 ring-foreground/10 transition-shadow sm:p-3",
+        draggable && canMove && "md:cursor-grab md:active:cursor-grabbing",
         className,
       )}
     >
       <div className="flex items-start gap-2">
         {draggable && canMove ? (
           <GripVerticalIcon
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground/70"
+            className="mt-0.5 hidden size-4 shrink-0 text-muted-foreground/70 md:block"
             aria-hidden
           />
         ) : null}
         <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <Link
               href={`/deals/${deal.id}`}
-              className="truncate text-sm font-medium hover:underline"
+              className="min-w-0 text-sm font-medium hover:underline"
               onClick={(e) => e.stopPropagation()}
             >
               <span className="text-muted-foreground">{deal.code}</span>
               <span className="mx-1 text-muted-foreground/40">·</span>
-              {deal.title || "بدون عنوان"}
+              <span className="break-words">{deal.title || "بدون عنوان"}</span>
             </Link>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -82,7 +82,7 @@ export function DealBoardCard({
               colorClassName={DEAL_STATUS_COLORS[deal.status]}
             />
           </div>
-          <p className="text-sm font-medium tabular-nums">
+          <p className="text-sm font-medium break-words tabular-nums">
             {deal.displayAmount != null
               ? formatCurrency(deal.displayAmount)
               : "مبلغ نامشخص"}

@@ -594,11 +594,16 @@
     opacity: 0.3;
     transform: scale(1.4);
   }
-  .amlak-marker:hover .amlak-marker__tip,
-  .amlak-marker.is-selected .amlak-marker__tip {
+  /* Tip only on hover — never while popup/selected (avoids overlapping the card) */
+  .amlak-marker:hover:not(.is-selected) .amlak-marker__tip {
     opacity: 1;
     visibility: visible;
     transform: translateX(-50%) translateY(0) scale(1);
+  }
+  .amlak-marker.is-selected .amlak-marker__tip {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateX(-50%) translateY(4px) scale(0.96);
   }
   .amlak-marker:hover .amlak-marker__price,
   .amlak-marker.is-selected .amlak-marker__price {

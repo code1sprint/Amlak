@@ -278,112 +278,317 @@ export function DealKanbanBoard({
   }
 
   return (
-    <div className="min-w-0 space-y-3">
-      <div className="show-scrollbar flex min-w-0 gap-3 overflow-x-auto overscroll-x-contain pb-3">
-        {columns.map((status) => {
-          const columnItems = byStatus.get(status) ?? [];
-          const isOver = dragOverStatus === status;
-          return (
-            <div
-              key={status}
-              className={cn(
-                "flex w-[min(18rem,80vw)] shrink-0 flex-col rounded-xl bg-muted/30 ring-1 ring-foreground/10",
-                isOver && "ring-2 ring-primary",
-              )}
-              onDragOver={(e) => onColumnDragOver(e, status)}
-              onDragLeave={() =>
-                setDragOverStatus((cur) => (cur === status ? null : cur))
-              }
-              onDrop={(e) => onColumnDrop(e, status)}
-            >
-              <div className="sticky top-0 z-[1] flex items-center justify-between gap-2 border-b border-border/50 bg-card/90 px-3 py-2 backdrop-blur-sm">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">
-                    {DEAL_STATUS_LABELS[status]}
-                  </p>
-                  <p
-                    className={cn(
-                      "mt-0.5 inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-medium",
-                      DEAL_STATUS_COLORS[status],
-                    )}
-                  >
-                    {columnItems.length} مورد
-                  </p>
-                </div>
-              </div>
+    <DealKanbanBoardView
+      columns={columns}
+      byStatus={byStatus}
+      canUpdate={canUpdate}
+      consultantNameById={consultantNameById}
+      busyId={busyId}
+      draggingId={draggingId}
+      dragOverStatus={dragOverStatus}
+      onColumnDragOver={onColumnDragOver}
+      onColumnDragLeave={(status) =>
+        setDragOverStatus((cur) => (cur === status ? null : cur))
+      }
+      onColumnDrop={onColumnDrop}
+      onCardDragStart={onCardDragStart}
+      onCardDragEnd={onCardDragEnd}
+      onRequestMove={requestMove}
+      cancelOpen={cancelOpen}
+      setCancelOpen={setCancelOpen}
+      cancelReason={cancelReason}
+      setCancelReason={setCancelReason}
+      setCancelDealId={setCancelDealId}
+      closeOpen={closeOpen}
+      setCloseOpen={setCloseOpen}
+      setCloseDealId={setCloseDealId}
+      cancelDealId={cancelDealId}
+      closeDealId={closeDealId}
+      applyTransition={applyTransition}
+    />
+  );
+}
 
-              <div className="show-scrollbar flex max-h-[min(70vh,40rem)] flex-col gap-2 overflow-y-auto overscroll-y-contain p-2">
-                {columnItems.length === 0 ? (
-                  <p className="px-1 py-6 text-center text-xs text-muted-foreground">
-                    خالی
-                  </p>
-                ) : (
-                  columnItems.map((deal) => {
-                    const targets = moveTargetsFromStatus(deal.status);
-                    const busy = busyId === deal.id;
-                    return (
-                      <DealBoardCard
-                        key={deal.id}
-                        deal={deal}
-                        consultantName={consultantNameById.get(
-                          deal.primaryConsultantId,
-                        )}
-                        draggable={canUpdate && !busy}
-                        canMove={canUpdate}
-                        className={cn(
-                          draggingId === deal.id && "opacity-60",
-                          busy && "pointer-events-none opacity-70",
-                        )}
-                        onDragStart={(e) => onCardDragStart(e, deal)}
-                        onDragEnd={onCardDragEnd}
-                        footer={
-                          canUpdate && targets.length > 0 ? (
-                            <div className="pt-1">
-                              <Select
-                                key={`${deal.id}-${deal.status}-${busy ? "b" : "i"}`}
-                                onValueChange={(v) => {
-                                  if (!v) return;
-                                  void requestMove(deal, v as DealStatus);
-                                }}
-                                items={targets.map((st) => ({
-                                  value: st,
-                                  label: DEAL_STATUS_LABELS[st],
-                                }))}
-                                disabled={busy}
-                              >
-                                <SelectTrigger size="sm" className="w-full">
-                                  <SelectValue placeholder="انتقال به…" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {targets.map((st) => (
-                                    <SelectItem key={st} value={st}>
-                                      {DEAL_STATUS_LABELS[st]}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                              {busy ? (
-                                <p className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
-                                  <Loader2Icon className="size-3 animate-spin" />
-                                  در حال انتقال…
-                                </p>
-                              ) : null}
-                            </div>
-                          ) : null
-                        }
-                      />
-                    );
-                  })
+interface DealKanbanBoardViewProps {
+  columns: DealStatus[];
+  byStatus: Map<DealStatus, DealListItem[]>;
+  canUpdate: boolean;
+  consultantNameById: Map<string, string>;
+  busyId: string | null;
+  draggingId: string | null;
+  dragOverStatus: DealStatus | null;
+  onColumnDragOver: (
+    e: React.DragEvent<HTMLDivElement>,
+    status: DealStatus,
+  ) => void;
+  onColumnDragLeave: (status: DealStatus) => void;
+  onColumnDrop: (
+    e: React.DragEvent<HTMLDivElement>,
+    status: DealStatus,
+  ) => void;
+  onCardDragStart: (
+    e: React.DragEvent<HTMLDivElement>,
+    deal: DealListItem,
+  ) => void;
+  onCardDragEnd: () => void;
+  onRequestMove: (deal: DealListItem, toStatus: DealStatus) => void;
+  cancelOpen: boolean;
+  setCancelOpen: (open: boolean) => void;
+  cancelReason: string;
+  setCancelReason: (reason: string) => void;
+  setCancelDealId: (id: string | null) => void;
+  closeOpen: boolean;
+  setCloseOpen: (open: boolean) => void;
+  setCloseDealId: (id: string | null) => void;
+  cancelDealId: string | null;
+  closeDealId: string | null;
+  applyTransition: (
+    dealId: string,
+    toStatus: DealStatus,
+    reason?: string,
+  ) => Promise<void>;
+}
+
+function DealKanbanBoardView({
+  columns,
+  byStatus,
+  canUpdate,
+  consultantNameById,
+  busyId,
+  draggingId,
+  dragOverStatus,
+  onColumnDragOver,
+  onColumnDragLeave,
+  onColumnDrop,
+  onCardDragStart,
+  onCardDragEnd,
+  onRequestMove,
+  cancelOpen,
+  setCancelOpen,
+  cancelReason,
+  setCancelReason,
+  setCancelDealId,
+  closeOpen,
+  setCloseOpen,
+  setCloseDealId,
+  cancelDealId,
+  closeDealId,
+  applyTransition,
+}: DealKanbanBoardViewProps) {
+  const scrollerRef = React.useRef<HTMLDivElement>(null);
+  const columnRefs = React.useRef<Map<DealStatus, HTMLDivElement>>(new Map());
+  const [activeJump, setActiveJump] = React.useState<DealStatus>(columns[0]!);
+  const [finePointer, setFinePointer] = React.useState(false);
+
+  React.useEffect(() => {
+    const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
+    const sync = () => setFinePointer(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  React.useEffect(() => {
+    if (!columns.includes(activeJump)) {
+      setActiveJump(columns[0]!);
+    }
+  }, [columns, activeJump]);
+
+  const scrollToColumn = React.useCallback((status: DealStatus) => {
+    const node = columnRefs.current.get(status);
+    if (!node) return;
+    node.scrollIntoView({
+      behavior: "smooth",
+      inline: "center",
+      block: "nearest",
+    });
+    setActiveJump(status);
+  }, []);
+
+  React.useEffect(() => {
+    const root = scrollerRef.current;
+    if (!root) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (!visible) return;
+        const status = (visible.target as HTMLElement).dataset.status as
+          | DealStatus
+          | undefined;
+        if (status) setActiveJump(status);
+      },
+      {
+        root,
+        threshold: [0.35, 0.55, 0.75],
+        rootMargin: "0px -20% 0px -20%",
+      },
+    );
+
+    for (const status of columns) {
+      const node = columnRefs.current.get(status);
+      if (node) observer.observe(node);
+    }
+
+    return () => observer.disconnect();
+  }, [columns]);
+
+  return (
+    <div className="min-w-0 space-y-3">
+      {/* Mobile / tablet column jumpers */}
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 xl:hidden">
+        {columns.map((status) => {
+          const count = byStatus.get(status)?.length ?? 0;
+          const active = activeJump === status;
+          return (
+            <button
+              key={status}
+              type="button"
+              onClick={() => scrollToColumn(status)}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors",
+                active
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-muted text-muted-foreground hover:bg-muted/70",
+              )}
+            >
+              <span className="max-w-[9rem] truncate">
+                {DEAL_STATUS_LABELS[status]}
+              </span>
+              <span
+                className={cn(
+                  "rounded-md px-1 py-px text-[10px] tabular-nums",
+                  active ? "bg-primary-foreground/20" : "bg-background/60",
                 )}
-              </div>
-            </div>
+              >
+                {count}
+              </span>
+            </button>
           );
         })}
       </div>
 
+      {/* Full-bleed horizontal board within page padding */}
+      <div className="-mx-4 min-w-0 md:-mx-6 lg:-mx-8">
+        <div
+          ref={scrollerRef}
+          className="show-scrollbar flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain px-4 pb-3 touch-pan-x sm:gap-3 md:px-6 lg:px-8"
+        >
+          {columns.map((status) => {
+            const columnItems = byStatus.get(status) ?? [];
+            const isOver = dragOverStatus === status;
+            return (
+              <div
+                key={status}
+                ref={(node) => {
+                  if (node) columnRefs.current.set(status, node);
+                  else columnRefs.current.delete(status);
+                }}
+                data-status={status}
+                className={cn(
+                  "flex w-[min(16.5rem,82vw)] shrink-0 snap-center flex-col rounded-xl bg-muted/30 ring-1 ring-foreground/10 sm:w-[min(17.5rem,70vw)] sm:snap-start md:w-72 lg:w-[17.5rem] xl:w-72",
+                  isOver && "ring-2 ring-primary",
+                )}
+                onDragOver={(e) => onColumnDragOver(e, status)}
+                onDragLeave={() => onColumnDragLeave(status)}
+                onDrop={(e) => onColumnDrop(e, status)}
+              >
+                <div className="sticky top-0 z-[1] flex items-center justify-between gap-2 border-b border-border/50 bg-card/90 px-2.5 py-2 backdrop-blur-sm sm:px-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">
+                      {DEAL_STATUS_LABELS[status]}
+                    </p>
+                    <p
+                      className={cn(
+                        "mt-0.5 inline-flex rounded-md px-1.5 py-0.5 text-[10px] font-medium",
+                        DEAL_STATUS_COLORS[status],
+                      )}
+                    >
+                      {columnItems.length} مورد
+                    </p>
+                  </div>
+                </div>
+
+                <div className="show-scrollbar flex max-h-[min(58dvh,28rem)] flex-col gap-2 overflow-y-auto overscroll-y-contain p-2 sm:max-h-[min(62dvh,34rem)] md:max-h-[min(68dvh,38rem)] xl:max-h-[min(70vh,40rem)]">
+                  {columnItems.length === 0 ? (
+                    <p className="px-1 py-6 text-center text-xs text-muted-foreground">
+                      خالی
+                    </p>
+                  ) : (
+                    columnItems.map((deal) => {
+                      const targets = moveTargetsFromStatus(deal.status);
+                      const busy = busyId === deal.id;
+                      return (
+                        <DealBoardCard
+                          key={deal.id}
+                          deal={deal}
+                          consultantName={consultantNameById.get(
+                            deal.primaryConsultantId,
+                          )}
+                          draggable={canUpdate && !busy && finePointer}
+                          canMove={canUpdate}
+                          className={cn(
+                            draggingId === deal.id && "opacity-60",
+                            busy && "pointer-events-none opacity-70",
+                          )}
+                          onDragStart={(e) => onCardDragStart(e, deal)}
+                          onDragEnd={onCardDragEnd}
+                          footer={
+                            canUpdate && targets.length > 0 ? (
+                              <div className="pt-1">
+                                <Select
+                                  key={`${deal.id}-${deal.status}-${busy ? "b" : "i"}`}
+                                  onValueChange={(v) => {
+                                    if (!v) return;
+                                    void onRequestMove(deal, v as DealStatus);
+                                  }}
+                                  items={targets.map((st) => ({
+                                    value: st,
+                                    label: DEAL_STATUS_LABELS[st],
+                                  }))}
+                                  disabled={busy}
+                                >
+                                  <SelectTrigger size="sm" className="w-full">
+                                    <SelectValue placeholder="انتقال به…" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {targets.map((st) => (
+                                      <SelectItem key={st} value={st}>
+                                        {DEAL_STATUS_LABELS[st]}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                {busy ? (
+                                  <p className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
+                                    <Loader2Icon className="size-3 animate-spin" />
+                                    در حال انتقال…
+                                  </p>
+                                ) : null}
+                              </div>
+                            ) : null
+                          }
+                        />
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {canUpdate ? (
-        <p className="text-xs text-muted-foreground">
-          کارت را بکشید یا از «انتقال به…» استفاده کنید. لغو نیاز به دلیل دارد.
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          <span className="md:hidden">
+            برای جابه‌جایی از «انتقال به…» استفاده کنید. لغو نیاز به دلیل دارد.
+          </span>
+          <span className="hidden md:inline">
+            کارت را بکشید یا از «انتقال به…» استفاده کنید. لغو نیاز به دلیل دارد.
+          </span>
         </p>
       ) : (
         <p className="text-xs text-muted-foreground">
@@ -438,6 +643,7 @@ export function DealKanbanCancelledToggle({
       type="button"
       size="sm"
       variant={show ? "secondary" : "outline"}
+      className="w-full sm:w-auto"
       onClick={() => onChange(!show)}
       aria-pressed={show}
     >

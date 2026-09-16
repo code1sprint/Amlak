@@ -181,56 +181,89 @@ export default function SettingsPage() {
     { label: "تنظیمات" },
   ];
 
+  const tabsListRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    const list = tabsListRef.current;
+    if (!list) return;
+    const active = list.querySelector<HTMLElement>(
+      '[data-slot="tabs-trigger"][data-active]',
+    );
+    active?.scrollIntoView({
+      behavior: "smooth",
+      inline: "center",
+      block: "nearest",
+    });
+  }, [activeTab, visibleTabs.length]);
+
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         title="تنظیمات"
         description="مدیریت پروفایل کاربری، هویت آژانس، محتوای سایت، امنیت سازمانی و امنیت حساب"
         breadcrumbs={breadcrumbs}
       />
 
-      <Tabs key={activeTab} defaultValue={activeTab}>
-        <TabsList>
-          {visibleTabs.map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <TabsTrigger key={tab.value} value={tab.value}>
-                <Icon className="h-4 w-4" />
-                {tab.label}
-              </TabsTrigger>
-            );
-          })}
-        </TabsList>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          if (typeof value !== "string") return;
+          router.replace(`/settings?tab=${value}`);
+        }}
+        className="min-w-0 gap-0"
+      >
+        <div className="-mx-4 min-w-0 px-4 sm:mx-0 sm:px-0">
+          <div className="overflow-x-auto overscroll-x-contain xl:overflow-visible">
+            <TabsList
+              ref={tabsListRef}
+              className="show-scrollbar flex h-auto w-max min-w-full justify-start gap-1 p-1 xl:w-full xl:flex-wrap"
+            >
+              {visibleTabs.map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <TabsTrigger
+                    key={tab.value}
+                    value={tab.value}
+                    className="h-9 shrink-0 gap-1.5 px-2.5 text-xs sm:px-3 sm:text-sm"
+                  >
+                    <Icon className="size-4 shrink-0" />
+                    <span className="whitespace-nowrap">{tab.label}</span>
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </div>
+        </div>
 
-        <TabsContent value="profile" className="pt-6">
+        <TabsContent value="profile" className="pt-4 sm:pt-6">
           <ProfileTab />
         </TabsContent>
 
         {canViewSystemSettings ? (
-          <TabsContent value="agency" className="pt-6">
+          <TabsContent value="agency" className="pt-4 sm:pt-6">
             <AgencyIdentityForm />
           </TabsContent>
         ) : null}
 
         {canViewSystemSettings ? (
-          <TabsContent value="landing" className="pt-6">
+          <TabsContent value="landing" className="pt-4 sm:pt-6">
             <LandingContentForm />
           </TabsContent>
         ) : null}
 
         {canViewSystemSettings ? (
-          <TabsContent value="system" className="pt-6">
+          <TabsContent value="system" className="pt-4 sm:pt-6">
             <SystemTab />
           </TabsContent>
         ) : null}
 
         {canViewSystemSettings ? (
-          <TabsContent value="org-security" className="pt-6">
+          <TabsContent value="org-security" className="pt-4 sm:pt-6">
             <OrgSecurityForm />
           </TabsContent>
         ) : null}
 
-        <TabsContent value="security" className="pt-6">
+        <TabsContent value="security" className="pt-4 sm:pt-6">
           <SecurityTab />
         </TabsContent>
       </Tabs>
