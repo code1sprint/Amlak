@@ -181,26 +181,26 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-border/60 pt-6 sm:flex-row">
-          <p className="text-xs text-muted-foreground">
+        <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-border/60 pt-6 sm:flex-row">
+          <p className="text-center text-xs text-muted-foreground sm:text-start">
             {footer.copyright || `© ${new Date().getFullYear()} ${agency.name}. تمام حقوق محفوظ است.`}
           </p>
-          <div className="flex items-center gap-5 text-xs text-muted-foreground">
-            <a href="#" className="transition-colors hover:text-foreground">
-              حریم خصوصی
+          <p className="text-center text-xs text-muted-foreground sm:text-end">
+            طراحی و توسعه توسط{" "}
+            <a
+              href="https://code1sprint.vercel.app/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-foreground/80 transition-colors hover:text-foreground"
+            >
+              Code1Sprint
             </a>
-            <a href="#" className="transition-colors hover:text-foreground">
-              شرایط استفاده
-            </a>
-            <a href="#" className="transition-colors hover:text-foreground">
-              کوکی‌ها
-            </a>
-          </div>
+          </p>
         </div>
       </div>
 
       <div aria-hidden className="pointer-events-none select-none overflow-hidden">
-        <p className="-mb-8 bg-gradient-to-b from-foreground/[0.06] to-transparent bg-clip-text text-center text-[18vw] font-black leading-none text-transparent">
+        <p className="-mb-[0.15em] bg-gradient-to-b from-foreground/[0.06] to-transparent bg-clip-text text-center text-[clamp(3.5rem,18vw,14rem)] font-black leading-none tracking-tight text-transparent sm:-mb-[0.2em] sm:text-[clamp(5rem,20vw,14rem)]">
           {agency.englishName || agency.shortName}
         </p>
       </div>

@@ -4,6 +4,7 @@ import { SmoothScroll } from "@/components/landing/effects/smooth-scroll";
 import { ScrollProgress } from "@/components/landing/effects/ambient";
 import { SiteNav } from "@/components/landing/site-nav";
 import { SiteFooter } from "@/components/landing/sections/footer";
+import { BackToTop } from "@/components/landing/back-to-top";
 import { HeroSection } from "@/components/landing/sections/hero";
 import { TrustedBySection } from "@/components/landing/sections/trusted-by";
 import { SmartSearchSection } from "@/components/landing/sections/smart-search";
@@ -55,6 +56,7 @@ export function LandingPageView() {
         {showCta ? <CtaSection /> : null}
       </main>
       <SiteFooter />
+      <BackToTop />
     </SmoothScroll>
   );
 }

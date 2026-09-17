@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v4"
@@ -187,6 +188,21 @@ func NewApp(ctx context.Context) (*App, error) {
 		}
 		if err := securityService.EnsureDefault(ctx); err != nil {
 			log.Warn("security policy default seed", zap.Error(err))
+		}
+		created, err := userService.EnsureSuperAdminIfMissing(
+			ctx,
+			seed.BootstrapSuperAdminName,
+			seed.BootstrapSuperAdminEmail,
+			cfg.Bootstrap.SuperAdminPassword,
+		)
+		if err != nil {
+			if strings.TrimSpace(cfg.Bootstrap.SuperAdminPassword) == "" {
+				log.Info("no SUPER_ADMIN found; set BOOTSTRAP_SUPERADMIN_PASSWORD to auto-create سوپرادمین")
+			} else {
+				log.Warn("bootstrap super admin", zap.Error(err))
+			}
+		} else if created {
+			log.Info("bootstrap super admin created", zap.String("email", seed.BootstrapSuperAdminEmail))
 		}
 		if cfg.App.Env == "development" {
 			if err := seed.Run(ctx, userService, permService); err != nil {

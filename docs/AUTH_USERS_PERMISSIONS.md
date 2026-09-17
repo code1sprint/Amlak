@@ -16,6 +16,7 @@
 - **Auth واقعی** با JWT + session در Mongo (login / refresh / logout / logout-all / change-password)
 - Middleware **RequirePermission** برای RBAC
 - Seed خودکار در `APP_ENV=development`
+- Bootstrap خودکار `SUPER_ADMIN` در همه محیط‌ها (اگر هیچ مدیر ارشدی نباشد): نام `سوپرادمین`، ایمیل `superadmin@amlak.ir` با رمز از `BOOTSTRAP_SUPERADMIN_PASSWORD`
 
 ### Frontend
 - اتصال Login، Users، Permissions به API واقعی
@@ -561,7 +562,19 @@ JWT — **فقط `SUPER_ADMIN`**
 
 با `APP_ENV=development` هنگام استارت API، اگر collection خالی باشد seed می‌شود.
 
-رمز همه کاربران seed: **`123456`**
+### Bootstrap مدیر ارشد (همه محیط‌ها شامل production)
+
+هنگام استارت API، اگر هیچ کاربری با نقش `SUPER_ADMIN` نباشد و `BOOTSTRAP_SUPERADMIN_PASSWORD` ست شده باشد، یک حساب ساخته می‌شود:
+
+| فیلد | مقدار |
+|------|--------|
+| نام | سوپرادمین |
+| ایمیل | `superadmin@amlak.ir` |
+| نقش | `SUPER_ADMIN` |
+
+اگر قبلاً حداقل یک `SUPER_ADMIN` وجود داشته باشد، هیچ کاری نمی‌کند. بعد از اولین ورود رمز را عوض کنید؛ می‌توانید متغیر را از `.env` پاک کنید.
+
+رمز همه کاربران seed توسعه: **`123456`**
 
 | ایمیل | نقش |
 |--------|------|

@@ -218,8 +218,8 @@ export function OrgSecurityForm() {
           />
         </div>
         <ToggleRow
-          title="الزام حرف"
-          description="رمز باید حداقل یک حرف داشته باشد."
+          title="الزام حرف انگلیسی"
+          description="رمز باید حداقل یک حرف بزرگ و یک حرف کوچک انگلیسی (A–Z / a–z) داشته باشد؛ حروف غیر انگلیسی مجاز نیست."
           checked={form.passwordRequireLetter}
           disabled={!canUpdate}
           onCheckedChange={(v) => patch("passwordRequireLetter", v)}

@@ -782,7 +782,9 @@ function SecurityTab() {
       return "حداقل ۸ نویسه شامل حروف و اعداد توصیه می‌شود.";
     }
     const parts = [`حداقل ${policy.passwordMinLength} نویسه`];
-    if (policy.passwordRequireLetter) parts.push("حرف");
+    if (policy.passwordRequireLetter) {
+      parts.push("حرف بزرگ و کوچک انگلیسی");
+    }
     if (policy.passwordRequireNumber) parts.push("عدد");
     if (policy.passwordRequireSpecial) parts.push("نویسهٔ ویژه");
     if (parts.length === 1) return parts[0];

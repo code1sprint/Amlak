@@ -34,6 +34,8 @@ type Service interface {
 	VerifyPassword(u *User, password string) bool
 	EnsureIndexes(ctx context.Context) error
 	SeedIfEmpty(ctx context.Context, users []*User) error
+	// EnsureSuperAdminIfMissing creates a SUPER_ADMIN when none exist. No-op if one already exists.
+	EnsureSuperAdminIfMissing(ctx context.Context, name, email, password string) (created bool, err error)
 	// ScrubPasswordPlain removes any historically stored recoverable plaintext passwords.
 	ScrubPasswordPlain(ctx context.Context) (int, error)
 	SetPolicy(policy security.Service)
@@ -106,6 +108,62 @@ func (s *service) SeedIfEmpty(ctx context.Context, users []*User) error {
 		}
 	}
 	return nil
+}
+
+// EnsureSuperAdminIfMissing inserts one SUPER_ADMIN when the role is absent.
+// If any SUPER_ADMIN already exists, it returns created=false and does nothing.
+func (s *service) EnsureSuperAdminIfMissing(ctx context.Context, name, email, password string) (bool, error) {
+	count, err := s.repo.CountByRole(ctx, RoleSuperAdmin, false)
+	if err != nil {
+		return false, err
+	}
+	if count > 0 {
+		return false, nil
+	}
+
+	email = strings.ToLower(strings.TrimSpace(email))
+	name = strings.TrimSpace(name)
+	password = strings.TrimSpace(password)
+	if email == "" || name == "" {
+		return false, errormap.New(400, "bootstrap super admin requires name and email", errormap.ErrValidation)
+	}
+	if password == "" {
+		return false, errormap.New(400, "BOOTSTRAP_SUPERADMIN_PASSWORD is required to create the first SUPER_ADMIN", errormap.ErrValidation)
+	}
+	if err := s.validatePassword(ctx, password); err != nil {
+		return false, err
+	}
+
+	if _, err := s.repo.FindByEmail(ctx, email); err == nil {
+		return false, errormap.New(409, "bootstrap email already exists but no SUPER_ADMIN role is present", errormap.ErrConflict)
+	} else if err != errormap.ErrNotFound {
+		return false, err
+	}
+
+	hash, err := hashPassword(password)
+	if err != nil {
+		return false, err
+	}
+	now := time.Now().UTC()
+	u := &User{
+		Name:                name,
+		Email:               email,
+		PasswordHash:        hash,
+		PasswordPlain:       "",
+		Phone:               "",
+		Role:                RoleSuperAdmin,
+		Department:          "مدیریت",
+		IsActive:            true,
+		ShowOnWebsite:       false,
+		Languages:           []string{},
+		SecurityEmailAlerts: true,
+		CreatedAt:           now,
+		UpdatedAt:           now,
+	}
+	if err := s.repo.Create(ctx, u); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // ScrubPasswordPlain removes any historically stored recoverable plaintext passwords.

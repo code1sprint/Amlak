@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { USER_ROLE_LABELS, UserRole } from "@/constants";
 import type {
   CreateUserInput,
+  SecurityPolicy,
   UpdateUserInput,
   User,
   UserRole as UR,
@@ -31,6 +32,7 @@ import type {
 import { PermissionAction, PermissionModule } from "@/types";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
+import * as securityPolicyService from "@/services/security-policy-service";
 import {
   ConfirmDialog,
   EmptyState,
@@ -53,6 +55,11 @@ import { Label } from "@/components/ui/label";
 import { AvatarCropDialog } from "@/modules/settings/avatar-crop-dialog";
 import { getInitials, formatDate } from "@/utils/format";
 import { resolveMediaUrl } from "@/utils/media";
+import {
+  normalizePasswordPolicy,
+  passwordPolicyHint,
+  validatePasswordAgainstPolicy,
+} from "@/utils/password-policy";
 
 const ROLE_COLORS: Record<UserRole, string> = {
   [UserRole.SUPER_ADMIN]: "badge-violet",
@@ -526,11 +533,45 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
   const [pendingAvatar, setPendingAvatar] = React.useState<Blob | null>(null);
   const [removeAvatar, setRemoveAvatar] = React.useState(false);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
+  const [passwordPolicy, setPasswordPolicy] =
+    React.useState<SecurityPolicy | null>(null);
 
   const canResetPassword =
     currentUser?.role === UserRole.SUPER_ADMIN &&
     !!editing &&
     editing.role !== UserRole.SUPER_ADMIN;
+
+  const passwordRules = React.useMemo(
+    () => normalizePasswordPolicy(passwordPolicy),
+    [passwordPolicy],
+  );
+  const passwordPlaceholder = React.useMemo(() => {
+    if (editing) return "خالی بگذارید اگر تغییر نمی‌دهید";
+    return passwordPolicyHint(passwordRules);
+  }, [editing, passwordRules]);
+
+  React.useEffect(() => {
+    if (!open) return;
+    void securityPolicyService
+      .getSecurityPolicy()
+      .then(setPasswordPolicy)
+      .catch(() => setPasswordPolicy(null));
+  }, [open]);
+
+  /** Live or submit validation against org password policy. */
+  function validatePasswordField(
+    value: string,
+    { allowEmpty }: { allowEmpty: boolean },
+  ): string | null {
+    const trimmed = value.trim();
+    if (allowEmpty && !trimmed) {
+      setPasswordError(null);
+      return null;
+    }
+    const err = validatePasswordAgainstPolicy(trimmed, passwordRules);
+    setPasswordError(err);
+    return err;
+  }
 
   const existingAvatarUrl =
     !removeAvatar && !pendingAvatar && editing
@@ -607,15 +648,7 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !email.trim()) return;
-    if (!editing && password.trim().length < 6) {
-      setPasswordError("رمز عبور باید حداقل ۶ کاراکتر باشد");
-      return;
-    }
-    if (editing && password.trim() && password.trim().length < 6) {
-      setPasswordError("رمز عبور باید حداقل ۶ کاراکتر باشد");
-      return;
-    }
-    setPasswordError(null);
+    if (validatePasswordField(password, { allowEmpty: !!editing })) return;
     const langs = parseLanguages(languages);
     const ratingNum = rating.trim() === "" ? undefined : Number(rating);
     const dealsNum = deals.trim() === "" ? undefined : Number(deals);
@@ -777,26 +810,30 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
                 dir="ltr"
                 value={password}
                 onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (passwordError) setPasswordError(null);
+                  const next = e.target.value;
+                  setPassword(next);
+                  // Live: skip empty create field until submit; edit stays optional.
+                  validatePasswordField(next, {
+                    allowEmpty: !!editing || next.trim() === "",
+                  });
                 }}
                 required={!editing}
-                minLength={editing ? undefined : 6}
+                minLength={editing ? undefined : passwordRules.passwordMinLength}
                 autoComplete="new-password"
                 aria-invalid={!!passwordError}
                 aria-describedby={
-                  passwordError ? "u-password-error" : undefined
+                  passwordError
+                    ? "u-password-error"
+                    : !editing
+                      ? "u-password-hint"
+                      : undefined
                 }
                 className={`pl-9 text-left ${
                   passwordError
                     ? "border-destructive focus-visible:ring-destructive/40"
                     : ""
                 }`}
-                placeholder={
-                  editing
-                    ? "خالی بگذارید اگر تغییر نمی‌دهید"
-                    : "حداقل ۶ کاراکتر"
-                }
+                placeholder={passwordPlaceholder}
               />
               <button
                 type="button"
@@ -819,10 +856,18 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
               >
                 {passwordError}
               </p>
+            ) : password.trim() ? (
+              <p className="text-xs text-muted-foreground">
+                {passwordPolicyHint(passwordRules)}
+              </p>
             ) : editing && canResetPassword ? (
               <p className="text-xs text-muted-foreground">
                 رمزهای قبلی قابل بازیابی نیستند؛ برای تغییر، رمز جدید را اینجا
                 وارد کنید.
+              </p>
+            ) : !editing ? (
+              <p id="u-password-hint" className="text-xs text-muted-foreground">
+                {passwordPolicyHint(passwordRules)}
               </p>
             ) : null}
           </div>

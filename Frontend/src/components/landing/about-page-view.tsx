@@ -32,6 +32,7 @@ import {
 } from "@/components/landing/motion/primitives";
 import { SiteNav } from "@/components/landing/site-nav";
 import { SiteFooter } from "@/components/landing/sections/footer";
+import { BackToTop } from "@/components/landing/back-to-top";
 import { CTAButton, Eyebrow, SectionHeading } from "@/components/landing/ui/blocks";
 import { useLandingContent } from "@/components/landing-content-provider";
 import { HighlightTitle, resolveLandingIcon } from "@/lib/landing-icons";
@@ -483,6 +484,7 @@ export function AboutPageView() {
         <ContactSection />
       </main>
       <SiteFooter />
+      <BackToTop />
     </SmoothScroll>
   );
 }

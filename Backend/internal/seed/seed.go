@@ -10,6 +10,12 @@ import (
 
 const DemoPassword = "123456"
 
+// Bootstrap super-admin identity used when no SUPER_ADMIN exists (all environments).
+const (
+	BootstrapSuperAdminName  = "سوپرادمین"
+	BootstrapSuperAdminEmail = "superadmin@amlak.ir"
+)
+
 func DefaultUsers() ([]*user.User, error) {
 	hash, err := user.HashPassword(DemoPassword)
 	if err != nil {

@@ -15,6 +15,7 @@ import { SmoothScroll } from "@/components/landing/effects/smooth-scroll";
 import { ScrollProgress } from "@/components/landing/effects/ambient";
 import { SiteNav } from "@/components/landing/site-nav";
 import { SiteFooter } from "@/components/landing/sections/footer";
+import { BackToTop } from "@/components/landing/back-to-top";
 import { PropertyCard } from "@/components/landing/mockup/property-card";
 import { Reveal } from "@/components/landing/motion/primitives";
 import { LandingSearchForm } from "@/components/landing/landing-search-form";
@@ -292,6 +293,7 @@ export default function ListingsPage() {
         </React.Suspense>
       </main>
       <SiteFooter />
+      <BackToTop />
     </SmoothScroll>
   );
 }

@@ -11,13 +11,14 @@ import (
 )
 
 type Config struct {
-	App    AppConfig
-	Mongo  MongoConfig
-	Redis  RedisConfig
-	JWT    JWTConfig
-	Log    LogConfig
-	Upload UploadConfig
-	CORS   CORSConfig
+	App       AppConfig
+	Mongo     MongoConfig
+	Redis     RedisConfig
+	JWT       JWTConfig
+	Log       LogConfig
+	Upload    UploadConfig
+	CORS      CORSConfig
+	Bootstrap BootstrapConfig
 }
 
 type AppConfig struct {
@@ -25,6 +26,13 @@ type AppConfig struct {
 	Env  string
 	Host string
 	Port string
+}
+
+// BootstrapConfig holds one-time bootstrap secrets (e.g. first SUPER_ADMIN password).
+type BootstrapConfig struct {
+	// SuperAdminPassword creates the first SUPER_ADMIN on API start when none exist.
+	// Leave empty to skip auto-create (safe if an admin already exists).
+	SuperAdminPassword string
 }
 
 func (a AppConfig) Addr() string {
@@ -154,6 +162,9 @@ func Load(envFiles ...string) (*Config, error) {
 		},
 		CORS: CORSConfig{
 			Origins: splitCSV(getEnv("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")),
+		},
+		Bootstrap: BootstrapConfig{
+			SuperAdminPassword: os.Getenv("BOOTSTRAP_SUPERADMIN_PASSWORD"),
 		},
 	}
 

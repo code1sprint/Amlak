@@ -88,6 +88,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
       JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-168h}
+      # Creates first SUPER_ADMIN (سوپرادمین / superadmin@amlak.ir) only when none exist.
+      BOOTSTRAP_SUPERADMIN_PASSWORD: ${BOOTSTRAP_SUPERADMIN_PASSWORD:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://amlakepaliz.ir,https://crm.amlakepaliz.ir}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOG_FORMAT: ${LOG_FORMAT:-json}
