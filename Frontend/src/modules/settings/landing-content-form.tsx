@@ -25,6 +25,7 @@ import { useLandingContent } from "@/components/landing-content-provider";
 import { usePermissionStore } from "@/store/permission-store";
 import { AvatarCropDialog } from "@/modules/settings/avatar-crop-dialog";
 import { FeaturedPropertyPicker } from "@/modules/settings/featured-property-picker";
+import { LandingAgentPicker } from "@/modules/settings/landing-agent-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,7 +56,6 @@ const VISIBILITY_LABELS: {
   { key: "testimonials", label: "نظرات مشتریان" },
   { key: "agents", label: "مشاوران" },
   { key: "mobile", label: "اپلیکیشن" },
-  { key: "blog", label: "وبلاگ" },
   { key: "faq", label: "سؤالات متداول" },
   { key: "cta", label: "فراخوان اقدام" },
 ];
@@ -161,71 +161,6 @@ function SectionHeadingFields({
   );
 }
 
-function AgentAvatarEditor({
-  avatar,
-  name,
-  disabled,
-  onChange,
-  onOpenCrop,
-}: {
-  avatar: string;
-  name: string;
-  disabled?: boolean;
-  onChange: (url: string) => void;
-  onOpenCrop: () => void;
-}) {
-  const preview = resolveMediaUrl(avatar) ?? avatar;
-  return (
-    <div className="space-y-2 sm:col-span-2">
-      <Label>آواتار مشاور</Label>
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
-        <div className="relative size-16 shrink-0 overflow-hidden rounded-full bg-muted ring-1 ring-border">
-          {preview ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={preview}
-              alt={name || "آواتار مشاور"}
-              className="size-full object-cover"
-            />
-          ) : (
-            <span className="flex size-full items-center justify-center text-xs text-muted-foreground">
-              بدون تصویر
-            </span>
-          )}
-        </div>
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-sm font-medium">تصویر مربعی برش‌خورده</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={disabled}
-            onClick={onOpenCrop}
-          >
-            <CameraIcon className="size-3.5" />
-            {avatar ? "تغییر / برش" : "آپلود و برش"}
-          </Button>
-          {avatar ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-destructive"
-              disabled={disabled}
-              onClick={() => onChange("")}
-            >
-              <Trash2Icon className="size-3.5" />
-              حذف
-            </Button>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function HeroBackgroundEditor({
   url,
   disabled,
@@ -298,7 +233,6 @@ export function LandingContentForm() {
   );
   const [draft, setDraft] = React.useState<LandingContent>(DEFAULT_LANDING);
   const [saving, setSaving] = React.useState(false);
-  const [cropAgentIdx, setCropAgentIdx] = React.useState<number | null>(null);
   const [cropHeroOpen, setCropHeroOpen] = React.useState(false);
 
   React.useEffect(() => {
@@ -323,9 +257,13 @@ export function LandingContentForm() {
       const payload: UpdateLandingInput = {
         seo: draft.seo,
         navLinks: (draft.navLinks ?? []).filter(
-          (l) => l.section !== "map" && l.href !== "#map",
+          (l) =>
+            l.section !== "map" &&
+            l.href !== "#map" &&
+            l.section !== "blog" &&
+            l.href !== "#blog",
         ),
-        visibility: { ...draft.visibility, map: false },
+        visibility: { ...draft.visibility, map: false, blog: false },
         hero: draft.hero,
         trustedBy: draft.trustedBy,
         smartSearch: draft.smartSearch,
@@ -335,7 +273,11 @@ export function LandingContentForm() {
         workflow: draft.workflow,
         analytics: draft.analytics,
         testimonials: draft.testimonials,
-        agents: draft.agents,
+        agents: {
+          ...draft.agents,
+          userIds: draft.agents.userIds ?? [],
+          items: [],
+        },
         mobile: draft.mobile,
         blog: draft.blog,
         faq: draft.faq,
@@ -753,7 +695,6 @@ export function LandingContentForm() {
               ["testimonials", "نظرات"],
               ["agents", "مشاوران"],
               ["mobile", "اپ"],
-              ["blog", "وبلاگ"],
               ["faq", "سؤالات متداول"],
               ["cta", "فراخوان اقدام"],
             ] as const
@@ -866,57 +807,42 @@ export function LandingContentForm() {
               patch("agents", { ...draft.agents, ...heading })
             }
           />
-          {draft.agents.items.map((agent, idx) => (
-            <div
-              key={agent.id || idx}
-              className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2"
-            >
-              <Field label="نام">
-                <Input
-                  disabled={!canUpdate}
-                  value={agent.name}
-                  onChange={(e) => {
-                    const items = [...draft.agents.items];
-                    items[idx] = { ...agent, name: e.target.value };
-                    patch("agents", { ...draft.agents, items });
-                  }}
-                />
-              </Field>
-              <Field label="سمت">
-                <Input
-                  disabled={!canUpdate}
-                  value={agent.role}
-                  onChange={(e) => {
-                    const items = [...draft.agents.items];
-                    items[idx] = { ...agent, role: e.target.value };
-                    patch("agents", { ...draft.agents, items });
-                  }}
-                />
-              </Field>
-              <Field label="تخصص">
-                <Input
-                  disabled={!canUpdate}
-                  value={agent.specialty}
-                  onChange={(e) => {
-                    const items = [...draft.agents.items];
-                    items[idx] = { ...agent, specialty: e.target.value };
-                    patch("agents", { ...draft.agents, items });
-                  }}
-                />
-              </Field>
-              <AgentAvatarEditor
-                avatar={agent.avatar}
-                name={agent.name}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="متن دکمه">
+              <Input
                 disabled={!canUpdate}
-                onOpenCrop={() => setCropAgentIdx(idx)}
-                onChange={(url) => {
-                  const items = [...draft.agents.items];
-                  items[idx] = { ...agent, avatar: url };
-                  patch("agents", { ...draft.agents, items });
-                }}
+                value={draft.agents.ctaLabel}
+                onChange={(e) =>
+                  patch("agents", {
+                    ...draft.agents,
+                    ctaLabel: e.target.value,
+                  })
+                }
               />
-            </div>
-          ))}
+            </Field>
+            <Field label="لینک دکمه">
+              <Input
+                disabled={!canUpdate}
+                value={draft.agents.ctaHref}
+                onChange={(e) =>
+                  patch("agents", {
+                    ...draft.agents,
+                    ctaHref: e.target.value,
+                  })
+                }
+              />
+            </Field>
+          </div>
+          <LandingAgentPicker
+            disabled={!canUpdate}
+            selectedIds={draft.agents.userIds ?? []}
+            onChange={(userIds) =>
+              patch("agents", {
+                ...draft.agents,
+                userIds,
+              })
+            }
+          />
         </TabsContent>
 
         <TabsContent value="cta" className="grid gap-4 pt-4 sm:grid-cols-2">
@@ -1024,48 +950,6 @@ export function LandingContentForm() {
           ))}
         </TabsContent>
       </Tabs>
-
-      <AvatarCropDialog
-        open={cropAgentIdx !== null}
-        onOpenChange={(open) => {
-          if (!open) setCropAgentIdx(null);
-        }}
-        title="برش تصویر مشاور"
-        description="تصویر را جابه‌جا و بزرگ/کوچک کنید تا قاب مربعی آواتار درست قرار بگیرد."
-        removeLabel="حذف تصویر"
-        canRemove={
-          cropAgentIdx !== null &&
-          Boolean(draft.agents.items[cropAgentIdx]?.avatar)
-        }
-        onSave={async (blob) => {
-          if (cropAgentIdx === null) return;
-          const idx = cropAgentIdx;
-          const { url } = await uploadMedia(
-            blob,
-            "agent",
-            `agent-${draft.agents.items[idx]?.id || idx}.webp`,
-            draft.agents.items[idx]?.id || `agent-${idx}`,
-          );
-          setDraft((prev) => {
-            const items = [...prev.agents.items];
-            if (!items[idx]) return prev;
-            items[idx] = { ...items[idx], avatar: url };
-            return { ...prev, agents: { ...prev.agents, items } };
-          });
-          toast.success("آواتار مشاور آپلود شد — ذخیره تغییرات را فراموش نکنید");
-        }}
-        onRemove={async () => {
-          if (cropAgentIdx === null) return;
-          const idx = cropAgentIdx;
-          setDraft((prev) => {
-            const items = [...prev.agents.items];
-            if (!items[idx]) return prev;
-            items[idx] = { ...items[idx], avatar: "" };
-            return { ...prev, agents: { ...prev.agents, items } };
-          });
-          toast.success("آواتار حذف شد — ذخیره تغییرات را فراموش نکنید");
-        }}
-      />
 
       <AvatarCropDialog
         open={cropHeroOpen}

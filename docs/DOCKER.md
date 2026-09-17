@@ -184,13 +184,16 @@ docker cp ./Backend/uploads/. amlak-api:/app/uploads/
 
 ## حالت توسعهٔ لوکال API (بدون فرانت در Docker)
 
-اگر فقط Mongo + Redis را برای `go run` می‌خواهید:
+اگر فقط Mongo + Redis + MinIO را برای `go run` می‌خواهید:
 
 ```bash
 cd Backend
 make docker-up      # یا: docker compose up -d
 make run            # API روی ماشین host
 ```
+
+MinIO روی `localhost:9000` (API) و `localhost:9001` (console).
+در `Backend/.env` مقدار `STORAGE_DRIVER=minio` و کلیدهای `MINIO_*` را با پیش‌فرض‌های compose هماهنگ کنید.
 
 استک کامل از Makefile بک‌اند:
 

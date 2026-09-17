@@ -3,9 +3,29 @@
  * Public GET for landing page; authenticated mutations for settings.
  */
 
-import type { LandingContent, UpdateLandingInput } from "@/types";
+import type { LandingContent, LandingNavLink, UpdateLandingInput } from "@/types";
 import { DEFAULT_LANDING } from "@/lib/default-landing";
 import { apiRequest, apiUpload } from "@/services/http-client";
+
+/** Ensure About appears in the public navbar for older CMS payloads. */
+function ensureAboutNavLink(links: LandingNavLink[]): LandingNavLink[] {
+  const hasAbout = links.some(
+    (l) =>
+      (l.href || "").trim() === "/about" ||
+      (l.label || "").includes("درباره"),
+  );
+  if (hasAbout) return links;
+  const about: LandingNavLink = {
+    label: "درباره ما",
+    href: "/about",
+    section: "",
+  };
+  const faqIdx = links.findIndex(
+    (l) => (l.href || "").trim() === "#faq" || l.section === "faq",
+  );
+  if (faqIdx < 0) return [...links, about];
+  return [...links.slice(0, faqIdx), about, ...links.slice(faqIdx)];
+}
 
 /** Fetch landing CMS payload (public — no auth required). */
 export async function getLanding(): Promise<LandingContent> {
@@ -50,24 +70,51 @@ export function mergeLandingWithDefaults(
 ): LandingContent {
   const base = structuredClone(DEFAULT_LANDING);
   if (!data) return base;
-  const navLinks = (data.navLinks?.length ? data.navLinks : base.navLinks).filter(
-    (l) => l.section !== "map" && l.href !== "#map",
+  const navLinks = ensureAboutNavLink(
+    (data.navLinks?.length ? data.navLinks : base.navLinks).filter(
+      (l) =>
+        l.section !== "map" &&
+        l.href !== "#map" &&
+        l.section !== "blog" &&
+        l.href !== "#blog",
+    ),
   );
   const footer = {
     ...base.footer,
     ...data.footer,
     columns: (data.footer?.columns ?? base.footer.columns).map((col) => ({
       ...col,
-      links: (col.links ?? []).filter((l) => l.href !== "#map"),
+      links: (col.links ?? []).filter(
+        (l) => l.href !== "#map" && l.href !== "#blog",
+      ),
     })),
   };
+  const hero = migrateHeroPlaceholderImages({
+    ...base.hero,
+    ...data.hero,
+  }, base.hero);
+  const seo = {
+    ...base.seo,
+    ...data.seo,
+  };
+  if (
+    !seo.ogImage?.trim() ||
+    seo.ogImage.includes("picsum.photos/seed/amlak-hero-skyline")
+  ) {
+    seo.ogImage = base.seo.ogImage;
+  }
   return {
     ...base,
     ...data,
-    seo: { ...base.seo, ...data.seo },
+    seo,
     navLinks,
-    visibility: { ...base.visibility, ...data.visibility, map: false },
-    hero: { ...base.hero, ...data.hero },
+    visibility: {
+      ...base.visibility,
+      ...data.visibility,
+      map: false,
+      blog: false,
+    },
+    hero,
     trustedBy: { ...base.trustedBy, ...data.trustedBy },
     smartSearch: { ...base.smartSearch, ...data.smartSearch },
     featured: {
@@ -89,7 +136,16 @@ export function mergeLandingWithDefaults(
     workflow: { ...base.workflow, ...data.workflow },
     analytics: { ...base.analytics, ...data.analytics },
     testimonials: { ...base.testimonials, ...data.testimonials },
-    agents: { ...base.agents, ...data.agents },
+    agents: {
+      ...base.agents,
+      ...data.agents,
+      userIds: Array.isArray(data.agents?.userIds)
+        ? data.agents.userIds
+        : base.agents.userIds,
+      items: Array.isArray(data.agents?.items)
+        ? data.agents.items
+        : base.agents.items,
+    },
     mobile: { ...base.mobile, ...data.mobile },
     blog: { ...base.blog, ...data.blog },
     faq: { ...base.faq, ...data.faq },
@@ -99,4 +155,36 @@ export function mergeLandingWithDefaults(
     createdAt: data.createdAt ?? base.createdAt,
     updatedAt: data.updatedAt ?? base.updatedAt,
   };
+}
+
+/** Swap legacy picsum hero placeholders for local public Images assets. */
+function migrateHeroPlaceholderImages(
+  hero: LandingContent["hero"],
+  defaults: LandingContent["hero"],
+): LandingContent["hero"] {
+  const backgroundImage =
+    !hero.backgroundImage?.trim() ||
+    hero.backgroundImage.includes("picsum.photos/seed/amlak-hero-skyline")
+      ? defaults.backgroundImage
+      : hero.backgroundImage;
+
+  const sourceCards =
+    hero.floatingCards?.length ? hero.floatingCards : defaults.floatingCards;
+
+  const floatingCards = sourceCards.map((card, i) => {
+    const img = card.img?.trim() ?? "";
+    if (
+      !img ||
+      img.includes("picsum.photos/seed/amlak-hero-villa") ||
+      img.includes("picsum.photos/seed/amlak-hero-apt")
+    ) {
+      return {
+        ...card,
+        img: defaults.floatingCards[i]?.img ?? card.img,
+      };
+    }
+    return card;
+  });
+
+  return { ...hero, backgroundImage, floatingCards };
 }

@@ -79,15 +79,25 @@ func normalizeFavicon(a *Agency) {
 	if a == nil {
 		return
 	}
-	if strings.TrimSpace(a.FaviconURL) == "" {
-		if a.LogoDarkURL != "" {
-			a.FaviconURL = a.LogoDarkURL
+	const defaultFavicon = "/favicon-dark-32.ico"
+	favicon := strings.TrimSpace(a.FaviconURL)
+	switch {
+	case favicon == "/favicon.svg",
+		favicon == "/favicon-dark-32.png",
+		favicon == "/favicon-32.png":
+		a.FaviconURL = defaultFavicon
+	case favicon == "":
+		if logo := strings.TrimSpace(a.LogoDarkURL); logo != "" && logo != "/favicon.svg" {
+			a.FaviconURL = logo
 		} else {
-			a.FaviconURL = "/favicon.svg"
+			a.FaviconURL = defaultFavicon
 		}
+	case strings.HasPrefix(favicon, "/favicon-") && strings.HasSuffix(favicon, ".png"):
+		a.FaviconURL = strings.TrimSuffix(favicon, ".png") + ".ico"
 	}
-	if strings.TrimSpace(a.FaviconAppleURL) == "" {
-		a.FaviconAppleURL = a.FaviconURL
+	apple := strings.TrimSpace(a.FaviconAppleURL)
+	if apple == "" || apple == "/favicon.svg" {
+		a.FaviconAppleURL = "/apple-touch-icon.png"
 	}
 }
 

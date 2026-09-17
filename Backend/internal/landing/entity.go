@@ -302,13 +302,17 @@ type AgentItem struct {
 	Rating     float64  `json:"rating"`
 	Avatar     string   `json:"avatar"`
 	Accent     string   `json:"accent"`
+	Phone      string   `json:"phone"`
 }
 
 type AgentsContent struct {
 	SectionHeading `bson:",inline"`
-	CtaLabel       string      `json:"ctaLabel"`
-	CtaHref        string      `json:"ctaHref"`
-	Items          []AgentItem `json:"items"`
+	CtaLabel       string `json:"ctaLabel"`
+	CtaHref        string `json:"ctaHref"`
+	// UserIDs are CRM staff public IDs shown in the agents section (source of truth).
+	UserIDs []string `json:"userIds"`
+	// Items are resolved from UserIDs on read for the public landing (not persisted as CMS copy).
+	Items []AgentItem `json:"items"`
 }
 
 type MobileContent struct {

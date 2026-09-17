@@ -50,6 +50,8 @@ func (a *App) registerRoutes() {
 	api.GET("/agency", a.AgencyHandler.Get)
 	// Public landing CMS payload (marketing site content).
 	api.GET("/landing", a.LandingHandler.Get)
+	// Public team / consultants for the landing agents section (no emails).
+	api.GET("/team", a.UserHandler.ListPublicTeam)
 
 	protected := api.Group("")
 	protected.Use(middleware.JWTAuth(a.JWT, a.AuthService, a.AuthService))
@@ -70,6 +72,8 @@ func (a *App) registerRoutes() {
 	users.POST("", a.UserHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionCreate))
 	users.PUT("/:id", a.UserHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionUpdate))
 	users.PATCH("/:id/status", a.UserHandler.UpdateStatus, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionUpdate))
+	users.POST("/:id/avatar", a.UserHandler.UploadAvatarByID, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionUpdate))
+	users.DELETE("/:id/avatar", a.UserHandler.DeleteAvatarByID, middleware.RequirePermission(a.PermissionService, permission.ModuleUsers, permission.ActionUpdate))
 
 	customers := protected.Group("/customers")
 	customers.GET("", a.CustomerHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleCustomers, permission.ActionView))

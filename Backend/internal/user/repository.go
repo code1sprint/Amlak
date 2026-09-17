@@ -19,12 +19,14 @@ const collectionName = "users"
 type Repository interface {
 	EnsureIndexes(ctx context.Context) error
 	BackfillPublicIDs(ctx context.Context) (int, error)
+	BackfillShowOnWebsite(ctx context.Context) (int, error)
 	ScrubPasswordPlain(ctx context.Context) (int, error)
 	Create(ctx context.Context, u *User) error
 	FindByID(ctx context.Context, id string) (*User, error)
 	FindByEmail(ctx context.Context, email string) (*User, error)
 	Update(ctx context.Context, u *User) error
 	List(ctx context.Context, q ListUsersQuery) ([]*User, int64, error)
+	ListPublicTeam(ctx context.Context) ([]*User, error)
 	CountByRole(ctx context.Context, role string, activeOnly bool) (int64, error)
 }
 
@@ -44,6 +46,14 @@ type userDoc struct {
 	Avatar              string             `bson:"avatar"`
 	Department          string             `bson:"department"`
 	IsActive            bool               `bson:"isActive"`
+	ShowOnWebsite       bool               `bson:"showOnWebsite"`
+	JobTitle            string             `bson:"jobTitle,omitempty"`
+	Specialty           string             `bson:"specialty,omitempty"`
+	Experience          string             `bson:"experience,omitempty"`
+	Languages           []string           `bson:"languages,omitempty"`
+	Accent              string             `bson:"accent,omitempty"`
+	Rating              float64            `bson:"rating,omitempty"`
+	Deals               int                `bson:"deals,omitempty"`
 	TwoFactorEnabled    bool               `bson:"twoFactorEnabled"`
 	SecurityEmailAlerts *bool              `bson:"securityEmailAlerts,omitempty"`
 	CreatedAt           time.Time          `bson:"createdAt"`
@@ -72,8 +82,32 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 		},
 		{Keys: bson.D{{Key: "role", Value: 1}}},
 		{Keys: bson.D{{Key: "isActive", Value: 1}}},
+		{Keys: bson.D{{Key: "showOnWebsite", Value: 1}, {Key: "isActive", Value: 1}}},
 	})
 	return err
+}
+
+// BackfillShowOnWebsite marks active managers/consultants for the public team section
+// when the field was never set (legacy documents).
+func (r *mongoRepository) BackfillShowOnWebsite(ctx context.Context) (int, error) {
+	if r.col == nil {
+		return 0, nil
+	}
+	res, err := r.col.UpdateMany(ctx,
+		bson.M{
+			"isActive": true,
+			"role":     bson.M{"$in": []string{RoleManager, RoleConsultant}},
+			"$or": []bson.M{
+				{"showOnWebsite": bson.M{"$exists": false}},
+				{"showOnWebsite": nil},
+			},
+		},
+		bson.M{"$set": bson.M{"showOnWebsite": true}},
+	)
+	if err != nil {
+		return 0, err
+	}
+	return int(res.ModifiedCount), nil
 }
 
 func (r *mongoRepository) ScrubPasswordPlain(ctx context.Context) (int, error) {
@@ -299,6 +333,35 @@ func (r *mongoRepository) List(ctx context.Context, q ListUsersQuery) ([]*User, 
 	return users, total, nil
 }
 
+func (r *mongoRepository) ListPublicTeam(ctx context.Context) ([]*User, error) {
+	if r.col == nil {
+		return nil, errormap.ErrInternal
+	}
+	filter := bson.M{
+		"isActive":      true,
+		"showOnWebsite": true,
+	}
+	opts := options.Find().SetSort(bson.D{{Key: "name", Value: 1}}).SetLimit(100)
+	cur, err := r.col.Find(ctx, filter, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+
+	var users []*User
+	for cur.Next(ctx) {
+		var doc userDoc
+		if err := cur.Decode(&doc); err != nil {
+			return nil, err
+		}
+		users = append(users, fromDoc(&doc))
+	}
+	if err := cur.Err(); err != nil {
+		return nil, err
+	}
+	return users, nil
+}
+
 func (r *mongoRepository) CountByRole(ctx context.Context, role string, activeOnly bool) (int64, error) {
 	if r.col == nil {
 		return 0, errormap.ErrInternal
@@ -325,6 +388,10 @@ func mapSortField(sortBy string) string {
 
 func toDoc(u *User) *userDoc {
 	alerts := u.SecurityEmailAlerts
+	langs := u.Languages
+	if langs == nil {
+		langs = []string{}
+	}
 	return &userDoc{
 		PublicID:            strings.TrimSpace(u.ID),
 		Name:                u.Name,
@@ -336,6 +403,14 @@ func toDoc(u *User) *userDoc {
 		Avatar:              u.Avatar,
 		Department:          u.Department,
 		IsActive:            u.IsActive,
+		ShowOnWebsite:       u.ShowOnWebsite,
+		JobTitle:            u.JobTitle,
+		Specialty:           u.Specialty,
+		Experience:          u.Experience,
+		Languages:           langs,
+		Accent:              u.Accent,
+		Rating:              u.Rating,
+		Deals:               u.Deals,
 		TwoFactorEnabled:    u.TwoFactorEnabled,
 		SecurityEmailAlerts: &alerts,
 		CreatedAt:           u.CreatedAt,
@@ -348,6 +423,10 @@ func fromDoc(doc *userDoc) *User {
 	if doc.SecurityEmailAlerts != nil {
 		alerts = *doc.SecurityEmailAlerts
 	}
+	langs := doc.Languages
+	if langs == nil {
+		langs = []string{}
+	}
 	return &User{
 		ID:                  doc.PublicID,
 		Name:                doc.Name,
@@ -359,6 +438,14 @@ func fromDoc(doc *userDoc) *User {
 		Avatar:              doc.Avatar,
 		Department:          doc.Department,
 		IsActive:            doc.IsActive,
+		ShowOnWebsite:       doc.ShowOnWebsite,
+		JobTitle:            doc.JobTitle,
+		Specialty:           doc.Specialty,
+		Experience:          doc.Experience,
+		Languages:           langs,
+		Accent:              doc.Accent,
+		Rating:              doc.Rating,
+		Deals:               doc.Deals,
 		TwoFactorEnabled:    doc.TwoFactorEnabled,
 		SecurityEmailAlerts: alerts,
 		CreatedAt:           doc.CreatedAt,

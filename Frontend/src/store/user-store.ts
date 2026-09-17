@@ -59,6 +59,14 @@ interface UserState {
   ) => Promise<User>;
   uploadAvatar: (file: Blob, filename?: string) => Promise<User>;
   deleteAvatar: () => Promise<User>;
+  /** Admin: set avatar for any user by id. */
+  uploadUserAvatar: (
+    id: string,
+    file: Blob,
+    filename?: string,
+  ) => Promise<User>;
+  /** Admin: remove avatar for any user by id. */
+  deleteUserAvatar: (id: string) => Promise<User>;
   /** Change own password; refreshes tokens and keeps this device logged in. */
   changePassword: (
     currentPassword: string,
@@ -160,32 +168,27 @@ export const useUserStore = create<UserState>((set, get) => {
     },
 
     async createUser(data) {
-      set({ loading: true, error: null });
+      set({ loading: true });
       try {
         const created = await userService.createUser(data);
         await get().fetchUsers();
         return created;
       } catch (err) {
-        set({
-          loading: false,
-          error: mapApiError(err, "ایجاد کاربر ناموفق بود"),
-        });
-        throw err;
+        // Form dialog shows validation (e.g. password policy) — keep list error clear.
+        set({ loading: false });
+        throw new Error(mapApiError(err, "ایجاد کاربر ناموفق بود"));
       }
     },
 
     async updateUser(id, data) {
-      set({ loading: true, error: null });
+      set({ loading: true });
       try {
         const updated = await userService.updateUser(id, data);
         await get().fetchUsers();
         return updated;
       } catch (err) {
-        set({
-          loading: false,
-          error: mapApiError(err, "به‌روزرسانی کاربر ناموفق بود"),
-        });
-        throw err;
+        set({ loading: false });
+        throw new Error(mapApiError(err, "به‌روزرسانی کاربر ناموفق بود"));
       }
     },
 
@@ -247,6 +250,32 @@ export const useUserStore = create<UserState>((set, get) => {
       set((state) => ({
         users: state.users.map((u) => (u.id === updated.id ? updated : u)),
       }));
+      return updated;
+    },
+
+    async uploadUserAvatar(id, file, filename) {
+      const updated = await userService.uploadUserAvatar(id, file, filename);
+      set((state) => ({
+        users: state.users.map((u) => (u.id === updated.id ? updated : u)),
+        currentUser:
+          state.currentUser?.id === updated.id ? updated : state.currentUser,
+      }));
+      if (get().currentUser?.id === updated.id) {
+        authService.saveStoredUserJson(updated);
+      }
+      return updated;
+    },
+
+    async deleteUserAvatar(id) {
+      const updated = await userService.deleteUserAvatar(id);
+      set((state) => ({
+        users: state.users.map((u) => (u.id === updated.id ? updated : u)),
+        currentUser:
+          state.currentUser?.id === updated.id ? updated : state.currentUser,
+      }));
+      if (get().currentUser?.id === updated.id) {
+        authService.saveStoredUserJson(updated);
+      }
       return updated;
     },
 

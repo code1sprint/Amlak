@@ -15,7 +15,6 @@ import { AnalyticsSection } from "@/components/landing/sections/analytics";
 import { TestimonialsSection } from "@/components/landing/sections/testimonials";
 import { AgentsSection } from "@/components/landing/sections/agents";
 import { MobileSection } from "@/components/landing/sections/mobile";
-import { BlogSection } from "@/components/landing/sections/blog";
 import { FaqSection } from "@/components/landing/sections/faq";
 import { CtaSection } from "@/components/landing/sections/cta";
 import { useSectionVisible } from "@/components/landing-content-provider";
@@ -33,7 +32,6 @@ export function LandingPageView() {
   const showTestimonials = useSectionVisible("testimonials");
   const showAgents = useSectionVisible("agents");
   const showMobile = useSectionVisible("mobile");
-  const showBlog = useSectionVisible("blog");
   const showFaq = useSectionVisible("faq");
   const showCta = useSectionVisible("cta");
 
@@ -53,7 +51,6 @@ export function LandingPageView() {
         {showTestimonials ? <TestimonialsSection /> : null}
         {showAgents ? <AgentsSection /> : null}
         {showMobile ? <MobileSection /> : null}
-        {showBlog ? <BlogSection /> : null}
         {showFaq ? <FaqSection /> : null}
         {showCta ? <CtaSection /> : null}
       </main>

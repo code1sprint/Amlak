@@ -717,6 +717,16 @@ export interface User {
   avatar: string;
   department: string;
   isActive: boolean;
+  /** When true, appears on the public landing team section. */
+  showOnWebsite?: boolean;
+  /** Public job title override (falls back to role label). */
+  jobTitle?: string;
+  specialty?: string;
+  experience?: string;
+  languages?: string[];
+  accent?: string;
+  rating?: number;
+  deals?: number;
   createdAt: ISODateString;
   /** Present when returned from the real API. */
   updatedAt?: ISODateString;
@@ -726,6 +736,22 @@ export interface User {
   securityEmailAlerts?: boolean;
   /** True when org policy requires 2FA for this role. */
   twoFactorRequired?: boolean;
+}
+
+/** Public landing team card (no email). */
+export interface PublicTeamMember {
+  id: string;
+  name: string;
+  role: string;
+  jobTitle: string;
+  specialty: string;
+  experience: string;
+  languages: string[];
+  deals: number;
+  rating: number;
+  avatar: string;
+  accent: string;
+  phone: string;
 }
 
 /** A timeline / follow-up activity attached to a customer. */
@@ -798,9 +824,9 @@ export interface AgencyProfile {
   tagline: string;
   logoLightUrl: string;
   logoDarkUrl: string;
-  /** 32×32 browser favicon (WebP). */
+  /** 32×32 browser favicon (ICO defaults; uploads may be PNG/WebP). */
   faviconUrl: string;
-  /** 180×180 apple-touch-icon (WebP). */
+  /** 180×180 apple-touch-icon (PNG/WebP). */
   faviconAppleUrl: string;
   primaryColor: string;
   phone: string;
@@ -1106,11 +1132,15 @@ export interface LandingAgent {
   rating: number;
   avatar: string;
   accent: string;
+  phone?: string;
 }
 
 export interface LandingAgents extends LandingSectionHeading {
   ctaLabel: string;
   ctaHref: string;
+  /** CRM staff public IDs — source of truth for who appears on the landing. */
+  userIds: string[];
+  /** Resolved from userIds on read; not edited in CMS. */
   items: LandingAgent[];
 }
 

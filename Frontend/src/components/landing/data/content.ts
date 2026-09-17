@@ -52,7 +52,7 @@ export const NAV_LINKS = [
   { label: "املاک ویژه", href: "#featured" },
   { label: "دسته‌بندی", href: "#categories" },
   { label: "مشاوران", href: "#agents" },
-  { label: "وبلاگ", href: "#blog" },
+  { label: "درباره ما", href: "/about" },
   { label: "سؤالات", href: "#faq" },
 ] as const;
 
@@ -116,7 +116,7 @@ export const HERO_FLOATING: { title: string; place: string; price: string; tag: 
     price: "۲۵ میلیارد",
     tag: "فروش",
     color: "var(--chart-amber)",
-    img: "https://picsum.photos/seed/amlak-hero-villa/400/300",
+    img: "/Images/216-400x300.webp",
   },
   {
     title: "آپارتمان لوکس سعادت‌آباد",
@@ -124,7 +124,7 @@ export const HERO_FLOATING: { title: string; place: string; price: string; tag: 
     price: "۸٫۲ میلیارد",
     tag: "فروش",
     color: "var(--brand-secondary)",
-    img: "https://picsum.photos/seed/amlak-hero-apt/400/300",
+    img: "/Images/689-400x300.webp",
   },
 ];
 
@@ -613,52 +613,6 @@ export const AGENTS: Agent[] = [
 ];
 
 /* ============================================================================
- * Blog & articles
- * ========================================================================== */
-
-export const BLOG_POSTS: {
-  id: string;
-  title: string;
-  excerpt: string;
-  category: string;
-  date: string;
-  readTime: string;
-  img: string;
-  accent: string;
-}[] = [
-  {
-    id: "b-1",
-    title: "راهنمای کامل خرید اولین خانه در تهران",
-    excerpt: "از تعیین بودجه تا انتخاب محله و بررسی سند؛ هرآنچه پیش از خرید باید بدانید.",
-    category: "راهنمای خرید",
-    date: "۱۲ تیر ۱۴۰۴",
-    readTime: "۸ دقیقه",
-    img: "https://picsum.photos/seed/amlak-blog-buy/800/520",
-    accent: "var(--chart-blue)",
-  },
-  {
-    id: "b-2",
-    title: "بهترین مناطق سرمایه‌گذاری املاک در سال ۱۴۰۴",
-    excerpt: "تحلیل مناطق دارای پتانسیل رشد و نکات کلیدی برای سرمایه‌گذاری هوشمند.",
-    category: "سرمایه‌گذاری",
-    date: "۸ تیر ۱۴۰۴",
-    readTime: "۶ دقیقه",
-    img: "https://picsum.photos/seed/amlak-blog-invest/800/520",
-    accent: "var(--chart-emerald)",
-  },
-  {
-    id: "b-3",
-    title: "نکات حقوقی که پیش از امضای قرارداد باید بدانید",
-    excerpt: "مواد مهم قرارداد، نکات امنیتی و هزینه‌های انتقال سند را ساده توضیح داده‌ایم.",
-    category: "مشاوره حقوقی",
-    date: "۳ تیر ۱۴۰۴",
-    readTime: "۵ دقیقه",
-    img: "https://picsum.photos/seed/amlak-blog-legal/800/520",
-    accent: "var(--chart-amber)",
-  },
-];
-
-/* ============================================================================
  * FAQ
  * ========================================================================== */
 
@@ -705,10 +659,9 @@ export const FOOTER_COLS = [
   {
     title: "شرکت",
     links: [
-      { label: "درباره املاک پالیز", href: "#" },
+      { label: "درباره املاک پالیز", href: "/about" },
       { label: "مشاوران ما", href: "#agents" },
-      { label: "وبلاگ", href: "#blog" },
-      { label: "تماس با ما", href: "#" },
+      { label: "تماس با ما", href: "/about#contact" },
     ],
   },
   {

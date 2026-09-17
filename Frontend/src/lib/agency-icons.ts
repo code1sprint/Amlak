@@ -15,17 +15,25 @@ const API_BASE =
 const MEDIA_LIGHT = "(prefers-color-scheme: light)";
 const MEDIA_DARK = "(prefers-color-scheme: dark)";
 
-/** Prefer PNG paths stored for browser tabs; migrate legacy WebP favicon URLs. */
+/** Prefer browser-tab formats; migrate legacy WebP/PNG public defaults to ICO. */
 export function browserFavicon32Url(faviconUrl: string): string {
-  if (faviconUrl.includes("favicon-32.webp")) {
-    return faviconUrl.replace("favicon-32.webp", "favicon-32.png");
+  let url = faviconUrl;
+  if (url.includes("favicon-32.webp")) {
+    url = url.replace("favicon-32.webp", "favicon-32.png");
   }
-  return faviconUrl;
+  // Public default assets are ICO (not uploaded storage keys).
+  if (/^\/favicon(?:-(?:dark|light))?-\d+\.png(?:\?|$)/.test(url)) {
+    url = url.replace(/\.png(?=\?|$)/, ".ico");
+  }
+  return url;
 }
 
 /** Derive favicon-16 path from stored 32px upload path when present. */
 export function favicon16From32(faviconUrl: string): string {
   const base = browserFavicon32Url(faviconUrl);
+  if (base.includes("favicon-32.ico")) {
+    return base.replace("favicon-32.ico", "favicon-16.ico");
+  }
   if (base.includes("favicon-32.png")) {
     return base.replace("favicon-32.png", "favicon-16.png");
   }
@@ -39,6 +47,7 @@ export function favicon16From32(faviconUrl: string): string {
 export function faviconMime(path: string): string | undefined {
   if (path.includes(".svg")) return "image/svg+xml";
   if (path.includes(".webp")) return "image/webp";
+  if (path.includes(".ico")) return "image/x-icon";
   if (path.includes(".png")) return "image/png";
   return undefined;
 }
@@ -81,9 +90,27 @@ function isDefaultLogo(url: string, tone: "light" | "dark"): boolean {
   );
 }
 
+/** True when faviconUrl is a bundled default (not an agency upload). */
+export function isDefaultFavicon(url: string | undefined): boolean {
+  const trimmed = (url ?? "").trim();
+  if (!trimmed) return true;
+  if (
+    trimmed === DEFAULT_AGENCY.faviconUrl ||
+    trimmed === "/favicon.svg" ||
+    trimmed === "/favicon-dark-32.png" ||
+    trimmed === "/favicon-32.png" ||
+    trimmed === "/favicon.ico"
+  ) {
+    return true;
+  }
+  // Bundled public assets: /favicon-16.ico, /favicon-dark-32.png, …
+  return /^\/favicon(?:-(?:dark|light))?-\d+\.(ico|png)$/.test(trimmed);
+}
+
 /**
  * Resolve 16×16 / 32×32 URLs for a brand tone.
- * Default Paliz artwork uses pre-sized public favicons; custom logos use the logo URL.
+ * Default Paliz artwork uses pre-sized public favicons; custom logos use the logo URL
+ * only when no custom favicon upload exists.
  */
 export function themeFaviconPair(
   logoUrl: string | undefined,
@@ -95,8 +122,8 @@ export function themeFaviconPair(
 
   if (isDefaultLogo(raw, tone)) {
     return {
-      icon16: `/favicon-${tone}-16.png`,
-      icon32: `/favicon-${tone}-32.png`,
+      icon16: `/favicon-${tone}-16.ico`,
+      icon32: `/favicon-${tone}-32.ico`,
     };
   }
 
@@ -111,7 +138,43 @@ export type ThemeFaviconLinks = {
   apple: { href: string; type?: string };
 };
 
-/** Build theme-aware favicon hrefs from agency logos (and apple touch fallback). */
+/** Map removed / renamed legacy public paths to current defaults. */
+export function sanitizeAgencyIconUrls<
+  T extends Pick<AgencyProfile, "faviconUrl" | "faviconAppleUrl">,
+>(agency: T): T {
+  const legacy = "/favicon.svg";
+  let faviconUrl = agency.faviconUrl?.trim() || "";
+  if (
+    !faviconUrl ||
+    faviconUrl === legacy ||
+    faviconUrl === "/favicon-dark-32.png" ||
+    faviconUrl === "/favicon-32.png"
+  ) {
+    faviconUrl = DEFAULT_AGENCY.faviconUrl;
+  } else if (/^\/favicon(?:-(?:dark|light))?-\d+\.png$/.test(faviconUrl)) {
+    faviconUrl = faviconUrl.replace(/\.png$/, ".ico");
+  }
+  const faviconAppleUrl =
+    !agency.faviconAppleUrl?.trim() ||
+    agency.faviconAppleUrl.trim() === legacy
+      ? DEFAULT_AGENCY.faviconAppleUrl
+      : agency.faviconAppleUrl;
+  return { ...agency, faviconUrl, faviconAppleUrl };
+}
+
+function iconPairFromUrls(
+  icon16: string,
+  icon32: string,
+  cacheKey?: string,
+): { icon16: string; icon32: string; type?: string } {
+  return {
+    icon16: toAbsoluteIconUrl(icon16, cacheKey),
+    icon32: toAbsoluteIconUrl(icon32, cacheKey),
+    type: faviconMime(icon32),
+  };
+}
+
+/** Build favicon hrefs — custom upload wins; otherwise theme pairs from logos/defaults. */
 export function resolveThemeFavicons(
   agency: Pick<
     AgencyProfile,
@@ -122,33 +185,50 @@ export function resolveThemeFavicons(
     | "updatedAt"
   >,
 ): ThemeFaviconLinks {
+  agency = sanitizeAgencyIconUrls(agency);
   const cacheKey = agency.updatedAt || undefined;
+
+  // Uploaded favicon (e.g. /uploads/agency/favicon-32.png) drives the browser tab.
+  if (!isDefaultFavicon(agency.faviconUrl)) {
+    const icon32 = browserFavicon32Url(agency.faviconUrl);
+    const icon16 = favicon16From32(agency.faviconUrl);
+    const pair = iconPairFromUrls(icon16, icon32, cacheKey);
+    const rawApple =
+      agency.faviconAppleUrl?.trim() ||
+      agency.faviconUrl.trim() ||
+      DEFAULT_AGENCY.faviconAppleUrl;
+    return {
+      forDarkChrome: pair,
+      forLightChrome: pair,
+      apple: {
+        href: toAbsoluteIconUrl(rawApple, cacheKey),
+        type: faviconMime(rawApple),
+      },
+    };
+  }
+
   const lightPair = themeFaviconPair(agency.logoLightUrl, "light");
   const darkPair = themeFaviconPair(agency.logoDarkUrl, "dark");
-
-  const forDarkChrome = {
-    icon16: toAbsoluteIconUrl(lightPair.icon16, cacheKey),
-    icon32: toAbsoluteIconUrl(lightPair.icon32, cacheKey),
-    type: faviconMime(lightPair.icon32),
-  };
-  const forLightChrome = {
-    icon16: toAbsoluteIconUrl(darkPair.icon16, cacheKey),
-    icon32: toAbsoluteIconUrl(darkPair.icon32, cacheKey),
-    type: faviconMime(darkPair.icon32),
-  };
 
   const rawApple =
     agency.faviconAppleUrl?.trim() ||
     agency.faviconUrl?.trim() ||
     DEFAULT_AGENCY.faviconAppleUrl;
-  const appleHref = browserFavicon32Url(rawApple);
 
   return {
-    forDarkChrome,
-    forLightChrome,
+    forDarkChrome: iconPairFromUrls(
+      lightPair.icon16,
+      lightPair.icon32,
+      cacheKey,
+    ),
+    forLightChrome: iconPairFromUrls(
+      darkPair.icon16,
+      darkPair.icon32,
+      cacheKey,
+    ),
     apple: {
-      href: toAbsoluteIconUrl(appleHref, cacheKey),
-      type: faviconMime(appleHref),
+      href: toAbsoluteIconUrl(browserFavicon32Url(rawApple), cacheKey),
+      type: faviconMime(rawApple),
     },
   };
 }
@@ -213,14 +293,14 @@ export async function fetchAgencyForMetadata(): Promise<AgencyProfile> {
     });
     if (!res.ok) return DEFAULT_AGENCY;
     const data = (await res.json()) as AgencyProfile;
-    return {
+    return sanitizeAgencyIconUrls({
       ...DEFAULT_AGENCY,
       ...data,
       logoLightUrl: data.logoLightUrl || DEFAULT_AGENCY.logoLightUrl,
       logoDarkUrl: data.logoDarkUrl || DEFAULT_AGENCY.logoDarkUrl,
       faviconUrl: data.faviconUrl || DEFAULT_AGENCY.faviconUrl,
       faviconAppleUrl: data.faviconAppleUrl || DEFAULT_AGENCY.faviconAppleUrl,
-    };
+    });
   } catch {
     return DEFAULT_AGENCY;
   }

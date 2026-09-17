@@ -26,8 +26,11 @@ type Service interface {
 	ChangePassword(ctx context.Context, userID, currentPassword, newPassword string) error
 	List(ctx context.Context, q ListUsersQuery) (*PaginatedUsersResponse, error)
 	ListActive(ctx context.Context) ([]*UserResponse, error)
+	ListPublicTeam(ctx context.Context) ([]*PublicTeamMember, error)
 	FindEntityByEmail(ctx context.Context, email string) (*User, error)
 	FindEntityByID(ctx context.Context, id string) (*User, error)
+	// ApplyWebsiteProfileIfEmpty fills public landing fields for an existing user when unset.
+	ApplyWebsiteProfileIfEmpty(ctx context.Context, email string, profile *User) error
 	VerifyPassword(u *User, password string) bool
 	EnsureIndexes(ctx context.Context) error
 	SeedIfEmpty(ctx context.Context, users []*User) error
@@ -78,6 +81,9 @@ func (s *service) EnsureIndexes(ctx context.Context) error {
 		return err
 	}
 	if _, err := s.ScrubPasswordPlain(ctx); err != nil {
+		return err
+	}
+	if _, err := s.repo.BackfillShowOnWebsite(ctx); err != nil {
 		return err
 	}
 	return s.repo.EnsureIndexes(ctx)
@@ -133,6 +139,22 @@ func (s *service) Create(ctx context.Context, req CreateUserRequest) (*UserRespo
 	if req.IsActive != nil {
 		isActive = *req.IsActive
 	}
+	showOnWebsite := req.Role == RoleManager || req.Role == RoleConsultant
+	if req.ShowOnWebsite != nil {
+		showOnWebsite = *req.ShowOnWebsite
+	}
+	rating := 5.0
+	if req.Rating != nil {
+		rating = *req.Rating
+	}
+	deals := 0
+	if req.Deals != nil {
+		deals = *req.Deals
+	}
+	langs := req.Languages
+	if langs == nil {
+		langs = []string{}
+	}
 
 	now := time.Now().UTC()
 	u := &User{
@@ -144,6 +166,14 @@ func (s *service) Create(ctx context.Context, req CreateUserRequest) (*UserRespo
 		Avatar:              req.Avatar,
 		Department:          strings.TrimSpace(req.Department),
 		IsActive:            isActive,
+		ShowOnWebsite:       showOnWebsite,
+		JobTitle:            strings.TrimSpace(req.JobTitle),
+		Specialty:           strings.TrimSpace(req.Specialty),
+		Experience:          strings.TrimSpace(req.Experience),
+		Languages:           langs,
+		Accent:              strings.TrimSpace(req.Accent),
+		Rating:              rating,
+		Deals:               deals,
 		TwoFactorEnabled:    false,
 		SecurityEmailAlerts: true,
 		CreatedAt:           now,
@@ -198,6 +228,30 @@ func (s *service) Update(ctx context.Context, id string, req UpdateUserRequest) 
 	}
 	if req.Department != nil {
 		u.Department = strings.TrimSpace(*req.Department)
+	}
+	if req.ShowOnWebsite != nil {
+		u.ShowOnWebsite = *req.ShowOnWebsite
+	}
+	if req.JobTitle != nil {
+		u.JobTitle = strings.TrimSpace(*req.JobTitle)
+	}
+	if req.Specialty != nil {
+		u.Specialty = strings.TrimSpace(*req.Specialty)
+	}
+	if req.Experience != nil {
+		u.Experience = strings.TrimSpace(*req.Experience)
+	}
+	if req.Languages != nil {
+		u.Languages = req.Languages
+	}
+	if req.Accent != nil {
+		u.Accent = strings.TrimSpace(*req.Accent)
+	}
+	if req.Rating != nil {
+		u.Rating = *req.Rating
+	}
+	if req.Deals != nil {
+		u.Deals = *req.Deals
 	}
 	if req.Password != nil && *req.Password != "" {
 		if err := s.validatePassword(ctx, *req.Password); err != nil {
@@ -282,6 +336,44 @@ func (s *service) ListActive(ctx context.Context) ([]*UserResponse, error) {
 	}
 	// Assignee pickers — never include recoverable passwords.
 	return ToResponseList(users, s.currentPolicy(ctx)), nil
+}
+
+func (s *service) ListPublicTeam(ctx context.Context) ([]*PublicTeamMember, error) {
+	users, err := s.repo.ListPublicTeam(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return ToPublicTeamList(users), nil
+}
+
+// ApplyWebsiteProfileIfEmpty copies public landing fields onto an existing user
+// when JobTitle is still empty (one-time enrichment for seeded staff).
+func (s *service) ApplyWebsiteProfileIfEmpty(ctx context.Context, email string, profile *User) error {
+	if profile == nil {
+		return nil
+	}
+	existing, err := s.repo.FindByEmail(ctx, email)
+	if err != nil {
+		if err == errormap.ErrNotFound {
+			return nil
+		}
+		return err
+	}
+	if strings.TrimSpace(existing.JobTitle) != "" {
+		return nil
+	}
+	existing.ShowOnWebsite = profile.ShowOnWebsite
+	existing.JobTitle = profile.JobTitle
+	existing.Specialty = profile.Specialty
+	existing.Experience = profile.Experience
+	existing.Languages = append([]string(nil), profile.Languages...)
+	existing.Accent = profile.Accent
+	existing.Rating = profile.Rating
+	existing.Deals = profile.Deals
+	if existing.Avatar == "" && profile.Avatar != "" {
+		existing.Avatar = profile.Avatar
+	}
+	return s.repo.Update(ctx, existing)
 }
 
 func (s *service) FindEntityByEmail(ctx context.Context, email string) (*User, error) {

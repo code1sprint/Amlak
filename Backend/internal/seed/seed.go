@@ -16,32 +16,20 @@ func DefaultUsers() ([]*user.User, error) {
 		return nil, err
 	}
 	now := time.Now().UTC()
-	mk := func(name, email, phone, role, avatar, dept string, created time.Time) *user.User {
-		return &user.User{
-			Name:         name,
-			Email:        email,
-			PasswordHash: hash,
-			Phone:        phone,
-			Role:         role,
-			Avatar:       avatar,
-			Department:   dept,
-			IsActive:     true,
-			CreatedAt:    created,
-			UpdatedAt:    now,
-		}
-	}
 	return []*user.User{
-		mk("فرشاد مکمل", "farshad.mokamel@paliz.ir", "09121110001", user.RoleSuperAdmin, "", "مدیریت", time.Date(2025, 1, 5, 8, 0, 0, 0, time.UTC)),
-		mk("حبیب نوری", "habib.nouri@paliz.ir", "09121110002", user.RoleManager, "/images/Users/01-حبیب نوری.jpeg", "مدیریت", time.Date(2025, 1, 12, 8, 0, 0, 0, time.UTC)),
-		mk("آراز قلی‌وند", "araz.gholivand@paliz.ir", "09121110003", user.RoleConsultant, "/images/Users/02-آراز قلی وند.jpeg", "فروش", time.Date(2025, 2, 1, 8, 0, 0, 0, time.UTC)),
-		mk("افشین نخجری", "afshin.nakhjari@paliz.ir", "09121110004", user.RoleConsultant, "/images/Users/03-افشین نخجری.jpeg", "فروش", time.Date(2025, 2, 15, 8, 0, 0, 0, time.UTC)),
-		mk("آیناز غیائی مقدم", "ainaz.ghiaei@paliz.ir", "09121110005", user.RoleConsultant, "/images/Users/04-آیناز غیائی مقدم.jpeg", "فروش", time.Date(2025, 3, 1, 8, 0, 0, 0, time.UTC)),
-		mk("رضا عبداللهی", "reza.abdollahi@paliz.ir", "09121110006", user.RoleConsultant, "/images/Users/05-رضا عبداللهی.jpeg", "فروش", time.Date(2025, 3, 20, 8, 0, 0, 0, time.UTC)),
-		mk("محمد مکمل", "mohammad.mokamel@paliz.ir", "09121110007", user.RoleConsultant, "/images/Users/06-محمد مکمل.jpeg", "فروش", time.Date(2025, 4, 1, 8, 0, 0, 0, time.UTC)),
-		mk("نازنین پرنیان", "nazanin.parnian@paliz.ir", "09121110008", user.RoleConsultant, "/images/Users/07-نازنین پرنیان.jpeg", "فروش", time.Date(2025, 4, 10, 8, 0, 0, 0, time.UTC)),
-		mk("مهران عابد", "mehran.abed@paliz.ir", "09121110009", user.RoleConsultant, "/images/Users/08-مهران عابد.jpeg", "فروش", time.Date(2025, 4, 20, 8, 0, 0, 0, time.UTC)),
-		mk("مهیار قلی‌وند", "mahyar.gholivand@paliz.ir", "09121110010", user.RoleConsultant, "/images/Users/09-مهیار قلی وند.jpeg", "فروش", time.Date(2025, 5, 1, 8, 0, 0, 0, time.UTC)),
-		mk("دستیار", "assistant@paliz.ir", "09121110011", user.RoleAssistant, "", "پشتیبانی", time.Date(2025, 5, 10, 8, 0, 0, 0, time.UTC)),
+		{
+			Name:          "فرشاد مکمل",
+			Email:         "farshad.mokamel@paliz.ir",
+			PasswordHash:  hash,
+			Phone:         "09121110001",
+			Role:          user.RoleSuperAdmin,
+			Department:    "مدیریت",
+			IsActive:      true,
+			ShowOnWebsite: false,
+			Languages:     []string{},
+			CreatedAt:     time.Date(2025, 1, 5, 8, 0, 0, 0, time.UTC),
+			UpdatedAt:     now,
+		},
 	}, nil
 }
 

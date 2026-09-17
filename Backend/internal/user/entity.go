@@ -28,6 +28,18 @@ type User struct {
 	Avatar        string
 	Department    string
 	IsActive      bool
+	// ShowOnWebsite controls whether this staff member appears on the public landing team section.
+	ShowOnWebsite bool
+	// JobTitle is the public display title (e.g. "مشاور ارشد فروش"); falls back to role label when empty.
+	JobTitle string
+	// Specialty is the public focus area; falls back to Department when empty.
+	Specialty  string
+	Experience string
+	Languages  []string
+	Accent     string
+	Rating     float64
+	// Deals is the public "managed listings" count shown on the landing card.
+	Deals int
 	// TwoFactorEnabled is a persisted preference; OTP challenge is not yet enforced at login.
 	TwoFactorEnabled bool
 	// SecurityEmailAlerts controls whether the user wants security emails (subject to org policy).

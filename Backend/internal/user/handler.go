@@ -30,6 +30,8 @@ func (h *Handler) RegisterRoutes(g *echo.Group) {
 	g.GET("/:id", h.GetByID)
 	g.PUT("/:id", h.Update)
 	g.PATCH("/:id/status", h.UpdateStatus)
+	g.POST("/:id/avatar", h.UploadAvatarByID)
+	g.DELETE("/:id/avatar", h.DeleteAvatarByID)
 }
 
 func (h *Handler) GetMe(c echo.Context) error {
@@ -60,7 +62,34 @@ func (h *Handler) UploadAvatar(c echo.Context) error {
 	if userID == "" {
 		return errormap.Map(errormap.ErrUnauthorized)
 	}
+	return h.uploadAvatarFor(c, userID)
+}
 
+func (h *Handler) DeleteAvatar(c echo.Context) error {
+	userID := requestctx.UserID(c.Request().Context())
+	if userID == "" {
+		return errormap.Map(errormap.ErrUnauthorized)
+	}
+	res, err := h.service.DeleteAvatar(c.Request().Context(), userID)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) UploadAvatarByID(c echo.Context) error {
+	return h.uploadAvatarFor(c, c.Param("id"))
+}
+
+func (h *Handler) DeleteAvatarByID(c echo.Context) error {
+	res, err := h.service.DeleteAvatar(c.Request().Context(), c.Param("id"))
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) uploadAvatarFor(c echo.Context, userID string) error {
 	file, err := c.FormFile("avatar")
 	if err != nil {
 		return errormap.Map(errormap.New(400, "avatar file is required (multipart field: avatar)", errormap.ErrValidation))
@@ -73,18 +102,6 @@ func (h *Handler) UploadAvatar(c echo.Context) error {
 	defer src.Close()
 
 	res, err := h.service.UploadAvatar(c.Request().Context(), userID, file.Header.Get("Content-Type"), io.Reader(src))
-	if err != nil {
-		return errormap.Map(err)
-	}
-	return c.JSON(http.StatusOK, res)
-}
-
-func (h *Handler) DeleteAvatar(c echo.Context) error {
-	userID := requestctx.UserID(c.Request().Context())
-	if userID == "" {
-		return errormap.Map(errormap.ErrUnauthorized)
-	}
-	res, err := h.service.DeleteAvatar(c.Request().Context(), userID)
 	if err != nil {
 		return errormap.Map(err)
 	}
@@ -167,6 +184,14 @@ func (h *Handler) List(c echo.Context) error {
 
 func (h *Handler) ListActive(c echo.Context) error {
 	res, err := h.service.ListActive(c.Request().Context())
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) ListPublicTeam(c echo.Context) error {
+	res, err := h.service.ListPublicTeam(c.Request().Context())
 	if err != nil {
 		return errormap.Map(err)
 	}

@@ -5,6 +5,7 @@
 import type {
   CreateUserInput,
   PaginatedResponse,
+  PublicTeamMember,
   QueryParams,
   UpdateUserInput,
   User,
@@ -93,6 +94,13 @@ export async function getActiveUsers(): Promise<User[]> {
   return apiRequest<User[]>("/api/v1/users/active");
 }
 
+/** Public team members for the landing agents section (no auth). */
+export async function getPublicTeam(): Promise<PublicTeamMember[]> {
+  return apiRequest<PublicTeamMember[]>("/api/v1/team", {
+    auth: false,
+  });
+}
+
 /** Current authenticated user profile. */
 export async function getMe(): Promise<User> {
   return apiRequest<User>("/api/v1/users/me");
@@ -125,6 +133,24 @@ export async function uploadAvatar(file: Blob, filename = "avatar.webp"): Promis
 /** Remove current user's avatar. */
 export async function deleteAvatar(): Promise<User> {
   return apiRequest<User>("/api/v1/users/me/avatar", {
+    method: "DELETE",
+  });
+}
+
+/** Admin: upload avatar for a specific user. */
+export async function uploadUserAvatar(
+  id: string,
+  file: Blob,
+  filename = "avatar.webp",
+): Promise<User> {
+  const form = new FormData();
+  form.append("avatar", file, filename);
+  return apiUpload<User>(`/api/v1/users/${id}/avatar`, form);
+}
+
+/** Admin: remove avatar for a specific user. */
+export async function deleteUserAvatar(id: string): Promise<User> {
+  return apiRequest<User>(`/api/v1/users/${id}/avatar`, {
     method: "DELETE",
   });
 }

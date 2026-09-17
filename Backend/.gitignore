@@ -4,15 +4,20 @@ bin/
 *.dll
 *.so
 *.dylib
+amlak-api
 
 # Test / coverage
 *.test
 *.out
 coverage.html
+coverage.out
+coverage/
 
 # Env
 .env
 .env.local
+.env.*.local
+!.env.example
 
 # IDE
 .idea/
@@ -24,9 +29,12 @@ coverage.html
 .DS_Store
 Thumbs.db
 
-# Temp
+# Temp / deps
 tmp/
 vendor/
 
 # Uploads
 uploads/
+
+# Logs
+*.log

@@ -132,7 +132,7 @@ func NewApp(ctx context.Context) (*App, error) {
 	agencyHandler := agency.NewHandler(agencyService)
 
 	landingRepo := landing.NewRepository(mongoDB)
-	landingService := landing.NewService(landingRepo, fileStore, propertyRepo)
+	landingService := landing.NewService(landingRepo, fileStore, propertyRepo, userRepo)
 	landingHandler := landing.NewHandler(landingService)
 
 	securityRepo := security.NewRepository(mongoDB)

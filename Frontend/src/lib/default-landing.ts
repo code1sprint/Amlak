@@ -19,7 +19,7 @@ export const DEFAULT_LANDING: LandingContent = {
       "مشاور املاک",
       "پالیز"
     ],
-    "ogImage": "https://picsum.photos/seed/amlak-hero-skyline/1200/630"
+    "ogImage": "/Images/939-1600x900.webp"
   },
   "navLinks": [
     {
@@ -38,9 +38,9 @@ export const DEFAULT_LANDING: LandingContent = {
       "section": "agents"
     },
     {
-      "label": "وبلاگ",
-      "href": "#blog",
-      "section": "blog"
+      "label": "درباره ما",
+      "href": "/about",
+      "section": ""
     },
     {
       "label": "سؤالات",
@@ -59,7 +59,7 @@ export const DEFAULT_LANDING: LandingContent = {
     "testimonials": true,
     "agents": true,
     "mobile": true,
-    "blog": true,
+    "blog": false,
     "faq": true,
     "cta": true,
     "featured": true,
@@ -71,7 +71,7 @@ export const DEFAULT_LANDING: LandingContent = {
     "titleHighlight": "اینجا پیدا می‌شود",
     "subtitle": "هزاران ملک تأییدشده، نقشهٔ تعاملی و مشاوران حرفه‌ای؛ املاک پالیز تجربه‌ای شفاف، سریع و امن از اولین جستجو تا تحویل کلید را برایتان رقم می‌زند.",
     "trustLabel": "مورد اعتماد بیش از ۱۲٬۵۰۰ مشتری",
-    "backgroundImage": "https://picsum.photos/seed/amlak-hero-skyline/1600/900",
+    "backgroundImage": "/Images/939-1600x900.webp",
     "liveBadge": "به‌روزرسانی لحظه‌ای املاک",
     "bannerTitle": "ملک دلخواهتان را پیدا نکردید؟",
     "bannerSubtitle": "مشاوران املاک پالیز رایگان شما را همراهی می‌کنند.",
@@ -120,7 +120,7 @@ export const DEFAULT_LANDING: LandingContent = {
         "price": "۲۵ میلیارد",
         "tag": "فروش",
         "color": "var(--chart-amber)",
-        "img": "https://picsum.photos/seed/amlak-hero-villa/400/300"
+        "img": "/Images/216-400x300.webp"
       },
       {
         "title": "آپارتمان لوکس سعادت‌آباد",
@@ -128,7 +128,7 @@ export const DEFAULT_LANDING: LandingContent = {
         "price": "۸٫۲ میلیارد",
         "tag": "فروش",
         "color": "var(--brand-secondary)",
-        "img": "https://picsum.photos/seed/amlak-hero-apt/400/300"
+        "img": "/Images/689-400x300.webp"
       }
     ]
   },
@@ -510,141 +510,8 @@ export const DEFAULT_LANDING: LandingContent = {
     "description": "مشاوران باتجربهٔ املاک پالیز در مناطق مختلف تهران آمادهٔ همراهی شما هستند.",
     "ctaLabel": "مشاوره رایگان",
     "ctaHref": "#cta",
-    "items": [
-      {
-        "id": "a-1",
-        "name": "حبیب نوری",
-        "role": "مدیر تیم فروش",
-        "specialty": "مناطق شمال تهران",
-        "experience": "۱۵ سال تجربه",
-        "languages": [
-          "فارسی",
-          "انگلیسی"
-        ],
-        "deals": 420,
-        "rating": 5.0,
-        "avatar": "/images/Users/01-حبیب نوری.jpeg",
-        "accent": "var(--chart-blue)"
-      },
-      {
-        "id": "a-2",
-        "name": "آراز قلی‌وند",
-        "role": "مشاور ارشد فروش",
-        "specialty": "سعادت‌آباد و نیاوران",
-        "experience": "۱۰ سال تجربه",
-        "languages": [
-          "فارسی",
-          "انگلیسی"
-        ],
-        "deals": 310,
-        "rating": 4.9,
-        "avatar": "/images/Users/02-آراز قلی وند.jpeg",
-        "accent": "var(--chart-emerald)"
-      },
-      {
-        "id": "a-3",
-        "name": "افشین نخجری",
-        "role": "مشاور تخصصی ویلا",
-        "specialty": "ویلا و خانه‌های لوکس",
-        "experience": "۹ سال تجربه",
-        "languages": [
-          "فارسی",
-          "ترکی"
-        ],
-        "deals": 240,
-        "rating": 4.8,
-        "avatar": "/images/Users/03-افشین نخجری.jpeg",
-        "accent": "var(--chart-violet)"
-      },
-      {
-        "id": "a-4",
-        "name": "آیناز غیائی مقدم",
-        "role": "مشاور فروش مسکونی",
-        "specialty": "آپارتمان و واحدهای نوساز",
-        "experience": "۷ سال تجربه",
-        "languages": [
-          "فارسی",
-          "انگلیسی"
-        ],
-        "deals": 265,
-        "rating": 4.9,
-        "avatar": "/images/Users/04-آیناز غیائی مقدم.jpeg",
-        "accent": "var(--chart-amber)"
-      },
-      {
-        "id": "a-5",
-        "name": "رضا عبداللهی",
-        "role": "مشاور سرمایه‌گذاری",
-        "specialty": "تحلیل بازار و مناطق رشد",
-        "experience": "۱۱ سال تجربه",
-        "languages": [
-          "فارسی",
-          "انگلیسی"
-        ],
-        "deals": 290,
-        "rating": 4.9,
-        "avatar": "/images/Users/05-رضا عبداللهی.jpeg",
-        "accent": "var(--chart-rose)"
-      },
-      {
-        "id": "a-6",
-        "name": "محمد مکمل",
-        "role": "مشاور فروش",
-        "specialty": "غرب تهران",
-        "experience": "۸ سال تجربه",
-        "languages": [
-          "فارسی"
-        ],
-        "deals": 220,
-        "rating": 4.8,
-        "avatar": "/images/Users/06-محمد مکمل.jpeg",
-        "accent": "var(--chart-cyan)"
-      },
-      {
-        "id": "a-7",
-        "name": "نازنین پرنیان",
-        "role": "مشاور اجاره و رهن",
-        "specialty": "اداری و مسکونی",
-        "experience": "۶ سال تجربه",
-        "languages": [
-          "فارسی",
-          "انگلیسی"
-        ],
-        "deals": 275,
-        "rating": 4.9,
-        "avatar": "/images/Users/07-نازنین پرنیان.jpeg",
-        "accent": "var(--chart-indigo)"
-      },
-      {
-        "id": "a-8",
-        "name": "مهران عابد",
-        "role": "مشاور فروش",
-        "specialty": "الهیه و فرمانیه",
-        "experience": "۹ سال تجربه",
-        "languages": [
-          "فارسی",
-          "انگلیسی"
-        ],
-        "deals": 255,
-        "rating": 4.8,
-        "avatar": "/images/Users/08-مهران عابد.jpeg",
-        "accent": "var(--chart-blue)"
-      },
-      {
-        "id": "a-9",
-        "name": "مهیار قلی‌وند",
-        "role": "مشاور فروش",
-        "specialty": "شرق و مرکز تهران",
-        "experience": "۵ سال تجربه",
-        "languages": [
-          "فارسی"
-        ],
-        "deals": 180,
-        "rating": 4.7,
-        "avatar": "/images/Users/09-مهیار قلی وند.jpeg",
-        "accent": "var(--chart-emerald)"
-      }
-    ]
+    "userIds": [],
+    "items": []
   },
   "mobile": {
     "eyebrow": "اپلیکیشن موبایل",
@@ -780,7 +647,7 @@ export const DEFAULT_LANDING: LandingContent = {
     "extraBlurb": "املاک تأییدشده، مشاوران حرفه‌ای و معامله‌ای شفاف و امن از جستجو تا تحویل کلید.",
     "newsletterPlaceholder": "ایمیل خود را وارد کنید",
     "newsletterButton": "عضویت",
-    "copyright": "© ۱۴۰۴ املاک پالیز. تمامی حقوق محفوظ است.",
+    "copyright": "© ۱۴۰۵ املاک پالیز. تمامی حقوق محفوظ است.",
     "columns": [
       {
         "title": "املاک",
@@ -804,19 +671,15 @@ export const DEFAULT_LANDING: LandingContent = {
         "links": [
           {
             "label": "درباره املاک پالیز",
-            "href": "#"
+            "href": "/about"
           },
           {
             "label": "مشاوران ما",
             "href": "#agents"
           },
           {
-            "label": "وبلاگ",
-            "href": "#blog"
-          },
-          {
             "label": "تماس با ما",
-            "href": "#"
+            "href": "/about#contact"
           }
         ]
       },

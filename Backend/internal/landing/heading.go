@@ -74,11 +74,22 @@ func mergeSectionHeadings(l *Landing) {
 		filtered = append(filtered, link)
 	}
 	l.NavLinks = filtered
+	ensureAboutNavLink(l)
 	for i := range l.Footer.Columns {
 		links := l.Footer.Columns[i].Links[:0]
 		for _, link := range l.Footer.Columns[i].Links {
-			if strings.TrimSpace(link.Href) == "#map" {
+			href := strings.TrimSpace(link.Href)
+			if href == "#map" {
 				continue
+			}
+			label := strings.TrimSpace(link.Label)
+			// Point legacy company placeholders at the About page.
+			if href == "#" || href == "" {
+				if strings.Contains(label, "درباره") {
+					link.Href = "/about"
+				} else if strings.Contains(label, "تماس") {
+					link.Href = "/about#contact"
+				}
 			}
 			links = append(links, link)
 		}
@@ -111,6 +122,68 @@ func mergeSectionHeadings(l *Landing) {
 		switch href {
 		case "#featured":
 			l.NavLinks[i].Section = "featured"
+		}
+	}
+
+	migrateHeroPlaceholderImages(l, def)
+}
+
+// ensureAboutNavLink inserts the About page into the navbar when missing
+// (existing Mongo docs seeded before /about existed).
+func ensureAboutNavLink(l *Landing) {
+	if l == nil {
+		return
+	}
+	for _, link := range l.NavLinks {
+		href := strings.TrimSpace(link.Href)
+		label := strings.TrimSpace(link.Label)
+		if href == "/about" || strings.Contains(label, "درباره") {
+			return
+		}
+	}
+	about := NavLink{Label: "درباره ما", Href: "/about"}
+	insertAt := len(l.NavLinks)
+	for i, link := range l.NavLinks {
+		if strings.TrimSpace(link.Href) == "#faq" || strings.TrimSpace(link.Section) == "faq" {
+			insertAt = i
+			break
+		}
+	}
+	next := make([]NavLink, 0, len(l.NavLinks)+1)
+	next = append(next, l.NavLinks[:insertAt]...)
+	next = append(next, about)
+	next = append(next, l.NavLinks[insertAt:]...)
+	l.NavLinks = next
+}
+
+// migrateHeroPlaceholderImages replaces legacy picsum hero placeholders with local assets.
+func migrateHeroPlaceholderImages(l *Landing, def *Landing) {
+	if l == nil || def == nil {
+		return
+	}
+	bg := strings.TrimSpace(l.Hero.BackgroundImage)
+	if bg == "" || strings.Contains(bg, "picsum.photos/seed/amlak-hero-skyline") {
+		l.Hero.BackgroundImage = def.Hero.BackgroundImage
+	}
+	og := strings.TrimSpace(l.SEO.OgImage)
+	if og == "" || strings.Contains(og, "picsum.photos/seed/amlak-hero-skyline") {
+		l.SEO.OgImage = def.SEO.OgImage
+	}
+	if len(l.Hero.FloatingCards) == 0 {
+		l.Hero.FloatingCards = def.Hero.FloatingCards
+		return
+	}
+	for i := range l.Hero.FloatingCards {
+		img := strings.TrimSpace(l.Hero.FloatingCards[i].Img)
+		switch {
+		case img == "" || strings.Contains(img, "picsum.photos/seed/amlak-hero-villa"):
+			if i < len(def.Hero.FloatingCards) {
+				l.Hero.FloatingCards[i].Img = def.Hero.FloatingCards[i].Img
+			}
+		case strings.Contains(img, "picsum.photos/seed/amlak-hero-apt"):
+			if i < len(def.Hero.FloatingCards) {
+				l.Hero.FloatingCards[i].Img = def.Hero.FloatingCards[i].Img
+			}
 		}
 	}
 }

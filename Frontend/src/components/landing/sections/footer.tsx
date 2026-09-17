@@ -16,11 +16,32 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 import { useAgency } from "@/components/agency-provider";
 import { useLandingContent } from "@/components/landing-content-provider";
 
+function resolveFooterHref(href: string, label: string, isHome: boolean): string {
+  const raw = (href || "").trim();
+  const name = (label || "").trim();
+
+  if (raw === "#" || raw === "") {
+    if (name.includes("درباره")) return "/about";
+    if (name.includes("تماس")) return "/about#contact";
+  }
+
+  if (raw.startsWith("#") && !isHome) {
+    return `/${raw}`;
+  }
+
+  return raw || "#";
+}
+
 export function SiteFooter() {
   const { agency } = useAgency();
   const { content } = useLandingContent();
   const footer = content.footer;
   const [email, setEmail] = React.useState("");
+  const [isHome, setIsHome] = React.useState(true);
+
+  React.useEffect(() => {
+    setIsHome(window.location.pathname === "/");
+  }, []);
 
   const contactRows: { label: string; icon: LucideIcon }[] = [
     ...(agency.address
@@ -110,16 +131,29 @@ export function SiteFooter() {
             <div key={col.title} className="md:col-span-2">
               <h4 className="text-sm font-semibold text-foreground">{col.title}</h4>
               <ul className="mt-4 space-y-2.5">
-                {col.links.map((l) => (
-                  <li key={l.label}>
-                    <a
-                      href={l.href}
-                      className="text-sm text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      {l.label}
-                    </a>
-                  </li>
-                ))}
+                {col.links.map((l) => {
+                  const href = resolveFooterHref(l.href, l.label, isHome);
+                  const isInternal = href.startsWith("/");
+                  return (
+                    <li key={l.label}>
+                      {isInternal ? (
+                        <Link
+                          href={href}
+                          className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                          {l.label}
+                        </Link>
+                      ) : (
+                        <a
+                          href={href}
+                          className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+                        >
+                          {l.label}
+                        </a>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))}

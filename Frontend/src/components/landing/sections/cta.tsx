@@ -41,7 +41,7 @@ export function CtaSection() {
           })}
         </StaggerGroup>
 
-        <Reveal delay={0.1} className="mt-6">
+        <Reveal delay={0.1} className="mt-12 sm:mt-16">
           <div className="relative overflow-hidden rounded-[2rem] border border-border/60 bg-card px-6 py-16 text-center shadow-2xl shadow-black/10 sm:px-12 sm:py-20">
             <AuroraBackground variant="soft" />
             <NoiseOverlay />

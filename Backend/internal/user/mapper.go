@@ -1,10 +1,36 @@
 package user
 
 import (
+	"strings"
 	"time"
 
 	"github.com/soheil/amlak/backend/internal/security"
 )
+
+var defaultTeamAccents = []string{
+	"var(--chart-blue)",
+	"var(--chart-emerald)",
+	"var(--chart-violet)",
+	"var(--chart-amber)",
+	"var(--chart-rose)",
+	"var(--chart-cyan)",
+	"var(--chart-indigo)",
+}
+
+func RoleLabelFA(role string) string {
+	switch role {
+	case RoleSuperAdmin:
+		return "مدیر ارشد"
+	case RoleManager:
+		return "مدیر"
+	case RoleConsultant:
+		return "مشاور"
+	case RoleAssistant:
+		return "دستیار"
+	default:
+		return role
+	}
+}
 
 func ToResponse(u *User, pol *security.Policy) *UserResponse {
 	return ToResponseForViewer(u, pol, "")
@@ -20,6 +46,10 @@ func ToResponseForViewer(u *User, pol *security.Policy, viewerRole string) *User
 	if pol != nil {
 		required = pol.RoleRequires2FA(u.Role)
 	}
+	langs := u.Languages
+	if langs == nil {
+		langs = []string{}
+	}
 	res := &UserResponse{
 		ID:                  u.ID,
 		Name:                u.Name,
@@ -29,6 +59,14 @@ func ToResponseForViewer(u *User, pol *security.Policy, viewerRole string) *User
 		Avatar:              u.Avatar,
 		Department:          u.Department,
 		IsActive:            u.IsActive,
+		ShowOnWebsite:       u.ShowOnWebsite,
+		JobTitle:            u.JobTitle,
+		Specialty:           u.Specialty,
+		Experience:          u.Experience,
+		Languages:           langs,
+		Accent:              u.Accent,
+		Rating:              u.Rating,
+		Deals:               u.Deals,
 		TwoFactorEnabled:    u.TwoFactorEnabled,
 		SecurityEmailAlerts: u.SecurityEmailAlerts,
 		TwoFactorRequired:   required,
@@ -47,6 +85,54 @@ func ToResponseListForViewer(users []*User, pol *security.Policy, viewerRole str
 	out := make([]*UserResponse, 0, len(users))
 	for _, u := range users {
 		out = append(out, ToResponseForViewer(u, pol, viewerRole))
+	}
+	return out
+}
+
+func ToPublicTeamMember(u *User, index int) *PublicTeamMember {
+	if u == nil {
+		return nil
+	}
+	title := strings.TrimSpace(u.JobTitle)
+	if title == "" {
+		title = RoleLabelFA(u.Role)
+	}
+	specialty := strings.TrimSpace(u.Specialty)
+	if specialty == "" {
+		specialty = strings.TrimSpace(u.Department)
+	}
+	langs := u.Languages
+	if langs == nil {
+		langs = []string{}
+	}
+	accent := strings.TrimSpace(u.Accent)
+	if accent == "" && len(defaultTeamAccents) > 0 {
+		accent = defaultTeamAccents[index%len(defaultTeamAccents)]
+	}
+	rating := u.Rating
+	if rating <= 0 {
+		rating = 5
+	}
+	return &PublicTeamMember{
+		ID:         u.ID,
+		Name:       u.Name,
+		Role:       u.Role,
+		JobTitle:   title,
+		Specialty:  specialty,
+		Experience: u.Experience,
+		Languages:  langs,
+		Deals:      u.Deals,
+		Rating:     rating,
+		Avatar:     u.Avatar,
+		Accent:     accent,
+		Phone:      u.Phone,
+	}
+}
+
+func ToPublicTeamList(users []*User) []*PublicTeamMember {
+	out := make([]*PublicTeamMember, 0, len(users))
+	for i, u := range users {
+		out = append(out, ToPublicTeamMember(u, i))
 	}
 	return out
 }

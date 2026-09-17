@@ -11,19 +11,19 @@ func DefaultPalizLanding() *Landing {
 			Title:       "املاک پالیز | خرید، فروش و اجاره املاک",
 			Description: "جستجوی هوشمند املاک، نقشهٔ تعاملی و مشاوران حرفه‌ای در املاک پالیز — خرید، فروش و اجاره با استانداردی لوکس.",
 			Keywords:    []string{"املاک پالیز", "املاک", "خرید خانه", "اجاره آپارتمان", "ویلا", "مشاور املاک", "پالیز"},
-			OgImage:     "https://picsum.photos/seed/amlak-hero-skyline/1200/630",
+			OgImage:     "/Images/939-1600x900.webp",
 		},
 		NavLinks: []NavLink{
 			{Label: "املاک ویژه", Href: "#featured", Section: "featured"},
 			{Label: "دسته‌بندی", Href: "#categories", Section: "categories"},
 			{Label: "مشاوران", Href: "#agents", Section: "agents"},
-			{Label: "وبلاگ", Href: "#blog", Section: "blog"},
+			{Label: "درباره ما", Href: "/about"},
 			{Label: "سؤالات", Href: "#faq", Section: "faq"},
 		},
 		Visibility: SectionVisibility{
 			Hero: true, TrustedBy: true, SmartSearch: true, Featured: true, Map: false,
 			Categories: true, Why: true, Workflow: true, Analytics: true, Testimonials: true,
-			Agents: true, Mobile: true, Blog: true, FAQ: true, CTA: true,
+			Agents: true, Mobile: true, Blog: false, FAQ: true, CTA: true,
 		},
 		Hero: HeroContent{
 			Eyebrow:            "پلتفرم هوشمند خرید، فروش و اجاره املاک",
@@ -31,7 +31,7 @@ func DefaultPalizLanding() *Landing {
 			TitleHighlight:     "اینجا پیدا می‌شود",
 			Subtitle:           "هزاران ملک تأییدشده، نقشهٔ تعاملی و مشاوران حرفه‌ای؛ املاک پالیز تجربه‌ای شفاف، سریع و امن از اولین جستجو تا تحویل کلید را برایتان رقم می‌زند.",
 			TrustLabel:         "مورد اعتماد بیش از ۱۲٬۵۰۰ مشتری",
-			BackgroundImage:    "https://picsum.photos/seed/amlak-hero-skyline/1600/900",
+			BackgroundImage:    "/Images/939-1600x900.webp",
 			LiveBadge:          "به‌روزرسانی لحظه‌ای املاک",
 			BannerTitle:        "ملک دلخواهتان را پیدا نکردید؟",
 			BannerSubtitle:     "مشاوران املاک پالیز رایگان شما را همراهی می‌کنند.",
@@ -49,8 +49,8 @@ func DefaultPalizLanding() *Landing {
 				{Value: 180, Label: "مشاور حرفه‌ای", Color: "var(--chart-amber)"},
 			},
 			FloatingCards: []HeroFloatingCard{
-				{Title: "ویلا دوبلکس نیاوران", Place: "نیاوران، تهران", Price: "۲۵ میلیارد", Tag: "فروش", Color: "var(--chart-amber)", Img: "https://picsum.photos/seed/amlak-hero-villa/400/300"},
-				{Title: "آپارتمان لوکس سعادت‌آباد", Place: "سعادت‌آباد، تهران", Price: "۸٫۲ میلیارد", Tag: "فروش", Color: "var(--brand-secondary)", Img: "https://picsum.photos/seed/amlak-hero-apt/400/300"},
+				{Title: "ویلا دوبلکس نیاوران", Place: "نیاوران، تهران", Price: "۲۵ میلیارد", Tag: "فروش", Color: "var(--chart-amber)", Img: "/Images/216-400x300.webp"},
+				{Title: "آپارتمان لوکس سعادت‌آباد", Place: "سعادت‌آباد، تهران", Price: "۸٫۲ میلیارد", Tag: "فروش", Color: "var(--brand-secondary)", Img: "/Images/689-400x300.webp"},
 			},
 		},
 		TrustedBy: TrustedByContent{
@@ -178,17 +178,9 @@ func DefaultPalizLanding() *Landing {
 				Description: "مشاوران باتجربهٔ املاک پالیز در مناطق مختلف تهران آمادهٔ همراهی شما هستند.",
 			},
 			CtaLabel: "مشاوره رایگان", CtaHref: "#cta",
-			Items: []AgentItem{
-				{ID: "a-1", Name: "حبیب نوری", Role: "مدیر تیم فروش", Specialty: "مناطق شمال تهران", Experience: "۱۵ سال تجربه", Languages: []string{"فارسی", "انگلیسی"}, Deals: 420, Rating: 5.0, Avatar: "/images/Users/01-حبیب نوری.jpeg", Accent: "var(--chart-blue)"},
-				{ID: "a-2", Name: "آراز قلی‌وند", Role: "مشاور ارشد فروش", Specialty: "سعادت‌آباد و نیاوران", Experience: "۱۰ سال تجربه", Languages: []string{"فارسی", "انگلیسی"}, Deals: 310, Rating: 4.9, Avatar: "/images/Users/02-آراز قلی وند.jpeg", Accent: "var(--chart-emerald)"},
-				{ID: "a-3", Name: "افشین نخجری", Role: "مشاور تخصصی ویلا", Specialty: "ویلا و خانه‌های لوکس", Experience: "۹ سال تجربه", Languages: []string{"فارسی", "ترکی"}, Deals: 240, Rating: 4.8, Avatar: "/images/Users/03-افشین نخجری.jpeg", Accent: "var(--chart-violet)"},
-				{ID: "a-4", Name: "آیناز غیائی مقدم", Role: "مشاور فروش مسکونی", Specialty: "آپارتمان و واحدهای نوساز", Experience: "۷ سال تجربه", Languages: []string{"فارسی", "انگلیسی"}, Deals: 265, Rating: 4.9, Avatar: "/images/Users/04-آیناز غیائی مقدم.jpeg", Accent: "var(--chart-amber)"},
-				{ID: "a-5", Name: "رضا عبداللهی", Role: "مشاور سرمایه‌گذاری", Specialty: "تحلیل بازار و مناطق رشد", Experience: "۱۱ سال تجربه", Languages: []string{"فارسی", "انگلیسی"}, Deals: 290, Rating: 4.9, Avatar: "/images/Users/05-رضا عبداللهی.jpeg", Accent: "var(--chart-rose)"},
-				{ID: "a-6", Name: "محمد مکمل", Role: "مشاور فروش", Specialty: "غرب تهران", Experience: "۸ سال تجربه", Languages: []string{"فارسی"}, Deals: 220, Rating: 4.8, Avatar: "/images/Users/06-محمد مکمل.jpeg", Accent: "var(--chart-cyan)"},
-				{ID: "a-7", Name: "نازنین پرنیان", Role: "مشاور اجاره و رهن", Specialty: "اداری و مسکونی", Experience: "۶ سال تجربه", Languages: []string{"فارسی", "انگلیسی"}, Deals: 275, Rating: 4.9, Avatar: "/images/Users/07-نازنین پرنیان.jpeg", Accent: "var(--chart-indigo)"},
-				{ID: "a-8", Name: "مهران عابد", Role: "مشاور فروش", Specialty: "الهیه و فرمانیه", Experience: "۹ سال تجربه", Languages: []string{"فارسی", "انگلیسی"}, Deals: 255, Rating: 4.8, Avatar: "/images/Users/08-مهران عابد.jpeg", Accent: "var(--chart-blue)"},
-				{ID: "a-9", Name: "مهیار قلی‌وند", Role: "مشاور فروش", Specialty: "شرق و مرکز تهران", Experience: "۵ سال تجربه", Languages: []string{"فارسی"}, Deals: 180, Rating: 4.7, Avatar: "/images/Users/09-مهیار قلی وند.jpeg", Accent: "var(--chart-emerald)"},
-			},
+			// Staff cards are resolved from UserIDs (CRM sales experts) on read.
+			UserIDs: []string{},
+			Items:   []AgentItem{},
 		},
 		Mobile: MobileContent{
 			SectionHeading: SectionHeading{
@@ -245,7 +237,7 @@ func DefaultPalizLanding() *Landing {
 			ExtraBlurb:            "املاک تأییدشده، مشاوران حرفه‌ای و معامله‌ای شفاف و امن از جستجو تا تحویل کلید.",
 			NewsletterPlaceholder: "ایمیل خود را وارد کنید",
 			NewsletterButton:      "عضویت",
-			Copyright:             "© ۱۴۰۴ املاک پالیز. تمامی حقوق محفوظ است.",
+			Copyright:             "© ۱۴۰۵ املاک پالیز. تمامی حقوق محفوظ است.",
 			Columns: []FooterColumn{
 				{Title: "املاک", Links: []FooterLink{
 					{Label: "املاک ویژه", Href: "#featured"},
@@ -253,10 +245,9 @@ func DefaultPalizLanding() *Landing {
 					{Label: "ثبت ملک", Href: "#cta"},
 				}},
 				{Title: "شرکت", Links: []FooterLink{
-					{Label: "درباره املاک پالیز", Href: "#"},
+					{Label: "درباره املاک پالیز", Href: "/about"},
 					{Label: "مشاوران ما", Href: "#agents"},
-					{Label: "وبلاگ", Href: "#blog"},
-					{Label: "تماس با ما", Href: "#"},
+					{Label: "تماس با ما", Href: "/about#contact"},
 				}},
 				{Title: "پشتیبانی", Links: []FooterLink{
 					{Label: "مرکز راهنما", Href: "#faq"},

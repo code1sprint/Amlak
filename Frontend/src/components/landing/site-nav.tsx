@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { MenuIcon, XIcon } from "lucide-react";
 
@@ -55,29 +56,31 @@ function Brand({ onClick }: { onClick?: () => void }) {
   );
 }
 
+function isPathLink(href: string) {
+  return href.startsWith("/") && !href.startsWith("/#");
+}
+
 export function SiteNav() {
   const [scrolled, setScrolled] = React.useState(false);
   const [open, setOpen] = React.useState(false);
   const { content } = useLandingContent();
-  const [isHome, setIsHome] = React.useState(true);
-
-  React.useEffect(() => {
-    setIsHome(window.location.pathname === "/");
-  }, []);
+  const pathname = usePathname();
+  const isHome = pathname === "/";
+  const isAbout = pathname === "/about";
 
   const navLinks = React.useMemo(() => {
     const vis = content.visibility;
     return (content.navLinks ?? []).filter((link) => {
       const href = (link.href || "").trim();
       const key = (link.section || "").trim();
-      // Map section removed from landing.
+      // Map & blog sections removed from landing.
       if (key === "map" || href === "#map") return false;
+      if (key === "blog" || href === "#blog") return false;
       if (!key) return true;
       const visibilityBySection: Record<string, boolean | undefined> = {
         featured: vis.featured,
         categories: vis.categories,
         agents: vis.agents,
-        blog: vis.blog,
         faq: vis.faq,
         why: vis.why,
         workflow: vis.workflow,
@@ -108,7 +111,9 @@ export function SiteNav() {
   const ids = React.useMemo(
     () =>
       isHome
-        ? navLinks.map((l) => l.href.replace("#", ""))
+        ? navLinks
+            .map((l) => l.href.replace("#", ""))
+            .filter((id) => id && !id.startsWith("/"))
         : [],
     [navLinks, isHome],
   );
@@ -120,6 +125,56 @@ export function SiteNav() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  function linkActive(href: string) {
+    if (href === "/about" || href.startsWith("/about#")) return isAbout;
+    if (!isHome) return false;
+    const sectionId = href.replace(/^\/?#/, "");
+    return active === sectionId;
+  }
+
+  function NavItem({
+    href,
+    label,
+    onNavigate,
+  }: {
+    href: string;
+    label: string;
+    onNavigate?: () => void;
+  }) {
+    const activeLink = linkActive(href);
+    const className = cn(
+      "relative rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+      activeLink ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+      onNavigate && "block w-full px-3 py-2.5 hover:bg-muted",
+    );
+    const contentNode = (
+      <>
+        {activeLink && !onNavigate ? (
+          <motion.span
+            layoutId="nav-active"
+            className="absolute inset-0 -z-10 rounded-lg bg-muted"
+            transition={{ type: "spring", stiffness: 380, damping: 30 }}
+          />
+        ) : null}
+        {label}
+      </>
+    );
+
+    if (isPathLink(href)) {
+      return (
+        <Link href={href} onClick={onNavigate} className={className}>
+          {contentNode}
+        </Link>
+      );
+    }
+
+    return (
+      <a href={href} onClick={onNavigate} className={className}>
+        {contentNode}
+      </a>
+    );
+  }
 
   return (
     <motion.header
@@ -140,29 +195,9 @@ export function SiteNav() {
 
         {/* Desktop links */}
         <div className="hidden items-center gap-1 lg:flex">
-          {resolvedLinks.map((link) => {
-            const sectionId = link.href.replace(/^\/?#/, "");
-            const isActive = isHome && active === sectionId;
-            return (
-              <a
-                key={link.href}
-                href={link.href}
-                className={cn(
-                  "relative rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-                  isActive ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {isActive ? (
-                  <motion.span
-                    layoutId="nav-active"
-                    className="absolute inset-0 -z-10 rounded-lg bg-muted"
-                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
-                  />
-                ) : null}
-                {link.label}
-              </a>
-            );
-          })}
+          {resolvedLinks.map((link) => (
+            <NavItem key={`${link.label}-${link.href}`} href={link.href} label={link.label} />
+          ))}
         </div>
 
         {/* Right cluster */}
@@ -193,14 +228,12 @@ export function SiteNav() {
           >
             <div className="flex flex-col">
               {resolvedLinks.map((link) => (
-                <a
-                  key={link.href}
+                <NavItem
+                  key={`${link.label}-${link.href}`}
                   href={link.href}
-                  onClick={() => setOpen(false)}
-                  className="rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                >
-                  {link.label}
-                </a>
+                  label={link.label}
+                  onNavigate={() => setOpen(false)}
+                />
               ))}
             </div>
           </motion.div>

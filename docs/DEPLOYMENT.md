@@ -7,7 +7,7 @@ Public entry: **Nginx only** on ports **80** and **443**.
 | Host | Upstream |
 |------|----------|
 | `https://amlakepaliz.ir` | `frontend:3000` (public website) |
-| `https://crm.amlakepaliz.ir` | `frontend:3000` (same Next.js app / CRM) |
+| `https://crm.amlakepaliz.ir` | `frontend:3000` (same Next.js app / CRM; `/` → `/login`) |
 | `https://api.amlakepaliz.ir` | `api:8080` |
 
 Do **not** publish host ports for frontend, API, MongoDB, Redis, or MinIO.
@@ -230,12 +230,13 @@ From a machine with DNS resolving to the VPS:
 
 ```bash
 curl -I https://amlakepaliz.ir
-curl -I https://crm.amlakepaliz.ir
+curl -I https://crm.amlakepaliz.ir          # expect 302 → /login
+curl -I https://crm.amlakepaliz.ir/login    # expect 200
 curl -sS https://api.amlakepaliz.ir/health
 curl -sS https://api.amlakepaliz.ir/api/v1/landing | head
 ```
 
-CRM routes (`/dashboard`, …) use client-side `AuthGuard`; login at `/login` against the API.
+CRM root is redirected by Nginx to `/login`. Dashboard routes (`/dashboard`, …) use client-side `AuthGuard`; login posts to the API.
 
 **MANUAL CHECK REQUIRED** without real DNS/TLS.
 
@@ -291,7 +292,7 @@ Never `docker compose down -v` on production.
 
 ## Architecture notes (from repository audit)
 
-- **One Next.js app** serves public (`/`, `/listings`) and CRM (`(dashboard)/*` + `/login`). Hostname split is Nginx-only; do not run two frontend containers.
+- **One Next.js app** serves public (`/`, `/listings`) and CRM (`(dashboard)/*` + `/login`). Hostname split is Nginx-only (`crm` exact `/` → `/login`); do not run two frontend containers.
 - Files: private MinIO bucket; API streams `/uploads/*`.
 - Landing **GET** is public; **PUT**/media upload require JWT + `SETTINGS.UPDATE`.
 - JWT default secret is **rejected** when `APP_ENV=production`.

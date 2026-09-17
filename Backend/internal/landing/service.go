@@ -24,10 +24,11 @@ type service struct {
 	repo       Repository
 	store      storage.Store
 	properties PropertyFinder
+	users      UserFinder
 }
 
-func NewService(repo Repository, store storage.Store, properties PropertyFinder) Service {
-	return &service{repo: repo, store: store, properties: properties}
+func NewService(repo Repository, store storage.Store, properties PropertyFinder, users UserFinder) Service {
+	return &service{repo: repo, store: store, properties: properties, users: users}
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
@@ -51,6 +52,7 @@ func (s *service) Get(ctx context.Context) (*LandingResponse, error) {
 		return nil, err
 	}
 	s.resolveFeaturedItems(ctx, &l.Featured)
+	s.resolveAgentItems(ctx, &l.Agents)
 	return ToResponse(l), nil
 }
 
@@ -136,6 +138,22 @@ func (s *service) Update(ctx context.Context, req UpdateLandingRequest) (*Landin
 	}
 	if req.Agents != nil {
 		l.Agents = *req.Agents
+		// Persist selection only; cards are resolved from CRM staff on read.
+		ids := make([]string, 0, len(l.Agents.UserIDs))
+		seen := map[string]struct{}{}
+		for _, id := range l.Agents.UserIDs {
+			id = strings.TrimSpace(id)
+			if id == "" {
+				continue
+			}
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			ids = append(ids, id)
+		}
+		l.Agents.UserIDs = ids
+		l.Agents.Items = nil
 	}
 	if req.Mobile != nil {
 		l.Mobile = *req.Mobile
@@ -166,6 +184,7 @@ func (s *service) Update(ctx context.Context, req UpdateLandingRequest) (*Landin
 		return nil, err
 	}
 	s.resolveFeaturedItems(ctx, &l.Featured)
+	s.resolveAgentItems(ctx, &l.Agents)
 	return ToResponse(l), nil
 }
 

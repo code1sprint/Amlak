@@ -14,7 +14,7 @@ export const DEFAULT_AGENCY: AgencyProfile = {
   logoLightUrl: "/images/light.png",
   logoDarkUrl: "/images/dark.png",
   /** Default tab icon for light browser chrome (dark mark). Dark chrome uses favicon-light-*. */
-  faviconUrl: "/favicon-dark-32.png",
+  faviconUrl: "/favicon-dark-32.ico",
   faviconAppleUrl: "/apple-touch-icon.png",
   primaryColor: "#480010",
   phone: "021-91002030",

@@ -8,6 +8,7 @@
 import * as React from "react";
 import { motion } from "framer-motion";
 import {
+  CameraIcon,
   EyeIcon,
   EyeOffIcon,
   MailIcon,
@@ -27,7 +28,9 @@ import type {
   User,
   UserRole as UR,
 } from "@/types";
+import { PermissionAction, PermissionModule } from "@/types";
 import { useUserStore } from "@/store/user-store";
+import { usePermissionStore } from "@/store/permission-store";
 import {
   ConfirmDialog,
   EmptyState,
@@ -47,6 +50,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AvatarCropDialog } from "@/modules/settings/avatar-crop-dialog";
 import { getInitials, formatDate } from "@/utils/format";
 import { resolveMediaUrl } from "@/utils/media";
 
@@ -73,6 +77,10 @@ export default function UsersPage() {
     setUserActive,
   } = useUserStore();
 
+  const hasPermission = usePermissionStore((s) => s.hasPermission);
+  const canCreate = hasPermission(PermissionModule.USERS, PermissionAction.CREATE);
+  const canUpdate = hasPermission(PermissionModule.USERS, PermissionAction.UPDATE);
+
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<User | null>(null);
   const [statusTarget, setStatusTarget] = React.useState<User | null>(null);
@@ -82,20 +90,13 @@ export default function UsersPage() {
     void fetchUsers();
   }, [fetchUsers]);
 
-  async function handleSubmit(data: CreateUserInput | UpdateUserInput) {
-    try {
-      if (editing) {
-        await updateUser(editing.id, data as UpdateUserInput);
-        toast.success("کاربر به‌روزرسانی شد");
-      } else {
-        await createUser(data as CreateUserInput);
-        toast.success("کاربر جدید ایجاد شد");
-      }
-      setFormOpen(false);
-      setEditing(null);
-    } catch {
-      toast.error("عملیات ناموفق بود");
+  async function handleSubmit(
+    data: CreateUserInput | UpdateUserInput,
+  ): Promise<User> {
+    if (editing) {
+      return updateUser(editing.id, data as UpdateUserInput);
     }
+    return createUser(data as CreateUserInput);
   }
 
   async function handleToggleStatus() {
@@ -122,16 +123,18 @@ export default function UsersPage() {
         description="مدیریت کارکنان، مشاوران و نقش‌های سازمانی"
         breadcrumbs={breadcrumbs}
         actions={
-          <Button
-            className="w-full sm:w-auto"
-            onClick={() => {
-              setEditing(null);
-              setFormOpen(true);
-            }}
-          >
-            <PlusIcon className="h-4 w-4" />
-            افزودن کاربر
-          </Button>
+          canCreate ? (
+            <Button
+              className="w-full sm:w-auto"
+              onClick={() => {
+                setEditing(null);
+                setFormOpen(true);
+              }}
+            >
+              <PlusIcon className="h-4 w-4" />
+              افزودن کاربر
+            </Button>
+          ) : null
         }
       />
 
@@ -171,6 +174,7 @@ export default function UsersPage() {
                 key={user.id}
                 user={user}
                 index={idx}
+                canUpdate={canUpdate}
                 onEdit={() => {
                   setEditing(user);
                   setFormOpen(true);
@@ -200,7 +204,11 @@ export default function UsersPage() {
                     <th className="hidden px-4 py-3 text-right font-semibold lg:table-cell">
                       تاریخ عضویت
                     </th>
-                    <th className="px-4 py-3 text-center font-semibold">عملیات</th>
+                    {canUpdate ? (
+                      <th className="px-4 py-3 text-center font-semibold">
+                        عملیات
+                      </th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -260,40 +268,42 @@ export default function UsersPage() {
                       <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">
                         {formatDate(user.createdAt)}
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex justify-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={() => {
-                              setEditing(user);
-                              setFormOpen(true);
-                            }}
-                          >
-                            <PencilIcon className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className={`h-8 w-8 ${
-                              user.isActive
-                                ? "text-destructive hover:text-destructive/80"
-                                : "text-emerald-600 hover:text-emerald-500"
-                            }`}
-                            onClick={() => setStatusTarget(user)}
-                            title={
-                              user.isActive ? "غیرفعال کردن" : "فعال کردن"
-                            }
-                          >
-                            {user.isActive ? (
-                              <UserXIcon className="h-4 w-4" />
-                            ) : (
-                              <UserCheckIcon className="h-4 w-4" />
-                            )}
-                          </Button>
-                        </div>
-                      </td>
+                      {canUpdate ? (
+                        <td className="px-4 py-3">
+                          <div className="flex justify-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              onClick={() => {
+                                setEditing(user);
+                                setFormOpen(true);
+                              }}
+                            >
+                              <PencilIcon className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className={`h-8 w-8 ${
+                                user.isActive
+                                  ? "text-destructive hover:text-destructive/80"
+                                  : "text-emerald-600 hover:text-emerald-500"
+                              }`}
+                              onClick={() => setStatusTarget(user)}
+                              title={
+                                user.isActive ? "غیرفعال کردن" : "فعال کردن"
+                              }
+                            >
+                              {user.isActive ? (
+                                <UserXIcon className="h-4 w-4" />
+                              ) : (
+                                <UserCheckIcon className="h-4 w-4" />
+                              )}
+                            </Button>
+                          </div>
+                        </td>
+                      ) : null}
                     </motion.tr>
                   ))}
                 </tbody>
@@ -344,17 +354,23 @@ interface FormProps {
   open: boolean;
   editing: User | null;
   onClose: () => void;
-  onSubmit: (data: CreateUserInput | UpdateUserInput) => void;
+  onSubmit: (data: CreateUserInput | UpdateUserInput) => Promise<User>;
+}
+
+function isPasswordPolicyError(message: string): boolean {
+  return /رمز عبور/.test(message);
 }
 
 function UserCard({
   user,
   index,
+  canUpdate,
   onEdit,
   onToggleStatus,
 }: {
   user: User;
   index: number;
+  canUpdate: boolean;
   onEdit: () => void;
   onToggleStatus: () => void;
 }) {
@@ -383,33 +399,35 @@ function UserCard({
                 {user.email}
               </p>
             </div>
-            <div className="flex shrink-0 gap-0.5">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                onClick={onEdit}
-              >
-                <PencilIcon className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className={`h-8 w-8 ${
-                  user.isActive
-                    ? "text-destructive hover:text-destructive/80"
-                    : "text-emerald-600 hover:text-emerald-500"
-                }`}
-                onClick={onToggleStatus}
-                title={user.isActive ? "غیرفعال کردن" : "فعال کردن"}
-              >
-                {user.isActive ? (
-                  <UserXIcon className="h-4 w-4" />
-                ) : (
-                  <UserCheckIcon className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
+            {canUpdate ? (
+              <div className="flex shrink-0 gap-0.5">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8"
+                  onClick={onEdit}
+                >
+                  <PencilIcon className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={`h-8 w-8 ${
+                    user.isActive
+                      ? "text-destructive hover:text-destructive/80"
+                      : "text-emerald-600 hover:text-emerald-500"
+                  }`}
+                  onClick={onToggleStatus}
+                  title={user.isActive ? "غیرفعال کردن" : "فعال کردن"}
+                >
+                  {user.isActive ? (
+                    <UserXIcon className="h-4 w-4" />
+                  ) : (
+                    <UserCheckIcon className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+            ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <span
@@ -487,18 +505,38 @@ function UsersPagination({
 
 function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
   const currentUser = useUserStore((s) => s.currentUser);
+  const uploadUserAvatar = useUserStore((s) => s.uploadUserAvatar);
+  const deleteUserAvatar = useUserStore((s) => s.deleteUserAvatar);
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [phone, setPhone] = React.useState("");
   const [password, setPassword] = React.useState("");
+  const [passwordError, setPasswordError] = React.useState<string | null>(null);
   const [showPassword, setShowPassword] = React.useState(false);
+  const [submitting, setSubmitting] = React.useState(false);
   const [role, setRole] = React.useState<UR>(UserRole.CONSULTANT);
   const [department, setDepartment] = React.useState("");
+  const [jobTitle, setJobTitle] = React.useState("");
+  const [specialty, setSpecialty] = React.useState("");
+  const [experience, setExperience] = React.useState("");
+  const [languages, setLanguages] = React.useState("");
+  const [rating, setRating] = React.useState("");
+  const [deals, setDeals] = React.useState("");
+  const [cropOpen, setCropOpen] = React.useState(false);
+  const [pendingAvatar, setPendingAvatar] = React.useState<Blob | null>(null);
+  const [removeAvatar, setRemoveAvatar] = React.useState(false);
+  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
 
   const canResetPassword =
     currentUser?.role === UserRole.SUPER_ADMIN &&
     !!editing &&
     editing.role !== UserRole.SUPER_ADMIN;
+
+  const existingAvatarUrl =
+    !removeAvatar && !pendingAvatar && editing
+      ? resolveMediaUrl(editing.avatar, editing.updatedAt)
+      : null;
+  const avatarSrc = previewUrl ?? existingAvatarUrl;
 
   React.useEffect(() => {
     if (editing) {
@@ -507,53 +545,147 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
       setPhone(editing.phone || "");
       setRole(editing.role);
       setDepartment(editing.department || "");
+      setJobTitle(editing.jobTitle || "");
+      setSpecialty(editing.specialty || "");
+      setExperience(editing.experience || "");
+      setLanguages((editing.languages ?? []).join("، "));
+      setRating(editing.rating != null ? String(editing.rating) : "");
+      setDeals(editing.deals != null ? String(editing.deals) : "");
       setPassword("");
+      setPasswordError(null);
       setShowPassword(false);
     } else {
       setName("");
       setEmail("");
       setPhone("");
       setPassword("");
+      setPasswordError(null);
       setShowPassword(false);
       setRole(UserRole.CONSULTANT);
       setDepartment("");
+      setJobTitle("");
+      setSpecialty("");
+      setExperience("");
+      setLanguages("");
+      setRating("");
+      setDeals("");
     }
+    setPendingAvatar(null);
+    setRemoveAvatar(false);
+    setCropOpen(false);
+    setPreviewUrl((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
   }, [editing, open]);
 
-  function handleSubmit(e: React.FormEvent) {
+  React.useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  function parseLanguages(raw: string): string[] {
+    return raw
+      .split(/[،,]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+
+  async function applyAvatar(userId: string) {
+    if (removeAvatar) {
+      if (editing?.avatar) {
+        await deleteUserAvatar(userId);
+      }
+      return;
+    }
+    if (pendingAvatar) {
+      await uploadUserAvatar(userId, pendingAvatar, "avatar.webp");
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !email.trim()) return;
     if (!editing && password.trim().length < 6) {
-      toast.error("رمز عبور باید حداقل ۶ کاراکتر باشد");
+      setPasswordError("رمز عبور باید حداقل ۶ کاراکتر باشد");
       return;
     }
-    if (editing) {
-      const payload: UpdateUserInput = {
-        name: name.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
-        role,
-        department: department.trim(),
-        isActive: editing.isActive,
-        avatar: editing.avatar ?? "",
-      };
-      const nextPassword = password.trim();
-      if (nextPassword) {
-        payload.password = nextPassword;
+    if (editing && password.trim() && password.trim().length < 6) {
+      setPasswordError("رمز عبور باید حداقل ۶ کاراکتر باشد");
+      return;
+    }
+    setPasswordError(null);
+    const langs = parseLanguages(languages);
+    const ratingNum = rating.trim() === "" ? undefined : Number(rating);
+    const dealsNum = deals.trim() === "" ? undefined : Number(deals);
+    setSubmitting(true);
+    try {
+      let saved: User;
+      if (editing) {
+        const payload: UpdateUserInput = {
+          name: name.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          role,
+          department: department.trim(),
+          isActive: editing.isActive,
+          jobTitle: jobTitle.trim(),
+          specialty: specialty.trim(),
+          experience: experience.trim(),
+          languages: langs,
+          rating: Number.isFinite(ratingNum) ? ratingNum : undefined,
+          deals: Number.isFinite(dealsNum) ? dealsNum : undefined,
+        };
+        const nextPassword = password.trim();
+        if (nextPassword) {
+          payload.password = nextPassword;
+        }
+        saved = await onSubmit(payload);
+      } else {
+        saved = await onSubmit({
+          name: name.trim(),
+          email: email.trim(),
+          password: password.trim(),
+          phone: phone.trim(),
+          role,
+          department: department.trim(),
+          isActive: true,
+          avatar: "",
+          jobTitle: jobTitle.trim(),
+          specialty: specialty.trim(),
+          experience: experience.trim(),
+          languages: langs,
+          rating: Number.isFinite(ratingNum) ? ratingNum : undefined,
+          deals: Number.isFinite(dealsNum) ? dealsNum : undefined,
+        } satisfies CreateUserInput);
       }
-      onSubmit(payload);
-      return;
+
+      try {
+        await applyAvatar(saved.id);
+      } catch {
+        toast.error(
+          editing
+            ? "کاربر ذخیره شد اما به‌روزرسانی تصویر ناموفق بود"
+            : "کاربر ایجاد شد اما آپلود تصویر ناموفق بود",
+        );
+        onClose();
+        return;
+      }
+
+      toast.success(editing ? "کاربر به‌روزرسانی شد" : "کاربر جدید ایجاد شد");
+      onClose();
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "عملیات ناموفق بود";
+      if (isPasswordPolicyError(message)) {
+        setPasswordError(message);
+      } else {
+        toast.error(message);
+      }
+    } finally {
+      setSubmitting(false);
     }
-    onSubmit({
-      name: name.trim(),
-      email: email.trim(),
-      password: password.trim(),
-      phone: phone.trim(),
-      role,
-      department: department.trim(),
-      isActive: true,
-      avatar: "",
-    } satisfies CreateUserInput);
   }
 
   const passwordLabel = editing
@@ -562,26 +694,68 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
       : "رمز عبور جدید (اختیاری)"
     : "رمز عبور";
 
+  const canRemoveAvatar =
+    Boolean(pendingAvatar) ||
+    (!removeAvatar && Boolean(editing?.avatar));
+
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            {editing ? "ویرایش کاربر" : "افزودن کاربر جدید"}
-          </DialogTitle>
-        </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="u-name">نام و نام خانوادگی</Label>
-            <Input
-              id="u-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="u-email">ایمیل</Label>
+    <>
+      <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {editing ? "ویرایش کاربر" : "افزودن کاربر جدید"}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="flex items-center gap-4">
+              <div className="relative shrink-0">
+                <Avatar className="size-16">
+                  {avatarSrc ? (
+                    <AvatarImage src={avatarSrc} alt={name || "آواتار"} />
+                  ) : null}
+                  <AvatarFallback className="text-lg">
+                    {getInitials(name) || "؟"}
+                  </AvatarFallback>
+                </Avatar>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="secondary"
+                  className="absolute -bottom-1 -left-1 rounded-full shadow-sm"
+                  onClick={() => setCropOpen(true)}
+                  aria-label="تغییر تصویر پروفایل"
+                >
+                  <CameraIcon className="size-3.5" />
+                </Button>
+              </div>
+              <div className="min-w-0 space-y-1">
+                <p className="text-sm font-medium">تصویر پروفایل</p>
+                <p className="text-xs text-muted-foreground">
+                  اختیاری — برای نمایش در لیست و وبسایت
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCropOpen(true)}
+                >
+                  <CameraIcon className="size-3.5" />
+                  {avatarSrc ? "تغییر تصویر" : "افزودن تصویر"}
+                </Button>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="u-name">نام و نام خانوادگی</Label>
+              <Input
+                id="u-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="u-email">ایمیل</Label>
             <div className="relative">
               <MailIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -602,11 +776,22 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
                 type={showPassword ? "text" : "password"}
                 dir="ltr"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (passwordError) setPasswordError(null);
+                }}
                 required={!editing}
                 minLength={editing ? undefined : 6}
                 autoComplete="new-password"
-                className="pl-9 text-left"
+                aria-invalid={!!passwordError}
+                aria-describedby={
+                  passwordError ? "u-password-error" : undefined
+                }
+                className={`pl-9 text-left ${
+                  passwordError
+                    ? "border-destructive focus-visible:ring-destructive/40"
+                    : ""
+                }`}
                 placeholder={
                   editing
                     ? "خالی بگذارید اگر تغییر نمی‌دهید"
@@ -626,7 +811,15 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
                 )}
               </button>
             </div>
-            {editing && canResetPassword ? (
+            {passwordError ? (
+              <p
+                id="u-password-error"
+                className="text-xs text-destructive"
+                role="alert"
+              >
+                {passwordError}
+              </p>
+            ) : editing && canResetPassword ? (
               <p className="text-xs text-muted-foreground">
                 رمزهای قبلی قابل بازیابی نیستند؛ برای تغییر، رمز جدید را اینجا
                 وارد کنید.
@@ -668,6 +861,80 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
               />
             </div>
           </div>
+
+          <div className="space-y-3 rounded-lg border border-border/60 p-3">
+            <div>
+              <Label>اطلاعات نمایشی لندینگ</Label>
+              <p className="text-xs text-muted-foreground">
+                انتخاب نمایش در صفحهٔ اصلی از تنظیمات ← محتوای سایت ← مشاوران
+                انجام می‌شود.
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="u-job">عنوان شغلی (عمومی)</Label>
+                <Input
+                  id="u-job"
+                  value={jobTitle}
+                  onChange={(e) => setJobTitle(e.target.value)}
+                  placeholder="مثلاً مشاور ارشد فروش"
+                />
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="u-specialty">تخصص / منطقه</Label>
+                <Input
+                  id="u-specialty"
+                  value={specialty}
+                  onChange={(e) => setSpecialty(e.target.value)}
+                  placeholder="مثلاً مناطق شمال تهران"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="u-exp">سابقه</Label>
+                <Input
+                  id="u-exp"
+                  value={experience}
+                  onChange={(e) => setExperience(e.target.value)}
+                  placeholder="مثلاً ۱۰ سال تجربه"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="u-langs">زبان‌ها</Label>
+                <Input
+                  id="u-langs"
+                  value={languages}
+                  onChange={(e) => setLanguages(e.target.value)}
+                  placeholder="فارسی، انگلیسی"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="u-rating">امتیاز (۰–۵)</Label>
+                <Input
+                  id="u-rating"
+                  type="number"
+                  min={0}
+                  max={5}
+                  step={0.1}
+                  dir="ltr"
+                  value={rating}
+                  onChange={(e) => setRating(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="u-deals">تعداد ملک مدیریت‌شده</Label>
+                <Input
+                  id="u-deals"
+                  type="number"
+                  min={0}
+                  step={1}
+                  dir="ltr"
+                  value={deals}
+                  onChange={(e) => setDeals(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
           <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
             <Button
               type="button"
@@ -677,12 +944,39 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
             >
               انصراف
             </Button>
-            <Button type="submit" className="w-full sm:w-auto">
+            <Button
+              type="submit"
+              className="w-full sm:w-auto"
+              disabled={submitting}
+            >
               {editing ? "ذخیره" : "ایجاد"}
             </Button>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
+
+      <AvatarCropDialog
+        open={cropOpen}
+        onOpenChange={setCropOpen}
+        canRemove={canRemoveAvatar}
+        onSave={async (blob) => {
+          setPreviewUrl((prev) => {
+            if (prev) URL.revokeObjectURL(prev);
+            return URL.createObjectURL(blob);
+          });
+          setPendingAvatar(blob);
+          setRemoveAvatar(false);
+        }}
+        onRemove={async () => {
+          setPreviewUrl((prev) => {
+            if (prev) URL.revokeObjectURL(prev);
+            return null;
+          });
+          setPendingAvatar(null);
+          setRemoveAvatar(true);
+        }}
+      />
+    </>
   );
 }
