@@ -96,8 +96,8 @@ GitHub push (main)
 
 | Step | Image | کار |
 |------|--------|-----|
-| `build-frontend` | `node:20-alpine` | در `Frontend/`: `npm ci && npm run build` |
-| `build-and-vet-backend` | `golang:1.26-alpine` | در `Backend/`: `go build ./... && go vet ./...` (نسخه Go هم‌تراز با `Backend/go.mod` و Dockerfile) |
+| `build-frontend` | `node:20-alpine` | در `Frontend/`: registry لیارا + `npm ci && npm run build` |
+| `build-and-vet-backend` | `golang:1.26-alpine` | در `Backend/`: `GOPROXY` میرور Abrha + `go build ./... && go vet ./...` |
 | `deploy` | `appleboy/drone-ssh` | SSH به سرور و اجرای `cd /opt/amlak && git pull origin main && docker compose up --build -d` |
 
 - Trigger: فقط `push` به `main`
