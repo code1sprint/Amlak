@@ -121,6 +121,7 @@ docker compose down -v
 | `APP_PORT` | پورت host برای API (پیش‌فرض `8080`) |
 | `MONGO_PORT` / `REDIS_PORT` | پورت‌های host برای DB |
 | `NEXT_PUBLIC_API_URL` | آدرس API از دید **مرورگر** (در بیلد فرانت bake می‌شود) |
+| `NEXT_PUBLIC_CRM_URL` | آدرس CRM (مثلاً `https://crm.amlakepaliz.ir`)؛ در لوکال خالی بگذارید |
 | `MONGO_DATABASE` | نام دیتابیس (پیش‌فرض `amlak`) |
 | `JWT_SECRET` | کلید JWT — در محیط واقعی عوض شود |
 | `LOG_LEVEL` / `LOG_FORMAT` | لاگ API |

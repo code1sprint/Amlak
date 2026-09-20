@@ -6,7 +6,7 @@ Public entry: **Nginx only** on ports **80** and **443**.
 
 | Host | Upstream |
 |------|----------|
-| `https://amlakepaliz.ir` | `frontend:3000` (public website) |
+| `https://amlakepaliz.ir` | `frontend:3000` (public website; `/login` + CRM paths → `crm`) |
 | `https://crm.amlakepaliz.ir` | `frontend:3000` (same Next.js app / CRM; `/` → `/login`) |
 | `https://api.amlakepaliz.ir` | `api:8080` |
 | `https://ci.amlakepaliz.ir` | `drone:80` (Drone CI) |
@@ -66,6 +66,7 @@ Fill **all** required secrets:
 | `REDIS_PASSWORD` | Used by Redis `--requirepass` and the API |
 | `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` | Password length ≥ 8 |
 | `NEXT_PUBLIC_API_URL` | Must be `https://api.amlakepaliz.ir` **before** frontend build |
+| `NEXT_PUBLIC_CRM_URL` | Must be `https://crm.amlakepaliz.ir` **before** frontend build (auth redirects + host proxy) |
 | `CORS_ORIGINS` | `https://amlakepaliz.ir,https://crm.amlakepaliz.ir` |
 
 If `Backend/.env` or a root `.env` with weak secrets ever existed in Git history, **rotate** those credentials.
@@ -231,6 +232,7 @@ From a machine with DNS resolving to the VPS:
 
 ```bash
 curl -I https://amlakepaliz.ir
+curl -I https://amlakepaliz.ir/login       # expect 301 → crm…/login
 curl -I https://crm.amlakepaliz.ir          # expect 302 → /login
 curl -I https://crm.amlakepaliz.ir/login    # expect 200
 curl -sS https://api.amlakepaliz.ir/health
@@ -293,7 +295,7 @@ Never `docker compose down -v` on production.
 
 ## Architecture notes (from repository audit)
 
-- **One Next.js app** serves public (`/`, `/listings`) and CRM (`(dashboard)/*` + `/login`). Hostname split is Nginx-only (`crm` exact `/` → `/login`); do not run two frontend containers.
+- **One Next.js app** serves public (`/`, `/listings`) and CRM (`(dashboard)/*` + `/login`). Hostname split is Nginx + Next proxy: apex CRM paths → `crm.amlakepaliz.ir`; CRM exact `/` → `/login`. Do not run two frontend containers.
 - Files: private MinIO bucket; API streams `/uploads/*`.
 - Landing **GET** is public; **PUT**/media upload require JWT + `SETTINGS.UPDATE`.
 - JWT default secret is **rejected** when `APP_ENV=production`.

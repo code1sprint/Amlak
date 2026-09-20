@@ -105,7 +105,7 @@ DNS داخلی Docker. هر ۱۰ ثانیه دوباره resolve می‌کند �
 
 ### کامنت ابتدایی
 چهار دامنه:
-- `amlakepaliz.ir` → سایت عمومی → `frontend:3000`
+- `amlakepaliz.ir` → سایت عمومی → `frontend:3000` (مسیرهای CRM مثل `/login` به `crm` ریدایرکت می‌شوند)
 - `crm.amlakepaliz.ir` → CRM (همان اپ Next) → `frontend:3000`
 - `api.amlakepaliz.ir` → بک‌اند → `api:8080`
 - `ci.amlakepaliz.ir` → Drone CI → `drone:80`
@@ -152,28 +152,9 @@ server {
 
 ---
 
-### Server ۲: سایت عمومی HTTPS (۳۷–۵۹)
+### Server ۲: سایت عمومی HTTPS
 
-```37:59:deploy/nginx/conf.d/amlak.conf
-server {
-    listen 443 ssl;
-    listen [::]:443 ssl;
-    http2 on;
-    server_name amlakepaliz.ir www.amlakepaliz.ir;
-    ...
-    if ($host = www.amlakepaliz.ir) {
-        return 301 https://amlakepaliz.ir$request_uri;
-    }
-
-    location / {
-        set $frontend_upstream frontend:3000;
-        proxy_pass http://$frontend_upstream;
-        include .../proxy-params.conf;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection $connection_upgrade;
-    }
-}
-```
+دامنهٔ `amlakepaliz.ir` / `www`؛ مسیرهای CRM (`/login`، `/dashboard`، …) با ۳۰۱ به `crm.amlakepaliz.ir` می‌روند؛ بقیه به `frontend:3000`.
 
 | خط | معنی |
 |---|---|
@@ -181,6 +162,7 @@ server {
 | `http2 on` | HTTP/2 |
 | includeهای SSL و security | گواهی + هدرهای امنیتی |
 | `if www` | `www` به apex بدون www ریدایرکت می‌شود |
+| `location = /login` و مسیرهای پنل | ۳۰۱ به `https://crm.amlakepaliz.ir…` (لاگین/CRM فقط روی ساب‌دامین) |
 | `set $frontend_upstream` | نام سرویس Docker (با resolver دوباره resolve می‌شود) |
 | `proxy_pass` | پروکسی به Next.js روی ۳۰۰۰ |
 | `Upgrade` / `Connection` | پشتیبانی احتمالی WebSocket |
@@ -341,7 +323,7 @@ openssl req -x509 -nodes -newkey rsa:2048 -days 30 \
 ```
 کاربر → :80 یا :443 (nginx)
          ├─ HTTP → ACME یا ریدایرکت HTTPS
-         ├─ amlakepaliz.ir      → frontend:3000
+         ├─ amlakepaliz.ir      → frontend:3000 (CRM paths → crm)
          ├─ crm.amlakepaliz.ir  → / → /login ، بقیه → frontend:3000
          ├─ api.amlakepaliz.ir   → api:8080
          └─ ci.amlakepaliz.ir    → drone:80

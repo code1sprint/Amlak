@@ -38,6 +38,7 @@ import { GlobalSearchPalette } from "@/components/layout/global-search-palette";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { ConfirmDialog } from "@/components/shared";
 import { cn } from "@/lib/utils";
+import { navigateToLogin } from "@/lib/crm-url";
 import { resolveMediaUrl } from "@/utils/media";
 import { getPropertyById } from "@/services/property-service";
 
@@ -200,7 +201,7 @@ function UserMenu() {
       await logout();
       setConfirmOpen(false);
       toast.success("از حساب خود خارج شدید");
-      router.replace("/login");
+      navigateToLogin(router);
     } catch {
       toast.error("خروج ناموفق بود");
     }

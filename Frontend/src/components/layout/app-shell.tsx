@@ -14,6 +14,7 @@ import {
   apiRequest,
   SESSION_EXPIRED_EVENT,
 } from "@/services/http-client";
+import { navigateToLogin } from "@/lib/crm-url";
 
 const SESSION_PROBE_MS = 20_000;
 
@@ -58,7 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         const { clearSession } = await import("@/services/auth-service");
         clearSession();
         toast.error("نشست شما باطل شد؛ دوباره وارد شوید");
-        router.replace("/login");
+        navigateToLogin(router);
       } finally {
         handling = false;
       }

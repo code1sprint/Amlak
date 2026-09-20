@@ -53,6 +53,7 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.amlakepaliz.ir}
+        NEXT_PUBLIC_CRM_URL: ${NEXT_PUBLIC_CRM_URL:-https://crm.amlakepaliz.ir}
     container_name: amlak-frontend
     expose:
       - "3000"

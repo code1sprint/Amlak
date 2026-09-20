@@ -5,6 +5,7 @@ import { useRouter, usePathname } from "next/navigation";
 
 import { useUserStore } from "@/store/user-store";
 import { LoadingScreen } from "@/components/auth/loading-screen";
+import { navigateToLogin } from "@/lib/crm-url";
 
 /**
  * Route guard for the protected `(dashboard)` route group.
@@ -14,7 +15,7 @@ import { LoadingScreen } from "@/components/auth/loading-screen";
  *  2. While the session is not yet resolved (`sessionReady === false`) a
  *     full-screen loader is shown to prevent a flash of the login redirect.
  *  3. Once resolved, if the user is NOT authenticated, they are redirected to
- *     `/login` (with the original path preserved for post-login deep-linking).
+ *     CRM `/login` (with the original path preserved for post-login deep-linking).
  *  4. If authenticated, the children render normally.
  */
 export function AuthGuard({ children }: { children: React.ReactNode }) {
@@ -32,8 +33,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   // Redirect to the login page when definitely unauthenticated.
   React.useEffect(() => {
     if (sessionReady && !isAuthenticated) {
-      const redirect = encodeURIComponent(pathname || "/dashboard");
-      router.replace(`/login?redirect=${redirect}`);
+      navigateToLogin(router, pathname || "/dashboard");
     }
   }, [sessionReady, isAuthenticated, pathname, router]);
 

@@ -31,6 +31,7 @@ import { useAgency } from "@/components/agency-provider";
 import { ConfirmDialog } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { resolveMediaUrl } from "@/utils/media";
+import { navigateToLogin } from "@/lib/crm-url";
 
 /** Shared brand/logo block rendered at the top of the sidebar. */
 function Brand({ collapsed }: { collapsed: boolean }) {
@@ -243,7 +244,7 @@ function UserFooter({
       setConfirmOpen(false);
       onNavigate?.();
       toast.success("از حساب خود خارج شدید");
-      router.replace("/login");
+      navigateToLogin(router);
     } catch {
       toast.error("خروج ناموفق بود");
     }

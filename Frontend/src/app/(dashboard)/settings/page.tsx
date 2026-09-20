@@ -85,6 +85,7 @@ import {
 } from "@/components/ui/tabs";
 import { formatDate, formatRelativeTime, getInitials } from "@/utils/format";
 import { resolveMediaUrl } from "@/utils/media";
+import { navigateToLogin } from "@/lib/crm-url";
 import { SettingForm } from "@/modules/settings/setting-form";
 import { AvatarCropDialog } from "@/modules/settings/avatar-crop-dialog";
 import { AgencyIdentityForm } from "@/modules/settings/agency-identity-form";
@@ -898,7 +899,7 @@ function SecurityTab() {
         toast.success("از حساب خود خارج شدید");
       }
       setLogoutConfirm(null);
-      router.replace("/login");
+      navigateToLogin(router);
     } catch {
       toast.error("خروج ناموفق بود");
     }
@@ -913,7 +914,7 @@ function SecurityTab() {
       setRevokeTarget(null);
       if (target.isCurrent) {
         toast.success("نشست این دستگاه باطل شد");
-        router.replace("/login");
+        navigateToLogin(router);
         return;
       }
       toast.success("نشست باطل شد");
