@@ -4,7 +4,12 @@ import * as React from "react";
 import { RefreshCcwIcon, Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
-import { ConfirmDialog, EmptyState, PageHeader } from "@/components/shared";
+import {
+  ConfirmDialog,
+  EmptyState,
+  ListSkeleton,
+  PageHeader,
+} from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { USER_ROLE_LABELS } from "@/constants";
@@ -124,7 +129,7 @@ export default function TrashPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-muted-foreground">در حال بارگذاری…</p>
+        <ListSkeleton items={5} />
       ) : items.length === 0 ? (
         <EmptyState
           icon={Trash2Icon}

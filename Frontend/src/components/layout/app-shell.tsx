@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Sidebar } from "@/components/layout/sidebar";
 import { TopNav } from "@/components/layout/top-nav";
+import { NavigationProgress } from "@/components/layout/navigation-progress";
 import { PermissionGuard } from "@/components/auth/permission-guard";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
@@ -94,6 +95,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen w-full bg-background">
+      <NavigationProgress />
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopNav />

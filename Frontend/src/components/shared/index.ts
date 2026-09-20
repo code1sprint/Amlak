@@ -15,6 +15,12 @@ export { MetricCard, type MetricCardProps, type MetricColor } from "./metric-car
 export { StatusBadge, type StatusBadgeProps } from "./status-badge";
 export { SectionCard, type SectionCardProps } from "./section-card";
 export { EmptyState, type EmptyStateProps } from "./empty-state";
-export { CardSkeleton, ListSkeleton, Skeleton, TableSkeleton } from "./loading-skeleton";
+export {
+  CardSkeleton,
+  ListSkeleton,
+  PageLoadingSkeleton,
+  Skeleton,
+  TableSkeleton,
+} from "./loading-skeleton";
 export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
 

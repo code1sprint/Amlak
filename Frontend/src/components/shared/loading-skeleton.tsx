@@ -56,4 +56,27 @@ export function ListSkeleton({ items = 4 }: { items?: number }) {
   );
 }
 
+/**
+ * Route-level skeleton for App Router `loading.tsx`.
+ * Mirrors a typical CRM page (header + filter chips + list) so production
+ * navigations feel instant while the destination chunk streams in.
+ */
+export function PageLoadingSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-label="در حال بارگذاری صفحه">
+      <div className="space-y-3 border-b border-border/60 pb-6">
+        <Skeleton className="h-8 w-48 md:h-9 md:w-56" />
+        <Skeleton className="h-4 w-72 max-w-full" />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Skeleton className="h-8 w-16 rounded-md" />
+        <Skeleton className="h-8 w-20 rounded-md" />
+        <Skeleton className="h-8 w-24 rounded-md" />
+        <Skeleton className="h-8 w-16 rounded-md" />
+      </div>
+      <ListSkeleton items={5} />
+    </div>
+  );
+}
+
 export { Skeleton };

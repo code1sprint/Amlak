@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeftIcon, LogOutIcon } from "lucide-react";
@@ -68,6 +68,45 @@ interface NavLinkProps {
   onClick?: () => void;
 }
 
+function NavLinkBody({
+  label,
+  iconName,
+  active,
+  collapsed,
+}: {
+  label: string;
+  iconName: string;
+  active: boolean;
+  collapsed: boolean;
+}) {
+  const Icon = resolveNavIcon(iconName);
+  const { pending } = useLinkStatus();
+
+  return (
+    <>
+      {active ? (
+        <motion.span
+          layoutId="sidebar-active"
+          className="absolute inset-0 -z-10 rounded-lg bg-sidebar-primary"
+          transition={{ type: "spring", stiffness: 400, damping: 32 }}
+        />
+      ) : null}
+      <Icon
+        className={cn("size-[18px] shrink-0", pending && "animate-pulse")}
+      />
+      {!collapsed ? <span className="truncate">{label}</span> : null}
+      <span
+        aria-hidden
+        className={cn(
+          "ms-auto size-1.5 shrink-0 rounded-full bg-current transition-opacity",
+          collapsed && "absolute end-1.5 top-1.5",
+          pending ? "opacity-70" : "opacity-0",
+        )}
+      />
+    </>
+  );
+}
+
 function NavLink({
   href,
   label,
@@ -76,7 +115,6 @@ function NavLink({
   collapsed,
   onClick,
 }: NavLinkProps) {
-  const Icon = resolveNavIcon(iconName);
   const content = (
     <Link
       href={href}
@@ -90,15 +128,12 @@ function NavLink({
         collapsed && "justify-center px-0",
       )}
     >
-      {active ? (
-        <motion.span
-          layoutId="sidebar-active"
-          className="absolute inset-0 -z-10 rounded-lg bg-sidebar-primary"
-          transition={{ type: "spring", stiffness: 400, damping: 32 }}
-        />
-      ) : null}
-      <Icon className="size-[18px] shrink-0" />
-      {!collapsed ? <span className="truncate">{label}</span> : null}
+      <NavLinkBody
+        label={label}
+        iconName={iconName}
+        active={active}
+        collapsed={collapsed}
+      />
     </Link>
   );
 
