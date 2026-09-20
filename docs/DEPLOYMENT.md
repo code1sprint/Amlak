@@ -9,8 +9,9 @@ Public entry: **Nginx only** on ports **80** and **443**.
 | `https://amlakepaliz.ir` | `frontend:3000` (public website) |
 | `https://crm.amlakepaliz.ir` | `frontend:3000` (same Next.js app / CRM; `/` → `/login`) |
 | `https://api.amlakepaliz.ir` | `api:8080` |
+| `https://ci.amlakepaliz.ir` | `drone:80` (Drone CI) |
 
-Do **not** publish host ports for frontend, API, MongoDB, Redis, or MinIO.
+Do **not** publish host ports for frontend, API, MongoDB, Redis, MinIO, Drone, or the Drone runner.
 
 ---
 
@@ -296,3 +297,38 @@ Never `docker compose down -v` on production.
 - Files: private MinIO bucket; API streams `/uploads/*`.
 - Landing **GET** is public; **PUT**/media upload require JWT + `SETTINGS.UPDATE`.
 - JWT default secret is **rejected** when `APP_ENV=production`.
+
+---
+
+## Drone CI setup
+
+Pipeline file: `.drone.yml` (push to `main` → build frontend/backend → SSH deploy).
+
+### Secrets in `.env` (Compose → Drone server)
+
+| Variable | Source |
+|----------|--------|
+| `DRONE_GITHUB_CLIENT_ID` | GitHub OAuth App → Client ID |
+| `DRONE_GITHUB_CLIENT_SECRET` | GitHub OAuth App → Client secret |
+| `DRONE_RPC_SECRET` | Shared server↔runner secret (`openssl rand -hex 16`) |
+
+Create the OAuth App at GitHub → Settings → Developer settings → OAuth Apps:
+
+- **Homepage URL:** `https://ci.amlakepaliz.ir`
+- **Authorization callback URL:** `https://ci.amlakepaliz.ir/login`
+
+Filling real Client ID/Secret is a **manual** step outside Compose/repo config.
+
+### Secrets in Drone UI (not in `.env`)
+
+Repo → **Settings → Secrets** (used by the `deploy` step via `from_secret`):
+
+| Secret name | Purpose |
+|-------------|---------|
+| `deploy_host` | Production SSH host |
+| `deploy_user` | SSH username |
+| `deploy_ssh_key` | Private SSH key for deploy |
+
+### Security warning — Docker socket
+
+`drone-runner` mounts the **host** `/var/run/docker.sock`. Anyone who can push a pipeline that the runner accepts effectively has Docker control on that host. Restrict repo activation, trusted users, and who can edit `.drone.yml`.
