@@ -103,11 +103,12 @@ DNS داخلی Docker. هر ۱۰ ثانیه دوباره resolve می‌کند �
 
 ## 2. `conf.d/amlak.conf` — منطق دامنه‌ها
 
-### کامنت ابتدایی (۱–۱۰)
-سه دامنه:
+### کامنت ابتدایی
+چهار دامنه:
 - `amlakepaliz.ir` → سایت عمومی → `frontend:3000`
 - `crm.amlakepaliz.ir` → CRM (همان اپ Next) → `frontend:3000`
 - `api.amlakepaliz.ir` → بک‌اند → `api:8080`
+- `ci.amlakepaliz.ir` → Drone CI → `drone:80`
 
 گواهی باید در `/etc/nginx/certs/fullchain.pem` و `privkey.pem` باشد.
 
@@ -130,7 +131,7 @@ map $http_upgrade $connection_upgrade {
 server {
     listen 80;
     listen [::]:80;
-    server_name amlakepaliz.ir www.amlakepaliz.ir crm.amlakepaliz.ir api.amlakepaliz.ir;
+    server_name amlakepaliz.ir www.amlakepaliz.ir crm.amlakepaliz.ir api.amlakepaliz.ir ci.amlakepaliz.ir;
 
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
@@ -145,7 +146,7 @@ server {
 | بخش | کار |
 |---|---|
 | `listen 80` / `[::]:80` | IPv4 و IPv6 روی HTTP |
-| `server_name` | هر چهار hostname |
+| `server_name` | هر پنج hostname (چهار دامنه + `www`) |
 | `/.well-known/acme-challenge/` | مسیر تأیید Let's Encrypt (Certbot) |
 | بقیه مسیرها | ریدایرکت دائمی ۳۰۱ به HTTPS |
 
@@ -211,6 +212,12 @@ server {
 ```
 
 همه ترافیک `api.amlakepaliz.ir` به بک‌اند روی پورت ۸۰۸۰ می‌رود. هدر Upgrade اینجا نیست چون API معمولاً WebSocket از این مسیر ندارد.
+
+---
+
+### Server ۵: Drone CI (`ci.amlakepaliz.ir`)
+
+مثل سایت عمومی از نظر SSL و security headers؛ upstream برابر `drone:80`. هدرهای `Upgrade` / `Connection` برای WebSocket لاگ زندهٔ UI در Drone الزامی‌اند.
 
 ---
 
@@ -302,7 +309,7 @@ openssl req -x509 -nodes -newkey rsa:2048 -days 30 \
   -keyout "$DIR/privkey.pem" \
   -out "$DIR/fullchain.pem" \
   -subj "/CN=amlakepaliz.ir" \
-  -addext "subjectAltName=DNS:amlakepaliz.ir,DNS:www...,DNS:crm...,DNS:api..."
+  -addext "subjectAltName=DNS:amlakepaliz.ir,DNS:www...,DNS:crm...,DNS:api...,DNS:ci..."
 ```
 
 | بخش | معنی |
@@ -313,7 +320,7 @@ openssl req -x509 -nodes -newkey rsa:2048 -days 30 \
 | `-nodes` | کلید بدون passphrase |
 | `rsa:2048` | کلید ۲۰۴۸ بیتی |
 | `-days 30` | اعتبار ۳۰ روز |
-| SAN | هر چهار دامنه روی یک گواهی |
+| SAN | همه دامنه‌ها (از جمله `ci.amlakepaliz.ir`) روی یک گواهی |
 
 فقط برای راه‌اندازی اولیه / تست؛ در پروداکشن باید با Let's Encrypt عوض شود.
 
@@ -334,9 +341,10 @@ openssl req -x509 -nodes -newkey rsa:2048 -days 30 \
 ```
 کاربر → :80 یا :443 (nginx)
          ├─ HTTP → ACME یا ریدایرکت HTTPS
-         ├─ amlakepaliz.ir     → frontend:3000
-         ├─ crm.amlakepaliz.ir → / → /login ، بقیه → frontend:3000
-         └─ api.amlakepaliz.ir  → api:8080
+         ├─ amlakepaliz.ir      → frontend:3000
+         ├─ crm.amlakepaliz.ir  → / → /login ، بقیه → frontend:3000
+         ├─ api.amlakepaliz.ir   → api:8080
+         └─ ci.amlakepaliz.ir    → drone:80
 ```
 
 اگر بخواهی، می‌توانم همان را با دیاگرام نسبت به `docker-compose` (پورت‌ها و volumeها) هم وصل کنم.
