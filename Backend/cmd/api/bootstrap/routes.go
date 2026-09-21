@@ -149,4 +149,16 @@ func (a *App) registerRoutes() {
 	securityGroup := protected.Group("/security-policy")
 	securityGroup.GET("", a.SecurityHandler.Get)
 	securityGroup.PUT("", a.SecurityHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleSettings, permission.ActionUpdate))
+
+	// SMS panel (sms.ir): settings/credit are SUPER_ADMIN-only inside the service.
+	smsGroup := protected.Group("/sms")
+	smsGroup.GET("/settings", a.SMSHandler.GetSettings)
+	smsGroup.PUT("/settings", a.SMSHandler.UpdateSettings)
+	smsGroup.GET("/credit", a.SMSHandler.GetCredit)
+	smsGroup.GET("/stats", a.SMSHandler.Stats, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionView))
+	smsGroup.GET("/logs", a.SMSHandler.ListLogs, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionView))
+	smsGroup.POST("/logs/:id/retry", a.SMSHandler.RetryLog, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionCreate))
+	smsGroup.POST("/appointments/preview", a.SMSHandler.PreviewAppointment, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionCreate))
+	smsGroup.POST("/appointments", a.SMSHandler.ScheduleAppointment, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionCreate))
+	smsGroup.POST("/appointments/:activityId/cancel", a.SMSHandler.CancelByActivity, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionUpdate))
 }

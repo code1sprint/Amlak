@@ -103,8 +103,8 @@ export default function CustomerDetailPage() {
 
   const deleteCustomer = useCustomerStore((s) => s.deleteCustomer);
 
-  const users = useUserStore((s) => s.users);
-  const fetchUsers = useUserStore((s) => s.fetchUsers);
+  const users = useUserStore((s) => s.assignees);
+  const fetchUsers = useUserStore((s) => s.fetchAssignees);
   const currentUser = useUserStore((s) => s.currentUser);
   const fetchPermissions = usePermissionStore((s) => s.fetchPermissions);
   const setRole = usePermissionStore((s) => s.setRole);
@@ -557,7 +557,11 @@ export default function CustomerDetailPage() {
 
         <TabsContent value="timeline">
           <SectionCard title="خط زمانی فعالیت‌ها">
-            <CustomerTimeline customerId={customer.id} />
+            <CustomerTimeline
+              customerId={customer.id}
+              customer={customer}
+              consultants={users}
+            />
           </SectionCard>
         </TabsContent>
 

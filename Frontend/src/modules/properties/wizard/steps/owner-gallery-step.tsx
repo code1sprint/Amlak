@@ -39,7 +39,8 @@ import {
   PROPERTY_STATUS_VALUES,
   type PropertyFormValues,
 } from "@/modules/properties/property-schema";
-import { sanitizePhoneInput, toLatinDigits } from "@/utils/phone";
+import { sanitizePhoneInput } from "@/utils/phone";
+import { customerMatchesQuery } from "@/utils/customer-search";
 import { resolveMediaUrl } from "@/utils/media";
 import {
   ChoiceButton,
@@ -150,14 +151,8 @@ export function OwnerGalleryStep({
   };
 
   const filteredContacts = React.useMemo(() => {
-    const q = toLatinDigits(contactSearch).trim().toLowerCase();
-    if (!q) return owners;
-    return owners.filter((c) => {
-      const name = (c.name ?? "").toLowerCase();
-      const mobile = toLatinDigits(c.mobile ?? "").toLowerCase();
-      const phone = toLatinDigits(c.phone ?? "").toLowerCase();
-      return name.includes(q) || mobile.includes(q) || phone.includes(q);
-    });
+    if (!contactSearch.trim()) return owners;
+    return owners.filter((c) => customerMatchesQuery(c, contactSearch));
   }, [owners, contactSearch]);
 
   const toggleFollower = (id: string) => {

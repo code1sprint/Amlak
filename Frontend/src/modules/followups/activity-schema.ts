@@ -17,39 +17,82 @@ import { ActivityStatus, ActivityType } from "@/types";
 export const ACTIVITY_TYPE_VALUES = Object.values(ActivityType);
 export const ACTIVITY_STATUS_VALUES = Object.values(ActivityStatus);
 
+/** Activity types that trigger the appointment SMS flow. */
+export const SMS_ACTIVITY_TYPES: readonly ActivityType[] = [
+  ActivityType.CALL,
+  ActivityType.MEETING,
+  ActivityType.VISIT,
+];
+
+export function isSmsActivityType(type: ActivityType): boolean {
+  return SMS_ACTIVITY_TYPES.includes(type);
+}
+
 /* ----------------------------------------------------------------------------
  * Schema
  * -------------------------------------------------------------------------- */
 
-export const activitySchema = z.object({
-  type: z.enum(ACTIVITY_TYPE_VALUES),
-  title: z
-    .string({ message: "عنوان الزامی است" })
-    .trim()
-    .min(2, "عنوان باید حداقل ۲ کاراکتر باشد"),
-  description: z.string().trim().optional().or(z.literal("")),
-  customerId: z
-    .string({ message: "انتخاب مشتری الزامی است" })
-    .trim()
-    .min(1, "انتخاب مشتری الزامی است"),
-  consultantId: z.string().trim().optional().or(z.literal("")),
-  /** datetime-local input value, e.g. "2026-07-05T16:00". */
-  scheduledAt: z
-    .string({ message: "تاریخ زمان‌بندی الزامی است" })
-    .trim()
-    .min(1, "تاریخ زمان‌بندی الزامی است")
-    .refine((value) => {
-      const date = new Date(value);
-      return !Number.isNaN(date.getTime());
-    }, "تاریخ و ساعت معتبر وارد کنید"),
-  status: z.enum(ACTIVITY_STATUS_VALUES),
-});
+function truncateToMinute(d: Date): Date {
+  return new Date(
+    d.getFullYear(),
+    d.getMonth(),
+    d.getDate(),
+    d.getHours(),
+    d.getMinutes(),
+    0,
+    0,
+  );
+}
+
+export const activitySchema = z
+  .object({
+    type: z.enum(ACTIVITY_TYPE_VALUES),
+    title: z
+      .string({ message: "عنوان الزامی است" })
+      .trim()
+      .min(2, "عنوان باید حداقل ۲ کاراکتر باشد"),
+    description: z.string().trim().optional().or(z.literal("")),
+    customerId: z
+      .string({ message: "انتخاب مشتری الزامی است" })
+      .trim()
+      .min(1, "انتخاب مشتری الزامی است"),
+    consultantId: z.string().trim().optional().or(z.literal("")),
+    /** datetime-local input value, e.g. "2026-07-05T16:00". */
+    scheduledAt: z
+      .string({ message: "تاریخ زمان‌بندی الزامی است" })
+      .trim()
+      .min(1, "تاریخ زمان‌بندی الزامی است")
+      .refine((value) => {
+        const date = new Date(value);
+        return !Number.isNaN(date.getTime());
+      }, "تاریخ و ساعت معتبر وارد کنید"),
+    status: z.enum(ACTIVITY_STATUS_VALUES),
+  })
+  .superRefine((data, ctx) => {
+    // Past times are fine for completed / cancelled records being edited.
+    if (
+      data.status === ActivityStatus.COMPLETED ||
+      data.status === ActivityStatus.CANCELLED
+    ) {
+      return;
+    }
+    const date = new Date(data.scheduledAt);
+    if (Number.isNaN(date.getTime())) return;
+    const now = truncateToMinute(new Date());
+    if (truncateToMinute(date).getTime() < now.getTime()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["scheduledAt"],
+        message: "تاریخ و ساعت زمان‌بندی نمی‌تواند در گذشته باشد",
+      });
+    }
+  });
 
 export type ActivityFormValues = z.infer<typeof activitySchema>;
 
 /** Fresh default values for the create form. */
 export const activityDefaultValues: ActivityFormValues = {
-  type: ActivityType.CALL,
+  type: ActivityType.MEETING,
   title: "",
   description: "",
   customerId: "",
@@ -59,13 +102,11 @@ export const activityDefaultValues: ActivityFormValues = {
 };
 
 /**
- * Build a `datetime-local`-compatible string for the current local time
- * (rounded up to the next hour) so the create form defaults to a sensible,
- * valid value.
+ * Default scheduled datetime = now + 1 hour 30 minutes (local, minute precision).
  */
 export function defaultLocalDateTime(base: Date = new Date()): string {
-  const next = new Date(base.getTime() + 60 * 60 * 1000);
-  next.setMinutes(0, 0, 0);
+  const next = new Date(base.getTime() + 90 * 60 * 1000);
+  next.setSeconds(0, 0);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${next.getFullYear()}-${pad(next.getMonth() + 1)}-${pad(
     next.getDate(),

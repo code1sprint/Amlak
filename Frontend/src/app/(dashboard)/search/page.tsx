@@ -307,8 +307,8 @@ function filterSummary(f: SmartFilter): string {
 }
 
 export default function SmartSearchPage() {
-  const users = useUserStore((s) => s.users);
-  const fetchUsers = useUserStore((s) => s.fetchUsers);
+  const users = useUserStore((s) => s.assignees);
+  const fetchUsers = useUserStore((s) => s.fetchAssignees);
   const [filter, setFilter] = React.useState<SmartFilter>(DEFAULT_FILTER);
   const [results, setResults] = React.useState<Property[]>([]);
   const [loading, setLoading] = React.useState(false);

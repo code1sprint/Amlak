@@ -19,6 +19,18 @@ type Config struct {
 	Upload    UploadConfig
 	CORS      CORSConfig
 	Bootstrap BootstrapConfig
+	SMS       SMSConfig
+}
+
+// SMSConfig holds sms.ir provider defaults. APIKey from SMS_API_KEY is a fallback
+// when the Super Admin panel has not stored a key in sms_settings.
+type SMSConfig struct {
+	APIKey          string
+	BaseURL         string
+	TemplateID      int // customer template (default 292972)
+	StaffTemplateID int // staff/consultant/super-admin template (default 233799)
+	AllowedIP       string
+	Enabled         bool
 }
 
 type AppConfig struct {
@@ -114,6 +126,15 @@ func Load(envFiles ...string) (*Config, error) {
 		return nil, fmt.Errorf("invalid UPLOAD_MAX_MB: %w", err)
 	}
 
+	smsTemplateID, err := strconv.Atoi(getEnv("SMS_TEMPLATE_ID", "292972"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid SMS_TEMPLATE_ID: %w", err)
+	}
+	smsStaffTemplateID, err := strconv.Atoi(getEnv("SMS_STAFF_TEMPLATE_ID", "233799"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid SMS_STAFF_TEMPLATE_ID: %w", err)
+	}
+
 	useSSL := strings.EqualFold(getEnv("MINIO_USE_SSL", "false"), "true")
 	appEnv := getEnv("APP_ENV", "development")
 	jwtSecret := os.Getenv("JWT_SECRET")
@@ -165,6 +186,14 @@ func Load(envFiles ...string) (*Config, error) {
 		},
 		Bootstrap: BootstrapConfig{
 			SuperAdminPassword: os.Getenv("BOOTSTRAP_SUPERADMIN_PASSWORD"),
+		},
+		SMS: SMSConfig{
+			APIKey:          os.Getenv("SMS_API_KEY"),
+			BaseURL:         getEnv("SMS_BASE_URL", "https://api.sms.ir/v1"),
+			TemplateID:      smsTemplateID,
+			StaffTemplateID: smsStaffTemplateID,
+			AllowedIP:       getEnv("SMS_ALLOWED_IP", "192.168.1.1"),
+			Enabled:         !strings.EqualFold(getEnv("SMS_ENABLED", "true"), "false"),
 		},
 	}
 

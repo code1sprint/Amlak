@@ -53,6 +53,8 @@ import { useActivityStore } from "@/store/activity-store";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
 import * as customerService from "@/services/customer-service";
+import * as smsService from "@/services/sms-service";
+import { MySmsReport } from "@/modules/followups/my-sms-report";
 
 import {
   DataTable,
@@ -128,8 +130,8 @@ export default function FollowUpsPage() {
   const updateActivity = useActivityStore((s) => s.updateActivity);
   const deleteActivity = useActivityStore((s) => s.deleteActivity);
 
-  const users = useUserStore((s) => s.users);
-  const fetchUsers = useUserStore((s) => s.fetchUsers);
+  const users = useUserStore((s) => s.assignees);
+  const fetchUsers = useUserStore((s) => s.fetchAssignees);
   const currentUser = useUserStore((s) => s.currentUser);
 
   const fetchPermissions = usePermissionStore((s) => s.fetchPermissions);
@@ -137,6 +139,7 @@ export default function FollowUpsPage() {
   const hasPermission = usePermissionStore((s) => s.hasPermission);
 
   const [customers, setCustomers] = React.useState<Customer[]>([]);
+  const [formNestedBusy, setFormNestedBusy] = React.useState(false);
 
   // --- Bootstrap -----------------------------------------------------------
   React.useEffect(() => {
@@ -217,6 +220,11 @@ export default function FollowUpsPage() {
     setDeleteTarget(null);
     if (!target) return;
     try {
+      try {
+        await smsService.cancelAppointmentSms(target.id);
+      } catch {
+        // best-effort: activity may have no SMS reminders
+      }
       await deleteActivity(target.id);
       toast.success("فعالیت حذف شد");
     } catch (err) {
@@ -538,6 +546,8 @@ export default function FollowUpsPage() {
         />
       </div>
 
+      <MySmsReport compact />
+
       <Tabs defaultValue="upcoming" className="w-full">
         <TabsList className="h-auto w-full flex-wrap justify-start">
           <TabsTrigger value="upcoming">
@@ -755,8 +765,17 @@ export default function FollowUpsPage() {
       </Tabs>
 
       {/* Create / Edit dialog */}
-      <Dialog open={formState.open} onOpenChange={(o) => (o ? null : closeForm())}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <Dialog
+        open={formState.open}
+        onOpenChange={(o) => {
+          // Nested SMS / customer dialogs must not dismiss the activity form.
+          if (!o && !formNestedBusy) closeForm();
+        }}
+      >
+        <DialogContent
+          className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+          // Keep the create dialog mounted while nested SMS confirm may be open.
+        >
           <DialogHeader>
             <DialogTitle>
               {formState.activity ? "ویرایش فعالیت" : "فعالیت جدید"}
@@ -764,7 +783,7 @@ export default function FollowUpsPage() {
             <DialogDescription>
               {formState.activity
                 ? "جزئیات پیگیری را در زیر به‌روزرسانی کنید."
-                : "یک فعالیت پیگیری جدید زمان‌بندی کنید."}
+                : "یک فعالیت پیگیری جدید زمان‌بندی کنید. برای تماس، جلسه و بازدید، پس از تأیید مودال پیامک، تأیید فوری + یادآوری یک‌ساعته برای مشتری و مشاور ارسال می‌شود."}
             </DialogDescription>
           </DialogHeader>
           <ActivityForm
@@ -772,7 +791,12 @@ export default function FollowUpsPage() {
             customers={customers}
             consultants={users}
             defaultScheduledAt={formState.presetDate}
-            onSuccess={() => closeForm()}
+            onCustomersChange={setCustomers}
+            onNestedUiChange={setFormNestedBusy}
+            onSuccess={() => {
+              setFormNestedBusy(false);
+              closeForm();
+            }}
           />
         </DialogContent>
       </Dialog>
