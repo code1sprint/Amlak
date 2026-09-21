@@ -4,7 +4,12 @@
 #   cp .env.production.example .env
 #   # fill secrets — never commit .env
 #   ./deploy/nginx/generate-self-signed.sh   # bootstrap TLS only; replace with LE
-#   docker compose up --build -d
+#   docker compose up --build -d            # bootstrap / local
+#   ./deploy/deploy.sh <git-sha>            # production (Drone); tagged images + rollback
+#
+# Image refs (set by deploy.sh; override for a remote registry later):
+#   FRONTEND_IMAGE=amlak-frontend:<tag>
+#   API_IMAGE=amlak-api:<tag>
 #
 # Public ports: Nginx 80/443 only.
 # Persistence: named volumes survive `docker compose down` (never use -v in prod).
@@ -48,6 +53,7 @@ services:
       start_period: 10s
 
   frontend:
+    image: ${FRONTEND_IMAGE:-amlak-frontend:latest}
     build:
       context: ./Frontend
       dockerfile: Dockerfile
@@ -67,6 +73,7 @@ services:
     logging: *default-logging
 
   api:
+    image: ${API_IMAGE:-amlak-api:latest}
     build:
       context: ./Backend
       dockerfile: Dockerfile

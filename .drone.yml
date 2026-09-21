@@ -28,6 +28,8 @@ steps:
       - go build ./...
       - go vet ./...
 
+  # Build immutable image tags on the host Docker (same machine as Compose),
+  # switch services, smoke-test, auto-rollback on failure.
   - name: deploy
     image: appleboy/drone-ssh
     settings:
@@ -38,4 +40,4 @@ steps:
       key:
         from_secret: deploy_ssh_key
       script:
-        - cd /opt/amlak && git pull origin main && docker compose up --build -d
+        - cd /opt/amlak && git pull origin main && ./deploy/deploy.sh ${DRONE_COMMIT_SHA}

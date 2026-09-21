@@ -304,7 +304,14 @@ Never `docker compose down -v` on production.
 
 ## Drone CI setup
 
-Pipeline file: `.drone.yml` (push to `main` → build frontend/backend → SSH deploy).
+Pipeline file: `.drone.yml` (push to `main` → compile checks → tagged image deploy via `./deploy/deploy.sh`).
+
+Production deploy flow:
+
+1. CI builds/vets frontend and backend (fail fast).
+2. SSH to the VPS: `git pull origin main && ./deploy/deploy.sh $DRONE_COMMIT_SHA`.
+3. Script builds `amlak-frontend:<sha>` / `amlak-api:<sha>`, switches Compose to those tags, waits for health, smoke-tests, and auto-rollbacks on failure.
+4. Manual rollback: `./deploy/rollback.sh` (uses `deploy/state/previous`).
 
 ### Secrets in `.env` (Compose → Drone server)
 

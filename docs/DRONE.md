@@ -28,7 +28,10 @@ GitHub push (main)
                          stepها: node / golang / appleboy-ssh
                                               │
                                     SSH → سرور production
-                         cd /opt/amlak && git pull && docker compose up --build -d
+         git pull && ./deploy/deploy.sh $DRONE_COMMIT_SHA
+           → docker compose build (تگ = git SHA)
+           → up --wait + smoke (/health و frontend)
+           → در صورت شکست: rollback به تگ قبلی
 ```
 
 | سرویس | Image | کانتینر | نقش |
@@ -96,9 +99,28 @@ GitHub push (main)
 
 | Step | Image | کار |
 |------|--------|-----|
-| `build-frontend` | `node:20-alpine` | در `Frontend/`: registry لیارا + `npm ci && npm run build` |
+| `build-frontend` | `node:20-alpine` | در `Frontend/`: registry لیارا + `npm ci && npm run build` (fail-fast قبل از Docker) |
 | `build-and-vet-backend` | `golang:1.26-alpine` | در `Backend/`: `GOPROXY` میرور Abrha + `go build ./... && go vet ./...` |
-| `deploy` | `appleboy/drone-ssh` | SSH به سرور و اجرای `cd /opt/amlak && git pull origin main && docker compose up --build -d` |
+| `deploy` | `appleboy/drone-ssh` | SSH: `git pull` سپس `./deploy/deploy.sh $DRONE_COMMIT_SHA` |
+
+### دیپلوی نسخه‌دار (image tags)
+
+به‌جای `docker compose up --build` مستقیم، اسکریپت `deploy/deploy.sh`:
+
+1. ایمیج‌های `amlak-frontend:<sha>` و `amlak-api:<sha>` را می‌سازد
+2. با `--no-build --wait` استک را روی همان تگ‌ها بالا می‌آورد
+3. smoke check می‌زند (`api /health` و صفحهٔ frontend)
+4. اگر fail شود، به تگ‌های ذخیره‌شده در `deploy/state/previous` برمی‌گردد
+5. در موفقیت، وضعیت را در `deploy/state/current` (و `.env.images`) می‌نویسد
+
+Rollback دستی روی سرور:
+
+```bash
+cd /opt/amlak
+./deploy/rollback.sh
+```
+
+> روی این VPS بیلد و اجرا روی همان Docker host هستند (بدون registry خارجی). برای registry بعدی کافی است `FRONTEND_IMAGE_PREFIX` / `API_IMAGE_PREFIX` را به مسیر registry تنظیم کنید.
 
 - Trigger: فقط `push` به `main`
 - Secretهای دیپلوی فقط از پنل Drone (`from_secret`) — هیچ secretی داخل YAML نیست
