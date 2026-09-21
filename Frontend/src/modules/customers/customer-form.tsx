@@ -9,8 +9,6 @@
 
 import * as React from "react";
 import {
-  Controller,
-  type Control,
   type Resolver,
   useForm,
   useWatch,
@@ -30,11 +28,13 @@ import {
   FollowUpStatus,
   LeadIntent,
   PropertyType,
+  UserRole,
   type CreateCustomerInput,
   type Customer,
   type User,
 } from "@/types";
 import { useCustomerStore } from "@/store/customer-store";
+import { useUserStore } from "@/store/user-store";
 import * as leadService from "@/services/lead-service";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,13 +42,7 @@ import { NumberInput } from "@/components/ui/number-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import {
   CUSTOMER_ROLE_VALUES,
@@ -107,24 +101,13 @@ function RHFSelect<T extends string>({
   options: { value: T; label: string }[];
 }) {
   return (
-    <Select
+    <SearchableSelect
       value={value}
-      onValueChange={(v) => {
-        if (v != null) onChange(v as T);
-      }}
-      items={options}
-    >
-      <SelectTrigger className="w-full">
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((opt) => (
-          <SelectItem key={opt.value} value={opt.value}>
-            {opt.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      onValueChange={(v) => onChange(v as T)}
+      placeholder={placeholder}
+      options={options}
+      searchPlaceholder="جستجو…"
+    />
   );
 }
 
@@ -144,6 +127,14 @@ export function CustomerForm({
   const isEdit = Boolean(customer?.id);
   const createCustomer = useCustomerStore((s) => s.createCustomer);
   const updateCustomer = useCustomerStore((s) => s.updateCustomer);
+  const currentUser = useUserStore((s) => s.currentUser);
+  const isSuperAdmin = currentUser?.role === UserRole.SUPER_ADMIN;
+
+  const consultantPool = React.useMemo(() => {
+    if (isSuperAdmin) return consultants;
+    if (currentUser) return [currentUser];
+    return consultants;
+  }, [consultants, currentUser, isSuperAdmin]);
 
   const [tagDraft, setTagDraft] = React.useState("");
   const [createInitialLead, setCreateInitialLead] = React.useState(!isEdit);
@@ -153,6 +144,11 @@ export function CustomerForm({
   const [leadPropertyType, setLeadPropertyType] = React.useState<PropertyType>(
     PropertyType.APARTMENT,
   );
+
+  const defaultConsultantId =
+    customer?.assignedConsultantId ||
+    (!isSuperAdmin && currentUser?.id ? currentUser.id : "") ||
+    "";
 
   const {
     register,
@@ -164,11 +160,21 @@ export function CustomerForm({
     resolver: zodResolver(customerSchema) as Resolver<CustomerFormValues>,
     defaultValues: customer
       ? customerToFormValues(customer)
-      : customerDefaultValues,
+      : {
+          ...customerDefaultValues,
+          assignedConsultantId: defaultConsultantId,
+        },
   });
+
+  React.useEffect(() => {
+    if (isEdit || isSuperAdmin || !currentUser?.id) return;
+    setValue("assignedConsultantId", currentUser.id, { shouldDirty: false });
+  }, [isEdit, isSuperAdmin, currentUser?.id, setValue]);
 
   const tags = useWatch({ control, name: "tags" }) ?? [];
   const roles = useWatch({ control, name: "roles" }) ?? [];
+  const assignedConsultantId =
+    useWatch({ control, name: "assignedConsultantId" }) ?? "";
 
   const showLeadSection =
     !isEdit &&
@@ -250,9 +256,10 @@ export function CustomerForm({
 
   const busy = loading || isSubmitting;
 
-  const consultantOptions = consultants.map((u) => ({
+  const consultantOptions = consultantPool.map((u) => ({
     value: u.id,
     label: `${u.name} (${USER_ROLE_LABELS[u.role]})`,
+    keywords: `${u.phone ?? ""} ${u.email ?? ""}`,
   }));
 
   return (
@@ -278,18 +285,26 @@ export function CustomerForm({
           <Input id="nationalCode" inputMode="numeric" placeholder="0012345001" {...register("nationalCode")} />
         </Field>
         <Field label="مشاور مسئول" required error={errors.assignedConsultantId?.message}>
-          <Controller
-            control={control}
-            name="assignedConsultantId"
-            render={({ field }) => (
-              <RHFSelect
-                value={field.value}
-                onChange={field.onChange}
-                placeholder="انتخاب مشاور"
-                options={consultantOptions}
-              />
-            )}
+          <SearchableSelect
+            id="assignedConsultantId"
+            aria-label="انتخاب مشاور"
+            value={assignedConsultantId}
+            onValueChange={(v) =>
+              setValue("assignedConsultantId", v, {
+                shouldDirty: true,
+                shouldValidate: true,
+              })
+            }
+            options={consultantOptions}
+            placeholder="انتخاب مشاور"
+            searchPlaceholder="جستجوی مشاور…"
+            disabled={!isSuperAdmin && Boolean(currentUser)}
           />
+          {!isSuperAdmin ? (
+            <p className="text-xs text-muted-foreground">
+              مشاور به‌طور خودکار روی شما تنظیم شده است.
+            </p>
+          ) : null}
         </Field>
       </div>
 
@@ -421,4 +436,4 @@ export function CustomerForm({
   );
 }
 
-export type { Control, CustomerFormValues };
+export type { CustomerFormValues };

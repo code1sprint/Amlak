@@ -29,6 +29,8 @@ type Service interface {
 	ListPublicTeam(ctx context.Context) ([]*PublicTeamMember, error)
 	FindEntityByEmail(ctx context.Context, email string) (*User, error)
 	FindEntityByID(ctx context.Context, id string) (*User, error)
+	// ListActiveEntitiesByRole returns active users for an internal role filter (e.g. SUPER_ADMIN).
+	ListActiveEntitiesByRole(ctx context.Context, role string) ([]*User, error)
 	// ApplyWebsiteProfileIfEmpty fills public landing fields for an existing user when unset.
 	ApplyWebsiteProfileIfEmpty(ctx context.Context, email string, profile *User) error
 	VerifyPassword(u *User, password string) bool
@@ -392,8 +394,19 @@ func (s *service) ListActive(ctx context.Context) ([]*UserResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Assignee pickers — never include recoverable passwords.
-	return ToResponseList(users, s.currentPolicy(ctx)), nil
+	// Assignee pickers: SUPER_ADMIN / MANAGER / CONSULTANT (includes current user when eligible).
+	eligible := make([]*User, 0, len(users))
+	for _, u := range users {
+		if u == nil {
+			continue
+		}
+		switch u.Role {
+		case RoleSuperAdmin, RoleManager, RoleConsultant:
+			eligible = append(eligible, u)
+		}
+	}
+	// Never include recoverable passwords.
+	return ToResponseList(eligible, s.currentPolicy(ctx)), nil
 }
 
 func (s *service) ListPublicTeam(ctx context.Context) ([]*PublicTeamMember, error) {
@@ -440,6 +453,19 @@ func (s *service) FindEntityByEmail(ctx context.Context, email string) (*User, e
 
 func (s *service) FindEntityByID(ctx context.Context, id string) (*User, error) {
 	return s.repo.FindByID(ctx, id)
+}
+
+func (s *service) ListActiveEntitiesByRole(ctx context.Context, role string) ([]*User, error) {
+	active := true
+	users, _, err := s.repo.List(ctx, ListUsersQuery{
+		Page:      1,
+		Limit:     100,
+		Role:      role,
+		IsActive:  &active,
+		SortBy:    "name",
+		SortOrder: "asc",
+	})
+	return users, err
 }
 
 func (s *service) VerifyPassword(u *User, password string) bool {

@@ -4,31 +4,34 @@
  * AMLAK CRM — Activity Form
  * -------------------------
  * Reusable create/edit form for follow-up activities. Built on React Hook
- * Form with a Zod resolver. Designed to be embedded inside a Dialog (the
- * follow-ups page) or used standalone. Switches to EDIT mode when an existing
- * activity is supplied.
+ * Form with a Zod resolver. For CALL / MEETING / VISIT creates, optionally
+ * confirms and sends appointment SMS (confirmation + 1h reminder) to
+ * customer and assigned consultant.
  */
 
 import * as React from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2Icon } from "lucide-react";
+import { BookUserIcon, Loader2Icon, SearchIcon, UserPlusIcon } from "lucide-react";
 import { toast } from "sonner";
 
-import { ACTIVITY_STATUS_LABELS, ACTIVITY_TYPE_LABELS } from "@/constants";
+import { ACTIVITY_STATUS_LABELS, ACTIVITY_TYPE_LABELS, USER_ROLE_LABELS } from "@/constants";
 import {
   ActivityStatus,
   ActivityType,
+  UserRole,
   type Activity,
   type CreateActivityInput,
   type Customer,
   type User,
 } from "@/types";
 import { useActivityStore } from "@/store/activity-store";
+import { useUserStore } from "@/store/user-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -36,30 +39,49 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import {
   activityDefaultValues,
   activitySchema,
   activityToFormValues,
+  defaultLocalDateTime,
   formValuesToCreateInput,
+  isSmsActivityType,
   type ActivityFormValues,
 } from "./activity-schema";
 import { DateTimePicker } from "@/components/ui/date-picker";
+import { CustomerForm } from "@/modules/customers/customer-form";
+import { SmsConfirmDialog } from "@/modules/followups/sms-confirm-dialog";
+import * as smsService from "@/services/sms-service";
+import type { SmsPreviewResponse } from "@/services/sms-service";
+import { ApiError } from "@/services/http-client";
+import { formatJalali, formatJalaliDateTime, JALALI_TIME_FORMAT } from "@/lib/jalali";
+import { normalizeIranMobile, isValidIranMobile } from "@/utils/phone";
+import { customerMatchesQuery } from "@/utils/customer-search";
+import { PhoneInput } from "@/components/ui/phone-input";
 
 export interface ActivityFormProps {
-  /** Existing activity for EDIT mode. Omit for CREATE mode. */
   activity?: Pick<Activity, "id"> & Partial<CreateActivityInput>;
-  /** Selectable customers for the customer dropdown. */
   customers?: Customer[];
-  /** Selectable consultants for the consultant dropdown. */
   consultants?: User[];
-  /** Optional preset customer id (used when adding from a day). */
   defaultCustomerId?: string;
-  /** Optional preset scheduled date (used when adding from a calendar day). */
   defaultScheduledAt?: string;
-  /** Fired with the created/updated activity on a successful submit. */
   onSuccess?: (activity: Activity) => void;
-  /** Optional label override for the submit button. */
+  /** Called when a new customer is created inline so the parent can refresh. */
+  onCustomersChange?: (customers: Customer[]) => void;
+  /**
+   * Fired when nested dialogs (SMS confirm / contact / new customer) open or
+   * close so the parent can avoid dismissing this form.
+   */
+  onNestedUiChange?: (busy: boolean) => void;
   submitLabel?: string;
   className?: string;
 }
@@ -93,28 +115,67 @@ function Field({
 
 export function ActivityForm({
   activity,
-  customers = [],
+  customers: customersProp = [],
   consultants = [],
   defaultCustomerId,
   defaultScheduledAt,
   onSuccess,
+  onCustomersChange,
+  onNestedUiChange,
   submitLabel,
   className,
 }: ActivityFormProps) {
   const isEdit = Boolean(activity?.id);
   const createActivity = useActivityStore((s) => s.createActivity);
   const updateActivity = useActivityStore((s) => s.updateActivity);
+  const currentUser = useUserStore((s) => s.currentUser);
+  const isSuperAdmin = currentUser?.role === UserRole.SUPER_ADMIN;
+
+  const [customers, setCustomers] = React.useState(customersProp);
+  React.useEffect(() => {
+    setCustomers(customersProp);
+  }, [customersProp]);
+
+  const consultantOptions = React.useMemo(() => {
+    if (isSuperAdmin) return consultants;
+    if (currentUser) return [currentUser];
+    return consultants;
+  }, [consultants, currentUser, isSuperAdmin]);
+
+  const [sendSms, setSendSms] = React.useState(true);
+  const [overrideMobile, setOverrideMobile] = React.useState("");
+  const [contactPickerOpen, setContactPickerOpen] = React.useState(false);
+  const [contactSearch, setContactSearch] = React.useState("");
+  const [createCustomerOpen, setCreateCustomerOpen] = React.useState(false);
+  const [smsPreview, setSmsPreview] = React.useState<SmsPreviewResponse | null>(
+    null,
+  );
+  const [smsDialogOpen, setSmsDialogOpen] = React.useState(false);
+  const [smsPreviewLoading, setSmsPreviewLoading] = React.useState(false);
+  const [smsSending, setSmsSending] = React.useState(false);
+  const pendingPayloadRef = React.useRef<CreateActivityInput | null>(null);
+
+  const nestedBusy =
+    contactPickerOpen || createCustomerOpen || smsDialogOpen;
+  React.useEffect(() => {
+    onNestedUiChange?.(nestedBusy);
+  }, [nestedBusy, onNestedUiChange]);
 
   const resolver = zodResolver(activitySchema) as unknown as Resolver<ActivityFormValues>;
 
   const defaults = React.useMemo<ActivityFormValues>(() => {
     if (activity) return activityToFormValues(activity as Activity);
+    const selfId = !isSuperAdmin && currentUser?.id ? currentUser.id : "";
     return {
       ...activityDefaultValues,
       customerId: defaultCustomerId ?? activityDefaultValues.customerId,
-      scheduledAt: defaultScheduledAt ?? activityDefaultValues.scheduledAt,
+      consultantId:
+        activityDefaultValues.consultantId ||
+        selfId ||
+        "",
+      scheduledAt: defaultScheduledAt ?? defaultLocalDateTime(),
     };
-  }, [activity, defaultCustomerId, defaultScheduledAt]);
+  }, [activity, defaultCustomerId, defaultScheduledAt, currentUser?.id, isSuperAdmin]);
 
   const {
     register,
@@ -128,171 +189,540 @@ export function ActivityForm({
     mode: "onTouched",
   });
 
+  // Lock non–super-admins to themselves once (without wiping other fields).
+  React.useEffect(() => {
+    if (isEdit || isSuperAdmin || !currentUser?.id) return;
+    setValue("consultantId", currentUser.id, { shouldDirty: false });
+  }, [isEdit, isSuperAdmin, currentUser?.id, setValue]);
+
   const scheduledAtValue = watch("scheduledAt");
-
-  const onSubmit = async (values: ActivityFormValues) => {
-    const payload = formValuesToCreateInput(values);
-    try {
-      if (isEdit && activity?.id) {
-        const updated = await updateActivity(activity.id, payload);
-        toast.success("فعالیت با موفقیت به‌روزرسانی شد");
-        onSuccess?.(updated);
-      } else {
-        const created = await createActivity(payload);
-        toast.success("فعالیت با موفقیت ایجاد شد");
-        onSuccess?.(created);
-      }
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "ذخیره فعالیت ناموفق بود",
-      );
-    }
-  };
-
-  // Bind shadcn Selects to RHF via watch + setValue (no Controller import needed).
   const typeValue = watch("type");
   const statusValue = watch("status");
   const customerValue = watch("customerId");
   const consultantValue = watch("consultantId");
 
+  const selectedCustomer = customers.find((c) => c.id === customerValue);
+  const selectedConsultant = consultantOptions.find(
+    (u) => u.id === consultantValue,
+  );
+  const resolvedMobile = normalizeIranMobile(
+    overrideMobile || selectedCustomer?.mobile || selectedCustomer?.phone || "",
+  );
+
+  const filteredContacts = React.useMemo(() => {
+    if (!contactSearch.trim()) return customers;
+    return customers.filter((c) => customerMatchesQuery(c, contactSearch));
+  }, [customers, contactSearch]);
+
+  React.useEffect(() => {
+    if (selectedCustomer) {
+      setOverrideMobile(
+        selectedCustomer.mobile || selectedCustomer.phone || "",
+      );
+    }
+  }, [selectedCustomer?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const customerSelectOptions = React.useMemo(
+    () =>
+      customers.map((c) => ({
+        value: c.id,
+        label: c.name,
+        keywords: `${c.mobile ?? ""} ${c.phone ?? ""}`,
+      })),
+    [customers],
+  );
+
+  const consultantSelectOptions = React.useMemo(
+    () =>
+      consultantOptions.map((u) => ({
+        value: u.id,
+        label: `${u.name} (${USER_ROLE_LABELS[u.role] ?? u.role})`,
+        keywords: `${u.phone ?? ""} ${u.email ?? ""}`,
+      })),
+    [consultantOptions],
+  );
+
+  const buildSmsPayload = (payload: CreateActivityInput) => {
+    const customer =
+      customers.find((c) => c.id === payload.customerId) ?? selectedCustomer;
+    const consultant =
+      consultantOptions.find((u) => u.id === payload.consultantId) ??
+      selectedConsultant;
+    const name = customer?.name ?? "مشتری";
+    const mobile = normalizeIranMobile(
+      overrideMobile || customer?.mobile || customer?.phone || "",
+    );
+    const when = new Date(payload.scheduledAt);
+    return {
+      customerId: payload.customerId,
+      customerName: name,
+      mobile,
+      consultantId: consultant?.id ?? payload.consultantId ?? "",
+      consultantName: consultant?.name ?? "",
+      consultantMobile: normalizeIranMobile(consultant?.phone ?? ""),
+      appointmentAt: when.toISOString(),
+      dateJalali: formatJalali(when, "yyyy/MM/dd", false),
+      timeJalali: formatJalali(when, JALALI_TIME_FORMAT, false),
+      sendReminder: true as boolean,
+    };
+  };
+
+  /**
+   * Persist without calling onSuccess. Callers that open nested SMS UI must
+   * finish SMS (or give up) before notifying the parent — otherwise the parent
+   * dialog closes and unmounts this form mid-flight.
+   */
+  const persistActivity = async (payload: CreateActivityInput) => {
+    if (isEdit && activity?.id) {
+      const updated = await updateActivity(activity.id, payload);
+      toast.success("فعالیت با موفقیت به‌روزرسانی شد");
+      return updated;
+    }
+    const created = await createActivity(payload);
+    toast.success("فعالیت با موفقیت ایجاد شد");
+    return created;
+  };
+
+  const onSubmit = async (values: ActivityFormValues) => {
+    const payload = formValuesToCreateInput(values);
+    const wantsSms =
+      !isEdit && sendSms && isSmsActivityType(values.type);
+
+    if (!wantsSms) {
+      try {
+        const saved = await persistActivity(payload);
+        onSuccess?.(saved);
+      } catch (err) {
+        toast.error(
+          err instanceof Error ? err.message : "ذخیره فعالیت ناموفق بود",
+        );
+      }
+      return;
+    }
+
+    const smsPayload = buildSmsPayload(payload);
+    if (!isValidIranMobile(smsPayload.mobile)) {
+      toast.error("برای ارسال پیامک، شماره موبایل معتبر ایرانی لازم است");
+      return;
+    }
+
+    pendingPayloadRef.current = payload;
+    setSmsDialogOpen(true);
+    setSmsPreviewLoading(true);
+    setSmsPreview(null);
+    try {
+      const preview = await smsService.previewAppointmentSms(smsPayload);
+      setSmsPreview(preview);
+    } catch (err) {
+      setSmsDialogOpen(false);
+      pendingPayloadRef.current = null;
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "آماده‌سازی پیش‌نمایش پیامک ناموفق بود",
+      );
+    } finally {
+      setSmsPreviewLoading(false);
+    }
+  };
+
+  const onConfirmSms = async () => {
+    const payload = pendingPayloadRef.current;
+    if (!payload) return;
+    setSmsSending(true);
+    let created: Activity | null = null;
+    try {
+      created = await persistActivity(payload);
+      const smsPayload = buildSmsPayload(payload);
+      const result = await smsService.scheduleAppointmentSms({
+        ...smsPayload,
+        activityId: created.id,
+        confirmed: true,
+      });
+      if (result.staffSkippedReasons?.length) {
+        toast.success(
+          `پیامک مشتری ارسال شد. ${result.staffSkippedReasons.join(" — ")}`,
+        );
+      } else if (result.consultantSkippedReason) {
+        toast.success(
+          `پیامک مشتری ارسال شد. ${result.consultantSkippedReason}`,
+        );
+      } else if (
+        result.consultantConfirmation?.status === "FAILED" ||
+        result.superAdminConfirmations?.some((l) => l.status === "FAILED")
+      ) {
+        toast.warning(
+          "پیامک مشتری ارسال شد؛ برخی پیامک‌های کارکنان ناموفق بود — از گزارش پیامک تلاش مجدد کنید",
+        );
+      } else {
+        toast.success("پیامک تأیید ارسال و یادآوری زمان‌بندی شد");
+      }
+      setSmsDialogOpen(false);
+      pendingPayloadRef.current = null;
+      onSuccess?.(created);
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : err instanceof Error
+            ? err.message
+            : "ارسال پیامک ناموفق بود",
+      );
+      if (created) {
+        setSmsDialogOpen(false);
+        pendingPayloadRef.current = null;
+        onSuccess?.(created);
+      }
+    } finally {
+      setSmsSending(false);
+    }
+  };
+
+  const showSmsPanel = !isEdit && isSmsActivityType(typeValue);
+
   return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
-      className={cn("space-y-4", className)}
-      noValidate
-    >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="نوع" htmlFor="type" error={errors.type?.message} required>
-          <Select
-            value={typeValue}
-            onValueChange={(v) => setValue("type", v as ActivityType, { shouldDirty: true, shouldValidate: true })}
-            items={Object.values(ActivityType).map((t) => ({
-              value: t,
-              label: ACTIVITY_TYPE_LABELS[t],
-            }))}
-          >
-            <SelectTrigger id="type" className="w-full" aria-label="نوع فعالیت">
-              <SelectValue placeholder="انتخاب نوع" />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.values(ActivityType).map((t) => (
-                <SelectItem key={t} value={t}>
-                  {ACTIVITY_TYPE_LABELS[t]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-
-        <Field label="وضعیت" htmlFor="status" error={errors.status?.message} required>
-          <Select
-            value={statusValue}
-            onValueChange={(v) => setValue("status", v as ActivityStatus, { shouldDirty: true, shouldValidate: true })}
-            items={Object.values(ActivityStatus).map((s) => ({
-              value: s,
-              label: ACTIVITY_STATUS_LABELS[s],
-            }))}
-          >
-            <SelectTrigger id="status" className="w-full" aria-label="وضعیت فعالیت">
-              <SelectValue placeholder="انتخاب وضعیت" />
-            </SelectTrigger>
-            <SelectContent>
-              {Object.values(ActivityStatus).map((s) => (
-                <SelectItem key={s} value={s}>
-                  {ACTIVITY_STATUS_LABELS[s]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-      </div>
-
-      <Field label="عنوان" htmlFor="title" error={errors.title?.message} required>
-        <Input
-          id="title"
-          placeholder="مثال: تماس برای بررسی آپارتمان سعادت‌آباد"
-          {...register("title")}
-        />
-      </Field>
-
-      <Field label="توضیحات" htmlFor="description" error={errors.description?.message}>
-        <Textarea
-          id="description"
-          rows={3}
-          placeholder="یادداشت‌های اختیاری درباره این فعالیت"
-          {...register("description")}
-        />
-      </Field>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="مشتری" htmlFor="customerId" error={errors.customerId?.message} required>
-          <Select
-            value={customerValue}
-            onValueChange={(v) => setValue("customerId", v ?? "", { shouldDirty: true, shouldValidate: true })}
-            items={customers.map((c) => ({ value: c.id, label: c.name }))}
-          >
-            <SelectTrigger id="customerId" className="w-full" aria-label="مشتری">
-              <SelectValue placeholder="انتخاب مشتری" />
-            </SelectTrigger>
-            <SelectContent>
-              {customers.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-
-        <Field label="مشاور" htmlFor="consultantId" error={errors.consultantId?.message}>
-          <Select
-            value={consultantValue || undefined}
-            onValueChange={(v) => setValue("consultantId", v ?? "", { shouldDirty: true })}
-            items={consultants.map((u) => ({ value: u.id, label: u.name }))}
-          >
-            <SelectTrigger id="consultantId" className="w-full" aria-label="مشاور">
-              <SelectValue placeholder="اختیاری" />
-            </SelectTrigger>
-            <SelectContent>
-              {consultants.map((u) => (
-                <SelectItem key={u.id} value={u.id}>
-                  {u.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-      </div>
-
-      <Field
-        label="تاریخ و زمان زمان‌بندی"
-        htmlFor="scheduledAt"
-        error={errors.scheduledAt?.message}
-        required
+    <>
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className={cn("space-y-4", className)}
+        noValidate
       >
-        <DateTimePicker
-          value={scheduledAtValue ? new Date(scheduledAtValue) : undefined}
-          onChange={(date) =>
-            setValue("scheduledAt", date.toISOString(), {
-              shouldDirty: true,
-              shouldValidate: true,
-            })
-          }
-        />
-      </Field>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="نوع" htmlFor="type" error={errors.type?.message} required>
+            <Select
+              value={typeValue}
+              onValueChange={(v) =>
+                setValue("type", v as ActivityType, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+              items={Object.values(ActivityType).map((t) => ({
+                value: t,
+                label: ACTIVITY_TYPE_LABELS[t],
+              }))}
+            >
+              <SelectTrigger id="type" className="w-full" aria-label="نوع فعالیت">
+                <SelectValue placeholder="انتخاب نوع" />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.values(ActivityType).map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {ACTIVITY_TYPE_LABELS[t]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
 
-      <div className="flex items-center justify-end gap-2 pt-2">
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? (
-            <>
-              <Loader2Icon className="size-4 animate-spin" />
-              در حال ذخیره…
-            </>
-          ) : (
-            submitLabel ?? (isEdit ? "به‌روزرسانی فعالیت" : "ایجاد فعالیت")
-          )}
-        </Button>
-      </div>
-    </form>
+          <Field
+            label="وضعیت"
+            htmlFor="status"
+            error={errors.status?.message}
+            required
+          >
+            <Select
+              value={statusValue}
+              onValueChange={(v) =>
+                setValue("status", v as ActivityStatus, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+              items={Object.values(ActivityStatus).map((s) => ({
+                value: s,
+                label: ACTIVITY_STATUS_LABELS[s],
+              }))}
+            >
+              <SelectTrigger id="status" className="w-full" aria-label="وضعیت">
+                <SelectValue placeholder="انتخاب وضعیت" />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.values(ActivityStatus).map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {ACTIVITY_STATUS_LABELS[s]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        </div>
+
+        <Field label="عنوان" htmlFor="title" error={errors.title?.message} required>
+          <Input
+            id="title"
+            placeholder="مثال: تماس برای بررسی آپارتمان سعادت‌آباد"
+            {...register("title")}
+          />
+        </Field>
+
+        <Field
+          label="توضیحات"
+          htmlFor="description"
+          error={errors.description?.message}
+        >
+          <Textarea
+            id="description"
+            rows={3}
+            placeholder="یادداشت‌های اختیاری درباره این فعالیت"
+            {...register("description")}
+          />
+        </Field>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field
+            label="مشتری"
+            htmlFor="customerId"
+            error={errors.customerId?.message}
+            required
+          >
+            <SearchableSelect
+              id="customerId"
+              aria-label="مشتری"
+              value={customerValue}
+              onValueChange={(v) =>
+                setValue("customerId", v, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+              options={customerSelectOptions}
+              placeholder="انتخاب مشتری"
+              searchPlaceholder="جستجوی مشتری…"
+              emptyText="مشتری‌ای یافت نشد"
+            />
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setContactPickerOpen(true)}
+              >
+                <BookUserIcon className="size-3.5" />
+                دفترچه مخاطب
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setCreateCustomerOpen(true)}
+              >
+                <UserPlusIcon className="size-3.5" />
+                مشتری جدید
+              </Button>
+            </div>
+          </Field>
+
+          <Field
+            label="مشاور"
+            htmlFor="consultantId"
+            error={errors.consultantId?.message}
+          >
+            <SearchableSelect
+              id="consultantId"
+              aria-label="مشاور"
+              value={consultantValue || undefined}
+              onValueChange={(v) =>
+                setValue("consultantId", v, { shouldDirty: true })
+              }
+              options={consultantSelectOptions}
+              placeholder="انتخاب مشاور"
+              searchPlaceholder="جستجوی مشاور…"
+              emptyText="مشاوری یافت نشد"
+              disabled={!isSuperAdmin && Boolean(currentUser)}
+            />
+            {!isSuperAdmin ? (
+              <p className="text-xs text-muted-foreground">
+                مشاور به‌طور خودکار روی شما تنظیم شده است.
+              </p>
+            ) : null}
+          </Field>
+        </div>
+
+        <Field
+          label="تاریخ و زمان زمان‌بندی"
+          htmlFor="scheduledAt"
+          error={errors.scheduledAt?.message}
+          required
+        >
+          <DateTimePicker
+            value={scheduledAtValue ? new Date(scheduledAtValue) : undefined}
+            onChange={(date) =>
+              setValue("scheduledAt", date.toISOString(), {
+                shouldDirty: true,
+                shouldValidate: true,
+              })
+            }
+          />
+        </Field>
+
+        {showSmsPanel ? (
+          <div className="space-y-3 rounded-lg border p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-medium">ارسال پیامک یادآوری</p>
+                <p className="text-xs text-muted-foreground">
+                  برای تماس، جلسه و بازدید: تأیید فوری + یادآوری یک ساعت قبل
+                  (مشتری و مشاور)
+                </p>
+              </div>
+              <Switch
+                checked={sendSms}
+                onCheckedChange={(v) => setSendSms(Boolean(v))}
+              />
+            </div>
+            {sendSms ? (
+              <Field label="موبایل گیرنده پیامک (مشتری)" htmlFor="smsMobile">
+                <PhoneInput
+                  id="smsMobile"
+                  value={overrideMobile}
+                  onChange={setOverrideMobile}
+                />
+                {resolvedMobile ? (
+                  <p className="text-xs text-muted-foreground" dir="ltr">
+                    نرمال‌شده: {resolvedMobile}
+                  </p>
+                ) : null}
+                {selectedConsultant?.phone ? (
+                  <p className="text-xs text-muted-foreground">
+                    موبایل مشاور:{" "}
+                    <span dir="ltr">
+                      {normalizeIranMobile(selectedConsultant.phone) ||
+                        selectedConsultant.phone}
+                    </span>
+                  </p>
+                ) : selectedConsultant ? (
+                  <p className="text-xs text-amber-700 dark:text-amber-300">
+                    مشاور موبایل ندارد — فقط به مشتری ارسال می‌شود.
+                  </p>
+                ) : null}
+              </Field>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <Button type="submit" disabled={isSubmitting || smsSending}>
+            {isSubmitting ? (
+              <>
+                <Loader2Icon className="size-4 animate-spin" />
+                در حال ذخیره…
+              </>
+            ) : (
+              submitLabel ?? (isEdit ? "به‌روزرسانی فعالیت" : "ایجاد فعالیت")
+            )}
+          </Button>
+        </div>
+      </form>
+
+      <SmsConfirmDialog
+        open={smsDialogOpen}
+        onOpenChange={(open) => {
+          if (smsSending) return;
+          setSmsDialogOpen(open);
+          if (!open) {
+            pendingPayloadRef.current = null;
+            setSmsPreview(null);
+          }
+        }}
+        preview={smsPreview}
+        loading={smsPreviewLoading}
+        confirming={smsSending}
+        onConfirm={() => void onConfirmSms()}
+        customerLabel={selectedCustomer?.name}
+        appointmentLabel={
+          scheduledAtValue
+            ? formatJalaliDateTime(new Date(scheduledAtValue).toISOString())
+            : undefined
+        }
+      />
+
+      <Dialog
+        open={contactPickerOpen}
+        onOpenChange={(open) => {
+          setContactPickerOpen(open);
+          if (!open) setContactSearch("");
+        }}
+      >
+        <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>انتخاب از دفترچه مخاطب</DialogTitle>
+            <DialogDescription>
+              جستجو با نام، نام خانوادگی یا شماره تماس.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="relative">
+            <SearchIcon className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={contactSearch}
+              onChange={(e) => setContactSearch(e.target.value)}
+              placeholder="جستجو با نام یا شماره…"
+              className="ps-8"
+              autoFocus
+            />
+          </div>
+          <ul className="max-h-[50vh] space-y-1 overflow-y-auto">
+            {customers.length === 0 ? (
+              <li className="px-1 py-2 text-sm text-muted-foreground">
+                مخاطبی یافت نشد.
+              </li>
+            ) : filteredContacts.length === 0 ? (
+              <li className="px-1 py-2 text-sm text-muted-foreground">
+                نتیجه‌ای برای این جستجو نیست.
+              </li>
+            ) : (
+              filteredContacts.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-right text-sm hover:bg-muted/50"
+                    onClick={() => {
+                      setValue("customerId", c.id, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                      setOverrideMobile(c.mobile || c.phone || "");
+                      setContactPickerOpen(false);
+                      setContactSearch("");
+                    }}
+                  >
+                    <span>{c.name}</span>
+                    <span className="text-xs text-muted-foreground" dir="ltr">
+                      {c.mobile || c.phone}
+                    </span>
+                  </button>
+                </li>
+              ))
+            )}
+          </ul>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={createCustomerOpen} onOpenChange={setCreateCustomerOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>افزودن مشتری جدید</DialogTitle>
+          </DialogHeader>
+          <CustomerForm
+            consultants={consultants}
+            onSuccess={(created) => {
+              const next = [
+                created,
+                ...customers.filter((c) => c.id !== created.id),
+              ];
+              setCustomers(next);
+              onCustomersChange?.(next);
+              setValue("customerId", created.id, {
+                shouldDirty: true,
+                shouldValidate: true,
+              });
+              setOverrideMobile(created.mobile || created.phone || "");
+              setCreateCustomerOpen(false);
+              toast.success("مشتری افزوده شد");
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

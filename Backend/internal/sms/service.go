@@ -1,0 +1,905 @@
+package sms
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/soheil/amlak/backend/internal/user"
+	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/requestctx"
+)
+
+type Service interface {
+	EnsureIndexes(ctx context.Context) error
+	EnsureDefault(ctx context.Context) error
+
+	GetSettings(ctx context.Context) (*SettingsResponse, error)
+	UpdateSettings(ctx context.Context, req UpdateSettingsRequest) (*SettingsResponse, error)
+	GetCredit(ctx context.Context) (*CreditResponse, error)
+
+	PreviewAppointment(ctx context.Context, req PreviewAppointmentRequest) (*PreviewAppointmentResponse, error)
+	ScheduleAppointment(ctx context.Context, req ScheduleAppointmentRequest) (*ScheduleAppointmentResponse, error)
+	CancelByActivity(ctx context.Context, activityID string) (int64, error)
+	RetryLog(ctx context.Context, logID string) (*LogResponse, error)
+
+	ListLogs(ctx context.Context, q ListLogsQuery) (*ListLogsResponse, error)
+	Stats(ctx context.Context) (*StatsResponse, error)
+
+	ProcessDueReminders(ctx context.Context) (int, error)
+}
+
+type ActorLookup interface {
+	FindEntityByID(ctx context.Context, id string) (*user.User, error)
+	ListActiveEntitiesByRole(ctx context.Context, role string) ([]*user.User, error)
+}
+
+type service struct {
+	repo      Repository
+	client    Client
+	envAPIKey string // fallback when DB settings have no apiKey
+	baseURL   string
+	defaults  Settings
+	users     ActorLookup
+}
+
+type staffTarget struct {
+	UserID string
+	Name   string
+	Mobile string
+	Role   string // consultant | super_admin
+}
+
+func NewService(repo Repository, client Client, apiKey, baseURL string, defaultTemplateID, defaultStaffTemplateID int, allowedIP string, enabled bool, users ActorLookup) Service {
+	def := DefaultSettings()
+	def.Enabled = enabled
+	if defaultTemplateID > 0 {
+		def.TemplateID = defaultTemplateID
+	}
+	if defaultStaffTemplateID > 0 {
+		def.StaffTemplateID = defaultStaffTemplateID
+	}
+	if strings.TrimSpace(allowedIP) != "" {
+		def.AllowedIP = strings.TrimSpace(allowedIP)
+	}
+	if baseURL == "" {
+		baseURL = DefaultBaseURL
+	}
+	return &service{
+		repo:      repo,
+		client:    client,
+		envAPIKey: strings.TrimSpace(apiKey),
+		baseURL:   baseURL,
+		defaults:  *def,
+		users:     users,
+	}
+}
+
+func (s *service) EnsureIndexes(ctx context.Context) error {
+	return s.repo.EnsureIndexes(ctx)
+}
+
+func (s *service) EnsureDefault(ctx context.Context) error {
+	_, err := s.repo.GetSettings(ctx)
+	if err == nil {
+		return nil
+	}
+	if err != errormap.ErrNotFound {
+		return err
+	}
+	def := s.defaults
+	now := time.Now().UTC()
+	def.CreatedAt = now
+	def.UpdatedAt = now
+	return s.repo.UpsertSettings(ctx, &def)
+}
+
+func (s *service) requireSuperAdmin(ctx context.Context) error {
+	if requestctx.UserRole(ctx) != user.RoleSuperAdmin {
+		return errormap.New(403, "فقط مدیر ارشد به پنل پیامکی دسترسی دارد", errormap.ErrForbidden)
+	}
+	return nil
+}
+
+func (s *service) getOrDefaultSettings(ctx context.Context) (*Settings, error) {
+	st, err := s.repo.GetSettings(ctx)
+	if err == nil {
+		s.normalizeSettings(st)
+		return st, nil
+	}
+	if err != errormap.ErrNotFound {
+		def := s.defaults
+		s.normalizeSettings(&def)
+		return &def, nil
+	}
+	def := s.defaults
+	now := time.Now().UTC()
+	def.CreatedAt = now
+	def.UpdatedAt = now
+	s.normalizeSettings(&def)
+	_ = s.repo.UpsertSettings(ctx, &def)
+	return &def, nil
+}
+
+func (s *service) normalizeSettings(st *Settings) {
+	if st == nil {
+		return
+	}
+	if st.TemplateID <= 0 {
+		if s.defaults.TemplateID > 0 {
+			st.TemplateID = s.defaults.TemplateID
+		} else {
+			st.TemplateID = DefaultTemplateID
+		}
+	}
+	if st.StaffTemplateID <= 0 {
+		if s.defaults.StaffTemplateID > 0 {
+			st.StaffTemplateID = s.defaults.StaffTemplateID
+		} else {
+			st.StaffTemplateID = DefaultStaffTemplateID
+		}
+	}
+}
+
+// resolveAPIKey prefers the panel-stored key; falls back to SMS_API_KEY env.
+func (s *service) resolveAPIKey(st *Settings) string {
+	if st != nil {
+		if k := strings.TrimSpace(st.APIKey); k != "" {
+			return k
+		}
+	}
+	return s.envAPIKey
+}
+
+func (s *service) settingsResponse(st *Settings) *SettingsResponse {
+	return ToSettingsResponse(st, s.resolveAPIKey(st), s.baseURL)
+}
+
+func (s *service) GetSettings(ctx context.Context) (*SettingsResponse, error) {
+	if err := s.requireSuperAdmin(ctx); err != nil {
+		return nil, err
+	}
+	st, err := s.getOrDefaultSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.settingsResponse(st), nil
+}
+
+func (s *service) UpdateSettings(ctx context.Context, req UpdateSettingsRequest) (*SettingsResponse, error) {
+	if err := s.requireSuperAdmin(ctx); err != nil {
+		return nil, err
+	}
+	st, err := s.getOrDefaultSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req.Enabled != nil {
+		st.Enabled = *req.Enabled
+	}
+	if req.TemplateID != nil {
+		st.TemplateID = *req.TemplateID
+	}
+	if req.StaffTemplateID != nil {
+		st.StaffTemplateID = *req.StaffTemplateID
+	}
+	if req.LineNumber != nil {
+		st.LineNumber = *req.LineNumber
+	}
+	if req.SenderName != nil {
+		st.SenderName = strings.TrimSpace(*req.SenderName)
+	}
+	if req.ReminderOffsetMin != nil {
+		st.ReminderOffsetMin = *req.ReminderOffsetMin
+	}
+	if req.AllowedIP != nil {
+		st.AllowedIP = strings.TrimSpace(*req.AllowedIP)
+	}
+	// Secret-field UX: empty/omitted apiKey keeps the existing DB value.
+	// Only ClearAPIKey=true wipes the stored key (env fallback may still apply).
+	if req.ClearAPIKey != nil && *req.ClearAPIKey {
+		st.APIKey = ""
+	} else if req.APIKey != nil {
+		if trimmed := strings.TrimSpace(*req.APIKey); trimmed != "" {
+			st.APIKey = trimmed
+		}
+	}
+	st.UpdatedAt = time.Now().UTC()
+	if err := s.repo.UpsertSettings(ctx, st); err != nil {
+		return nil, err
+	}
+	return s.settingsResponse(st), nil
+}
+
+func (s *service) GetCredit(ctx context.Context) (*CreditResponse, error) {
+	if err := s.requireSuperAdmin(ctx); err != nil {
+		return nil, err
+	}
+	st, err := s.getOrDefaultSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	apiKey := s.resolveAPIKey(st)
+	if apiKey == "" {
+		return nil, errormap.New(400, "کلید API پیامک تنظیم نشده است", errormap.ErrValidation)
+	}
+	credit, err := s.client.GetCredit(ctx, apiKey)
+	if err != nil {
+		return nil, errormap.New(502, "دریافت اعتبار پیامک ناموفق بود: "+err.Error(), err)
+	}
+	return &CreditResponse{Credit: credit}, nil
+}
+
+func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointmentRequest) (*PreviewAppointmentResponse, error) {
+	st, err := s.getOrDefaultSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	mobile := NormalizeIranMobile(req.Mobile)
+	if mobile == "" {
+		return nil, errormap.New(400, "شماره موبایل نامعتبر است", errormap.ErrValidation)
+	}
+	appt, err := time.Parse(time.RFC3339, req.AppointmentAt)
+	if err != nil {
+		return nil, errormap.New(400, "تاریخ جلسه نامعتبر است", errormap.ErrValidation)
+	}
+	name := TruncateParam(req.CustomerName, 25)
+	date := TruncateParam(req.DateJalali, 25)
+	tm := TruncateParam(req.TimeJalali, 25)
+	params := map[string]string{"NAME": name, "DATE": date, "TIME": tm}
+	sendReminder := true
+	if req.SendReminder != nil {
+		sendReminder = *req.SendReminder
+	}
+	offset := time.Duration(st.ReminderOffsetMin) * time.Minute
+	if offset <= 0 {
+		offset = time.Hour
+	}
+	reminderAt := appt.Add(-offset)
+	var reminderStr *string
+	willReminder := sendReminder && reminderAt.After(time.Now().Add(2*time.Minute))
+	if willReminder {
+		rs := reminderAt.UTC().Format(time.RFC3339)
+		reminderStr = &rs
+	}
+
+	consultantUserID := strings.TrimSpace(req.ConsultantID)
+	staff, staffSkips := s.resolveStaffTargets(ctx, mobile, consultantUserID, req.ConsultantName, req.ConsultantMobile)
+	staffPreviews := make([]StaffRecipientPreview, 0, len(staff)+len(staffSkips))
+	willConsultant := false
+	consultantSkipped := ""
+	willSuperAdmins := false
+	var staffPreview string
+	consultantMobile := NormalizeIranMobile(req.ConsultantMobile)
+	consultantName := TruncateParam(req.ConsultantName, 25)
+
+	for _, t := range staff {
+		staffPreviews = append(staffPreviews, StaffRecipientPreview{
+			Name:     t.Name,
+			Mobile:   t.Mobile,
+			Role:     t.Role,
+			WillSend: true,
+		})
+		if t.Role == RecipientTypeConsultant {
+			willConsultant = true
+			consultantMobile = t.Mobile
+			consultantName = t.Name
+		} else {
+			willSuperAdmins = true
+		}
+		if staffPreview == "" {
+			staffPreview = BuildStaffBodyPreview(t.Name, date, tm, name, st.SenderName)
+		}
+	}
+	for _, sk := range staffSkips {
+		staffPreviews = append(staffPreviews, sk)
+		if sk.Role == RecipientTypeConsultant {
+			consultantSkipped = sk.SkippedReason
+			if sk.Name != "" {
+				consultantName = sk.Name
+			}
+			if sk.Mobile != "" {
+				consultantMobile = sk.Mobile
+			}
+		}
+	}
+	if staffPreview == "" && (willConsultant || willSuperAdmins || consultantName != "") {
+		n := consultantName
+		if n == "" {
+			n = "همکار"
+		}
+		staffPreview = BuildStaffBodyPreview(n, date, tm, name, st.SenderName)
+	}
+
+	warning := ""
+	apiKey := s.resolveAPIKey(st)
+	if !st.Enabled {
+		warning = "ارسال پیامک در تنظیمات غیرفعال است"
+	} else if apiKey == "" {
+		warning = "کلید API پیامک تنظیم نشده است"
+	} else if !willReminder && sendReminder {
+		warning = "زمان جلسه نزدیک است؛ یادآوری یک‌ساعته زمان‌بندی نمی‌شود"
+	}
+	for _, sk := range staffSkips {
+		if sk.SkippedReason == "" {
+			continue
+		}
+		if warning != "" {
+			warning = warning + " — " + sk.SkippedReason
+		} else {
+			warning = sk.SkippedReason
+		}
+	}
+
+	units := 1
+	if willReminder {
+		units++
+	}
+	staffCount := len(staff)
+	units += staffCount
+	if willReminder {
+		units += staffCount
+	}
+	costHint := "هر پیامک تایید معمولاً ۱ واحد اعتبار کسر می‌کند (بسته به قالب)."
+	if units > 1 {
+		costHint = "حدوداً تا " + itoaPersian(units) + " واحد اعتبار کسر می‌شود (تأیید/یادآوری برای مشتری و کارکنان)."
+	}
+
+	canSend := st.Enabled && apiKey != ""
+	return &PreviewAppointmentResponse{
+		Enabled:                 st.Enabled,
+		Mobile:                  mobile,
+		RecipientName:           name,
+		ConsultantMobile:        consultantMobile,
+		ConsultantName:          consultantName,
+		WillSendConsultant:      willConsultant && canSend,
+		ConsultantSkippedReason: consultantSkipped,
+		WillSendSuperAdmins:     willSuperAdmins && canSend,
+		StaffRecipients:         staffPreviews,
+		TemplateID:              st.TemplateID,
+		StaffTemplateID:         st.StaffTemplateID,
+		Params:                  params,
+		BodyPreview:             BuildBodyPreview(name, date, tm, st.SenderName),
+		ConsultantBodyPreview:   staffPreview,
+		StaffBodyPreview:        staffPreview,
+		AppointmentAt:           appt.UTC().Format(time.RFC3339),
+		ReminderAt:              reminderStr,
+		WillSendConfirm:         canSend,
+		WillSendReminder:        willReminder && canSend,
+		EstimatedCostHint:       costHint,
+		Warning:                 warning,
+	}, nil
+}
+
+func itoaPersian(n int) string {
+	digits := []rune("۰۱۲۳۴۵۶۷۸۹")
+	if n == 0 {
+		return string(digits[0])
+	}
+	var out []rune
+	for n > 0 {
+		out = append([]rune{digits[n%10]}, out...)
+		n /= 10
+	}
+	return string(out)
+}
+
+// resolveStaffTargets builds unique staff SMS recipients (consultant + super admins).
+// Dedupes by user ID and normalized mobile. Skips invalid mobiles / same-as-customer.
+func (s *service) resolveStaffTargets(ctx context.Context, customerMobile, consultantUserID, consultantName, consultantMobileRaw string) (targets []staffTarget, skips []StaffRecipientPreview) {
+	seenPhones := map[string]struct{}{}
+	seenUsers := map[string]struct{}{}
+	if customerMobile != "" {
+		seenPhones[customerMobile] = struct{}{}
+	}
+
+	hasConsultantHint := strings.TrimSpace(consultantUserID) != "" ||
+		strings.TrimSpace(consultantMobileRaw) != "" ||
+		strings.TrimSpace(consultantName) != ""
+
+	if hasConsultantHint {
+		cMobile := NormalizeIranMobile(consultantMobileRaw)
+		cName := TruncateParam(consultantName, 25)
+		if cName == "" {
+			cName = "مشاور"
+		}
+		switch {
+		case cMobile == "":
+			skips = append(skips, StaffRecipientPreview{
+				Name:          cName,
+				Role:          RecipientTypeConsultant,
+				WillSend:      false,
+				SkippedReason: "مشاور موبایل معتبر ندارد؛ پیامک مشاور ارسال نمی‌شود",
+			})
+		case cMobile == customerMobile:
+			skips = append(skips, StaffRecipientPreview{
+				Name:          cName,
+				Mobile:        cMobile,
+				Role:          RecipientTypeConsultant,
+				WillSend:      false,
+				SkippedReason: "شماره مشاور با مشتری یکسان است؛ فقط پیامک مشتری ارسال می‌شود",
+			})
+			seenUsers[consultantUserID] = struct{}{}
+		default:
+			targets = append(targets, staffTarget{
+				UserID: consultantUserID,
+				Name:   cName,
+				Mobile: cMobile,
+				Role:   RecipientTypeConsultant,
+			})
+			seenPhones[cMobile] = struct{}{}
+			if consultantUserID != "" {
+				seenUsers[consultantUserID] = struct{}{}
+			}
+		}
+	}
+
+	if s.users == nil {
+		return targets, skips
+	}
+	admins, err := s.users.ListActiveEntitiesByRole(ctx, user.RoleSuperAdmin)
+	if err != nil || len(admins) == 0 {
+		return targets, skips
+	}
+	for _, u := range admins {
+		if u == nil {
+			continue
+		}
+		aName := TruncateParam(u.Name, 25)
+		if aName == "" {
+			aName = "مدیر ارشد"
+		}
+		if _, ok := seenUsers[u.ID]; ok {
+			skips = append(skips, StaffRecipientPreview{
+				Name:          aName,
+				Role:          RecipientTypeSuperAdmin,
+				WillSend:      false,
+				SkippedReason: "مدیر ارشد با مشاور یکی است؛ یک پیامک کارکنان ارسال می‌شود",
+			})
+			continue
+		}
+		aMobile := NormalizeIranMobile(u.Phone)
+		switch {
+		case aMobile == "":
+			skips = append(skips, StaffRecipientPreview{
+				Name:          aName,
+				Role:          RecipientTypeSuperAdmin,
+				WillSend:      false,
+				SkippedReason: "مدیر ارشد «" + aName + "» موبایل معتبر ندارد؛ پیامک ارسال نمی‌شود",
+			})
+		case aMobile == customerMobile:
+			skips = append(skips, StaffRecipientPreview{
+				Name:          aName,
+				Mobile:        aMobile,
+				Role:          RecipientTypeSuperAdmin,
+				WillSend:      false,
+				SkippedReason: "شماره مدیر ارشد با مشتری یکسان است؛ پیامک جداگانه ارسال نمی‌شود",
+			})
+		default:
+			if _, ok := seenPhones[aMobile]; ok {
+				skips = append(skips, StaffRecipientPreview{
+					Name:          aName,
+					Mobile:        aMobile,
+					Role:          RecipientTypeSuperAdmin,
+					WillSend:      false,
+					SkippedReason: "شماره مدیر ارشد تکراری است؛ یک پیامک کارکنان ارسال می‌شود",
+				})
+				continue
+			}
+			targets = append(targets, staffTarget{
+				UserID: u.ID,
+				Name:   aName,
+				Mobile: aMobile,
+				Role:   RecipientTypeSuperAdmin,
+			})
+			seenPhones[aMobile] = struct{}{}
+			seenUsers[u.ID] = struct{}{}
+		}
+	}
+	return targets, skips
+}
+
+func (s *service) ScheduleAppointment(ctx context.Context, req ScheduleAppointmentRequest) (*ScheduleAppointmentResponse, error) {
+	if !req.Confirmed {
+		return nil, errormap.New(400, "برای ارسال پیامک باید تأیید کنید", errormap.ErrValidation)
+	}
+	st, err := s.getOrDefaultSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !st.Enabled {
+		return nil, errormap.New(400, "ارسال پیامک غیرفعال است", errormap.ErrValidation)
+	}
+	if s.resolveAPIKey(st) == "" {
+		return nil, errormap.New(400, "کلید API پیامک تنظیم نشده است", errormap.ErrValidation)
+	}
+	mobile := NormalizeIranMobile(req.Mobile)
+	if mobile == "" {
+		return nil, errormap.New(400, "شماره موبایل نامعتبر است", errormap.ErrValidation)
+	}
+	appt, err := time.Parse(time.RFC3339, req.AppointmentAt)
+	if err != nil {
+		return nil, errormap.New(400, "تاریخ جلسه نامعتبر است", errormap.ErrValidation)
+	}
+	actorID := requestctx.UserID(ctx)
+	actorRole := requestctx.UserRole(ctx)
+	actorName := ""
+	if s.users != nil && actorID != "" {
+		if u, err := s.users.FindEntityByID(ctx, actorID); err == nil && u != nil {
+			actorName = u.Name
+			if actorRole == "" {
+				actorRole = u.Role
+			}
+		}
+	}
+
+	consultantUserID := strings.TrimSpace(req.ConsultantID)
+	if consultantUserID == "" {
+		consultantUserID = actorID
+	}
+
+	name := TruncateParam(req.CustomerName, 25)
+	date := TruncateParam(req.DateJalali, 25)
+	tm := TruncateParam(req.TimeJalali, 25)
+	params := map[string]string{"NAME": name, "DATE": date, "TIME": tm}
+	preview := BuildBodyPreview(name, date, tm, st.SenderName)
+	now := time.Now().UTC()
+
+	confirm := &Log{
+		Kind:             KindConfirmation,
+		Status:           StatusPending,
+		Mobile:           mobile,
+		RecipientName:    name,
+		RecipientType:    RecipientTypeCustomer,
+		TemplateID:       st.TemplateID,
+		Params:           params,
+		BodyPreview:      preview,
+		SentByUserID:     actorID,
+		SentByName:       actorName,
+		SentByRole:       actorRole,
+		CustomerID:       strings.TrimSpace(req.CustomerID),
+		CustomerName:     name,
+		ActivityID:       strings.TrimSpace(req.ActivityID),
+		ConsultantUserID: consultantUserID,
+		AppointmentAt:    appt.UTC(),
+		CreatedAt:        now,
+		UpdatedAt:        now,
+	}
+	if err := s.repo.InsertLog(ctx, confirm); err != nil {
+		return nil, err
+	}
+	if err := s.dispatch(ctx, confirm); err != nil {
+		confirm.Status = StatusFailed
+		confirm.Error = err.Error()
+		confirm.UpdatedAt = time.Now().UTC()
+		_ = s.repo.UpdateLog(ctx, confirm)
+		cres := ToLogResponse(confirm)
+		return &ScheduleAppointmentResponse{Confirmation: &cres}, errormap.New(502, "ارسال پیامک تأیید ناموفق بود: "+err.Error(), err)
+	}
+
+	sendReminder := true
+	if req.SendReminder != nil {
+		sendReminder = *req.SendReminder
+	}
+	offset := time.Duration(st.ReminderOffsetMin) * time.Minute
+	if offset <= 0 {
+		offset = time.Hour
+	}
+	reminderAt := appt.Add(-offset)
+	var reminderResp *LogResponse
+	if sendReminder && reminderAt.After(time.Now().Add(2*time.Minute)) {
+		rs := reminderAt.UTC()
+		reminder := &Log{
+			Kind:             KindReminder,
+			Status:           StatusPending,
+			Mobile:           mobile,
+			RecipientName:    name,
+			RecipientType:    RecipientTypeCustomer,
+			TemplateID:       st.TemplateID,
+			Params:           params,
+			BodyPreview:      preview,
+			SentByUserID:     actorID,
+			SentByName:       actorName,
+			SentByRole:       actorRole,
+			CustomerID:       strings.TrimSpace(req.CustomerID),
+			CustomerName:     name,
+			ActivityID:       strings.TrimSpace(req.ActivityID),
+			ConsultantUserID: consultantUserID,
+			AppointmentAt:    appt.UTC(),
+			ScheduledFor:     &rs,
+			CreatedAt:        time.Now().UTC(),
+			UpdatedAt:        time.Now().UTC(),
+		}
+		if err := s.repo.InsertLog(ctx, reminder); err != nil {
+			return nil, err
+		}
+		rr := ToLogResponse(reminder)
+		reminderResp = &rr
+	}
+
+	out := &ScheduleAppointmentResponse{
+		Confirmation: func() *LogResponse { r := ToLogResponse(confirm); return &r }(),
+		Reminder:     reminderResp,
+	}
+
+	staff, staffSkips := s.resolveStaffTargets(ctx, mobile, consultantUserID, req.ConsultantName, req.ConsultantMobile)
+	for _, sk := range staffSkips {
+		if sk.SkippedReason == "" {
+			continue
+		}
+		out.StaffSkippedReasons = append(out.StaffSkippedReasons, sk.SkippedReason)
+		if sk.Role == RecipientTypeConsultant {
+			out.ConsultantSkippedReason = sk.SkippedReason
+		} else if sk.Role == RecipientTypeSuperAdmin {
+			out.SuperAdminSkippedReasons = append(out.SuperAdminSkippedReasons, sk.SkippedReason)
+		}
+	}
+
+	for _, t := range staff {
+		cParams := map[string]string{
+			"NAME":          t.Name,
+			"DATE":          date,
+			"TIME":          tm,
+			"CUSTOMER_NAME": name,
+		}
+		cPreview := BuildStaffBodyPreview(t.Name, date, tm, name, st.SenderName)
+		cConfirm := &Log{
+			Kind:             KindConfirmation,
+			Status:           StatusPending,
+			Mobile:           t.Mobile,
+			RecipientName:    t.Name,
+			RecipientType:    t.Role,
+			TemplateID:       st.StaffTemplateID,
+			Params:           cParams,
+			BodyPreview:      cPreview,
+			SentByUserID:     actorID,
+			SentByName:       actorName,
+			SentByRole:       actorRole,
+			CustomerID:       strings.TrimSpace(req.CustomerID),
+			CustomerName:     name,
+			ActivityID:       strings.TrimSpace(req.ActivityID),
+			ConsultantUserID: consultantUserID,
+			AppointmentAt:    appt.UTC(),
+			CreatedAt:        time.Now().UTC(),
+			UpdatedAt:        time.Now().UTC(),
+		}
+		if err := s.repo.InsertLog(ctx, cConfirm); err != nil {
+			msg := "ثبت پیامک کارکنان ناموفق بود"
+			if t.Role == RecipientTypeConsultant {
+				out.ConsultantSkippedReason = msg
+			} else {
+				out.SuperAdminSkippedReasons = append(out.SuperAdminSkippedReasons, msg+" ("+t.Name+")")
+			}
+			out.StaffSkippedReasons = append(out.StaffSkippedReasons, msg)
+			continue
+		}
+		if err := s.dispatch(ctx, cConfirm); err != nil {
+			cConfirm.Status = StatusFailed
+			cConfirm.Error = err.Error()
+			cConfirm.UpdatedAt = time.Now().UTC()
+			_ = s.repo.UpdateLog(ctx, cConfirm)
+			cr := ToLogResponse(cConfirm)
+			failMsg := "ارسال پیامک کارکنان ناموفق بود — در گزارش قابل تلاش مجدد است"
+			if t.Role == RecipientTypeConsultant {
+				out.ConsultantConfirmation = &cr
+				out.ConsultantSkippedReason = failMsg
+			} else {
+				out.SuperAdminConfirmations = append(out.SuperAdminConfirmations, cr)
+				out.SuperAdminSkippedReasons = append(out.SuperAdminSkippedReasons, failMsg+" ("+t.Name+")")
+			}
+			out.StaffSkippedReasons = append(out.StaffSkippedReasons, failMsg)
+			continue
+		}
+		cr := ToLogResponse(cConfirm)
+		if t.Role == RecipientTypeConsultant {
+			out.ConsultantConfirmation = &cr
+		} else {
+			out.SuperAdminConfirmations = append(out.SuperAdminConfirmations, cr)
+		}
+
+		if sendReminder && reminderAt.After(time.Now().Add(2*time.Minute)) {
+			rs := reminderAt.UTC()
+			cReminder := &Log{
+				Kind:             KindReminder,
+				Status:           StatusPending,
+				Mobile:           t.Mobile,
+				RecipientName:    t.Name,
+				RecipientType:    t.Role,
+				TemplateID:       st.StaffTemplateID,
+				Params:           cParams,
+				BodyPreview:      cPreview,
+				SentByUserID:     actorID,
+				SentByName:       actorName,
+				SentByRole:       actorRole,
+				CustomerID:       strings.TrimSpace(req.CustomerID),
+				CustomerName:     name,
+				ActivityID:       strings.TrimSpace(req.ActivityID),
+				ConsultantUserID: consultantUserID,
+				AppointmentAt:    appt.UTC(),
+				ScheduledFor:     &rs,
+				CreatedAt:        time.Now().UTC(),
+				UpdatedAt:        time.Now().UTC(),
+			}
+			if err := s.repo.InsertLog(ctx, cReminder); err == nil {
+				rr := ToLogResponse(cReminder)
+				if t.Role == RecipientTypeConsultant {
+					out.ConsultantReminder = &rr
+				} else {
+					out.SuperAdminReminders = append(out.SuperAdminReminders, rr)
+				}
+			}
+		}
+	}
+
+	return out, nil
+}
+
+func (s *service) dispatch(ctx context.Context, log *Log) error {
+	st, err := s.getOrDefaultSettings(ctx)
+	if err != nil {
+		return err
+	}
+	apiKey := s.resolveAPIKey(st)
+	apiMobile := ToAPIMobile(log.Mobile)
+	res, err := s.client.SendVerify(ctx, apiKey, apiMobile, log.TemplateID, log.Params)
+	now := time.Now().UTC()
+	log.UpdatedAt = now
+	if res != nil {
+		log.ProviderStatus = res.ProviderStatus
+		log.ProviderMsg = res.ProviderMsg
+		log.MessageID = res.MessageID
+		log.Cost = res.Cost
+	}
+	if err != nil {
+		log.Status = StatusFailed
+		log.Error = err.Error()
+		_ = s.repo.UpdateLog(ctx, log)
+		return err
+	}
+	log.Status = StatusSent
+	log.SentAt = &now
+	log.Error = ""
+	return s.repo.UpdateLog(ctx, log)
+}
+
+func (s *service) CancelByActivity(ctx context.Context, activityID string) (int64, error) {
+	if strings.TrimSpace(activityID) == "" {
+		return 0, errormap.New(400, "شناسه فعالیت الزامی است", errormap.ErrValidation)
+	}
+	return s.repo.CancelPendingByActivity(ctx, activityID)
+}
+
+func (s *service) RetryLog(ctx context.Context, logID string) (*LogResponse, error) {
+	log, err := s.repo.GetLogByID(ctx, logID)
+	if err != nil {
+		return nil, err
+	}
+	role := requestctx.UserRole(ctx)
+	uid := requestctx.UserID(ctx)
+	if role != user.RoleSuperAdmin && log.SentByUserID != uid && log.ConsultantUserID != uid {
+		return nil, errormap.New(403, "دسترسی به این پیامک ندارید", errormap.ErrForbidden)
+	}
+	if log.Status != StatusFailed {
+		return nil, errormap.New(400, "فقط پیامک‌های ناموفق قابل تلاش مجدد هستند", errormap.ErrValidation)
+	}
+	st, err := s.getOrDefaultSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !st.Enabled {
+		return nil, errormap.New(400, "ارسال پیامک غیرفعال است", errormap.ErrValidation)
+	}
+
+	// Preserve original template + params (customer vs staff).
+	templateID := log.TemplateID
+	if templateID <= 0 {
+		if log.RecipientType == RecipientTypeConsultant || log.RecipientType == RecipientTypeSuperAdmin {
+			templateID = st.StaffTemplateID
+		} else {
+			templateID = st.TemplateID
+		}
+	}
+
+	now := time.Now().UTC()
+	retry := &Log{
+		Kind:             KindRetry,
+		Status:           StatusPending,
+		Mobile:           log.Mobile,
+		RecipientName:    log.RecipientName,
+		RecipientType:    log.RecipientType,
+		TemplateID:       templateID,
+		Params:           log.Params,
+		BodyPreview:      log.BodyPreview,
+		SentByUserID:     uid,
+		SentByRole:       role,
+		CustomerID:       log.CustomerID,
+		CustomerName:     log.CustomerName,
+		ActivityID:       log.ActivityID,
+		ConsultantUserID: log.ConsultantUserID,
+		AppointmentAt:    log.AppointmentAt,
+		CreatedAt:        now,
+		UpdatedAt:        now,
+	}
+	if s.users != nil && uid != "" {
+		if u, err := s.users.FindEntityByID(ctx, uid); err == nil && u != nil {
+			retry.SentByName = u.Name
+		}
+	}
+	if err := s.repo.InsertLog(ctx, retry); err != nil {
+		return nil, err
+	}
+	if err := s.dispatch(ctx, retry); err != nil {
+		res := ToLogResponse(retry)
+		return &res, errormap.New(502, "تلاش مجدد ناموفق بود: "+err.Error(), err)
+	}
+	res := ToLogResponse(retry)
+	return &res, nil
+}
+
+func (s *service) ListLogs(ctx context.Context, q ListLogsQuery) (*ListLogsResponse, error) {
+	role := requestctx.UserRole(ctx)
+	uid := requestctx.UserID(ctx)
+	filter := listLogsFilter{
+		Page:   q.Page,
+		Limit:  q.Limit,
+		Status: q.Status,
+		Kind:   q.Kind,
+		Search: q.Search,
+	}
+	if role != user.RoleSuperAdmin || q.OnlyMine {
+		filter.ScopeUserID = uid
+	}
+	logs, total, err := s.repo.ListLogs(ctx, filter)
+	if err != nil {
+		return nil, err
+	}
+	data := make([]LogResponse, 0, len(logs))
+	for i := range logs {
+		data = append(data, ToLogResponse(&logs[i]))
+	}
+	page := q.Page
+	if page < 1 {
+		page = 1
+	}
+	limit := q.Limit
+	if limit < 1 {
+		limit = 20
+	}
+	return &ListLogsResponse{Data: data, Total: total, Page: page, Limit: limit}, nil
+}
+
+func (s *service) Stats(ctx context.Context) (*StatsResponse, error) {
+	role := requestctx.UserRole(ctx)
+	uid := requestctx.UserID(ctx)
+	scope := ""
+	if role != user.RoleSuperAdmin {
+		scope = uid
+	}
+	sent, failed, pending, total, err := s.repo.CountByStatus(ctx, scope)
+	if err != nil {
+		return nil, err
+	}
+	return &StatsResponse{Total: total, Sent: sent, Failed: failed, Pending: pending}, nil
+}
+
+func (s *service) ProcessDueReminders(ctx context.Context) (int, error) {
+	st, err := s.getOrDefaultSettings(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if !st.Enabled || s.resolveAPIKey(st) == "" {
+		return 0, nil
+	}
+	due, err := s.repo.ClaimDueReminders(ctx, time.Now().UTC(), 30)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for i := range due {
+		log := &due[i]
+		if err := s.dispatch(ctx, log); err == nil {
+			n++
+		}
+	}
+	return n, nil
+}

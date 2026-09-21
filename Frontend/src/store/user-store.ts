@@ -17,9 +17,12 @@ import * as userService from "@/services/user-service";
 import * as authService from "@/services/auth-service";
 import { ApiError } from "@/services/http-client";
 import { usePermissionStore } from "@/store/permission-store";
+import { isAssignableStaffRole } from "@/lib/crm-access";
 
 interface UserState {
   users: User[];
+  /** Active SUPER_ADMIN / MANAGER / CONSULTANT for assignment pickers (not paginated). */
+  assignees: User[];
   currentUser: User | null;
   isAuthenticated: boolean;
   authLoading: boolean;
@@ -37,6 +40,8 @@ interface UserState {
   loggingOut: boolean;
 
   fetchUsers: () => Promise<void>;
+  /** Load full active staff list for «مشاور مسئول» / consultant selects. */
+  fetchAssignees: () => Promise<void>;
   getUserById: (id: string) => Promise<User | null>;
   createUser: (data: CreateUserInput) => Promise<User>;
   updateUser: (id: string, data: UpdateUserInput) => Promise<User>;
@@ -137,6 +142,7 @@ export const useUserStore = create<UserState>((set, get) => {
 
   return {
     users: [],
+    assignees: [],
     currentUser: null,
     isAuthenticated: false,
     authLoading: false,
@@ -159,6 +165,20 @@ export const useUserStore = create<UserState>((set, get) => {
         set({
           loading: false,
           error: mapApiError(err, "بارگذاری کاربران ناموفق بود"),
+        });
+      }
+    },
+
+    async fetchAssignees() {
+      try {
+        const data = await userService.getActiveUsers();
+        set({
+          assignees: data.filter((u) => u.isActive && isAssignableStaffRole(u.role)),
+        });
+      } catch (err) {
+        set({
+          assignees: [],
+          error: mapApiError(err, "بارگذاری مشاوران ناموفق بود"),
         });
       }
     },
@@ -330,6 +350,7 @@ export const useUserStore = create<UserState>((set, get) => {
           currentUser: null,
           isAuthenticated: false,
           users: [],
+          assignees: [],
           pagination: initialPagination,
           search: "",
           page: 1,
@@ -350,6 +371,7 @@ export const useUserStore = create<UserState>((set, get) => {
           currentUser: null,
           isAuthenticated: false,
           users: [],
+          assignees: [],
           pagination: initialPagination,
           search: "",
           page: 1,

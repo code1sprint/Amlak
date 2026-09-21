@@ -34,6 +34,7 @@ import {
   UserIcon,
   Building2Icon,
   FileTextIcon,
+  MessageSquareIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -91,8 +92,10 @@ import { AvatarCropDialog } from "@/modules/settings/avatar-crop-dialog";
 import { AgencyIdentityForm } from "@/modules/settings/agency-identity-form";
 import { LandingContentForm } from "@/modules/settings/landing-content-form";
 import { OrgSecurityForm } from "@/modules/settings/org-security-form";
+import { SmsPanelForm } from "@/modules/settings/sms-panel-form";
 import * as securityPolicyService from "@/services/security-policy-service";
 import type { SecurityPolicy } from "@/types";
+import { UserRole } from "@/types";
 
 function describeDevice(userAgent: string): string {
   const ua = userAgent.trim();
@@ -120,6 +123,7 @@ const ALL_TABS = [
   { value: "profile", label: "اطلاعات پروفایل", icon: UserIcon },
   { value: "agency", label: "هویت آژانس", icon: Building2Icon },
   { value: "landing", label: "محتوای سایت", icon: FileTextIcon },
+  { value: "sms", label: "پنل پیامکی", icon: MessageSquareIcon },
   { value: "system", label: "تنظیمات سیستم", icon: SettingsIcon },
   { value: "org-security", label: "امنیت سازمانی", icon: ShieldIcon },
   { value: "security", label: "امنیت", icon: ShieldCheckIcon },
@@ -132,19 +136,25 @@ export default function SettingsPage() {
   const router = useRouter();
   const tabParam = searchParams.get("tab");
   const hasPermission = usePermissionStore((s) => s.hasPermission);
+  const currentUser = useUserStore((s) => s.currentUser);
+  const isSuperAdmin = currentUser?.role === UserRole.SUPER_ADMIN;
   const canViewSystemSettings = hasPermission(
     PermissionModule.SETTINGS,
     PermissionAction.VIEW,
   );
 
-  const visibleTabs = ALL_TABS.filter(
-    (tab) =>
-      (tab.value !== "system" &&
-        tab.value !== "agency" &&
-        tab.value !== "landing" &&
-        tab.value !== "org-security") ||
-      canViewSystemSettings,
-  );
+  const visibleTabs = ALL_TABS.filter((tab) => {
+    if (tab.value === "sms") return isSuperAdmin;
+    if (
+      tab.value === "system" ||
+      tab.value === "agency" ||
+      tab.value === "landing" ||
+      tab.value === "org-security"
+    ) {
+      return canViewSystemSettings;
+    }
+    return true;
+  });
 
   const requestedTab: SettingsTab =
     tabParam === "system" ||
@@ -152,20 +162,26 @@ export default function SettingsPage() {
     tabParam === "org-security" ||
     tabParam === "profile" ||
     tabParam === "agency" ||
-    tabParam === "landing"
+    tabParam === "landing" ||
+    tabParam === "sms"
       ? tabParam
       : "profile";
 
   const activeTab: SettingsTab =
-    (requestedTab === "system" ||
+    (requestedTab === "sms" && !isSuperAdmin) ||
+    ((requestedTab === "system" ||
       requestedTab === "agency" ||
       requestedTab === "landing" ||
       requestedTab === "org-security") &&
-    !canViewSystemSettings
+      !canViewSystemSettings)
       ? "profile"
       : requestedTab;
 
   React.useEffect(() => {
+    if (requestedTab === "sms" && !isSuperAdmin) {
+      router.replace("/settings?tab=profile");
+      return;
+    }
     if (
       (requestedTab === "system" ||
         requestedTab === "agency" ||
@@ -175,7 +191,7 @@ export default function SettingsPage() {
     ) {
       router.replace("/settings?tab=profile");
     }
-  }, [requestedTab, canViewSystemSettings, router]);
+  }, [requestedTab, canViewSystemSettings, isSuperAdmin, router]);
 
   const breadcrumbs: Breadcrumb[] = [
     { label: "داشبورد", href: "/dashboard" },
@@ -186,7 +202,7 @@ export default function SettingsPage() {
     <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         title="تنظیمات"
-        description="مدیریت پروفایل کاربری، هویت آژانس، محتوای سایت، امنیت سازمانی و امنیت حساب"
+        description="مدیریت پروفایل کاربری، هویت آژانس، محتوای سایت، پنل پیامکی، امنیت سازمانی و امنیت حساب"
         breadcrumbs={breadcrumbs}
       />
 
@@ -229,6 +245,12 @@ export default function SettingsPage() {
         {canViewSystemSettings ? (
           <TabsContent value="landing" className="pt-4 sm:pt-6">
             <LandingContentForm />
+          </TabsContent>
+        ) : null}
+
+        {isSuperAdmin ? (
+          <TabsContent value="sms" className="pt-4 sm:pt-6">
+            <SmsPanelForm />
           </TabsContent>
         ) : null}
 

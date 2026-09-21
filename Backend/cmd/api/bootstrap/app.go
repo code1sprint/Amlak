@@ -18,6 +18,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/property"
 	"github.com/soheil/amlak/backend/internal/security"
 	"github.com/soheil/amlak/backend/internal/seed"
+	"github.com/soheil/amlak/backend/internal/sms"
 	"github.com/soheil/amlak/backend/internal/trash"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/config"
@@ -57,8 +58,11 @@ type App struct {
 	SecurityService   security.Service
 	TrashHandler      *trash.Handler
 	TrashService      trash.Service
+	SMSHandler        *sms.Handler
+	SMSService        sms.Service
 
-	purgeCancel context.CancelFunc
+	purgeCancel    context.CancelFunc
+	smsWorkerCancel context.CancelFunc
 }
 
 func NewApp(ctx context.Context) (*App, error) {
@@ -123,6 +127,13 @@ func NewApp(ctx context.Context) (*App, error) {
 	trashService := trash.NewService(propertyService, dealService, customerService, userService, fileStore)
 	trashHandler := trash.NewHandler(trashService)
 
+	smsRepo := sms.NewRepository(mongoDB)
+	smsClient := sms.NewClient(sms.ProviderConfig{
+		BaseURL: cfg.SMS.BaseURL,
+	})
+	smsService := sms.NewService(smsRepo, smsClient, cfg.SMS.APIKey, cfg.SMS.BaseURL, cfg.SMS.TemplateID, cfg.SMS.StaffTemplateID, cfg.SMS.AllowedIP, cfg.SMS.Enabled, userService)
+	smsHandler := sms.NewHandler(smsService)
+
 	locationHandler, err := location.NewHandler()
 	if err != nil {
 		return nil, fmt.Errorf("init location data: %w", err)
@@ -177,6 +188,9 @@ func NewApp(ctx context.Context) (*App, error) {
 		if err := securityService.EnsureIndexes(ctx); err != nil {
 			log.Warn("security policy indexes", zap.Error(err))
 		}
+		if err := smsService.EnsureIndexes(ctx); err != nil {
+			log.Warn("sms indexes", zap.Error(err))
+		}
 		if err := authRepo.EnsureIndexes(ctx); err != nil {
 			log.Warn("session indexes", zap.Error(err))
 		}
@@ -188,6 +202,9 @@ func NewApp(ctx context.Context) (*App, error) {
 		}
 		if err := securityService.EnsureDefault(ctx); err != nil {
 			log.Warn("security policy default seed", zap.Error(err))
+		}
+		if err := smsService.EnsureDefault(ctx); err != nil {
+			log.Warn("sms settings default seed", zap.Error(err))
 		}
 		created, err := userService.EnsureSuperAdminIfMissing(
 			ctx,
@@ -245,13 +262,23 @@ func NewApp(ctx context.Context) (*App, error) {
 		SecurityService:   securityService,
 		TrashHandler:      trashHandler,
 		TrashService:      trashService,
+		SMSHandler:        smsHandler,
+		SMSService:        smsService,
 	}
 
 	app.registerMiddleware()
 	app.registerRoutes()
 	app.startTrashPurgeJob()
+	app.startSMSReminderWorker()
 
 	return app, nil
+}
+
+func (a *App) startSMSReminderWorker() {
+	if a.SMSService == nil {
+		return
+	}
+	a.smsWorkerCancel = sms.StartReminderWorker(context.Background(), a.SMSService, a.Log, 30*time.Second)
 }
 
 func (a *App) startTrashPurgeJob() {
@@ -291,6 +318,9 @@ func (a *App) startTrashPurgeJob() {
 func (a *App) Close(ctx context.Context) error {
 	if a.purgeCancel != nil {
 		a.purgeCancel()
+	}
+	if a.smsWorkerCancel != nil {
+		a.smsWorkerCancel()
 	}
 
 	var firstErr error

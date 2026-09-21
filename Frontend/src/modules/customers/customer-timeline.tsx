@@ -34,6 +34,8 @@ import {
   ActivityStatus,
   ActivityType,
   type Activity,
+  type Customer,
+  type User,
 } from "@/types";
 import { useActivityStore } from "@/store/activity-store";
 import { useUserStore } from "@/store/user-store";
@@ -48,6 +50,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ActivityForm } from "@/modules/followups/activity-form";
 import { formatRelativeTime, formatShortDate } from "@/utils/format";
 import { cn } from "@/lib/utils";
 
@@ -63,9 +73,16 @@ const ACTIVITY_ICON: Record<ActivityType, LucideIcon> = {
 
 export interface CustomerTimelineProps {
   customerId: string;
+  /** Used when registering a MEETING so SMS confirm flow can run. */
+  customer?: Customer;
+  consultants?: User[];
 }
 
-export function CustomerTimeline({ customerId }: CustomerTimelineProps) {
+export function CustomerTimeline({
+  customerId,
+  customer,
+  consultants = [],
+}: CustomerTimelineProps) {
   const activities = useActivityStore((s) => s.activities);
   const loading = useActivityStore((s) => s.loading);
   const fetchActivities = useActivityStore((s) => s.fetchActivities);
@@ -81,7 +98,13 @@ export function CustomerTimeline({ customerId }: CustomerTimelineProps) {
 
   return (
     <div className="space-y-4">
-      <AddActivityForm customerId={customerId} onCreate={createActivity} />
+      <AddActivityForm
+        customerId={customerId}
+        customer={customer}
+        consultants={consultants}
+        onCreate={createActivity}
+        onMeetingCreated={() => void fetchActivities()}
+      />
       {loading ? (
         <ListSkeleton items={3} />
       ) : activities.length === 0 ? (
@@ -183,10 +206,16 @@ function TimelineItem({
 
 function AddActivityForm({
   customerId,
+  customer,
+  consultants = [],
   onCreate,
+  onMeetingCreated,
 }: {
   customerId: string;
+  customer?: Customer;
+  consultants?: User[];
   onCreate: ReturnType<typeof useActivityStore.getState>["createActivity"];
+  onMeetingCreated?: () => void;
 }) {
   const currentUser = useUserStore((s) => s.currentUser);
   const [type, setType] = React.useState<ActivityType>(ActivityType.CALL);
@@ -195,9 +224,20 @@ function AddActivityForm({
     defaultDatetimeLocal(),
   );
   const [submitting, setSubmitting] = React.useState(false);
+  const [meetingOpen, setMeetingOpen] = React.useState(false);
+
+  const customersForSms = React.useMemo(() => {
+    if (customer) return [customer];
+    return [];
+  }, [customer]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (type === ActivityType.MEETING) {
+      // Full form with SMS confirm + reminder scheduling.
+      setMeetingOpen(true);
+      return;
+    }
     if (!title.trim()) {
       toast.error("لطفاً یک عنوان وارد کنید");
       return;
@@ -227,49 +267,78 @@ function AddActivityForm({
   };
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="grid grid-cols-1 gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/10 sm:grid-cols-[140px_1fr_auto_auto] sm:items-center"
-    >
-      <Select
-        value={type}
-        onValueChange={(v) => setType(v as ActivityType)}
-        items={Object.values(ActivityType).map((t) => ({
-          value: t,
-          label: ACTIVITY_TYPE_LABELS[t],
-        }))}
+    <>
+      <form
+        onSubmit={handleSubmit}
+        className="grid grid-cols-1 gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/10 sm:grid-cols-[140px_1fr_auto_auto] sm:items-center"
       >
-        <SelectTrigger className="w-full" aria-label="نوع فعالیت">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {Object.values(ActivityType).map((t) => (
-            <SelectItem key={t} value={t}>
-              {ACTIVITY_TYPE_LABELS[t]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder="عنوان فعالیت…"
-        className="w-full"
-      />
-      <DateTimePicker
-        value={scheduledAt ? new Date(scheduledAt) : undefined}
-        onChange={(date) => setScheduledAt(date.toISOString())}
-        className="w-full sm:w-auto"
-      />
-      <Button type="submit" disabled={submitting}>
-        {submitting ? (
-          <Loader2Icon className="animate-spin" />
-        ) : (
-          <PlusIcon />
-        )}
-        افزودن
-      </Button>
-    </form>
+        <Select
+          value={type}
+          onValueChange={(v) => setType(v as ActivityType)}
+          items={Object.values(ActivityType).map((t) => ({
+            value: t,
+            label: ACTIVITY_TYPE_LABELS[t],
+          }))}
+        >
+          <SelectTrigger className="w-full" aria-label="نوع فعالیت">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.values(ActivityType).map((t) => (
+              <SelectItem key={t} value={t}>
+                {ACTIVITY_TYPE_LABELS[t]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Input
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder={
+            type === ActivityType.MEETING
+              ? "برای جلسه روی افزودن بزنید (پیامک در مودال بعدی)"
+              : "عنوان فعالیت…"
+          }
+          className="w-full"
+          disabled={type === ActivityType.MEETING}
+        />
+        <DateTimePicker
+          value={scheduledAt ? new Date(scheduledAt) : undefined}
+          onChange={(date) => setScheduledAt(date.toISOString())}
+          className="w-full sm:w-auto"
+        />
+        <Button type="submit" disabled={submitting}>
+          {submitting ? (
+            <Loader2Icon className="animate-spin" />
+          ) : (
+            <PlusIcon />
+          )}
+          افزودن
+        </Button>
+      </form>
+
+      <Dialog open={meetingOpen} onOpenChange={setMeetingOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>ثبت جلسه با پیامک</DialogTitle>
+            <DialogDescription>
+              پس از تأیید مودال پیامک، تأیید فوری ارسال و یادآوری یک ساعت قبل
+              زمان‌بندی می‌شود.
+            </DialogDescription>
+          </DialogHeader>
+          <ActivityForm
+            customers={customersForSms}
+            consultants={consultants}
+            defaultCustomerId={customerId}
+            defaultScheduledAt={scheduledAt}
+            onSuccess={() => {
+              setMeetingOpen(false);
+              onMeetingCreated?.();
+            }}
+          />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
