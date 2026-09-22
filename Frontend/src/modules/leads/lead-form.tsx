@@ -101,6 +101,12 @@ export function LeadForm({
   const createLead = useLeadStore((s) => s.createLead);
   const [areaDraft, setAreaDraft] = React.useState("");
 
+  const consultantPool = React.useMemo(() => {
+    if (canReassign) return consultants;
+    const self = consultants.find((u) => u.id === defaultConsultantId);
+    return self ? [self] : consultants.slice(0, 1);
+  }, [canReassign, consultants, defaultConsultantId]);
+
   const {
     register,
     control,
@@ -191,7 +197,7 @@ export function LeadForm({
                 value={field.value || undefined}
                 onValueChange={field.onChange}
                 disabled={!canReassign}
-                items={consultants.map((u) => ({
+                items={consultantPool.map((u) => ({
                   value: u.id,
                   label: `${u.name} (${USER_ROLE_LABELS[u.role]})`,
                 }))}
@@ -200,7 +206,7 @@ export function LeadForm({
                   <SelectValue placeholder="انتخاب مشاور" />
                 </SelectTrigger>
                 <SelectContent>
-                  {consultants.map((u) => (
+                  {consultantPool.map((u) => (
                     <SelectItem key={u.id} value={u.id}>
                       {u.name} ({USER_ROLE_LABELS[u.role]})
                     </SelectItem>

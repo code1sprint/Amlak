@@ -46,6 +46,7 @@ import {
   PermissionModule,
 } from "@/constants";
 import type { Activity, Customer, Lead, Property, User } from "@/types";
+import { isCrmManagerRole } from "@/lib/crm-access";
 import * as customerService from "@/services/customer-service";
 import * as leadService from "@/services/lead-service";
 import * as propertyService from "@/services/property-service";
@@ -113,7 +114,9 @@ export default function CustomerDetailPage() {
   const canUpdate = hasPermission(PermissionModule.CUSTOMERS, PermissionAction.UPDATE);
   const canDelete = hasPermission(PermissionModule.CUSTOMERS, PermissionAction.DELETE);
   const canCreateLead = hasPermission(PermissionModule.LEADS, PermissionAction.CREATE);
-  const canReassignLead = hasPermission(PermissionModule.LEADS, PermissionAction.REASSIGN);
+  const canReassignLead =
+    isCrmManagerRole(currentUser?.role) ||
+    hasPermission(PermissionModule.LEADS, PermissionAction.REASSIGN);
   const canCreateDeal = hasPermission(PermissionModule.DEALS, PermissionAction.CREATE);
 
   const [customer, setCustomer] = React.useState<Customer | null>(null);

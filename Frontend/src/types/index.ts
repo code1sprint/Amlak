@@ -765,7 +765,12 @@ export interface Activity {
   scheduledAt: ISODateString;
   completedAt: ISODateString | null;
   consultantId: string;
+  /** When true, Super Admin presence is mandatory — blocks SA calendar (~60m). */
+  requireSuperAdmin?: boolean;
+  /** Busy window in minutes (defaults to 60 when requireSuperAdmin). */
+  durationMin?: number;
   createdAt: ISODateString;
+  updatedAt?: ISODateString;
 }
 
 /** A free-form note attached to a customer. */

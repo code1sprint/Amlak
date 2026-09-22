@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/labstack/echo/v4"
+	"github.com/soheil/amlak/backend/internal/activity"
 	"github.com/soheil/amlak/backend/internal/agency"
 	"github.com/soheil/amlak/backend/internal/auth"
 	"github.com/soheil/amlak/backend/internal/customer"
@@ -44,6 +45,8 @@ type App struct {
 	UserHandler       *user.Handler
 	CustomerHandler   *customer.Handler
 	LeadHandler       *lead.Handler
+	ActivityHandler   *activity.Handler
+	ActivityService   activity.Service
 	DealHandler       *deal.Handler
 	DealService       deal.Service
 	PropertyHandler   *property.Handler
@@ -111,6 +114,10 @@ func NewApp(ctx context.Context) (*App, error) {
 	leadService := lead.NewService(leadRepo, customerService, permService)
 	leadHandler := lead.NewHandler(leadService)
 
+	activityRepo := activity.NewRepository(mongoDB)
+	activityService := activity.NewService(activityRepo)
+	activityHandler := activity.NewHandler(activityService)
+
 	propertyRepo := property.NewRepository(mongoDB)
 	propertyService := property.NewService(propertyRepo, customerService, fileStore)
 	customerService.SetOwnerLookup(propertyService)
@@ -169,6 +176,9 @@ func NewApp(ctx context.Context) (*App, error) {
 		}
 		if err := leadService.EnsureIndexes(ctx); err != nil {
 			log.Warn("lead indexes", zap.Error(err))
+		}
+		if err := activityService.EnsureIndexes(ctx); err != nil {
+			log.Warn("activity indexes", zap.Error(err))
 		}
 		if err := propertyService.EnsureIndexes(ctx); err != nil {
 			log.Warn("property indexes", zap.Error(err))
@@ -248,6 +258,8 @@ func NewApp(ctx context.Context) (*App, error) {
 		UserHandler:       userHandler,
 		CustomerHandler:   customerHandler,
 		LeadHandler:       leadHandler,
+		ActivityHandler:   activityHandler,
+		ActivityService:   activityService,
 		DealHandler:       dealHandler,
 		DealService:       dealService,
 		PropertyHandler:   propertyHandler,

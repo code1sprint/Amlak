@@ -28,11 +28,11 @@ import {
   FollowUpStatus,
   LeadIntent,
   PropertyType,
-  UserRole,
   type CreateCustomerInput,
   type Customer,
   type User,
 } from "@/types";
+import { canAssignStaffToOthers } from "@/lib/crm-access";
 import { useCustomerStore } from "@/store/customer-store";
 import { useUserStore } from "@/store/user-store";
 import * as leadService from "@/services/lead-service";
@@ -128,13 +128,13 @@ export function CustomerForm({
   const createCustomer = useCustomerStore((s) => s.createCustomer);
   const updateCustomer = useCustomerStore((s) => s.updateCustomer);
   const currentUser = useUserStore((s) => s.currentUser);
-  const isSuperAdmin = currentUser?.role === UserRole.SUPER_ADMIN;
+  const canPickOtherAssignees = canAssignStaffToOthers(currentUser?.role);
 
   const consultantPool = React.useMemo(() => {
-    if (isSuperAdmin) return consultants;
+    if (canPickOtherAssignees) return consultants;
     if (currentUser) return [currentUser];
     return consultants;
-  }, [consultants, currentUser, isSuperAdmin]);
+  }, [consultants, currentUser, canPickOtherAssignees]);
 
   const [tagDraft, setTagDraft] = React.useState("");
   const [createInitialLead, setCreateInitialLead] = React.useState(!isEdit);
@@ -146,9 +146,7 @@ export function CustomerForm({
   );
 
   const defaultConsultantId =
-    customer?.assignedConsultantId ||
-    (!isSuperAdmin && currentUser?.id ? currentUser.id : "") ||
-    "";
+    customer?.assignedConsultantId || currentUser?.id || "";
 
   const {
     register,
@@ -167,9 +165,11 @@ export function CustomerForm({
   });
 
   React.useEffect(() => {
-    if (isEdit || isSuperAdmin || !currentUser?.id) return;
-    setValue("assignedConsultantId", currentUser.id, { shouldDirty: false });
-  }, [isEdit, isSuperAdmin, currentUser?.id, setValue]);
+    if (isEdit || !currentUser?.id) return;
+    if (!canPickOtherAssignees) {
+      setValue("assignedConsultantId", currentUser.id, { shouldDirty: false });
+    }
+  }, [isEdit, canPickOtherAssignees, currentUser?.id, setValue]);
 
   const tags = useWatch({ control, name: "tags" }) ?? [];
   const roles = useWatch({ control, name: "roles" }) ?? [];
@@ -298,13 +298,17 @@ export function CustomerForm({
             options={consultantOptions}
             placeholder="انتخاب مشاور"
             searchPlaceholder="جستجوی مشاور…"
-            disabled={!isSuperAdmin && Boolean(currentUser)}
+            disabled={!canPickOtherAssignees && Boolean(currentUser)}
           />
-          {!isSuperAdmin ? (
+          {!canPickOtherAssignees ? (
             <p className="text-xs text-muted-foreground">
               مشاور به‌طور خودکار روی شما تنظیم شده است.
             </p>
-          ) : null}
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              به‌صورت پیش‌فرض روی شماست؛ می‌توانید به دیگران واگذار کنید.
+            </p>
+          )}
         </Field>
       </div>
 

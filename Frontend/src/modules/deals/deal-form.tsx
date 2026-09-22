@@ -245,13 +245,19 @@ export function DealForm({
     label: `${c.name} — ${c.mobile}`,
   }));
 
-  const consultantItems = consultants.map((u) => ({
+  const consultantPool = React.useMemo(() => {
+    if (canReassign) return consultants;
+    const self = consultants.find((u) => u.id === defaultConsultantId);
+    return self ? [self] : consultants.slice(0, 1);
+  }, [canReassign, consultants, defaultConsultantId]);
+
+  const consultantItems = consultantPool.map((u) => ({
     value: u.id,
     label: `${u.name} (${USER_ROLE_LABELS[u.role]})`,
   }));
 
   const canSubmit =
-    consultants.length > 0 &&
+    consultantPool.length > 0 &&
     (isDraft || (availableProperties.length > 0 && customers.length > 0));
 
   return (
@@ -486,7 +492,7 @@ export function DealForm({
                 <SelectValue placeholder="مشاور" />
               </SelectTrigger>
               <SelectContent>
-                {consultants.map((u) => (
+                {consultantPool.map((u) => (
                   <SelectItem key={u.id} value={u.id}>
                     {u.name} ({USER_ROLE_LABELS[u.role]})
                   </SelectItem>

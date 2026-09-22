@@ -53,6 +53,8 @@ type PreviewAppointmentRequest struct {
 	TimeJalali       string `json:"timeJalali" validate:"required,max=25"`
 	ActivityID       string `json:"activityId"`
 	SendReminder     *bool  `json:"sendReminder"`
+	// NotifySuperAdmin: when true (حضور حتمی مدیر ارشد), include SUPER_ADMIN in staff SMS.
+	NotifySuperAdmin *bool `json:"notifySuperAdmin"`
 }
 
 type StaffRecipientPreview struct {
@@ -83,6 +85,7 @@ type PreviewAppointmentResponse struct {
 	ReminderAt              *string                 `json:"reminderAt,omitempty"`
 	WillSendConfirm         bool                    `json:"willSendConfirm"`
 	WillSendReminder        bool                    `json:"willSendReminder"`
+	ReminderSkippedNear     bool                    `json:"reminderSkippedNear"`
 	EstimatedCostHint       string                  `json:"estimatedCostHint"`
 	Warning                 string                  `json:"warning,omitempty"`
 }
@@ -99,6 +102,7 @@ type ScheduleAppointmentRequest struct {
 	TimeJalali       string `json:"timeJalali" validate:"required,max=25"`
 	ActivityID       string `json:"activityId"`
 	SendReminder     *bool  `json:"sendReminder"`
+	NotifySuperAdmin *bool  `json:"notifySuperAdmin"`
 	Confirmed        bool   `json:"confirmed"`
 }
 
