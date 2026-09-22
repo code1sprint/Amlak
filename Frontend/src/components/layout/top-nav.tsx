@@ -35,6 +35,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { GlobalSearchPalette } from "@/components/layout/global-search-palette";
+import { PanelDateTime } from "@/components/layout/panel-datetime";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { ConfirmDialog } from "@/components/shared";
 import { cn } from "@/lib/utils";
@@ -333,7 +334,8 @@ export function TopNav() {
   const breadcrumbs = useBreadcrumbs();
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/60 bg-background/80 px-4 backdrop-blur-sm md:px-6">
+    // z-[60] keeps the live clock above dialog/sheet overlays (z-50)
+    <header className="sticky top-0 z-[60] flex h-16 items-center gap-2 border-b border-border/60 bg-background/90 px-3 backdrop-blur-md md:gap-3 md:px-6">
       {/* Mobile menu trigger */}
       <Button
         variant="ghost"
@@ -347,17 +349,19 @@ export function TopNav() {
 
       {/* Breadcrumbs */}
       <nav aria-label="Breadcrumb" className="hidden min-w-0 flex-1 items-center sm:flex">
-        <ol className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        <ol className="flex items-center gap-1.5 truncate text-sm text-muted-foreground">
           {breadcrumbs.map((crumb, i) => {
             const isLast = i === breadcrumbs.length - 1;
             return (
-              <li key={`${crumb.label}-${i}`} className="flex items-center gap-1.5">
+              <li key={`${crumb.label}-${i}`} className="flex min-w-0 items-center gap-1.5">
                 {crumb.href && !isLast ? (
-                  <Link href={crumb.href} className="transition-colors hover:text-foreground">
+                  <Link href={crumb.href} className="truncate transition-colors hover:text-foreground">
                     {crumb.label}
                   </Link>
                 ) : (
-                  <span className={isLast ? "font-medium text-foreground" : ""}>{crumb.label}</span>
+                  <span className={cn("truncate", isLast ? "font-medium text-foreground" : "")}>
+                    {crumb.label}
+                  </span>
                 )}
                 {!isLast ? <span className="opacity-40">/</span> : null}
               </li>
@@ -366,10 +370,13 @@ export function TopNav() {
         </ol>
       </nav>
 
-      <div className="flex-1 sm:hidden" />
+      <div className="min-w-0 flex-1 sm:hidden" />
+
+      {/* Live clock — in header so it never covers page content */}
+      <PanelDateTime />
 
       {/* Right cluster */}
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
         <GlobalSearchPalette />
         <NotificationsMenu />
         <ThemeSwitcher />
