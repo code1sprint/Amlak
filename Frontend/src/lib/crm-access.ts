@@ -7,6 +7,16 @@ export function isCrmManagerRole(
   return role === UserRole.SUPER_ADMIN || role === UserRole.MANAGER;
 }
 
+/**
+ * Who may pick another staff member as «مشاور مسئول» / activity assignee.
+ * CONSULTANT and ASSISTANT are locked to themselves.
+ */
+export function canAssignStaffToOthers(
+  role: string | UserRole | null | undefined,
+): boolean {
+  return isCrmManagerRole(role);
+}
+
 /** Roles eligible for «مشاور مسئول» / primary-consultant assignment pickers. */
 export const ASSIGNABLE_STAFF_ROLES: readonly UserRole[] = [
   UserRole.SUPER_ADMIN,

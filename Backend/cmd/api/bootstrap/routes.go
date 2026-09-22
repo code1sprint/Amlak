@@ -89,6 +89,14 @@ func (a *App) registerRoutes() {
 	leads.POST("", a.LeadHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionCreate))
 	leads.PUT("/:id", a.LeadHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionUpdate))
 
+	activities := protected.Group("/activities")
+	activities.POST("/sa-availability", a.ActivityHandler.CheckSAAvailability, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionCreate))
+	activities.GET("", a.ActivityHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionView))
+	activities.GET("/:id", a.ActivityHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionView))
+	activities.POST("", a.ActivityHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionCreate))
+	activities.PUT("/:id", a.ActivityHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionUpdate))
+	activities.DELETE("/:id", a.ActivityHandler.Delete, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionDelete))
+
 	deals := protected.Group("/deals")
 	deals.GET("/stats/summary", a.DealHandler.Stats, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionView))
 	deals.GET("", a.DealHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionView))

@@ -67,6 +67,8 @@ export const activitySchema = z
         return !Number.isNaN(date.getTime());
       }, "تاریخ و ساعت معتبر وارد کنید"),
     status: z.enum(ACTIVITY_STATUS_VALUES),
+    /** حضور حتمی مدیر ارشد — blocks SA calendar + SA SMS. */
+    requireSuperAdmin: z.boolean().default(false),
   })
   .superRefine((data, ctx) => {
     // Past times are fine for completed / cancelled records being edited.
@@ -99,6 +101,7 @@ export const activityDefaultValues: ActivityFormValues = {
   consultantId: "",
   scheduledAt: defaultLocalDateTime(),
   status: ActivityStatus.PENDING,
+  requireSuperAdmin: false,
 };
 
 /**
@@ -142,6 +145,8 @@ export function formValuesToCreateInput(
     consultantId: values.consultantId ?? "",
     scheduledAt: new Date(values.scheduledAt).toISOString(),
     status: values.status,
+    requireSuperAdmin: Boolean(values.requireSuperAdmin),
+    durationMin: values.requireSuperAdmin ? 60 : undefined,
     completedAt:
       values.status === ActivityStatus.COMPLETED
         ? new Date().toISOString()
@@ -164,5 +169,6 @@ export function activityToFormValues(
     consultantId: activity.consultantId ?? "",
     scheduledAt: isoToLocalDateTime(activity.scheduledAt),
     status: activity.status,
+    requireSuperAdmin: Boolean(activity.requireSuperAdmin),
   };
 }

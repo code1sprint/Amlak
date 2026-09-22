@@ -78,7 +78,15 @@ export function SmsConfirmDialog({
           </div>
         ) : (
           <div className="space-y-4 text-sm">
-            {preview.warning ? (
+            {preview.reminderSkippedNear ? (
+              <p className="rounded-lg border border-red-500/50 bg-red-500/10 px-3 py-2 text-red-700 dark:text-red-300">
+                چون زمان تنظیم‌شده حداقل یک ساعت آینده نیست (کمتر از یک ساعت
+                مانده)، فقط <strong>یک</strong> پیامک ارسال می‌شود — پیامک تأیید
+                فوری. یادآوری یک‌ساعت‌قبل زمان‌بندی نخواهد شد.
+              </p>
+            ) : null}
+
+            {preview.warning && !preview.reminderSkippedNear ? (
               <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-800 dark:text-amber-200">
                 {preview.warning}
               </p>

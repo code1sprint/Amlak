@@ -164,8 +164,10 @@ export default function DealsPage() {
     [hasPermission, activeRole, permissions],
   );
   const canReassign = React.useMemo(
-    () => hasPermission(PermissionModule.DEALS, PermissionAction.REASSIGN),
-    [hasPermission, activeRole, permissions],
+    () =>
+      isCrmManagerRole(currentUser?.role ?? activeRole) ||
+      hasPermission(PermissionModule.DEALS, PermissionAction.REASSIGN),
+    [hasPermission, activeRole, permissions, currentUser?.role],
   );
   const isManager = isCrmManagerRole(currentUser?.role ?? activeRole);
 

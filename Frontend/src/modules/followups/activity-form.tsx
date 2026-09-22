@@ -25,6 +25,7 @@ import {
   type Customer,
   type User,
 } from "@/types";
+import { canAssignStaffToOthers } from "@/lib/crm-access";
 import { useActivityStore } from "@/store/activity-store";
 import { useUserStore } from "@/store/user-store";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -60,8 +62,11 @@ import {
 import { DateTimePicker } from "@/components/ui/date-picker";
 import { CustomerForm } from "@/modules/customers/customer-form";
 import { SmsConfirmDialog } from "@/modules/followups/sms-confirm-dialog";
+import { SaConflictDialog } from "@/modules/followups/sa-conflict-dialog";
 import * as smsService from "@/services/sms-service";
+import * as activityService from "@/services/activity-service";
 import type { SmsPreviewResponse } from "@/services/sms-service";
+import type { SAAvailabilityResponse } from "@/services/activity-service";
 import { ApiError } from "@/services/http-client";
 import { formatJalali, formatJalaliDateTime, JALALI_TIME_FORMAT } from "@/lib/jalali";
 import { normalizeIranMobile, isValidIranMobile } from "@/utils/phone";
@@ -129,7 +134,13 @@ export function ActivityForm({
   const createActivity = useActivityStore((s) => s.createActivity);
   const updateActivity = useActivityStore((s) => s.updateActivity);
   const currentUser = useUserStore((s) => s.currentUser);
-  const isSuperAdmin = currentUser?.role === UserRole.SUPER_ADMIN;
+  const canPickOtherAssignees = canAssignStaffToOthers(currentUser?.role);
+
+  const superAdminUser = React.useMemo(
+    () => consultants.find((u) => u.role === UserRole.SUPER_ADMIN),
+    [consultants],
+  );
+  const superAdminLabel = superAdminUser?.name?.trim() || "مدیر ارشد";
 
   const [customers, setCustomers] = React.useState(customersProp);
   React.useEffect(() => {
@@ -137,10 +148,10 @@ export function ActivityForm({
   }, [customersProp]);
 
   const consultantOptions = React.useMemo(() => {
-    if (isSuperAdmin) return consultants;
+    if (canPickOtherAssignees) return consultants;
     if (currentUser) return [currentUser];
     return consultants;
-  }, [consultants, currentUser, isSuperAdmin]);
+  }, [consultants, currentUser, canPickOtherAssignees]);
 
   const [sendSms, setSendSms] = React.useState(true);
   const [overrideMobile, setOverrideMobile] = React.useState("");
@@ -153,10 +164,14 @@ export function ActivityForm({
   const [smsDialogOpen, setSmsDialogOpen] = React.useState(false);
   const [smsPreviewLoading, setSmsPreviewLoading] = React.useState(false);
   const [smsSending, setSmsSending] = React.useState(false);
+  const [saAvailability, setSaAvailability] =
+    React.useState<SAAvailabilityResponse | null>(null);
+  const [saConflictOpen, setSaConflictOpen] = React.useState(false);
+  const [saConflictLoading, setSaConflictLoading] = React.useState(false);
   const pendingPayloadRef = React.useRef<CreateActivityInput | null>(null);
 
   const nestedBusy =
-    contactPickerOpen || createCustomerOpen || smsDialogOpen;
+    contactPickerOpen || createCustomerOpen || smsDialogOpen || saConflictOpen;
   React.useEffect(() => {
     onNestedUiChange?.(nestedBusy);
   }, [nestedBusy, onNestedUiChange]);
@@ -165,17 +180,18 @@ export function ActivityForm({
 
   const defaults = React.useMemo<ActivityFormValues>(() => {
     if (activity) return activityToFormValues(activity as Activity);
-    const selfId = !isSuperAdmin && currentUser?.id ? currentUser.id : "";
     return {
       ...activityDefaultValues,
       customerId: defaultCustomerId ?? activityDefaultValues.customerId,
-      consultantId:
-        activityDefaultValues.consultantId ||
-        selfId ||
-        "",
+      consultantId: currentUser?.id ?? "",
       scheduledAt: defaultScheduledAt ?? defaultLocalDateTime(),
     };
-  }, [activity, defaultCustomerId, defaultScheduledAt, currentUser?.id, isSuperAdmin]);
+  }, [
+    activity,
+    defaultCustomerId,
+    defaultScheduledAt,
+    currentUser?.id,
+  ]);
 
   const {
     register,
@@ -189,17 +205,30 @@ export function ActivityForm({
     mode: "onTouched",
   });
 
-  // Lock non–super-admins to themselves once (without wiping other fields).
-  React.useEffect(() => {
-    if (isEdit || isSuperAdmin || !currentUser?.id) return;
-    setValue("consultantId", currentUser.id, { shouldDirty: false });
-  }, [isEdit, isSuperAdmin, currentUser?.id, setValue]);
-
   const scheduledAtValue = watch("scheduledAt");
   const typeValue = watch("type");
   const statusValue = watch("status");
   const customerValue = watch("customerId");
   const consultantValue = watch("consultantId");
+  const requireSuperAdminValue = watch("requireSuperAdmin");
+
+  // Lock non–manager roles to themselves; managers/SA still default to self.
+  React.useEffect(() => {
+    if (isEdit || !currentUser?.id) return;
+    if (!canPickOtherAssignees) {
+      setValue("consultantId", currentUser.id, { shouldDirty: false });
+      return;
+    }
+    if (!consultantValue) {
+      setValue("consultantId", currentUser.id, { shouldDirty: false });
+    }
+  }, [
+    isEdit,
+    canPickOtherAssignees,
+    currentUser?.id,
+    setValue,
+    consultantValue,
+  ]);
 
   const selectedCustomer = customers.find((c) => c.id === customerValue);
   const selectedConsultant = consultantOptions.find(
@@ -264,6 +293,7 @@ export function ActivityForm({
       dateJalali: formatJalali(when, "yyyy/MM/dd", false),
       timeJalali: formatJalali(when, JALALI_TIME_FORMAT, false),
       sendReminder: true as boolean,
+      notifySuperAdmin: Boolean(payload.requireSuperAdmin),
     };
   };
 
@@ -283,8 +313,60 @@ export function ActivityForm({
     return created;
   };
 
+  const assertSaAvailability = async (
+    payload: CreateActivityInput,
+    opts?: { openModal?: boolean; onlyOnConflict?: boolean },
+  ): Promise<boolean> => {
+    if (!payload.requireSuperAdmin) return true;
+    const openModal = opts?.openModal ?? true;
+    const onlyOnConflict = opts?.onlyOnConflict ?? true;
+    setSaConflictLoading(true);
+    try {
+      const result = await activityService.checkSAAvailability({
+        scheduledAt: payload.scheduledAt,
+        durationMin:
+          payload.durationMin ?? activityService.SA_MANDATORY_DURATION_MIN,
+        excludeActivityId: activity?.id,
+      });
+      setSaAvailability(result);
+      if (result.conflict) {
+        if (openModal) setSaConflictOpen(true);
+        return false;
+      }
+      if (openModal && !onlyOnConflict) {
+        setSaConflictOpen(true);
+      }
+      return true;
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "بررسی تقویم مدیر ارشد ناموفق بود",
+      );
+      return false;
+    } finally {
+      setSaConflictLoading(false);
+    }
+  };
+
+  const openSaScheduleModal = async () => {
+    const values = {
+      ...watch(),
+      requireSuperAdmin: true,
+    } as ActivityFormValues;
+    const payload = formValuesToCreateInput(values);
+    await assertSaAvailability(payload, {
+      openModal: true,
+      onlyOnConflict: false,
+    });
+  };
+
   const onSubmit = async (values: ActivityFormValues) => {
     const payload = formValuesToCreateInput(values);
+
+    const saOk = await assertSaAvailability(payload);
+    if (!saOk) return;
+
     const wantsSms =
       !isEdit && sendSms && isSmsActivityType(values.type);
 
@@ -293,6 +375,14 @@ export function ActivityForm({
         const saved = await persistActivity(payload);
         onSuccess?.(saved);
       } catch (err) {
+        if (
+          err instanceof ApiError &&
+          err.status === 409 &&
+          payload.requireSuperAdmin
+        ) {
+          await assertSaAvailability(payload);
+          return;
+        }
         toast.error(
           err instanceof Error ? err.message : "ذخیره فعالیت ناموفق بود",
         );
@@ -354,13 +444,24 @@ export function ActivityForm({
         toast.warning(
           "پیامک مشتری ارسال شد؛ برخی پیامک‌های کارکنان ناموفق بود — از گزارش پیامک تلاش مجدد کنید",
         );
-      } else {
+      } else if (result.reminder) {
         toast.success("پیامک تأیید ارسال و یادآوری زمان‌بندی شد");
+      } else {
+        toast.success("پیامک تأیید ارسال شد");
       }
       setSmsDialogOpen(false);
       pendingPayloadRef.current = null;
       onSuccess?.(created);
     } catch (err) {
+      if (
+        err instanceof ApiError &&
+        err.status === 409 &&
+        payload.requireSuperAdmin
+      ) {
+        setSmsDialogOpen(false);
+        await assertSaAvailability(payload);
+        return;
+      }
       toast.error(
         err instanceof ApiError
           ? err.message
@@ -529,13 +630,17 @@ export function ActivityForm({
               placeholder="انتخاب مشاور"
               searchPlaceholder="جستجوی مشاور…"
               emptyText="مشاوری یافت نشد"
-              disabled={!isSuperAdmin && Boolean(currentUser)}
+              disabled={!canPickOtherAssignees && Boolean(currentUser)}
             />
-            {!isSuperAdmin ? (
+            {!canPickOtherAssignees ? (
               <p className="text-xs text-muted-foreground">
                 مشاور به‌طور خودکار روی شما تنظیم شده است.
               </p>
-            ) : null}
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                به‌صورت پیش‌فرض روی شماست؛ می‌توانید به دیگران واگذار کنید.
+              </p>
+            )}
           </Field>
         </div>
 
@@ -554,6 +659,30 @@ export function ActivityForm({
               })
             }
           />
+          <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-sm">
+            <Checkbox
+              checked={Boolean(requireSuperAdminValue)}
+              onCheckedChange={(v) => {
+                const enabled = Boolean(v);
+                setValue("requireSuperAdmin", enabled, {
+                  shouldDirty: true,
+                });
+                if (enabled) {
+                  void openSaScheduleModal();
+                }
+              }}
+              className="mt-0.5"
+            />
+            <span>
+              <span className="font-medium">
+                حضور حتمی {superAdminLabel}
+              </span>
+              <span className="mt-0.5 block text-xs text-muted-foreground">
+                تقویم مدیر ارشد حدود ۱ ساعت مسدود می‌شود و در صورت ارسال پیامک،
+                به ایشان هم اطلاع داده می‌شود.
+              </span>
+            </span>
+          </label>
         </Field>
 
         {showSmsPanel ? (
@@ -563,7 +692,7 @@ export function ActivityForm({
                 <p className="text-sm font-medium">ارسال پیامک یادآوری</p>
                 <p className="text-xs text-muted-foreground">
                   برای تماس، جلسه و بازدید: تأیید فوری + یادآوری یک ساعت قبل
-                  (مشتری و مشاور)
+                  (مشتری و مشاور؛ مدیر ارشد فقط با «حضور حتمی»)
                 </p>
               </div>
               <Switch
@@ -602,8 +731,11 @@ export function ActivityForm({
         ) : null}
 
         <div className="flex items-center justify-end gap-2 pt-2">
-          <Button type="submit" disabled={isSubmitting || smsSending}>
-            {isSubmitting ? (
+          <Button
+            type="submit"
+            disabled={isSubmitting || smsSending || saConflictLoading}
+          >
+            {isSubmitting || saConflictLoading ? (
               <>
                 <Loader2Icon className="size-4 animate-spin" />
                 در حال ذخیره…
@@ -637,6 +769,27 @@ export function ActivityForm({
         }
       />
 
+      <SaConflictDialog
+        open={saConflictOpen}
+        onOpenChange={setSaConflictOpen}
+        availability={saAvailability}
+        loading={saConflictLoading}
+        resolveCustomerName={(id) =>
+          customers.find((c) => c.id === id)?.name
+        }
+        resolveConsultantName={(id) =>
+          consultants.find((u) => u.id === id)?.name ??
+          (currentUser?.id === id ? currentUser.name : undefined)
+        }
+        onPickSlot={(slot) => {
+          setValue("scheduledAt", slot.start, {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
+          setSaConflictOpen(false);
+          toast.success("زمان جلسه به بازهٔ آزاد تنظیم شد");
+        }}
+      />
       <Dialog
         open={contactPickerOpen}
         onOpenChange={(open) => {

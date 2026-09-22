@@ -255,16 +255,25 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 	if offset <= 0 {
 		offset = time.Hour
 	}
+	nowPreview := time.Now().UTC()
 	reminderAt := appt.Add(-offset)
+	// Skip PENDING reminder when appointment is closer than the reminder offset
+	// (e.g. less than 60 minutes away when offset is 60).
+	reminderSkippedNear := sendReminder && appt.Sub(nowPreview) < offset
 	var reminderStr *string
-	willReminder := sendReminder && reminderAt.After(time.Now().Add(2*time.Minute))
+	willReminder := sendReminder && !reminderSkippedNear && !reminderAt.Before(nowPreview)
 	if willReminder {
 		rs := reminderAt.UTC().Format(time.RFC3339)
 		reminderStr = &rs
 	}
 
+	notifySA := false
+	if req.NotifySuperAdmin != nil {
+		notifySA = *req.NotifySuperAdmin
+	}
+
 	consultantUserID := strings.TrimSpace(req.ConsultantID)
-	staff, staffSkips := s.resolveStaffTargets(ctx, mobile, consultantUserID, req.ConsultantName, req.ConsultantMobile)
+	staff, staffSkips := s.resolveStaffTargets(ctx, mobile, consultantUserID, req.ConsultantName, req.ConsultantMobile, notifySA)
 	staffPreviews := make([]StaffRecipientPreview, 0, len(staff)+len(staffSkips))
 	willConsultant := false
 	consultantSkipped := ""
@@ -317,8 +326,8 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 		warning = "ارسال پیامک در تنظیمات غیرفعال است"
 	} else if apiKey == "" {
 		warning = "کلید API پیامک تنظیم نشده است"
-	} else if !willReminder && sendReminder {
-		warning = "زمان جلسه نزدیک است؛ یادآوری یک‌ساعته زمان‌بندی نمی‌شود"
+	} else if reminderSkippedNear {
+		warning = "چون زمان تنظیم‌شده حداقل یک ساعت آینده نیست (کمتر از یک ساعت مانده)، فقط یک پیامک ارسال می‌شود — پیامک تأیید فوری. یادآوری یک‌ساعت‌قبل زمان‌بندی نخواهد شد."
 	}
 	for _, sk := range staffSkips {
 		if sk.SkippedReason == "" {
@@ -366,6 +375,7 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 		ReminderAt:              reminderStr,
 		WillSendConfirm:         canSend,
 		WillSendReminder:        willReminder && canSend,
+		ReminderSkippedNear:     reminderSkippedNear,
 		EstimatedCostHint:       costHint,
 		Warning:                 warning,
 	}, nil
@@ -384,9 +394,10 @@ func itoaPersian(n int) string {
 	return string(out)
 }
 
-// resolveStaffTargets builds unique staff SMS recipients (consultant + super admins).
+// resolveStaffTargets builds unique staff SMS recipients (consultant + optional super admins).
+// Super admins are included only when notifySuperAdmin is true (حضور حتمی مدیر ارشد).
 // Dedupes by user ID and normalized mobile. Skips invalid mobiles / same-as-customer.
-func (s *service) resolveStaffTargets(ctx context.Context, customerMobile, consultantUserID, consultantName, consultantMobileRaw string) (targets []staffTarget, skips []StaffRecipientPreview) {
+func (s *service) resolveStaffTargets(ctx context.Context, customerMobile, consultantUserID, consultantName, consultantMobileRaw string, notifySuperAdmin bool) (targets []staffTarget, skips []StaffRecipientPreview) {
 	seenPhones := map[string]struct{}{}
 	seenUsers := map[string]struct{}{}
 	if customerMobile != "" {
@@ -434,7 +445,7 @@ func (s *service) resolveStaffTargets(ctx context.Context, customerMobile, consu
 		}
 	}
 
-	if s.users == nil {
+	if !notifySuperAdmin || s.users == nil {
 		return targets, skips
 	}
 	admins, err := s.users.ListActiveEntitiesByRole(ctx, user.RoleSuperAdmin)
@@ -585,9 +596,11 @@ func (s *service) ScheduleAppointment(ctx context.Context, req ScheduleAppointme
 	if offset <= 0 {
 		offset = time.Hour
 	}
+	nowSched := time.Now().UTC()
 	reminderAt := appt.Add(-offset)
+	willScheduleReminder := sendReminder && appt.Sub(nowSched) >= offset && !reminderAt.Before(nowSched)
 	var reminderResp *LogResponse
-	if sendReminder && reminderAt.After(time.Now().Add(2*time.Minute)) {
+	if willScheduleReminder {
 		rs := reminderAt.UTC()
 		reminder := &Log{
 			Kind:             KindReminder,
@@ -622,7 +635,11 @@ func (s *service) ScheduleAppointment(ctx context.Context, req ScheduleAppointme
 		Reminder:     reminderResp,
 	}
 
-	staff, staffSkips := s.resolveStaffTargets(ctx, mobile, consultantUserID, req.ConsultantName, req.ConsultantMobile)
+	notifySA := false
+	if req.NotifySuperAdmin != nil {
+		notifySA = *req.NotifySuperAdmin
+	}
+	staff, staffSkips := s.resolveStaffTargets(ctx, mobile, consultantUserID, req.ConsultantName, req.ConsultantMobile, notifySA)
 	for _, sk := range staffSkips {
 		if sk.SkippedReason == "" {
 			continue
@@ -697,7 +714,7 @@ func (s *service) ScheduleAppointment(ctx context.Context, req ScheduleAppointme
 			out.SuperAdminConfirmations = append(out.SuperAdminConfirmations, cr)
 		}
 
-		if sendReminder && reminderAt.After(time.Now().Add(2*time.Minute)) {
+		if willScheduleReminder {
 			rs := reminderAt.UTC()
 			cReminder := &Log{
 				Kind:             KindReminder,

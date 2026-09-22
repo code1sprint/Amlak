@@ -58,6 +58,7 @@ import {
 } from "@/modules/deals/deal-entry";
 import { formatCompact } from "@/utils/format";
 import { cn } from "@/lib/utils";
+import { isCrmManagerRole } from "@/lib/crm-access";
 
 const SENTINEL = "__all__";
 const STAGES = Object.values(FollowUpStatus);
@@ -111,8 +112,10 @@ export default function LeadsPage() {
     [hasPermission, activeRole, permissions],
   );
   const canReassign = React.useMemo(
-    () => hasPermission(PermissionModule.LEADS, PermissionAction.REASSIGN),
-    [hasPermission, activeRole, permissions],
+    () =>
+      isCrmManagerRole(currentUser?.role ?? activeRole) ||
+      hasPermission(PermissionModule.LEADS, PermissionAction.REASSIGN),
+    [hasPermission, activeRole, permissions, currentUser?.role],
   );
 
   React.useEffect(() => {

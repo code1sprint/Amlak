@@ -97,6 +97,8 @@ export interface SmsPreviewRequest {
   timeJalali: string;
   activityId?: string;
   sendReminder?: boolean;
+  /** حضور حتمی مدیر ارشد — include SA in staff SMS. */
+  notifySuperAdmin?: boolean;
 }
 
 export interface SmsStaffRecipientPreview {
@@ -127,6 +129,8 @@ export interface SmsPreviewResponse {
   reminderAt?: string | null;
   willSendConfirm: boolean;
   willSendReminder: boolean;
+  /** True when appointment is closer than reminder offset (e.g. &lt; 1h). */
+  reminderSkippedNear?: boolean;
   estimatedCostHint: string;
   warning?: string;
 }
