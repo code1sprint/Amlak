@@ -32,6 +32,11 @@ const ALWAYS_ALLOW: RouteAccessRule[] = [
     module: PermissionModule.SETTINGS,
     alwaysAllow: true,
   },
+  {
+    href: "/notifications",
+    module: PermissionModule.SETTINGS,
+    alwaysAllow: true,
+  },
 ];
 
 function fromNavItems(): RouteAccessRule[] {

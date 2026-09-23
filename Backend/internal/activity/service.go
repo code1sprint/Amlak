@@ -7,6 +7,7 @@ import (
 
 	"github.com/soheil/amlak/backend/internal/deal"
 	"github.com/soheil/amlak/backend/internal/lead"
+	"github.com/soheil/amlak/backend/internal/notification"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
 )
@@ -32,16 +33,39 @@ type Service interface {
 	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, q ListActivitiesQuery) (*PaginatedActivitiesResponse, error)
 	CheckSAAvailability(ctx context.Context, req SAAvailabilityRequest) (*SAAvailabilityResponse, error)
+	SetNotifier(n notification.Emitter)
+	ListPendingOverdue(ctx context.Context, now time.Time, limit int) ([]*Activity, error)
+	ListPendingSoon(ctx context.Context, from, to time.Time, limit int) ([]*Activity, error)
 }
 
 type service struct {
-	repo  Repository
-	leads LeadLookup
-	deals DealLookup
+	repo     Repository
+	leads    LeadLookup
+	deals    DealLookup
+	notifier notification.Emitter
 }
 
 func NewService(repo Repository, leads LeadLookup, deals DealLookup) Service {
 	return &service{repo: repo, leads: leads, deals: deals}
+}
+
+func (s *service) SetNotifier(n notification.Emitter) {
+	s.notifier = n
+}
+
+func (s *service) emit(ctx context.Context, ev notification.Event) {
+	if s.notifier == nil {
+		return
+	}
+	_ = s.notifier.Emit(ctx, ev)
+}
+
+func (s *service) ListPendingOverdue(ctx context.Context, now time.Time, limit int) ([]*Activity, error) {
+	return s.repo.ListPendingOverdue(ctx, now, limit)
+}
+
+func (s *service) ListPendingSoon(ctx context.Context, from, to time.Time, limit int) ([]*Activity, error) {
+	return s.repo.ListPendingSoon(ctx, from, to, limit)
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
@@ -268,6 +292,9 @@ func (s *service) Create(ctx context.Context, req CreateActivityRequest) (*Activ
 	if err := s.applyLeadKPI(ctx, a); err != nil {
 		return nil, err
 	}
+	if consultantID != viewerID {
+		s.emit(ctx, notification.ActivityAssigned(viewerID, a.ID, consultantID, a.Title))
+	}
 	return ToResponse(a), nil
 }
 
@@ -287,6 +314,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdateActivityReque
 	if err != nil {
 		return nil, err
 	}
+	prevConsultant := a.ConsultantID
 	if !CanManageActivity(requestctx.UserID(ctx), requestctx.UserRole(ctx), a.ConsultantID) {
 		return nil, errActivityForbidden()
 	}
@@ -416,6 +444,10 @@ func (s *service) Update(ctx context.Context, id string, req UpdateActivityReque
 	}
 	if err := s.applyLeadKPI(ctx, a); err != nil {
 		return nil, err
+	}
+	viewerID := strings.TrimSpace(requestctx.UserID(ctx))
+	if a.ConsultantID != prevConsultant && a.ConsultantID != "" && a.ConsultantID != viewerID {
+		s.emit(ctx, notification.ActivityAssigned(viewerID, a.ID, a.ConsultantID, a.Title))
 	}
 	return ToResponse(a), nil
 }

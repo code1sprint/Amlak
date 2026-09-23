@@ -3,18 +3,12 @@
 /**
  * AMLAK CRM — Settings Page
  * --------------------------
- * Comprehensive settings screen with three tabs:
- *   1. Profile  — current user edits their own profile (name/email/phone).
- *   2. System   — full CRUD table for application-level settings.
- *   3. Security — password change + security toggle preferences.
- *
- * Profile/Security tabs use the user store; the System tab uses the setting
- * store. All UI is RTL Persian.
+ * Profile, agency, landing, SMS, org-security, notifications, and account
+ * security. All UI is RTL Persian.
  */
 
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
 import {
   CameraIcon,
   KeyRoundIcon,
@@ -23,11 +17,8 @@ import {
   LogOutIcon,
   MailIcon,
   MonitorSmartphoneIcon,
-  PencilIcon,
   PhoneIcon,
-  PlusIcon,
   RefreshCwIcon,
-  SettingsIcon,
   ShieldCheckIcon,
   ShieldIcon,
   Trash2Icon,
@@ -35,26 +26,17 @@ import {
   Building2Icon,
   FileTextIcon,
   MessageSquareIcon,
+  BellIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
-  SETTING_CATEGORY_COLORS,
-  SETTING_CATEGORY_LABELS,
-  SETTING_TYPE_LABELS,
   USER_ROLE_LABELS,
   PermissionAction,
   PermissionModule,
 } from "@/constants";
-import { SettingType } from "@/types";
-import type {
-  CreateSettingInput,
-  Setting,
-  UpdateSettingInput,
-  User,
-} from "@/types";
+import type { User } from "@/types";
 import { useUserStore } from "@/store/user-store";
-import { useSettingStore } from "@/store/setting-store";
 import { usePermissionStore } from "@/store/permission-store";
 import * as authService from "@/services/auth-service";
 import type { AuthSession } from "@/services/auth-service";
@@ -63,7 +45,6 @@ import {
   ConfirmDialog,
   EmptyState,
   PageHeader,
-  SearchBar,
   type Breadcrumb,
 } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -73,12 +54,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
   Tabs,
   TabsContent,
   TabsList,
@@ -87,12 +62,12 @@ import {
 import { formatDate, formatRelativeTime, getInitials } from "@/utils/format";
 import { resolveMediaUrl } from "@/utils/media";
 import { navigateToLogin } from "@/lib/crm-url";
-import { SettingForm } from "@/modules/settings/setting-form";
 import { AvatarCropDialog } from "@/modules/settings/avatar-crop-dialog";
 import { AgencyIdentityForm } from "@/modules/settings/agency-identity-form";
 import { LandingContentForm } from "@/modules/settings/landing-content-form";
 import { OrgSecurityForm } from "@/modules/settings/org-security-form";
 import { SmsPanelForm } from "@/modules/settings/sms-panel-form";
+import { NotificationPrefsForm } from "@/modules/settings/notification-prefs-form";
 import * as securityPolicyService from "@/services/security-policy-service";
 import type { SecurityPolicy } from "@/types";
 import { UserRole } from "@/types";
@@ -124,8 +99,8 @@ const ALL_TABS = [
   { value: "agency", label: "هویت آژانس", icon: Building2Icon },
   { value: "landing", label: "محتوای سایت", icon: FileTextIcon },
   { value: "sms", label: "پنل پیامکی", icon: MessageSquareIcon },
-  { value: "system", label: "تنظیمات سیستم", icon: SettingsIcon },
   { value: "org-security", label: "امنیت سازمانی", icon: ShieldIcon },
+  { value: "notifications", label: "اعلان‌ها", icon: BellIcon },
   { value: "security", label: "امنیت", icon: ShieldCheckIcon },
 ] as const;
 
@@ -146,7 +121,6 @@ export default function SettingsPage() {
   const visibleTabs = ALL_TABS.filter((tab) => {
     if (tab.value === "sms") return isSuperAdmin;
     if (
-      tab.value === "system" ||
       tab.value === "agency" ||
       tab.value === "landing" ||
       tab.value === "org-security"
@@ -157,20 +131,19 @@ export default function SettingsPage() {
   });
 
   const requestedTab: SettingsTab =
-    tabParam === "system" ||
     tabParam === "security" ||
     tabParam === "org-security" ||
     tabParam === "profile" ||
     tabParam === "agency" ||
     tabParam === "landing" ||
-    tabParam === "sms"
+    tabParam === "sms" ||
+    tabParam === "notifications"
       ? tabParam
       : "profile";
 
   const activeTab: SettingsTab =
     (requestedTab === "sms" && !isSuperAdmin) ||
-    ((requestedTab === "system" ||
-      requestedTab === "agency" ||
+    ((requestedTab === "agency" ||
       requestedTab === "landing" ||
       requestedTab === "org-security") &&
       !canViewSystemSettings)
@@ -183,8 +156,7 @@ export default function SettingsPage() {
       return;
     }
     if (
-      (requestedTab === "system" ||
-        requestedTab === "agency" ||
+      (requestedTab === "agency" ||
         requestedTab === "landing" ||
         requestedTab === "org-security") &&
       !canViewSystemSettings
@@ -202,7 +174,7 @@ export default function SettingsPage() {
     <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         title="تنظیمات"
-        description="مدیریت پروفایل کاربری، هویت آژانس، محتوای سایت، پنل پیامکی، امنیت سازمانی و امنیت حساب"
+        description="مدیریت پروفایل کاربری، هویت آژانس، محتوای سایت، پنل پیامکی، اعلان‌ها، امنیت سازمانی و امنیت حساب"
         breadcrumbs={breadcrumbs}
       />
 
@@ -255,16 +227,14 @@ export default function SettingsPage() {
         ) : null}
 
         {canViewSystemSettings ? (
-          <TabsContent value="system" className="pt-4 sm:pt-6">
-            <SystemTab />
-          </TabsContent>
-        ) : null}
-
-        {canViewSystemSettings ? (
           <TabsContent value="org-security" className="pt-4 sm:pt-6">
             <OrgSecurityForm />
           </TabsContent>
         ) : null}
+
+        <TabsContent value="notifications" className="pt-4 sm:pt-6">
+          <NotificationPrefsForm />
+        </TabsContent>
 
         <TabsContent value="security" className="pt-4 sm:pt-6">
           <SecurityTab />
@@ -466,297 +436,7 @@ function ProfileHeader({ user }: { user: User }) {
 }
 
 /* ============================================================================
- * 2) System settings tab (CRUD table)
- * ========================================================================== */
-
-function SystemTab() {
-  const {
-    settings,
-    loading,
-    search,
-    setSearch,
-    fetchSettings,
-    createSetting,
-    updateSetting,
-    deleteSetting,
-  } = useSettingStore();
-
-  const [formOpen, setFormOpen] = React.useState(false);
-  const [editing, setEditing] = React.useState<Setting | null>(null);
-  const [deleteTarget, setDeleteTarget] = React.useState<Setting | null>(null);
-  const [submitting, setSubmitting] = React.useState(false);
-
-  React.useEffect(() => {
-    fetchSettings();
-  }, [fetchSettings]);
-
-  async function handleSubmit(data: CreateSettingInput) {
-    setSubmitting(true);
-    try {
-      if (editing) {
-        await updateSetting(editing.id, data as UpdateSettingInput);
-        toast.success("تنظیم به‌روزرسانی شد");
-      } else {
-        await createSetting(data);
-        toast.success("تنظیم جدید ایجاد شد");
-      }
-      setFormOpen(false);
-      setEditing(null);
-    } catch {
-      toast.error("عملیات ناموفق بود");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleDelete() {
-    if (!deleteTarget) return;
-    try {
-      await deleteSetting(deleteTarget.id);
-      toast.success("تنظیم حذف شد");
-      setDeleteTarget(null);
-    } catch {
-      toast.error("حذف ناموفق بود");
-    }
-  }
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="w-full max-w-md">
-          <SearchBar
-            value={search}
-            onChange={setSearch}
-            onDebouncedChange={setSearch}
-            placeholder="جستجوی تنظیم..."
-          />
-        </div>
-        <Button
-          className="w-full shrink-0 sm:w-auto"
-          onClick={() => {
-            setEditing(null);
-            setFormOpen(true);
-          }}
-        >
-          <PlusIcon className="h-4 w-4" />
-          افزودن تنظیم
-        </Button>
-      </div>
-
-      {loading ? (
-        <div className="space-y-2">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-16 animate-pulse rounded-lg bg-muted/50"
-            />
-          ))}
-        </div>
-      ) : settings.length === 0 ? (
-        <EmptyState
-          icon={SettingsIcon}
-          title="تنظیمی یافت نشد"
-          description="تنظیم جدیدی اضافه کنید یا فیلترها را تغییر دهید."
-        />
-      ) : (
-        <>
-          {/* Mobile / tablet card list */}
-          <div className="space-y-3 md:hidden">
-            {settings.map((setting, idx) => (
-              <motion.div
-                key={setting.id}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: idx * 0.02 }}
-                className="rounded-xl border bg-card p-3"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="font-medium leading-snug">{setting.label}</div>
-                    <div className="mt-0.5 truncate font-mono text-xs text-muted-foreground">
-                      {setting.key}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 gap-0.5">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() => {
-                        setEditing(setting);
-                        setFormOpen(true);
-                      }}
-                    >
-                      <PencilIcon className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-destructive hover:text-destructive/80"
-                      onClick={() => setDeleteTarget(setting)}
-                    >
-                      <Trash2Icon className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${SETTING_CATEGORY_COLORS[setting.category]}`}
-                  >
-                    {SETTING_CATEGORY_LABELS[setting.category]}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {SETTING_TYPE_LABELS[setting.type]}
-                  </span>
-                  {setting.isActive ? (
-                    <Badge className="badge-success">فعال</Badge>
-                  ) : (
-                    <Badge variant="secondary">غیرفعال</Badge>
-                  )}
-                </div>
-                <div className="mt-2 text-sm text-muted-foreground">
-                  <SettingValuePreview setting={setting} />
-                </div>
-              </motion.div>
-            ))}
-          </div>
-
-          {/* Desktop table */}
-          <div className="hidden overflow-x-auto rounded-xl border md:block">
-            <table className="w-full min-w-[40rem] text-sm">
-              <thead className="bg-muted/40">
-                <tr>
-                  <th className="px-4 py-3 text-right font-semibold">تنظیم</th>
-                  <th className="px-4 py-3 text-right font-semibold">مقدار</th>
-                  <th className="px-4 py-3 text-right font-semibold">دسته</th>
-                  <th className="hidden px-4 py-3 text-right font-semibold lg:table-cell">
-                    نوع
-                  </th>
-                  <th className="px-4 py-3 text-center font-semibold">وضعیت</th>
-                  <th className="px-4 py-3 text-center font-semibold">عملیات</th>
-                </tr>
-              </thead>
-              <tbody>
-                {settings.map((setting, idx) => (
-                  <motion.tr
-                    key={setting.id}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: idx * 0.02 }}
-                    className="border-t hover:bg-muted/30"
-                  >
-                    <td className="px-4 py-3">
-                      <div className="font-medium">{setting.label}</div>
-                      <div className="font-mono text-xs text-muted-foreground">
-                        {setting.key}
-                      </div>
-                    </td>
-                    <td className="max-w-[12rem] px-4 py-3 text-muted-foreground">
-                      <SettingValuePreview setting={setting} />
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${SETTING_CATEGORY_COLORS[setting.category]}`}
-                      >
-                        {SETTING_CATEGORY_LABELS[setting.category]}
-                      </span>
-                    </td>
-                    <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">
-                      {SETTING_TYPE_LABELS[setting.type]}
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      {setting.isActive ? (
-                        <Badge className="badge-success">فعال</Badge>
-                      ) : (
-                        <Badge variant="secondary">غیرفعال</Badge>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-center gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={() => {
-                            setEditing(setting);
-                            setFormOpen(true);
-                          }}
-                        >
-                          <PencilIcon className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-destructive hover:text-destructive/80"
-                          onClick={() => setDeleteTarget(setting)}
-                        >
-                          <Trash2Icon className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </td>
-                  </motion.tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-
-      <Dialog open={formOpen} onOpenChange={(o) => !o && (setFormOpen(false), setEditing(null))}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>
-              {editing ? "ویرایش تنظیم" : "افزودن تنظیم جدید"}
-            </DialogTitle>
-          </DialogHeader>
-          <SettingForm
-            setting={editing ?? undefined}
-            onSubmit={handleSubmit}
-            onCancel={() => {
-              setFormOpen(false);
-              setEditing(null);
-            }}
-            loading={submitting}
-          />
-        </DialogContent>
-      </Dialog>
-
-      <ConfirmDialog
-        open={!!deleteTarget}
-        onConfirm={handleDelete}
-        onCancel={() => setDeleteTarget(null)}
-        title="حذف تنظیم"
-        description={`آیا از حذف «${deleteTarget?.label}» مطمئن هستید؟`}
-        confirmText="حذف"
-        variant="danger"
-      />
-    </div>
-  );
-}
-
-/** Render a setting's value according to its type. */
-function SettingValuePreview({ setting }: { setting: Setting }) {
-  if (setting.type === SettingType.BOOLEAN) {
-    return setting.value === "true" ? "بله" : "خیر";
-  }
-  if (setting.type === SettingType.COLOR) {
-    return (
-      <span className="inline-flex items-center gap-2">
-        <span
-          className="inline-block h-4 w-4 rounded-full border"
-          style={{ backgroundColor: setting.value }}
-        />
-        <span className="font-mono text-xs">{setting.value}</span>
-      </span>
-    );
-  }
-  const display =
-    setting.value.length > 40 ? `${setting.value.slice(0, 40)}…` : setting.value;
-  return <span className="truncate">{display || "—"}</span>;
-}
-
-/* ============================================================================
- * 3) Security tab
+ * 2) Security tab
  * ========================================================================== */
 
 function SecurityTab() {

@@ -6,7 +6,7 @@ const PUBLIC_HOSTS = new Set(["amlakepaliz.ir", "www.amlakepaliz.ir"]);
 
 /** Paths that belong on the CRM subdomain only. */
 const CRM_PATH =
-  /^\/(login|dashboard|properties|customers|deals|leads|users|settings|permissions|reports|follow-ups|archive|trash|support|map|search|admin)(\/|$)/;
+  /^\/(login|dashboard|properties|customers|deals|leads|users|settings|permissions|reports|follow-ups|archive|trash|support|map|search|admin|notifications)(\/|$)/;
 
 /**
  * Keep marketing on the apex domain: CRM routes hit on amlakepaliz.ir
@@ -70,5 +70,7 @@ export const config = {
     "/search/:path*",
     "/admin",
     "/admin/:path*",
+    "/notifications",
+    "/notifications/:path*",
   ],
 };

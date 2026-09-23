@@ -34,6 +34,7 @@ type Repository interface {
 	Count(ctx context.Context) (int64, error)
 	CountActiveByProperty(ctx context.Context, propertyID, excludeDealID string) (int64, error)
 	CountOpenByLead(ctx context.Context, leadID, excludeDealID string) (int64, error)
+	CountCancelledBetween(ctx context.Context, from, to time.Time) (int64, error)
 	Stats(ctx context.Context, primaryConsultantID, viewerID, closedFrom, closedTo string) (*DealStatsSummary, error)
 }
 
@@ -463,6 +464,17 @@ func (r *mongoRepository) CountActiveByProperty(ctx context.Context, propertyID,
 		}
 	}
 	return r.col.CountDocuments(ctx, filter)
+}
+
+func (r *mongoRepository) CountCancelledBetween(ctx context.Context, from, to time.Time) (int64, error) {
+	if r.col == nil {
+		return 0, nil
+	}
+	return r.col.CountDocuments(ctx, bson.M{
+		"status":      StatusCancelled,
+		"deletedAt":   nil,
+		"cancelledAt": bson.M{"$gte": from, "$lt": to},
+	})
 }
 
 func (r *mongoRepository) CountOpenByLead(ctx context.Context, leadID, excludeDealID string) (int64, error) {

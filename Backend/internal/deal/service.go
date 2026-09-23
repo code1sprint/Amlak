@@ -13,6 +13,7 @@ import (
 
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/internal/lead"
+	"github.com/soheil/amlak/backend/internal/notification"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/internal/property"
 	"github.com/soheil/amlak/backend/internal/user"
@@ -60,6 +61,8 @@ type Service interface {
 	AuthorizeFileAccess(ctx context.Context, dealFolder string) error
 	EnsureIndexes(ctx context.Context) error
 	SetUserLookup(lookup UserLookup)
+	SetNotifier(n notification.Emitter)
+	CountCancelledBetween(ctx context.Context, from, to time.Time) (int64, error)
 	Repo() Repository
 }
 
@@ -71,6 +74,7 @@ type service struct {
 	store      storage.Store
 	perms      PermissionChecker
 	users      UserLookup
+	notifier   notification.Emitter
 }
 
 func NewService(repo Repository, customers CustomerFacade, properties PropertyFacade, leads LeadFacade, store storage.Store, perms PermissionChecker) Service {
@@ -86,6 +90,43 @@ func NewService(repo Repository, customers CustomerFacade, properties PropertyFa
 
 func (s *service) SetUserLookup(lookup UserLookup) {
 	s.users = lookup
+}
+
+func (s *service) SetNotifier(n notification.Emitter) {
+	s.notifier = n
+}
+
+func (s *service) emit(ctx context.Context, ev notification.Event) {
+	if s.notifier == nil {
+		return
+	}
+	_ = s.notifier.Emit(ctx, ev)
+}
+
+func (s *service) emitAssignment(ctx context.Context, d *Deal, actor, prevPrimary string, prevCollabs []string) {
+	if d == nil {
+		return
+	}
+	if d.PrimaryConsultantID != "" && d.PrimaryConsultantID != prevPrimary {
+		s.emit(ctx, notification.DealAssigned(actor, d.ID, d.PrimaryConsultantID))
+	}
+	prev := map[string]struct{}{}
+	for _, id := range prevCollabs {
+		id = strings.TrimSpace(id)
+		if id != "" {
+			prev[id] = struct{}{}
+		}
+	}
+	for _, id := range d.CollaboratorIDs {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		if _, ok := prev[id]; ok {
+			continue
+		}
+		s.emit(ctx, notification.DealCollaboratorAdded(actor, d.ID, id))
+	}
 }
 
 func (s *service) Repo() Repository {
@@ -269,6 +310,7 @@ func (s *service) Create(ctx context.Context, req CreateDealRequest) (*DealRespo
 	if err := s.applySideEffects(ctx, d, "", d.Status, LeadOutcomeKeep); err != nil {
 		return nil, err
 	}
+	s.emitAssignment(ctx, d, requestctx.UserID(ctx), "", nil)
 	return ToResponse(d), nil
 }
 
@@ -292,6 +334,8 @@ func (s *service) Update(ctx context.Context, id string, req UpdateDealRequest) 
 		return nil, err
 	}
 	prevStatus := d.Status
+	prevPrimary := d.PrimaryConsultantID
+	prevCollabs := append([]string(nil), d.CollaboratorIDs...)
 
 	if req.Type != nil {
 		if d.Status != StatusDraft && d.Status != StatusActiveNegotiation {
@@ -406,6 +450,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdateDealRequest) 
 	if err := s.applySideEffects(ctx, d, prevStatus, d.Status, LeadOutcomeKeep); err != nil {
 		return nil, err
 	}
+	s.emitAssignment(ctx, d, requestctx.UserID(ctx), prevPrimary, prevCollabs)
 	return ToResponse(d), nil
 }
 
@@ -467,7 +512,33 @@ func (s *service) Transition(ctx context.Context, id string, req TransitionDealR
 	if err := s.applySideEffects(ctx, d, prevStatus, toStatus, outcome); err != nil {
 		return nil, err
 	}
+	s.emitPipeline(ctx, d, toStatus, outcome)
 	return ToResponse(d), nil
+}
+
+func (s *service) CountCancelledBetween(ctx context.Context, from, to time.Time) (int64, error) {
+	return s.repo.CountCancelledBetween(ctx, from, to)
+}
+
+func (s *service) emitPipeline(ctx context.Context, d *Deal, newStatus, leadOutcome string) {
+	if d == nil {
+		return
+	}
+	switch newStatus {
+	case StatusAgreed, StatusUnderContract, StatusClosed, StatusCancelled:
+	default:
+		return
+	}
+	actor := strings.TrimSpace(requestctx.UserID(ctx))
+	recips := make([]string, 0, 1+len(d.CollaboratorIDs))
+	if strings.TrimSpace(d.PrimaryConsultantID) != "" {
+		recips = append(recips, d.PrimaryConsultantID)
+	}
+	recips = append(recips, d.CollaboratorIDs...)
+	s.emit(ctx, notification.DealMilestone(actor, d.ID, newStatus, recips))
+	if newStatus == StatusCancelled && leadOutcome == LeadOutcomeLost {
+		s.emit(ctx, notification.DealLost(actor, d.ID, recips))
+	}
 }
 
 func (s *service) Delete(ctx context.Context, id string) error {
@@ -843,7 +914,17 @@ func (s *service) syncPropertyStatus(ctx context.Context, d *Deal, prevStatus, n
 	if next == nil || *next == prop.Status {
 		return nil
 	}
-	return s.properties.SetStatusInternal(ctx, d.PropertyID, *next)
+	if err := s.properties.SetStatusInternal(ctx, d.PropertyID, *next); err != nil {
+		return err
+	}
+	switch *next {
+	case property.StatusReserved, property.StatusSold, property.StatusRented:
+		actor := strings.TrimSpace(requestctx.UserID(ctx))
+		recips := append([]string{}, prop.ConsultantID)
+		recips = append(recips, prop.FollowerIDs...)
+		s.emit(ctx, notification.PropertyStatusChanged(actor, d.PropertyID, *next, recips))
+	}
+	return nil
 }
 
 func (s *service) syncLeadStatus(ctx context.Context, d *Deal, newStatus, leadOutcome string) error {

@@ -9,7 +9,12 @@
  * store/transport ISO-8601 (Gregorian) values, so the backend stays
  * calendar-agnostic.
  */
-import { formatJalali, JALALI_TIME_FORMAT } from "@/lib/jalali"
+import {
+  formatJalali,
+  formatJalaliInZone,
+  JALALI_TIME_FORMAT,
+  toPersianDigits,
+} from "@/lib/jalali"
 
 /**
  * Locale used for every numeric helper below. The whole UI is Persian/RTL,
@@ -69,22 +74,27 @@ export function formatPercent(value: number, fractionDigits = 1): string {
   }).format(safe)}٪`;
 }
 
-/** Relative "time ago" label from an ISO date string. */
+/** Relative "time ago" label from an ISO date string (Persian, e.g. «۲ ساعت پیش»). */
 export function formatRelativeTime(iso: string, now: Date = new Date()): string {
   const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "—";
   const diffMs = now.getTime() - then;
   const seconds = Math.round(diffMs / 1000);
   const minutes = Math.round(seconds / 60);
   const hours = Math.round(minutes / 60);
   const days = Math.round(hours / 24);
 
-  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-  if (Math.abs(seconds) < 60) return rtf.format(-seconds, "second");
-  if (Math.abs(minutes) < 60) return rtf.format(-minutes, "minute");
-  if (Math.abs(hours) < 24) return rtf.format(-hours, "hour");
-  if (Math.abs(days) < 30) return rtf.format(-days, "day");
-  const months = Math.round(days / 30);
-  return rtf.format(-months, "month");
+  const rtf = new Intl.RelativeTimeFormat("fa", { numeric: "auto" });
+  let label: string;
+  if (Math.abs(seconds) < 60) label = rtf.format(-seconds, "second");
+  else if (Math.abs(minutes) < 60) label = rtf.format(-minutes, "minute");
+  else if (Math.abs(hours) < 24) label = rtf.format(-hours, "hour");
+  else if (Math.abs(days) < 30) label = rtf.format(-days, "day");
+  else {
+    const months = Math.round(days / 30);
+    label = rtf.format(-months, "month");
+  }
+  return toPersianDigits(label);
 }
 
 /** Short Jalali date label (e.g. "۱۳ مرداد") used in charts and feeds. */
@@ -110,6 +120,11 @@ export function getInitials(name: string): string {
 /** Full Jalali date label (e.g. "۱۴ مرداد ۱۴۰۳"). */
 export function formatDate(iso: string): string {
   return formatJalali(iso, "d MMMM yyyy");
+}
+
+/** Jalali date + 24h clock in Asia/Tehran (e.g. "۱۲ مهر ۱۴۰۵ · ۱۴:۳۰"). */
+export function formatDateTime(iso: string): string {
+  return formatJalaliInZone(iso, `d MMMM yyyy · ${JALALI_TIME_FORMAT}`);
 }
 
 /** Human-readable file size from bytes (e.g. "2.4 MB"). */

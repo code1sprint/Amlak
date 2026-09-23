@@ -25,6 +25,8 @@ type Repository interface {
 	SetFirstEffectiveContactIfEmpty(ctx context.Context, id string, at time.Time) error
 	SetFirstVisitIfEmpty(ctx context.Context, id string, at time.Time) error
 	SetConvertedDealIfEmpty(ctx context.Context, id, dealID string) error
+	ListNewWithoutFirstContact(ctx context.Context, limit int) ([]*Lead, error)
+	CountLostBetween(ctx context.Context, from, to time.Time) (int64, error)
 }
 
 type mongoRepository struct {
@@ -360,6 +362,51 @@ func fromHistoryDocs(docs []stageHistoryDoc) []StageHistoryEntry {
 		})
 	}
 	return out
+}
+
+func (r *mongoRepository) ListNewWithoutFirstContact(ctx context.Context, limit int) ([]*Lead, error) {
+	if r.col == nil {
+		return nil, nil
+	}
+	if limit <= 0 || limit > 1000 {
+		limit = 500
+	}
+	filter := bson.M{
+		"stage": bson.M{"$in": []string{StageNew, StageContacted}},
+		"$or": []bson.M{
+			{"firstEffectiveContactAt": bson.M{"$exists": false}},
+			{"firstEffectiveContactAt": nil},
+		},
+	}
+	opts := options.Find().SetSort(bson.D{{Key: "createdAt", Value: 1}}).SetLimit(int64(limit))
+	cur, err := r.col.Find(ctx, filter, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+	var items []*Lead
+	for cur.Next(ctx) {
+		var doc leadDoc
+		if err := cur.Decode(&doc); err != nil {
+			return nil, err
+		}
+		items = append(items, fromDoc(&doc))
+	}
+	return items, cur.Err()
+}
+
+func (r *mongoRepository) CountLostBetween(ctx context.Context, from, to time.Time) (int64, error) {
+	if r.col == nil {
+		return 0, nil
+	}
+	filter := bson.M{
+		"stage": StageLost,
+		"closedAt": bson.M{
+			"$gte": from,
+			"$lt":  to,
+		},
+	}
+	return r.col.CountDocuments(ctx, filter)
 }
 
 func (r *mongoRepository) SetFirstEffectiveContactIfEmpty(ctx context.Context, id string, at time.Time) error {

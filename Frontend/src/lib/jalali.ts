@@ -141,11 +141,39 @@ export const JALALI_DATETIME_FORMAT = "yyyy/MM/dd HH:mm"
 /** Time-only 24h pattern, e.g. `14:30`. */
 export const JALALI_TIME_FORMAT = "HH:mm"
 
+/** CRM business clock — quiet hours, inbox, and staff timestamps. */
+export const CRM_TIMEZONE = "Asia/Tehran"
+
 const PERSIAN_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"]
 
 /** Convert Latin digits in a string to Persian digits (۰-۹). */
 export function toPersianDigits(input: string | number): string {
   return String(input).replace(/[0-9]/g, (d) => PERSIAN_DIGITS[Number(d)]!)
+}
+
+/**
+ * Build a Date whose *local* Y/M/D/H/M/S match the civil wall clock in
+ * `timeZone`. `date-fns-jalali` format() reads those local fields, so this
+ * is how we print Asia/Tehran time regardless of the browser timezone.
+ */
+function wallClockInZone(date: Date, timeZone: string): Date {
+  if (Number.isNaN(date.getTime())) return date
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+    hourCycle: "h23",
+  }).formatToParts(date)
+  const n = (type: Intl.DateTimeFormatPartTypes) => {
+    const v = parts.find((p) => p.type === type)?.value
+    return v ? Number.parseInt(v, 10) : 0
+  }
+  return new Date(n("year"), n("month") - 1, n("day"), n("hour"), n("minute"), n("second"))
 }
 
 /**
@@ -161,8 +189,21 @@ export function formatJalali(
   persian = true,
 ): string {
   const d = date instanceof Date ? date : new Date(date)
+  if (Number.isNaN(d.getTime())) return "—"
   const out = format(d, pattern, { locale: faIR })
   return persian ? toPersianDigits(out) : out
+}
+
+/** Jalali format using a specific IANA zone (default Asia/Tehran). */
+export function formatJalaliInZone(
+  date: Date | string | number,
+  pattern: string = JALALI_DATE_FORMAT,
+  timeZone = CRM_TIMEZONE,
+  persian = true,
+): string {
+  const d = date instanceof Date ? date : new Date(date)
+  if (Number.isNaN(d.getTime())) return "—"
+  return formatJalali(wallClockInZone(d, timeZone), pattern, persian)
 }
 
 /** Shorthand for a full Shamsi date, e.g. `۱۴ مرداد ۱۴۰۳`. */

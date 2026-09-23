@@ -121,6 +121,13 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "نقشه املاک", href: "/map", icon: "MapPin", module: PermissionModule.PROPERTIES },
   { label: "جستجوی هوشمند", href: "/search", icon: "Search", module: PermissionModule.PROPERTIES },
   { label: "پیگیری‌ها", href: "/follow-ups", icon: "BellRing", module: PermissionModule.ACTIVITIES },
+  {
+    label: "صندوق اعلان",
+    href: "/notifications",
+    icon: "Inbox",
+    module: PermissionModule.SETTINGS,
+    alwaysAllow: true,
+  },
   { label: "آرشیو", href: "/archive", icon: "FolderArchive", module: PermissionModule.ACTIVITIES },
   { label: "قیف و لید", href: "/leads", icon: "Kanban", module: PermissionModule.LEADS },
   { label: "معاملات", href: "/deals", icon: "Handshake", module: PermissionModule.DEALS },

@@ -5,21 +5,18 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
-  BellIcon,
   Building2Icon,
   LogOutIcon,
   MailIcon,
   MenuIcon,
   PhoneIcon,
-  SettingsIcon,
   ShieldCheckIcon,
   UserIcon,
 } from "lucide-react";
 
-import { NAV_ITEMS, USER_ROLE_LABELS, USER_ROLE_COLORS, PermissionAction, PermissionModule } from "@/constants";
+import { NAV_ITEMS, USER_ROLE_LABELS, USER_ROLE_COLORS } from "@/constants";
 import { useUIStore } from "@/store/ui-store";
 import { useUserStore } from "@/store/user-store";
-import { usePermissionStore } from "@/store/permission-store";
 import { Button } from "@/components/ui/button";
 import {
   Avatar,
@@ -42,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { navigateToLogin } from "@/lib/crm-url";
 import { resolveMediaUrl } from "@/utils/media";
 import { getPropertyById } from "@/services/property-service";
+import { NotificationsMenu } from "@/components/layout/notifications-menu";
 
 const PATH_SEGMENT_LABELS: Record<string, string> = {
   new: "جدید",
@@ -110,82 +108,11 @@ function useBreadcrumbs() {
   }, [pathname, propertyCode]);
 }
 
-/** Bell icon — disabled until notifications ship in a future release. */
-function NotificationsMenu() {
-  const [hintVisible, setHintVisible] = React.useState(false);
-  const dismissTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearDismissTimer = React.useCallback(() => {
-    if (dismissTimer.current) {
-      clearTimeout(dismissTimer.current);
-      dismissTimer.current = null;
-    }
-  }, []);
-
-  const showHint = React.useCallback(() => {
-    clearDismissTimer();
-    setHintVisible(true);
-    dismissTimer.current = setTimeout(() => {
-      setHintVisible(false);
-      dismissTimer.current = null;
-    }, 10_000);
-  }, [clearDismissTimer]);
-
-  React.useEffect(() => () => clearDismissTimer(), [clearDismissTimer]);
-
-  return (
-    <div
-      className="relative"
-      onMouseEnter={showHint}
-      onMouseLeave={() => {
-        clearDismissTimer();
-        setHintVisible(false);
-      }}
-      onFocus={showHint}
-      onBlur={() => {
-        clearDismissTimer();
-        setHintVisible(false);
-      }}
-    >
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        aria-label="اعلان‌ها"
-        aria-disabled="true"
-        disabled
-        className="relative cursor-not-allowed opacity-45"
-      >
-        <BellIcon className="size-4" />
-      </Button>
-      <span
-        role="tooltip"
-        className={cn(
-          "pointer-events-none absolute top-full z-50 mt-2 whitespace-nowrap rounded-md border border-border bg-popover px-2.5 py-1.5 text-xs text-popover-foreground shadow-md transition-opacity duration-500 end-0",
-          hintVisible ? "opacity-100" : "opacity-0",
-        )}
-      >
-        در آپدیت بعدی اضافه می‌شود
-      </span>
-    </div>
-  );
-}
-
 /** Avatar dropdown with profile popup + settings/logout links. */
 function UserMenu() {
   const currentUser = useUserStore((s) => s.currentUser);
   const logout = useUserStore((s) => s.logout);
   const loggingOut = useUserStore((s) => s.loggingOut);
-  const hasPermission = usePermissionStore((s) => s.hasPermission);
-  const permissions = usePermissionStore((s) => s.permissions);
-  const activeRole = usePermissionStore((s) => s.activeRole);
-  void permissions;
-  void activeRole;
-  // SETTINGS.VIEW only unlocks the System tab — profile/security are always available.
-  const canViewSystemSettings = hasPermission(
-    PermissionModule.SETTINGS,
-    PermissionAction.VIEW,
-  );
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const name = currentUser?.name ?? "کاربر مهمان";
@@ -290,12 +217,6 @@ function UserMenu() {
               <UserIcon className="size-4" />
               پروفایل
             </DropdownMenuItem>
-            {canViewSystemSettings ? (
-              <DropdownMenuItem render={<Link href="/settings?tab=system" />}>
-                <SettingsIcon className="size-4" />
-                تنظیمات سیستم
-              </DropdownMenuItem>
-            ) : null}
             <DropdownMenuItem
               render={<Link href="/settings?tab=security" />}
             >

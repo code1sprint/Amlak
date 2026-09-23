@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/notification"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
@@ -27,6 +28,8 @@ type Service interface {
 	Stats(ctx context.Context) (*StatsResponse, error)
 
 	ProcessDueReminders(ctx context.Context) (int, error)
+	SetNotifier(n notification.Emitter)
+	CountFailedBetween(ctx context.Context, from, to time.Time) (int64, error)
 }
 
 type ActorLookup interface {
@@ -41,6 +44,7 @@ type service struct {
 	baseURL   string
 	defaults  Settings
 	users     ActorLookup
+	notifier  notification.Emitter
 }
 
 type staffTarget struct {
@@ -73,6 +77,25 @@ func NewService(repo Repository, client Client, apiKey, baseURL string, defaultT
 		defaults:  *def,
 		users:     users,
 	}
+}
+
+func (s *service) SetNotifier(n notification.Emitter) {
+	s.notifier = n
+}
+
+func (s *service) emitFailed(ctx context.Context, log *Log) {
+	if s.notifier == nil || log == nil {
+		return
+	}
+	sender := strings.TrimSpace(log.SentByUserID)
+	if sender == "" {
+		return
+	}
+	_ = s.notifier.Emit(ctx, notification.SMSFailed(sender, log.ID))
+}
+
+func (s *service) CountFailedBetween(ctx context.Context, from, to time.Time) (int64, error) {
+	return s.repo.CountFailedBetween(ctx, from, to)
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
@@ -771,6 +794,7 @@ func (s *service) dispatch(ctx context.Context, log *Log) error {
 		log.Status = StatusFailed
 		log.Error = err.Error()
 		_ = s.repo.UpdateLog(ctx, log)
+		s.emitFailed(ctx, log)
 		return err
 	}
 	log.Status = StatusSent
