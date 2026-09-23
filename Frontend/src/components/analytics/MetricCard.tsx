@@ -94,7 +94,7 @@ export function MetricCard({
       className={cn(
         "group relative overflow-hidden rounded-2xl border bg-card transition-all duration-200",
         "hover:-translate-y-0.5 hover:shadow-md",
-        isPrimary ? "border-border p-6 shadow-sm" : "border-border/60 p-5",
+        isPrimary ? "border-border p-6" : "border-border/60 p-5",
         isCompact && "p-4",
         className,
       )}

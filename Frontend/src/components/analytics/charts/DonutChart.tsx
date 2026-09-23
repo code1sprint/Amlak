@@ -3,35 +3,37 @@
 /**
  * DonutChart
  * ----------
- * Replaces pie charts with a calm donut: large center hole, summary value in
- * the middle, hover-expands the active segment, and a value-rich legend
- * rendered outside the plot. Built on Recharts + shadcn/ui ChartContainer.
+ * Calm donut with a center summary and an outside legend. Built on Nivo.
  */
 import * as React from "react";
-import { Cell, Pie, PieChart, Tooltip } from "recharts";
+import { ResponsivePie, type PieTooltipProps } from "@nivo/pie";
 
 import { AnalyticsCard } from "@/components/analytics/AnalyticsCard";
 import { ChartContainer } from "@/components/analytics/ChartContainer";
 import { ChartTooltip } from "@/components/analytics/ChartTooltip";
-import { resolveColorVar } from "@/components/analytics/lib/chart-colors";
+import { resolveColorVar, TOKEN_HEX } from "@/components/analytics/lib/chart-colors";
 import { formatNumber, formatPercent } from "@/components/analytics/lib/chart-format";
-import { DONUT, ANIMATION_DURATION } from "@/components/analytics/lib/chart-theme";
+import { DONUT } from "@/components/analytics/lib/chart-theme";
 import { isDataEmpty } from "@/components/analytics/lib/chart-utils";
+import { NIVO_THEME } from "@/components/analytics/lib/nivo-theme";
 import type { AnalyticsChartProps, ChartColor } from "@/components/analytics/types/analytics";
 
 export interface DonutChartProps extends AnalyticsChartProps {
   data: Array<{ name: string; value: number }>;
-  /** Named color tokens, one per data point. */
   colors?: ChartColor[];
   valueFormatter?: (v: number) => string;
-  /** Center label text (defaults to total count). */
   centerLabel?: string;
   centerValue?: string | number;
-  /** Show the outside legend. Defaults to true. */
   showLegend?: boolean;
 }
 
 const DEFAULT_COLORS: ChartColor[] = ["blue", "violet", "emerald", "amber", "rose", "cyan"];
+
+function parseRadius(value: string | number, fallback: number): number {
+  if (typeof value === "number") return value;
+  const match = /(\d+(?:\.\d+)?)/.exec(value);
+  return match ? Number(match[1]) / 100 : fallback;
+}
 
 export function DonutChart({
   title,
@@ -50,19 +52,43 @@ export function DonutChart({
   errorMessage,
   showLegend = true,
 }: DonutChartProps) {
-  const [activeIndex, setActiveIndex] = React.useState<number | null>(null);
-
   const total = React.useMemo(() => data.reduce((sum, d) => sum + d.value, 0), [data]);
-  // Resolve each slice's color directly to a CSS value. We deliberately do NOT
-  // derive a CSS custom property from the category `name`, because multi-word /
-  // non-ASCII names (e.g. Persian property types) would produce invalid var names.
   const resolvedColors = React.useMemo(
     () => data.map((_, i) => resolveColorVar(colors[i % colors.length])),
     [data, colors],
   );
 
+  const pieData = React.useMemo(
+    () =>
+      data.map((d, i) => ({
+        id: d.name,
+        label: d.name,
+        value: d.value,
+        color: TOKEN_HEX[colors[i % colors.length]],
+      })),
+    [data, colors],
+  );
+
   const isEmpty = isDataEmpty(data) || total === 0;
   const resolvedStatus = status === "success" && isEmpty ? "empty" : status;
+
+  const tooltip = React.useCallback(
+    ({ datum }: PieTooltipProps<(typeof pieData)[number]>) => (
+      <ChartTooltip
+        active
+        hideLabel
+        payload={[
+          {
+            name: String(datum.label ?? datum.id),
+            value: Number(datum.value ?? 0),
+            color: datum.color,
+          },
+        ]}
+        valueFormatter={valueFormatter}
+      />
+    ),
+    [valueFormatter],
+  );
 
   const legend = showLegend ? (
     <div className="flex flex-col gap-1.5">
@@ -105,39 +131,24 @@ export function DonutChart({
     >
       <div className="relative">
         <ChartContainer config={{}} height={height}>
-          <PieChart>
-            <Tooltip
-              content={<ChartTooltip valueFormatter={valueFormatter} />}
-              isAnimationActive={false}
-            />
-            <Pie
-              data={data}
-              dataKey="value"
-              nameKey="name"
-              innerRadius={DONUT.innerRadius}
-              outerRadius={DONUT.outerRadius}
-              paddingAngle={DONUT.paddingAngle}
-              cornerRadius={DONUT.cornerRadius}
-              stroke="var(--background)"
-              strokeWidth={2}
-              onMouseLeave={() => setActiveIndex(null)}
-              animationDuration={ANIMATION_DURATION}
-              animationEasing="ease-out"
-              isAnimationActive
-            >
-              {data.map((entry, i) => (
-                <Cell
-                  key={entry.name}
-                  fill={resolvedColors[i]}
-                  fillOpacity={activeIndex === null || activeIndex === i ? 1 : 0.4}
-                  onMouseEnter={() => setActiveIndex(i)}
-                  style={{ transition: "fill-opacity 0.18s ease" }}
-                />
-              ))}
-            </Pie>
-          </PieChart>
+          <ResponsivePie
+            data={pieData}
+            margin={{ top: 12, right: 12, bottom: 12, left: 12 }}
+            innerRadius={parseRadius(DONUT.innerRadius, 0.62)}
+            padAngle={DONUT.paddingAngle}
+            cornerRadius={DONUT.cornerRadius}
+            colors={{ datum: "data.color" }}
+            theme={NIVO_THEME}
+            enableArcLabels={false}
+            enableArcLinkLabels={false}
+            borderWidth={2}
+            borderColor="var(--background)"
+            tooltip={tooltip}
+            animate
+            motionConfig="gentle"
+            role="img"
+          />
         </ChartContainer>
-        {/* Center summary overlay */}
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-2xl font-bold tabular-nums text-foreground">
             {centerValue != null ? centerValue : valueFormatter(total)}

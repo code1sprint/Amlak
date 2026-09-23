@@ -24,10 +24,14 @@ export const HOVER_DURATION = 160;
 /**
  * Reserved Y-axis width (px).
  * Persian-locale formatted numbers are wider than Latin ones, so the default
- * 56px often clips; 56–60 keeps labels clear of the plot area.
+ * 56px often clips; 60–72 keeps ticks and an optional "تعداد" title readable.
  */
-export const DEFAULT_Y_AXIS_WIDTH = 52;
-export const DEFAULT_Y_AXIS_WIDTH_COMPACT = 44;
+export const DEFAULT_Y_AXIS_WIDTH = 64;
+export const DEFAULT_Y_AXIS_WIDTH_COMPACT = 48;
+/** Space reserved under the plot for category tick labels (horizontal bars use the Y axis instead). */
+export const DEFAULT_X_AXIS_HEIGHT = 40;
+export const ANGLED_X_AXIS_HEIGHT = 62;
+export const AXIS_TICK_FILL = "var(--muted-foreground)";
 
 /** Curve interpolation used for line & area series. */
 export const MONOTONE_CURVE = "monotone" as const;

@@ -5,31 +5,42 @@ import { motion } from "framer-motion";
 import {
   Building2Icon,
   CalendarCheckIcon,
-  PhoneIcon,
-  TrendingUpIcon,
-  UsersIcon,
-  WalletIcon,
+  ClockIcon,
+  FilterIcon,
+  HandshakeIcon,
+  PercentIcon,
+  TimerIcon,
 } from "lucide-react";
 
 import { MetricCard, type MetricColor } from "@/components/analytics";
-import { formatNumber, formatPercent } from "@/components/analytics/lib/chart-format";
-import type { DashboardKpis } from "@/hooks/use-dashboard-data";
+import {
+  formatCurrency,
+  formatNumber,
+  formatPercent,
+} from "@/components/analytics/lib/chart-format";
+import { closedDealTotals } from "@/hooks/use-dashboard-data";
+import type { KpiResponse } from "@/types";
 
 export interface DashboardMetricsProps {
-  kpis: DashboardKpis;
+  kpi: KpiResponse | null;
 }
 
-/** Generate a deterministic mini-trend for the sparkline. */
-function makeSparkline(base: number, volatility: number = 0.15): number[] {
-  const points: number[] = [];
-  let v = base * (1 - volatility * 2);
-  for (let i = 0; i < 8; i++) {
-    const noise = Math.sin(i * 1.3 + base) * volatility * base;
-    v = Math.max(0, v + noise + (base * volatility) / 2);
-    points.push(Math.round(v));
+function formatRate(rate: number | undefined): string {
+  return formatPercent((rate ?? 0) * 100);
+}
+
+function formatMinutes(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "—";
+  if (value < 60) {
+    return `${formatNumber(Math.round(value))} دقیقه`;
   }
-  points.push(base);
-  return points;
+  const hours = value / 60;
+  return `${hours.toLocaleString("fa-IR", { maximumFractionDigits: 1 })} ساعت کاری`;
+}
+
+function formatCalendarDays(value?: number | null): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return `${value.toLocaleString("fa-IR", { maximumFractionDigits: 1 })} روز`;
 }
 
 const container = {
@@ -42,93 +53,119 @@ const item = {
   show: { opacity: 1, y: 0, transition: { duration: 0.3, ease: "easeOut" as const } },
 };
 
-export function DashboardMetrics({ kpis }: DashboardMetricsProps) {
-  const metrics = [
+export function DashboardMetrics({ kpi }: DashboardMetricsProps) {
+  const totals = closedDealTotals(kpi);
+  const participationNote =
+    totals.participationCount > 0
+      ? ` · مشارکت ${formatNumber(totals.participationCount)} / ${formatCurrency(totals.participationVolume)}`
+      : "";
+
+  const v1 = [
     {
-      title: "کل مشتریان",
-      value: formatNumber(kpis.totalCustomers),
-      icon: UsersIcon,
-      color: "blue" as MetricColor,
-      trend: "up" as const,
-      trendValue: "+۸٫۲٪",
-      comparison: "ماه گذشته",
-      sparkline: makeSparkline(kpis.totalCustomers),
-    },
-    {
-      title: "کل املاک",
-      value: formatNumber(kpis.totalProperties),
-      icon: Building2Icon,
+      title: "معاملات بسته‌شده",
+      value: formatNumber(totals.count),
+      icon: HandshakeIcon,
       color: "emerald" as MetricColor,
-      trend: "up" as const,
-      trendValue: "+۳٫۱٪",
-      comparison: "ماه گذشته",
-      sparkline: makeSparkline(kpis.totalProperties),
+      comparison: `${formatCurrency(totals.volume)}${participationNote}`,
+      emphasis: "primary" as const,
     },
     {
-      title: "بازدیدهای امروز",
-      value: formatNumber(kpis.todaysVisits),
-      icon: CalendarCheckIcon,
-      color: "amber" as MetricColor,
-      trend: kpis.todaysVisits > 0 ? ("up" as const) : ("flat" as const),
-      trendValue: kpis.todaysVisits > 0 ? "+۱۲٪" : "—",
-      comparison: "دیروز",
-      sparkline: makeSparkline(Math.max(kpis.todaysVisits, 5)),
-    },
-    {
-      title: "تماس‌های امروز",
-      value: formatNumber(kpis.callsToday),
-      icon: PhoneIcon,
+      title: "فایل ثبت‌شده",
+      value: formatNumber(kpi?.propertiesRegistered.count ?? 0),
+      icon: Building2Icon,
       color: "violet" as MetricColor,
-      trend: kpis.callsToday > 0 ? ("up" as const) : ("flat" as const),
-      trendValue: kpis.callsToday > 0 ? "+۵٫۴٪" : "—",
-      comparison: "دیروز",
-      sparkline: makeSparkline(Math.max(kpis.callsToday, 10)),
+      comparison: "بدون پیش‌نویس",
     },
     {
-      title: "جلسات این هفته",
-      value: formatNumber(kpis.meetingsThisWeek),
-      icon: WalletIcon,
+      title: "نرخ معامله",
+      value: formatRate(kpi?.conversion.dealRate),
+      icon: PercentIcon,
+      color: "amber" as MetricColor,
+      comparison: `${formatNumber(kpi?.conversion.cohortSize ?? 0)} لید در کوهورت · بازدید ${formatRate(kpi?.conversion.visitRate)} · بازدید→معامله ${formatRate(kpi?.conversion.visitToDealRate)}`,
+    },
+    {
+      title: "پاسخ به‌موقع",
+      value: formatRate(kpi?.responseTime.onTimeRate),
+      icon: ClockIcon,
+      color: "blue" as MetricColor,
+      comparison: `میانه ${formatMinutes(kpi?.responseTime.medianMinutes ?? 0)}`,
+    },
+  ];
+
+  const v2 = [
+    {
+      title: "پیگیری به‌موقع",
+      value: formatRate(kpi?.followUpOnTime?.onTimeRate),
+      icon: CalendarCheckIcon,
+      color: "emerald" as MetricColor,
+      comparison: `${formatNumber(kpi?.followUpOnTime?.sampleSize ?? 0)} فعالیت در نمونه`,
+    },
+    {
+      title: "چرخهٔ لید",
+      value: formatCalendarDays(kpi?.cycle?.leadDaysMedian),
+      icon: TimerIcon,
+      color: "violet" as MetricColor,
+      comparison: `${formatNumber(kpi?.cycle?.leadSample ?? 0)} معاملهٔ بسته‌شده`,
+    },
+    {
+      title: "چرخهٔ معامله",
+      value: formatCalendarDays(kpi?.cycle?.dealDaysMedian),
+      icon: FilterIcon,
       color: "cyan" as MetricColor,
-      trend: "up" as const,
-      trendValue: "+۲٪",
-      comparison: "هفته گذشته",
-      sparkline: makeSparkline(Math.max(kpis.meetingsThisWeek, 8)),
+      comparison: `${formatNumber(kpi?.cycle?.dealSample ?? 0)} معامله در بازه`,
     },
     {
-      title: "نرخ تبدیل",
-      value: formatPercent(kpis.conversionRate),
-      icon: TrendingUpIcon,
+      title: "بسته از کوهورت",
+      value: formatRate(kpi?.funnel?.closedFromCohort),
+      icon: HandshakeIcon,
       color: "rose" as MetricColor,
-      trend: kpis.conversionRate >= 20 ? ("up" as const) : ("down" as const),
-      trendValue: kpis.conversionRate >= 20 ? "+۱٫۸٪" : "-۰٫۶٪",
-      comparison: "ماه گذشته",
-      sparkline: makeSparkline(Math.round(kpis.conversionRate)),
+      comparison: `${formatNumber(kpi?.funnel?.cohortSize ?? 0)} لید در کوهورت`,
     },
   ];
 
   return (
-    <motion.div
-      variants={container}
-      initial="hidden"
-      animate="show"
-      className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6"
-    >
-      {metrics.map((m) => (
-        <motion.div key={m.title} variants={item}>
-          <MetricCard
-            title={m.title}
-            value={m.value}
-            icon={m.icon}
-            color={m.color}
-            trend={m.trend}
-            trendValue={m.trendValue}
-            comparison={m.comparison}
-            sparkline={m.sparkline}
-            sparklineColor={m.color === "default" ? "slate" : (m.color as never)}
-            className="h-full"
-          />
-        </motion.div>
-      ))}
-    </motion.div>
+    <div className="space-y-4">
+      <motion.div
+        variants={container}
+        initial="hidden"
+        animate="show"
+        className="grid grid-cols-2 gap-4 lg:grid-cols-4"
+      >
+        {v1.map((m) => (
+          <motion.div key={m.title} variants={item}>
+            <MetricCard
+              title={m.title}
+              value={m.value}
+              icon={m.icon}
+              color={m.color}
+              comparison={m.comparison}
+              emphasis={m.emphasis}
+              className="h-full"
+            />
+          </motion.div>
+        ))}
+      </motion.div>
+
+      <motion.div
+        variants={container}
+        initial="hidden"
+        animate="show"
+        className="grid grid-cols-2 gap-4 lg:grid-cols-4"
+      >
+        {v2.map((m) => (
+          <motion.div key={m.title} variants={item}>
+            <MetricCard
+              title={m.title}
+              value={m.value}
+              icon={m.icon}
+              color={m.color}
+              comparison={m.comparison}
+              emphasis="compact"
+              className="h-full"
+            />
+          </motion.div>
+        ))}
+      </motion.div>
+    </div>
   );
 }

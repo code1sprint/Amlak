@@ -35,6 +35,7 @@ type PropertyFacade interface {
 type LeadFacade interface {
 	GetByID(ctx context.Context, id string) (*lead.LeadResponse, error)
 	Update(ctx context.Context, id string, req lead.UpdateLeadRequest) (*lead.LeadResponse, error)
+	SetConvertedDealIfEmpty(ctx context.Context, id, dealID string) error
 }
 
 type PermissionChecker interface {
@@ -775,8 +776,30 @@ func (s *service) applySideEffects(ctx context.Context, d *Deal, prevStatus, new
 		if err := s.syncLeadStatus(ctx, d, newStatus, leadOutcome); err != nil {
 			return err
 		}
+		if err := s.markLeadConverted(ctx, d, newStatus); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+func isDemandDealType(typ string) bool {
+	switch typ {
+	case TypeSale, TypePreSale, TypeRent:
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *service) markLeadConverted(ctx context.Context, d *Deal, newStatus string) error {
+	if s.leads == nil || d == nil || newStatus != StatusClosed {
+		return nil
+	}
+	if !isDemandDealType(d.Type) || strings.TrimSpace(d.LeadID) == "" {
+		return nil
+	}
+	return s.leads.SetConvertedDealIfEmpty(s.leadCtx(ctx), d.LeadID, d.ID)
 }
 
 func (s *service) syncPropertyStatus(ctx context.Context, d *Deal, prevStatus, newStatus string) error {

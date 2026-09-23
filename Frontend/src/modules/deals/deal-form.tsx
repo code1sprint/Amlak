@@ -506,13 +506,13 @@ export function DealForm({
       <div className="grid gap-4 sm:grid-cols-2">
         {isRent ? (
           <>
-            <Field label="رهن (ریال)" error={errors.mortgageAmount?.message}>
+            <Field label="رهن (تومان)" error={errors.mortgageAmount?.message}>
               <NumberInput
                 placeholder="اختیاری"
                 {...register("mortgageAmount")}
               />
             </Field>
-            <Field label="اجاره ماهانه (ریال)" error={errors.rentAmount?.message}>
+            <Field label="اجاره ماهانه (تومان)" error={errors.rentAmount?.message}>
               <NumberInput
                 placeholder="اختیاری"
                 {...register("rentAmount")}
@@ -532,7 +532,7 @@ export function DealForm({
           </Field>
         ) : (
           <Field
-            label="مبلغ توافقی (ریال)"
+            label="مبلغ توافقی (تومان)"
             hint="می‌توانید بعداً در جزئیات تکمیل کنید"
             error={errors.agreedPrice?.message}
           >
@@ -542,7 +542,7 @@ export function DealForm({
             />
           </Field>
         )}
-        <Field label="کمیسیون کل (ریال)" error={errors.commissionTotal?.message}>
+        <Field label="کمیسیون کل (تومان)" error={errors.commissionTotal?.message}>
           <NumberInput
             placeholder="اختیاری"
             {...register("commissionTotal")}

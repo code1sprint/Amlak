@@ -391,6 +391,112 @@ export interface Lead {
   createdAt: ISODateString;
   updatedAt: ISODateString;
   closedAt?: ISODateString | null;
+  firstEffectiveContactAt?: ISODateString | null;
+  firstVisitAt?: ISODateString | null;
+  convertedDealId?: string;
+  stageChangedAt?: ISODateString | null;
+  kpiEstimated?: boolean;
+  stageHistory?: LeadStageHistoryEntry[];
+}
+
+export interface LeadStageHistoryEntry {
+  stage: string;
+  enteredAt: ISODateString;
+  changedBy?: string;
+  estimated?: boolean;
+}
+
+/** Closed-deal volume + count for one deal type (KPI v1). */
+export interface KpiDealTypeStat {
+  count: number;
+  volumeRial: number;
+}
+
+export interface KpiTypeCount {
+  type: string;
+  count: number;
+}
+
+export interface KpiConsultantTypeCount {
+  consultantId: string;
+  type: string;
+  count: number;
+}
+
+export interface KpiConsultantCount {
+  consultantId: string;
+  count: number;
+}
+
+export interface KpiConsultantDeal {
+  consultantId: string;
+  type: string;
+  count: number;
+  volumeRial: number;
+}
+
+export interface KpiResponse {
+  from: string;
+  to: string;
+  scope: "org" | "personal";
+  consultantId?: string;
+  estimated: boolean;
+  activitiesByType: KpiTypeCount[];
+  activitiesByConsultant?: KpiConsultantTypeCount[];
+  propertiesRegistered: {
+    count: number;
+    byConsultant?: KpiConsultantCount[];
+  };
+  closedDeals: {
+    byType: Record<string, KpiDealTypeStat>;
+    byConsultant?: KpiConsultantDeal[];
+  };
+  responseTime: {
+    medianMinutes: number;
+    onTimeRate: number;
+    sampleSize: number;
+    excludedWithoutContact: number;
+  };
+  conversion: {
+    cohortSize: number;
+    visitRate: number;
+    dealRate: number;
+    visitToDealRate: number;
+  };
+  funnel?: KpiFunnel;
+  cycle?: KpiCycle;
+  followUpOnTime?: KpiFollowUpOnTime;
+}
+
+export interface KpiFunnel {
+  cohortSize: number;
+  entered: Record<string, number>;
+  dropOff: Record<string, number>;
+  closedFromCohort: number;
+  lostFromCohort: number;
+  closedFromNegotiation: number;
+  lostFromNegotiation: number;
+  openFromNegotiation: number;
+  estimated: boolean;
+}
+
+export interface KpiCycle {
+  leadDaysMedian?: number;
+  visitLagDaysMedian?: number;
+  dealDaysMedian?: number;
+  agreeLagDaysMedian?: number;
+  closeAfterAgreeDaysMedian?: number;
+  leadSample: number;
+  visitSample: number;
+  dealSample: number;
+  estimated: boolean;
+}
+
+export interface KpiFollowUpOnTime {
+  onTimeRate: number;
+  sampleSize: number;
+  excludedIncomplete: number;
+  estimated?: boolean;
 }
 
 /** Formal transaction case status (Deal pipeline — separate from Lead.stage). */

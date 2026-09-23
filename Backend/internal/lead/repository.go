@@ -22,6 +22,9 @@ type Repository interface {
 	FindByID(ctx context.Context, id string) (*Lead, error)
 	Update(ctx context.Context, l *Lead) error
 	List(ctx context.Context, q ListLeadsQuery) ([]*Lead, int64, error)
+	SetFirstEffectiveContactIfEmpty(ctx context.Context, id string, at time.Time) error
+	SetFirstVisitIfEmpty(ctx context.Context, id string, at time.Time) error
+	SetConvertedDealIfEmpty(ctx context.Context, id, dealID string) error
 }
 
 type mongoRepository struct {
@@ -29,27 +32,41 @@ type mongoRepository struct {
 }
 
 type leadDoc struct {
-	ID                   primitive.ObjectID `bson:"_id,omitempty"`
-	CustomerID           string             `bson:"customerId"`
-	Intent               string             `bson:"intent"`
-	Stage                string             `bson:"stage"`
-	Source               string             `bson:"source"`
-	BudgetMin            *float64           `bson:"budgetMin,omitempty"`
-	BudgetMax            *float64           `bson:"budgetMax,omitempty"`
-	MortgageMax          *float64           `bson:"mortgageMax,omitempty"`
-	RentMax              *float64           `bson:"rentMax,omitempty"`
-	PropertyTypes        []string           `bson:"propertyTypes"`
-	PreferredAreas       []string           `bson:"preferredAreas"`
-	AreaMin              *float64           `bson:"areaMin,omitempty"`
-	AreaMax              *float64           `bson:"areaMax,omitempty"`
-	RoomsMin             *int               `bson:"roomsMin,omitempty"`
-	Notes                string             `bson:"notes"`
-	AssignedConsultantID string             `bson:"assignedConsultantId"`
-	MatchedPropertyIDs   []string           `bson:"matchedPropertyIds"`
-	NextContactAt        *time.Time         `bson:"nextContactAt,omitempty"`
-	CreatedAt            time.Time          `bson:"createdAt"`
-	UpdatedAt            time.Time          `bson:"updatedAt"`
-	ClosedAt             *time.Time         `bson:"closedAt,omitempty"`
+	ID                      primitive.ObjectID `bson:"_id,omitempty"`
+	CustomerID              string             `bson:"customerId"`
+	Intent                  string             `bson:"intent"`
+	Stage                   string             `bson:"stage"`
+	Source                  string             `bson:"source"`
+	BudgetMin               *float64           `bson:"budgetMin,omitempty"`
+	BudgetMax               *float64           `bson:"budgetMax,omitempty"`
+	MortgageMax             *float64           `bson:"mortgageMax,omitempty"`
+	RentMax                 *float64           `bson:"rentMax,omitempty"`
+	PropertyTypes           []string           `bson:"propertyTypes"`
+	PreferredAreas          []string           `bson:"preferredAreas"`
+	AreaMin                 *float64           `bson:"areaMin,omitempty"`
+	AreaMax                 *float64           `bson:"areaMax,omitempty"`
+	RoomsMin                *int               `bson:"roomsMin,omitempty"`
+	Notes                   string             `bson:"notes"`
+	AssignedConsultantID    string             `bson:"assignedConsultantId"`
+	MatchedPropertyIDs      []string           `bson:"matchedPropertyIds"`
+	NextContactAt           *time.Time         `bson:"nextContactAt,omitempty"`
+	CreatedAt               time.Time          `bson:"createdAt"`
+	UpdatedAt               time.Time          `bson:"updatedAt"`
+	ClosedAt                *time.Time         `bson:"closedAt,omitempty"`
+	FirstEffectiveContactAt *time.Time         `bson:"firstEffectiveContactAt,omitempty"`
+	FirstVisitAt            *time.Time         `bson:"firstVisitAt,omitempty"`
+	ConvertedDealID         string             `bson:"convertedDealId,omitempty"`
+	StageChangedAt          *time.Time         `bson:"stageChangedAt,omitempty"`
+	KPIEstimated            bool               `bson:"kpiEstimated,omitempty"`
+	BackfilledAt            *time.Time         `bson:"backfilledAt,omitempty"`
+	StageHistory            []stageHistoryDoc  `bson:"stageHistory,omitempty"`
+}
+
+type stageHistoryDoc struct {
+	Stage     string    `bson:"stage"`
+	EnteredAt time.Time `bson:"enteredAt"`
+	ChangedBy string    `bson:"changedBy,omitempty"`
+	Estimated bool      `bson:"estimated,omitempty"`
 }
 
 func NewRepository(db *database.Mongo) Repository {
@@ -71,6 +88,11 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 		{Keys: bson.D{{Key: "nextContactAt", Value: 1}}},
 		{Keys: bson.D{{Key: "updatedAt", Value: -1}}},
 		{Keys: bson.D{{Key: "createdAt", Value: -1}}},
+		{Keys: bson.D{{Key: "assignedConsultantId", Value: 1}, {Key: "createdAt", Value: -1}}},
+		{Keys: bson.D{{Key: "firstEffectiveContactAt", Value: 1}}},
+		{Keys: bson.D{{Key: "firstVisitAt", Value: 1}}},
+		{Keys: bson.D{{Key: "convertedDealId", Value: 1}}},
+		{Keys: bson.D{{Key: "kpiEstimated", Value: 1}}},
 	})
 	return err
 }
@@ -227,26 +249,33 @@ func toDoc(l *Lead) *leadDoc {
 		matched = []string{}
 	}
 	doc := &leadDoc{
-		CustomerID:           strings.TrimSpace(l.CustomerID),
-		Intent:               l.Intent,
-		Stage:                l.Stage,
-		Source:               strings.TrimSpace(l.Source),
-		BudgetMin:            l.BudgetMin,
-		BudgetMax:            l.BudgetMax,
-		MortgageMax:          l.MortgageMax,
-		RentMax:              l.RentMax,
-		PropertyTypes:        propertyTypes,
-		PreferredAreas:       preferredAreas,
-		AreaMin:              l.AreaMin,
-		AreaMax:              l.AreaMax,
-		RoomsMin:             l.RoomsMin,
-		Notes:                l.Notes,
-		AssignedConsultantID: strings.TrimSpace(l.AssignedConsultantID),
-		MatchedPropertyIDs:   matched,
-		NextContactAt:        l.NextContactAt,
-		CreatedAt:            l.CreatedAt,
-		UpdatedAt:            l.UpdatedAt,
-		ClosedAt:             l.ClosedAt,
+		CustomerID:              strings.TrimSpace(l.CustomerID),
+		Intent:                  l.Intent,
+		Stage:                   l.Stage,
+		Source:                  strings.TrimSpace(l.Source),
+		BudgetMin:               l.BudgetMin,
+		BudgetMax:               l.BudgetMax,
+		MortgageMax:             l.MortgageMax,
+		RentMax:                 l.RentMax,
+		PropertyTypes:           propertyTypes,
+		PreferredAreas:          preferredAreas,
+		AreaMin:                 l.AreaMin,
+		AreaMax:                 l.AreaMax,
+		RoomsMin:                l.RoomsMin,
+		Notes:                   l.Notes,
+		AssignedConsultantID:    strings.TrimSpace(l.AssignedConsultantID),
+		MatchedPropertyIDs:      matched,
+		NextContactAt:           l.NextContactAt,
+		CreatedAt:               l.CreatedAt,
+		UpdatedAt:               l.UpdatedAt,
+		ClosedAt:                l.ClosedAt,
+		FirstEffectiveContactAt: l.FirstEffectiveContactAt,
+		FirstVisitAt:            l.FirstVisitAt,
+		ConvertedDealID:         strings.TrimSpace(l.ConvertedDealID),
+		StageChangedAt:          l.StageChangedAt,
+		KPIEstimated:            l.KPIEstimated,
+		BackfilledAt:            l.BackfilledAt,
+		StageHistory:            toHistoryDocs(l.StageHistory),
 	}
 	if l.ID != "" {
 		if oid, err := primitive.ObjectIDFromHex(l.ID); err == nil {
@@ -270,26 +299,125 @@ func fromDoc(doc *leadDoc) *Lead {
 		matched = []string{}
 	}
 	return &Lead{
-		ID:                   doc.ID.Hex(),
-		CustomerID:           doc.CustomerID,
-		Intent:               doc.Intent,
-		Stage:                doc.Stage,
-		Source:               doc.Source,
-		BudgetMin:            doc.BudgetMin,
-		BudgetMax:            doc.BudgetMax,
-		MortgageMax:          doc.MortgageMax,
-		RentMax:              doc.RentMax,
-		PropertyTypes:        propertyTypes,
-		PreferredAreas:       preferredAreas,
-		AreaMin:              doc.AreaMin,
-		AreaMax:              doc.AreaMax,
-		RoomsMin:             doc.RoomsMin,
-		Notes:                doc.Notes,
-		AssignedConsultantID: doc.AssignedConsultantID,
-		MatchedPropertyIDs:   matched,
-		NextContactAt:        doc.NextContactAt,
-		CreatedAt:            doc.CreatedAt,
-		UpdatedAt:            doc.UpdatedAt,
-		ClosedAt:             doc.ClosedAt,
+		ID:                      doc.ID.Hex(),
+		CustomerID:              doc.CustomerID,
+		Intent:                  doc.Intent,
+		Stage:                   doc.Stage,
+		Source:                  doc.Source,
+		BudgetMin:               doc.BudgetMin,
+		BudgetMax:               doc.BudgetMax,
+		MortgageMax:             doc.MortgageMax,
+		RentMax:                 doc.RentMax,
+		PropertyTypes:           propertyTypes,
+		PreferredAreas:          preferredAreas,
+		AreaMin:                 doc.AreaMin,
+		AreaMax:                 doc.AreaMax,
+		RoomsMin:                doc.RoomsMin,
+		Notes:                   doc.Notes,
+		AssignedConsultantID:    doc.AssignedConsultantID,
+		MatchedPropertyIDs:      matched,
+		NextContactAt:           doc.NextContactAt,
+		CreatedAt:               doc.CreatedAt,
+		UpdatedAt:               doc.UpdatedAt,
+		ClosedAt:                doc.ClosedAt,
+		FirstEffectiveContactAt: doc.FirstEffectiveContactAt,
+		FirstVisitAt:            doc.FirstVisitAt,
+		ConvertedDealID:         doc.ConvertedDealID,
+		StageChangedAt:          doc.StageChangedAt,
+		KPIEstimated:            doc.KPIEstimated,
+		BackfilledAt:            doc.BackfilledAt,
+		StageHistory:            fromHistoryDocs(doc.StageHistory),
 	}
+}
+
+func toHistoryDocs(entries []StageHistoryEntry) []stageHistoryDoc {
+	if len(entries) == 0 {
+		return nil
+	}
+	out := make([]stageHistoryDoc, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, stageHistoryDoc{
+			Stage:     e.Stage,
+			EnteredAt: e.EnteredAt,
+			ChangedBy: e.ChangedBy,
+			Estimated: e.Estimated,
+		})
+	}
+	return out
+}
+
+func fromHistoryDocs(docs []stageHistoryDoc) []StageHistoryEntry {
+	if len(docs) == 0 {
+		return nil
+	}
+	out := make([]StageHistoryEntry, 0, len(docs))
+	for _, d := range docs {
+		out = append(out, StageHistoryEntry{
+			Stage:     d.Stage,
+			EnteredAt: d.EnteredAt,
+			ChangedBy: d.ChangedBy,
+			Estimated: d.Estimated,
+		})
+	}
+	return out
+}
+
+func (r *mongoRepository) SetFirstEffectiveContactIfEmpty(ctx context.Context, id string, at time.Time) error {
+	return r.setTimeIfEmpty(ctx, id, "firstEffectiveContactAt", at)
+}
+
+func (r *mongoRepository) SetFirstVisitIfEmpty(ctx context.Context, id string, at time.Time) error {
+	return r.setTimeIfEmpty(ctx, id, "firstVisitAt", at)
+}
+
+func (r *mongoRepository) SetConvertedDealIfEmpty(ctx context.Context, id, dealID string) error {
+	if r.col == nil {
+		return nil
+	}
+	dealID = strings.TrimSpace(dealID)
+	if dealID == "" {
+		return nil
+	}
+	oid, err := primitive.ObjectIDFromHex(strings.TrimSpace(id))
+	if err != nil {
+		return nil
+	}
+	filter := bson.M{
+		"_id": oid,
+		"$or": []bson.M{
+			{"convertedDealId": bson.M{"$exists": false}},
+			{"convertedDealId": ""},
+			{"convertedDealId": nil},
+		},
+	}
+	_, err = r.col.UpdateOne(ctx, filter, bson.M{"$set": bson.M{
+		"convertedDealId": dealID,
+		"updatedAt":       time.Now().UTC(),
+	}})
+	return err
+}
+
+func (r *mongoRepository) setTimeIfEmpty(ctx context.Context, id, field string, at time.Time) error {
+	if r.col == nil {
+		return nil
+	}
+	oid, err := primitive.ObjectIDFromHex(strings.TrimSpace(id))
+	if err != nil {
+		return nil
+	}
+	if at.IsZero() {
+		return nil
+	}
+	filter := bson.M{
+		"_id": oid,
+		"$or": []bson.M{
+			{field: bson.M{"$exists": false}},
+			{field: nil},
+		},
+	}
+	_, err = r.col.UpdateOne(ctx, filter, bson.M{"$set": bson.M{
+		field:       at.UTC(),
+		"updatedAt": time.Now().UTC(),
+	}})
+	return err
 }

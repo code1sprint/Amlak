@@ -201,7 +201,7 @@ export function DealEditDialog({
             {isRent ? (
               <>
                 <div className="space-y-1.5">
-                  <Label htmlFor="deal-mortgage">رهن (ریال)</Label>
+                  <Label htmlFor="deal-mortgage">رهن (تومان)</Label>
                   <NumberInput
                     id="deal-mortgage"
                     value={mortgageAmount}
@@ -209,7 +209,7 @@ export function DealEditDialog({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="deal-rent">اجاره ماهانه (ریال)</Label>
+                  <Label htmlFor="deal-rent">اجاره ماهانه (تومان)</Label>
                   <NumberInput
                     id="deal-rent"
                     value={rentAmount}
@@ -219,7 +219,7 @@ export function DealEditDialog({
               </>
             ) : (
               <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="deal-price">مبلغ توافقی (ریال)</Label>
+                <Label htmlFor="deal-price">مبلغ توافقی (تومان)</Label>
                 <NumberInput
                   id="deal-price"
                   value={agreedPrice}
@@ -239,7 +239,7 @@ export function DealEditDialog({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="deal-commission">کمیسیون کل (ریال)</Label>
+              <Label htmlFor="deal-commission">کمیسیون کل (تومان)</Label>
               <NumberInput
                 id="deal-commission"
                 value={commissionTotal}

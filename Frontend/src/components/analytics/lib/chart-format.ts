@@ -40,7 +40,7 @@ export function formatPercent(value: number): string {
   return `${value.toLocaleString(LOCALE, { maximumFractionDigits: 1 })}٪`;
 }
 
-/** Format a currency value in Persian Toman. */
+/** Format a money amount. UI unit is Toman (same number the user typed). */
 export function formatCurrency(value: number): string {
   if (value === null || value === undefined || isNaN(value)) return "—";
   return `${formatCompact(value)} تومان`;

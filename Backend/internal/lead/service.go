@@ -27,6 +27,9 @@ type Service interface {
 	Update(ctx context.Context, id string, req UpdateLeadRequest) (*LeadResponse, error)
 	List(ctx context.Context, q ListLeadsQuery) (*PaginatedLeadsResponse, error)
 	EnsureIndexes(ctx context.Context) error
+	SetFirstEffectiveContactIfEmpty(ctx context.Context, id string, at time.Time) error
+	SetFirstVisitIfEmpty(ctx context.Context, id string, at time.Time) error
+	SetConvertedDealIfEmpty(ctx context.Context, id, dealID string) error
 }
 
 type service struct {
@@ -169,7 +172,9 @@ func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadRespo
 		CreatedAt:            now,
 		UpdatedAt:            now,
 		ClosedAt:             closedAt,
+		StageChangedAt:       &now,
 	}
+	AppendStageHistory(l, stage, strings.TrimSpace(requestctx.UserID(ctx)), now, false)
 
 	if err := s.repo.Create(ctx, l); err != nil {
 		return nil, err
@@ -219,12 +224,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 		if !IsValidStage(stage) {
 			return nil, errormap.New(400, "invalid stage", errormap.ErrValidation)
 		}
-		l.Stage = stage
-		now := time.Now().UTC()
-		if stage == StageClosed || stage == StageLost {
-			l.ClosedAt = &now
-		} else {
-			l.ClosedAt = nil
+		if stage != l.Stage {
+			now := time.Now().UTC()
+			RecordStageChange(l, stage, strings.TrimSpace(requestctx.UserID(ctx)), now)
 		}
 	}
 	if req.Source != nil {
@@ -335,4 +337,25 @@ func (s *service) List(ctx context.Context, q ListLeadsQuery) (*PaginatedLeadsRe
 		Data:       ToResponseList(items),
 		Pagination: BuildPagination(page, limit, total),
 	}, nil
+}
+
+func (s *service) SetFirstEffectiveContactIfEmpty(ctx context.Context, id string, at time.Time) error {
+	if strings.TrimSpace(id) == "" {
+		return nil
+	}
+	return s.repo.SetFirstEffectiveContactIfEmpty(ctx, id, at)
+}
+
+func (s *service) SetFirstVisitIfEmpty(ctx context.Context, id string, at time.Time) error {
+	if strings.TrimSpace(id) == "" {
+		return nil
+	}
+	return s.repo.SetFirstVisitIfEmpty(ctx, id, at)
+}
+
+func (s *service) SetConvertedDealIfEmpty(ctx context.Context, id, dealID string) error {
+	if strings.TrimSpace(id) == "" || strings.TrimSpace(dealID) == "" {
+		return nil
+	}
+	return s.repo.SetConvertedDealIfEmpty(ctx, id, dealID)
 }

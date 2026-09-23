@@ -3,29 +3,20 @@
 /**
  * Sparkline
  * ---------
- * Tiny inline trend chart used inside KPI cards. Built on Recharts (no
- * external chart UI lib). Supports `line` and `area` variants with a soft,
- * low-opacity gradient fill.
+ * Tiny inline trend used inside KPI cards. Plain SVG — no chart engine.
  */
 import * as React from "react";
-import { Area, AreaChart, Line, LineChart, ResponsiveContainer, YAxis } from "recharts";
 
 import { cn } from "@/lib/utils";
 import type { ChartColor } from "@/components/analytics/types/analytics";
-import { resolveColorVar, TOKEN_HEX } from "@/components/analytics/lib/chart-colors";
-import { gradientId } from "@/components/analytics/lib/chart-utils";
+import { resolveColorVar } from "@/components/analytics/lib/chart-colors";
 
 export interface SparklineProps {
-  /** Raw numeric values for the sparkline. */
   data: number[];
-  /** Named color token (or raw CSS color). */
   color?: ChartColor | string;
-  /** Render as area (filled) instead of line. */
   variant?: "line" | "area";
   className?: string;
-  /** Show a subtle gradient fill for the area variant. */
   showGradient?: boolean;
-  /** Stroke width. */
   strokeWidth?: number;
 }
 
@@ -38,6 +29,20 @@ function resolveCss(color: ChartColor | string): string {
     : color;
 }
 
+function buildPath(values: number[], w: number, h: number, pad = 2) {
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+  const range = max - min || 1;
+  const step = values.length > 1 ? (w - pad * 2) / (values.length - 1) : 0;
+  const pts = values.map((v, i) => [
+    pad + i * step,
+    h - pad - ((v - min) / range) * (h - pad * 2),
+  ]);
+  const line = pts.reduce((acc, [x, y], i) => (i === 0 ? `M ${x},${y}` : `${acc} L ${x},${y}`), "");
+  const area = `${line} L ${pts[pts.length - 1][0]},${h - pad} L ${pts[0][0]},${h - pad} Z`;
+  return { line, area };
+}
+
 export function Sparkline({
   data,
   color = "blue",
@@ -46,61 +51,31 @@ export function Sparkline({
   showGradient = true,
   strokeWidth = 2,
 }: SparklineProps) {
-  const chartData = React.useMemo(
-    () => data.map((value, i) => ({ index: i, value })),
-    [data],
-  );
-
   const cssColor = resolveCss(color);
-  const gid = React.useMemo(() => gradientId("spark", color + variant), [color, variant]);
+  const gid = React.useId().replace(/:/g, "");
 
   if (!data || data.length < 2) {
     return <div className={cn("h-8 w-full", className)} aria-hidden />;
   }
 
-  if (variant === "area") {
-    return (
-      <div className={cn("h-8 w-full", className)} aria-hidden>
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={chartData} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
-            <defs>
-              <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={cssColor} stopOpacity={0.28} />
-                <stop offset="100%" stopColor={cssColor} stopOpacity={0} />
-              </linearGradient>
-            </defs>
-            <YAxis domain={["dataMin", "dataMax"]} hide />
-            <Area
-              type="monotone"
-              dataKey="value"
-              stroke={cssColor}
-              strokeWidth={strokeWidth}
-              fill={showGradient ? `url(#${gid})` : TOKEN_HEX.slate}
-              fillOpacity={showGradient ? 1 : 0.12}
-              isAnimationActive={false}
-              dot={false}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
-    );
-  }
+  const { line, area } = buildPath(data, 120, 32);
 
   return (
     <div className={cn("h-8 w-full", className)} aria-hidden>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={chartData} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}>
-          <YAxis domain={["dataMin", "dataMax"]} hide />
-          <Line
-            type="monotone"
-            dataKey="value"
-            stroke={cssColor}
-            strokeWidth={strokeWidth}
-            dot={false}
-            isAnimationActive={false}
-          />
-        </LineChart>
-      </ResponsiveContainer>
+      <svg viewBox="0 0 120 32" preserveAspectRatio="none" className="h-full w-full">
+        {variant === "area" && showGradient ? (
+          <defs>
+            <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={cssColor} stopOpacity={0.28} />
+              <stop offset="100%" stopColor={cssColor} stopOpacity={0} />
+            </linearGradient>
+          </defs>
+        ) : null}
+        {variant === "area" ? (
+          <path d={area} fill={showGradient ? `url(#${gid})` : cssColor} fillOpacity={showGradient ? 1 : 0.12} />
+        ) : null}
+        <path d={line} fill="none" stroke={cssColor} strokeWidth={strokeWidth} strokeLinejoin="round" strokeLinecap="round" />
+      </svg>
     </div>
   );
 }

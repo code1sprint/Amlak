@@ -1,10 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { motion } from "framer-motion";
+import Link from "next/link";
 import { AlertCircleIcon, LayoutDashboardIcon } from "lucide-react";
 
-import { PageHeader, CardSkeleton } from "@/components/shared";
+import { PageHeader } from "@/components/shared";
 import { useDashboardData } from "@/hooks/use-dashboard-data";
 import { DashboardMetrics } from "@/modules/dashboard/dashboard-metrics";
 import { RecentActivity } from "@/modules/dashboard/recent-activity";
@@ -15,33 +15,34 @@ import { FollowUpTeamPulse } from "@/modules/dashboard/follow-up-team-pulse";
 import { FollowUpCueBanner } from "@/modules/followups/follow-up-cue-banner";
 import { isCrmManagerRole } from "@/lib/crm-access";
 import { useUserStore } from "@/store/user-store";
-import {
-  AreaChart,
-  LineChart,
-  BarChart,
-  DonutChart,
-  Heatmap,
-} from "@/components/analytics";
+import { BarChart, DonutChart, Heatmap, MetricCardSkeleton } from "@/components/analytics";
 import type { ChartColor } from "@/components/analytics/types/analytics";
-import { CUSTOMER_ROLE_LABELS, PROPERTY_STATUS_LABELS } from "@/constants";
-import { PropertyStatus } from "@/types";
+import { ACTIVITY_TYPE_LABELS, DEAL_TYPE_LABELS } from "@/constants";
+import { ActivityType, DealType } from "@/types";
 
-const STATUS_COLORS: Record<string, ChartColor> = {
-  [PropertyStatus.AVAILABLE]: "emerald",
-  [PropertyStatus.RESERVED]: "amber",
-  [PropertyStatus.SOLD]: "rose",
-  [PropertyStatus.RENTED]: "blue",
-};
+const PALETTE: ChartColor[] = ["blue", "violet", "emerald", "amber", "rose", "cyan"];
+
+const DEAL_TYPES = [
+  DealType.SALE,
+  DealType.PRE_SALE,
+  DealType.RENT,
+  DealType.PARTICIPATION,
+] as const;
+
+function activityLabel(type: string): string {
+  return ACTIVITY_TYPE_LABELS[type as ActivityType] ?? type;
+}
+
+function dealLabel(type: string): string {
+  return DEAL_TYPE_LABELS[type as DealType] ?? type;
+}
 
 export default function DashboardPage() {
   const {
-    loading,
+    kpiLoading,
+    listsLoading,
     error,
-    kpis,
-    salesTrend,
-    customerTypeDistribution,
-    propertyStatusDistribution,
-    monthlyActivity,
+    kpi,
     heatmap,
     leaderboard,
     recentActivities,
@@ -54,37 +55,40 @@ export default function DashboardPage() {
   const currentUser = useUserStore((s) => s.currentUser);
   const isManager = isCrmManagerRole(currentUser?.role);
 
-  // Transform customer type data for DonutChart
-  const customerTypeData = customerTypeDistribution.map((d) => ({
-    name: CUSTOMER_ROLE_LABELS[d.name as keyof typeof CUSTOMER_ROLE_LABELS] ?? d.name,
-    value: d.value,
-  }));
-  const customerTypeColors = customerTypeDistribution.map((_, i) => {
-    const palette: ChartColor[] = ["blue", "violet", "emerald", "amber", "rose", "cyan"];
-    return palette[i % palette.length];
-  });
-
-  // Property status data — flat single-series shape; each bar is colored
-  // individually via the `colors` prop (proper Recharts `<Cell>` approach).
-  const propertyStatusData = propertyStatusDistribution.map((d) => ({
-    label: PROPERTY_STATUS_LABELS[d.name as PropertyStatus] ?? d.name,
-    value: d.value,
-  }));
-  const propertyStatusColors = propertyStatusDistribution.map(
-    (d) => STATUS_COLORS[d.name] ?? "slate",
+  const activityChartData = React.useMemo(
+    () =>
+      (kpi?.activitiesByType ?? []).map((row) => ({
+        name: activityLabel(row.type),
+        value: row.count,
+      })),
+    [kpi],
   );
+  const activityColors = activityChartData.map((_, i) => PALETTE[i % PALETTE.length]);
+
+  const dealTypeData = React.useMemo(
+    () =>
+      DEAL_TYPES.map((type) => ({
+        name: dealLabel(type),
+        value: kpi?.closedDeals.byType?.[type]?.count ?? 0,
+      })),
+    [kpi],
+  );
+  const dealTypeColors = DEAL_TYPES.map((_, i) => PALETTE[i % PALETTE.length]);
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="داشبورد"
-        description="خلاصه‌ای از وضعیت مشتریان، املاک و فعالیت‌های اخیر."
+        description="شاخص‌های قفل‌شدهٔ ماه جاری جلالی از گزارش KPI، به‌همراه خلاصهٔ عملیاتی."
         breadcrumbs={[{ label: "خانه", href: "/dashboard" }, { label: "داشبورد" }]}
         actions={
-          <span className="inline-flex items-center gap-2 rounded-lg bg-muted px-3 py-1.5 text-xs text-muted-foreground">
+          <Link
+            href="/reports"
+            className="inline-flex items-center gap-2 rounded-lg bg-muted px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+          >
             <LayoutDashboardIcon className="size-3.5" />
-            نمای کلی
-          </span>
+            گزارش کامل
+          </Link>
         }
       />
 
@@ -95,99 +99,89 @@ export default function DashboardPage() {
         </div>
       ) : null}
 
+      {kpi?.estimated ? (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
+          بخشی از اعداد این بازه تخمینی است (بک‌فیل تاریخی فیلدهای لید).
+        </div>
+      ) : null}
+
       <FollowUpCueBanner activities={activities} />
 
-      {/* Row 1 — Metric cards */}
-      {loading ? (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <CardSkeleton key={i} />
-          ))}
+      {kpiLoading ? (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <MetricCardSkeleton key={`v1-${i}`} emphasis={i === 0 ? "primary" : "default"} />
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <MetricCardSkeleton key={`v2-${i}`} emphasis="compact" />
+            ))}
+          </div>
         </div>
       ) : (
-        <DashboardMetrics kpis={kpis} />
+        <DashboardMetrics kpi={kpi} />
       )}
 
       {isManager ? (
         <FollowUpTeamPulse
           activities={activities}
           users={users}
-          loading={loading}
+          loading={listsLoading}
         />
       ) : null}
 
-      {/* Row 2 — Sales trend (2/3) + Customer type donut (1/3) */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.1 }}
-        className="grid grid-cols-1 gap-4 lg:grid-cols-3"
-      >
-        <div className="lg:col-span-2">
-          <AreaChart
-            title="روند فروش و سرنخ‌ها"
-            subtitle="مقایسه سرنخ‌های جدید و معاملات بسته‌شده (۶ ماه اخیر)"
-            data={salesTrend as unknown as Record<string, unknown>[]}
-            index="month"
-            series={[
-              { key: "leads", label: "سرنخ‌ها", color: "blue" },
-              { key: "sales", label: "فروش", color: "emerald" },
-            ]}
+      <div className={isManager ? "grid grid-cols-1 gap-4 lg:grid-cols-3" : "space-y-4"}>
+        <div className={isManager ? "lg:col-span-2" : undefined}>
+          <BarChart
+            title="فعالیت‌های تکمیل‌شده"
+            subtitle="بر اساس نوع فعالیت در ماه جاری جلالی"
+            data={
+              activityChartData.length > 0
+                ? activityChartData
+                : [{ name: "بدون داده", value: 0 }]
+            }
+            index="name"
+            series={[{ key: "value", label: "تعداد", color: "blue" }]}
+            yAxisLabel="تعداد"
+            colors={activityColors}
+            height="h-[320px]"
+            showLegend={false}
+            status={kpiLoading ? "loading" : "success"}
           />
         </div>
-        <DonutChart
-          title="مشتریان بر اساس نوع"
-          subtitle="بخش‌بندی سرنخ‌ها"
-          data={customerTypeData}
-          colors={customerTypeColors}
-        />
-      </motion.div>
-
-      {/* Row 3 — Property status bar + Monthly activity line */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <BarChart
-          title="املاک بر اساس وضعیت"
-          subtitle="تفکیک موجودی"
-          data={propertyStatusData}
-          index="label"
-          series={[{ key: "value", label: "تعداد", color: "blue" }]}
-          colors={propertyStatusColors}
-        />
-        <LineChart
-          title="تفکیک فعالیت‌ها"
-          subtitle="تماس‌ها، جلسات و بازدیدها در هر ماه"
-          data={monthlyActivity as unknown as Record<string, unknown>[]}
-          index="month"
-          series={[
-            { key: "call", label: "تماس", color: "blue" },
-            { key: "meeting", label: "جلسه", color: "violet" },
-            { key: "visit", label: "بازدید", color: "emerald" },
-            { key: "other", label: "سایر", color: "slate" },
-          ]}
-        />
-      </div>
-
-      {/* Row 4 — Heatmap (2/3) + Leaderboard (1/3) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        {isManager ? (
+          <DonutChart
+            title="معاملات بر اساس نوع"
+            subtitle="تعداد بسته‌شده همین ماه — مشارکت جدا نمایش داده می‌شود"
+            data={dealTypeData}
+            colors={dealTypeColors}
+            centerLabel="معاملات"
+            height="h-[320px]"
+            status={kpiLoading ? "loading" : "success"}
+          />
+        ) : null}
+        <div className={isManager ? "lg:col-span-2" : undefined}>
           <Heatmap
             title="نقشه حرارتی فعالیت‌ها"
-            subtitle="شدت تعامل بر اساس روز و ساعت (۶۰ روز اخیر)"
+            subtitle="حداکثر ۱۰۰۰ فعالیت اخیر، پنجرهٔ ۶۰ روز بر اساس زمان برنامه‌ریزی — روزهای قدیمی‌تر در حجم بالا ناقص‌اند. شاخص کلیدی نیست."
             data={heatmap}
           />
         </div>
-        <ConsultantLeaderboard ranking={leaderboard} loading={loading} />
+        {isManager ? (
+          <ConsultantLeaderboard ranking={leaderboard} loading={kpiLoading || listsLoading} />
+        ) : null}
       </div>
 
-      {/* Row 5 — Recent activity + Recent customers + Recent properties */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <RecentActivity
           activities={recentActivities}
-          loading={loading}
+          loading={listsLoading}
           customerNameById={customerNameById}
         />
-        <RecentCustomers customers={recentCustomers} loading={loading} />
-        <RecentProperties properties={recentProperties} loading={loading} />
+        <RecentCustomers customers={recentCustomers} loading={listsLoading} />
+        <RecentProperties properties={recentProperties} loading={listsLoading} />
       </div>
     </div>
   );

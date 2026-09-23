@@ -263,17 +263,6 @@
 }
 
 @layer base {
-  /*
-   * Recharts / Tremor charts — Y-axis label spacing.
-   * Reserve a small visual gap between Y-axis tick labels and the plot area
-   * so wide Persian-locale numbers (e.g. "۱٬۲۳۴") never overlap the grid.
-   * Recharts renders tick labels as <text class="recharts-text"> right-aligned;
-   * a negative dx nudges them toward the card edge, away from the bars/lines.
-   */
-  .recharts-yAxis .recharts-cartesian-axis-tick-value {
-    transform: translateX(-4px);
-  }
-
   * {
     @apply border-border outline-ring/50;
     /* Hide scrollbars while preserving scroll. */

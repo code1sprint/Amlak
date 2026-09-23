@@ -1,44 +1,41 @@
 "use client";
 
 /**
- * AMLAK CRM — Reports / Analytics Dashboard
- * ------------------------------------------
- * Redesigned with a guided information hierarchy:
- *
- *   Page Header → Filters → Primary KPIs → Main Analytics (hero + donut)
- *   → Secondary Charts → Detailed Report Table
- *
- * Built entirely on the in-house analytics design system (Recharts +
- * shadcn/ui). No external chart UI library.
+ * AMLAK CRM — Reports / KPI v1 + v2
+ * Server-aggregated metrics. Date range is applied as from/to.
  */
 import * as React from "react";
+import { endOfMonth, startOfMonth, subDays } from "date-fns-jalali";
 import {
   Building2Icon,
+  CalendarCheckIcon,
+  ClockIcon,
   FileDownIcon,
   FileTextIcon,
+  FilterIcon,
   HandshakeIcon,
+  HourglassIcon,
   PercentIcon,
+  PhoneIcon,
   PrinterIcon,
   TableIcon,
-  UsersIcon,
+  TimerIcon,
   WalletIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
-  CUSTOMER_ROLE_LABELS,
-  CustomerRole,
-  PROPERTY_TYPE_LABELS,
-  PropertyType,
-  UserRole,
+  ACTIVITY_TYPE_LABELS,
+  DEAL_TYPE_LABELS,
+  LEAD_STAGE_LABELS,
 } from "@/constants";
-import { getCustomers } from "@/services/customer-service";
-import { getProperties } from "@/services/property-service";
+import { ActivityType, DealType, FollowUpStatus, type KpiResponse } from "@/types";
+import { isCrmManagerRole } from "@/lib/crm-access";
+import { getKpi } from "@/services/kpi-service";
 import { useUserStore } from "@/store/user-store";
 import { PageHeader, type Breadcrumb } from "@/components/shared";
 import {
   AnalyticsSection,
-  AreaChart,
   BarChart,
   ChartFilters,
   DonutChart,
@@ -46,7 +43,12 @@ import {
   MetricCardSkeleton,
 } from "@/components/analytics";
 import type { ChartColor } from "@/components/analytics/types/analytics";
-import { formatCompact, formatNumber, formatPercent } from "@/components/analytics/lib/chart-format";
+import {
+  formatCompact,
+  formatCurrency,
+  formatNumber,
+  formatPercent,
+} from "@/components/analytics/lib/chart-format";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SelectField } from "@/components/ui/select-field";
@@ -59,70 +61,151 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-const REPORT_TYPES = [
-  { value: "overview", label: "گزارش کلی" },
-  { value: "customers", label: "گزارش مشتریان" },
-  { value: "properties", label: "گزارش املاک" },
-  { value: "consultants", label: "عملکرد مشاوران" },
-];
-
 const DATE_RANGES = [
+  { value: "month", label: "ماه جاری" },
   { value: "7", label: "۷ روز اخیر" },
   { value: "30", label: "۳۰ روز اخیر" },
   { value: "90", label: "۳ ماه اخیر" },
-  { value: "365", label: "یک سال اخیر" },
 ];
 
 const PALETTE: ChartColor[] = ["blue", "violet", "emerald", "amber", "rose", "cyan"];
 
-/** Deterministic mini-trend for KPI sparklines. */
-function makeSparkline(base: number, volatility = 0.15): number[] {
-  const points: number[] = [];
-  let v = base * (1 - volatility * 2);
-  for (let i = 0; i < 8; i++) {
-    const noise = Math.sin(i * 1.3 + base) * volatility * base;
-    v = Math.max(0, v + noise + (base * volatility) / 2);
-    points.push(Math.round(v));
+const DEAL_TYPES = [
+  DealType.SALE,
+  DealType.PRE_SALE,
+  DealType.RENT,
+  DealType.PARTICIPATION,
+] as const;
+
+const FUNNEL_STAGES = [
+  FollowUpStatus.NEW,
+  FollowUpStatus.CONTACTED,
+  FollowUpStatus.INTERESTED,
+  FollowUpStatus.NEGOTIATION,
+  FollowUpStatus.CLOSED,
+  FollowUpStatus.LOST,
+] as const;
+
+const DROP_OFF_ROWS: { key: string; label: string }[] = [
+  { key: "NEW_TO_CONTACTED", label: "افت جدید → تماس" },
+  { key: "CONTACTED_TO_INTERESTED", label: "افت تماس → علاقه‌مند" },
+  { key: "INTERESTED_TO_NEGOTIATION", label: "افت علاقه‌مند → مذاکره" },
+];
+
+function rangeBounds(preset: string): { from: string; to: string } {
+  const now = new Date();
+  if (preset === "month") {
+    return {
+      from: startOfMonth(now).toISOString(),
+      to: endOfMonth(now).toISOString(),
+    };
   }
-  points.push(base);
-  return points;
+  const days = Number(preset);
+  const safeDays = Number.isFinite(days) && days > 0 ? days : 30;
+  return {
+    from: subDays(now, safeDays).toISOString(),
+    to: now.toISOString(),
+  };
+}
+
+function activityLabel(type: string): string {
+  return ACTIVITY_TYPE_LABELS[type as ActivityType] ?? type;
+}
+
+function dealLabel(type: string): string {
+  return DEAL_TYPE_LABELS[type as DealType] ?? type;
+}
+
+function formatCalendarDays(value?: number | null): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return `${value.toLocaleString("fa-IR", { maximumFractionDigits: 1 })} روز`;
+}
+
+function formatRate(rate: number | undefined): string {
+  return formatPercent((rate ?? 0) * 100);
+}
+
+function formatMinutes(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "—";
+  if (value < 60) {
+    return `${formatNumber(Math.round(value))} دقیقه`;
+  }
+  const hours = value / 60;
+  return `${hours.toLocaleString("fa-IR", { maximumFractionDigits: 1 })} ساعت کاری`;
+}
+
+function sumCounts(rows: { count: number }[] | undefined): number {
+  return (rows ?? []).reduce((acc, row) => acc + (row.count ?? 0), 0);
+}
+
+function closedTotals(kpi: KpiResponse | null) {
+  const byType = kpi?.closedDeals.byType ?? {};
+  let count = 0;
+  let volume = 0;
+  let participationCount = 0;
+  let participationVolume = 0;
+  for (const [type, row] of Object.entries(byType)) {
+    if (type === DealType.PARTICIPATION) {
+      participationCount += row.count;
+      participationVolume += row.volumeRial;
+      continue;
+    }
+    count += row.count;
+    volume += row.volumeRial;
+  }
+  return { count, volume, participationCount, participationVolume };
 }
 
 export default function ReportsPage() {
-  const [reportType, setReportType] = React.useState("overview");
-  const [dateRange, setDateRange] = React.useState("30");
+  const [dateRange, setDateRange] = React.useState("month");
+  const [consultantId, setConsultantId] = React.useState("all");
   const [loading, setLoading] = React.useState(true);
-  const [customers, setCustomers] = React.useState<number>(0);
-  const [properties, setProperties] = React.useState<number>(0);
+  const [error, setError] = React.useState<string | null>(null);
+  const [kpi, setKpi] = React.useState<KpiResponse | null>(null);
+
+  const currentUser = useUserStore((s) => s.currentUser);
   const users = useUserStore((s) => s.assignees);
   const fetchUsers = useUserStore((s) => s.fetchAssignees);
+  const isManager = isCrmManagerRole(currentUser?.role);
+
+  React.useEffect(() => {
+    if (isManager) void fetchUsers();
+  }, [isManager, fetchUsers]);
 
   React.useEffect(() => {
     let active = true;
-    void fetchUsers();
-    Promise.all([
-      getCustomers({ limit: 9999 }),
-      getProperties({ limit: 9999 }),
-    ])
-      .then(([c, p]) => {
+    const { from, to } = rangeBounds(dateRange);
+    setLoading(true);
+    setError(null);
+    getKpi({
+      from,
+      to,
+      consultantId: isManager && consultantId !== "all" ? consultantId : undefined,
+    })
+      .then((res) => {
         if (!active) return;
-        setCustomers(c.data.length);
-        setProperties(p.data.length);
+        setKpi(res);
       })
-      .finally(() => active && setLoading(false));
+      .catch((err: unknown) => {
+        if (!active) return;
+        setKpi(null);
+        setError(err instanceof Error ? err.message : "بارگذاری گزارش ناموفق بود");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => {
       active = false;
     };
-  }, [reportType, dateRange, fetchUsers]);
+  }, [dateRange, consultantId, isManager]);
 
   function handleExport(type: "pdf" | "excel" | "print") {
-    const labels = { pdf: "خروجی PDF", excel: "خروجی Excel", print: "چاپ" };
     if (type === "print") {
       window.print();
       return;
     }
-    toast.success(`${labels[type]} آماده شد`, {
-      description: `گزارش ${REPORT_TYPES.find((r) => r.value === reportType)?.label} دانلود شد.`,
+    toast.message("خروجی آماده نیست", {
+      description: "خروجی PDF و Excel در نسخه ۱ گزارش‌ها فعال نشده است.",
     });
   }
 
@@ -131,64 +214,93 @@ export default function ReportsPage() {
     { label: "گزارش‌ها" },
   ];
 
-  // --- Chart data (mock, memoized so values stay stable across re-renders) ---
-  const monthlyData = React.useMemo(
-    () => [
-      { month: "فروردین", leads: 45, deals: 8 },
-      { month: "اردیبهشت", leads: 52, deals: 12 },
-      { month: "خرداد", leads: 38, deals: 9 },
-      { month: "تیر", leads: 61, deals: 15 },
-      { month: "مرداد", leads: 48, deals: 11 },
-      { month: "شهریور", leads: 70, deals: 18 },
-    ],
-    [],
-  );
+  const totals = closedTotals(kpi);
+  const activityTotal = sumCounts(kpi?.activitiesByType);
+  const showOrg = isManager && kpi?.scope === "org";
 
-  const customerTypeData = React.useMemo(
+  const activityChartData = React.useMemo(
     () =>
-      Object.values(CustomerRole).map((t, i) => ({
-        name: CUSTOMER_ROLE_LABELS[t],
-        value: 12 + ((i * 7) % 23),
+      (kpi?.activitiesByType ?? []).map((row) => ({
+        name: activityLabel(row.type),
+        value: row.count,
       })),
-    [],
+    [kpi],
   );
-  const customerTypeColors = customerTypeData.map((_, i) => PALETTE[i % PALETTE.length]);
+  const activityColors = activityChartData.map((_, i) => PALETTE[i % PALETTE.length]);
 
-  // Single-series categorical shape (same pattern as dashboard property-status chart).
-  // Persian labels stay on the category axis; ASCII `value` key keeps CSS vars valid.
-  const propertyTypeData = React.useMemo(
+  const dealTypeData = React.useMemo(
     () =>
-      Object.values(PropertyType).map((t, i) => ({
-        name: PROPERTY_TYPE_LABELS[t],
-        value: 8 + ((i * 5) % 21),
+      DEAL_TYPES.map((type) => ({
+        name: dealLabel(type),
+        value: kpi?.closedDeals.byType?.[type]?.count ?? 0,
       })),
-    [],
+    [kpi],
   );
-  const propertyTypeColors = React.useMemo(
-    () => Object.values(PropertyType).map((_, i) => PALETTE[i % PALETTE.length]),
-    [],
+  const dealTypeColors = DEAL_TYPES.map((_, i) => PALETTE[i % PALETTE.length]);
+
+  const funnelChartData = React.useMemo(
+    () =>
+      FUNNEL_STAGES.map((stage) => ({
+        name: LEAD_STAGE_LABELS[stage] ?? stage,
+        value: kpi?.funnel?.entered?.[stage] ?? 0,
+      })),
+    [kpi],
   );
 
-  // Consultant performance — requires users loaded via fetchUsers()
-  const consultantData = React.useMemo(
-    () =>
-      users
-        .filter((u) => u.role === UserRole.CONSULTANT)
-        .slice(0, 5)
-        .map((u, i) => ({
-          name: u.name.split(" ")[0],
-          deals: 6 + ((i * 4) % 15),
-          calls: 35 + ((i * 11) % 50),
-        })),
-    [users],
-  );
+  const consultantChartData = React.useMemo(() => {
+    if (!showOrg) return [];
+    const names = new Map(
+      users.map((u) => [u.id, (u.name.split(/\s+/)[0] || u.name).trim()]),
+    );
+    const deals = new Map<string, number>();
+    for (const row of kpi?.closedDeals.byConsultant ?? []) {
+      if (row.type === DealType.PARTICIPATION) continue;
+      deals.set(row.consultantId, (deals.get(row.consultantId) ?? 0) + row.count);
+    }
+    const calls = new Map<string, number>();
+    for (const row of kpi?.activitiesByConsultant ?? []) {
+      calls.set(row.consultantId, (calls.get(row.consultantId) ?? 0) + row.count);
+    }
+    const ids = new Set([...deals.keys(), ...calls.keys()]);
+    const used = new Map<string, number>();
+    return [...ids].map((id) => {
+      const base = names.get(id) || "کارشناس";
+      const n = (used.get(base) ?? 0) + 1;
+      used.set(base, n);
+      return {
+        name: n === 1 ? base : `${base} ${n.toLocaleString("fa-IR")}`,
+        deals: deals.get(id) ?? 0,
+        activities: calls.get(id) ?? 0,
+      };
+    });
+  }, [showOrg, users, kpi]);
 
   const reportRows = [
-    { metric: "مشتریان جدید", value: customers, change: "+۸٪", positive: true },
-    { metric: "املاک ثبت شده", value: properties, change: "+۱۲٪", positive: true },
-    { metric: "بازدیدهای انجام شده", value: 142, change: "+۵٪", positive: true },
-    { metric: "تماس‌های موفق", value: 318, change: "+۱۵٪", positive: true },
-    { metric: "قراردادهای بسته شده", value: 27, change: "-۳٪", positive: false },
+    { metric: "فعالیت‌های تکمیل‌شده", value: formatNumber(activityTotal) },
+    { metric: "فایل ثبت‌شده", value: formatNumber(kpi?.propertiesRegistered.count ?? 0) },
+    { metric: "معاملات بسته‌شده (بدون مشارکت)", value: formatNumber(totals.count) },
+    { metric: "حجم فروش / اجاره", value: formatCurrency(totals.volume) },
+    { metric: "مشارکت (جدا)", value: `${formatNumber(totals.participationCount)} / ${formatCurrency(totals.participationVolume)}` },
+    { metric: "میانه زمان پاسخ", value: formatMinutes(kpi?.responseTime.medianMinutes ?? 0) },
+    {
+      metric: "سهم پاسخ به‌موقع",
+      value: formatPercent((kpi?.responseTime.onTimeRate ?? 0) * 100),
+    },
+    { metric: "نرخ بازدید", value: formatPercent((kpi?.conversion.visitRate ?? 0) * 100) },
+    { metric: "نرخ معامله", value: formatPercent((kpi?.conversion.dealRate ?? 0) * 100) },
+    {
+      metric: "نرخ بازدید → معامله",
+      value: formatPercent((kpi?.conversion.visitToDealRate ?? 0) * 100),
+    },
+    { metric: "بسته از کوهورت (قیف)", value: formatRate(kpi?.funnel?.closedFromCohort) },
+    { metric: "از دست‌رفته از کوهورت", value: formatRate(kpi?.funnel?.lostFromCohort) },
+    { metric: "میانه چرخه لید", value: formatCalendarDays(kpi?.cycle?.leadDaysMedian) },
+    { metric: "میانه تأخیر بازدید", value: formatCalendarDays(kpi?.cycle?.visitLagDaysMedian) },
+    { metric: "میانه چرخه معامله", value: formatCalendarDays(kpi?.cycle?.dealDaysMedian) },
+    {
+      metric: "پیگیری به‌موقع",
+      value: formatRate(kpi?.followUpOnTime?.onTimeRate),
+    },
   ];
 
   const exportActions = (
@@ -205,29 +317,22 @@ export default function ReportsPage() {
     </>
   );
 
+  const consultantOptions = [
+    { value: "all", label: "همه کارشناسان" },
+    ...users.map((u) => ({ value: u.id, label: u.name })),
+  ];
+
   return (
     <div className="space-y-8 p-4 md:p-6">
       <PageHeader
         title="گزارش‌ها و تحلیل داده‌ها"
-        description="نمای تحلیلی جامع از عملکرد فروش، مشتریان و املاک در بازه‌های زمانی مختلف."
+        description="شاخص‌های کلیدی نسخه ۱ و ۲ بر اساس aggregation سمت سرور و بازهٔ انتخاب‌شده."
         breadcrumbs={breadcrumbs}
         actions={<div className="flex flex-wrap gap-2">{exportActions}</div>}
       />
 
-      {/* Filters */}
       <ChartFilters
         filters={[
-          {
-            id: "report-type",
-            control: (
-              <SelectField
-                value={reportType}
-                onValueChange={setReportType}
-                triggerClassName="h-9 w-[180px]"
-                options={REPORT_TYPES.map((r) => ({ value: r.value, label: r.label }))}
-              />
-            ),
-          },
           {
             id: "date-range",
             label: "بازه:",
@@ -235,18 +340,45 @@ export default function ReportsPage() {
               <SelectField
                 value={dateRange}
                 onValueChange={setDateRange}
-                triggerClassName="h-9 w-[140px]"
+                triggerClassName="h-9 w-[160px]"
                 options={DATE_RANGES.map((r) => ({ value: r.value, label: r.label }))}
               />
             ),
           },
+          ...(isManager
+            ? [
+                {
+                  id: "consultant",
+                  label: "کارشناس:",
+                  control: (
+                    <SelectField
+                      value={consultantId}
+                      onValueChange={setConsultantId}
+                      triggerClassName="h-9 w-[180px]"
+                      options={consultantOptions}
+                    />
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
 
-      {/* ── Primary KPIs — hierarchy: one hero + supporting metrics ── */}
+      {error ? (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          {error}
+        </div>
+      ) : null}
+
+      {kpi?.estimated ? (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
+          بخشی از اعداد این بازه تخمینی است (بک‌فیل تاریخی فیلدهای لید).
+        </div>
+      ) : null}
+
       <AnalyticsSection
         title="شاخص‌های کلیدی عملکرد"
-        description="مهم‌ترین معیارها در یک نگاه"
+        description="معاملات، فایل، تبدیل و پاسخ به‌موقع در بازهٔ انتخاب‌شده"
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           {loading ? (
@@ -258,117 +390,272 @@ export default function ReportsPage() {
             </>
           ) : (
             <>
-              {/* Primary / hero KPI */}
               <MetricCard
                 title="معاملات بسته‌شده"
-                value={formatNumber(73)}
+                value={formatNumber(totals.count)}
                 icon={HandshakeIcon}
                 color="emerald"
-                trend="up"
-                trendValue="+۱۲٪"
-                comparison="نسبت به ماه گذشته"
-                sparkline={makeSparkline(73)}
+                comparison={formatCurrency(totals.volume)}
                 emphasis="primary"
-                className="lg:col-span-1"
               />
               <MetricCard
-                title="کل مشتریان"
-                value={formatCompact(customers)}
-                icon={UsersIcon}
-                color="blue"
-                trend="up"
-                trendValue="+۸٫۲٪"
-                comparison="ماه گذشته"
-                sparkline={makeSparkline(Math.max(customers, 20))}
-              />
-              <MetricCard
-                title="کل املاک"
-                value={formatCompact(properties)}
+                title="فایل ثبت‌شده"
+                value={formatCompact(kpi?.propertiesRegistered.count ?? 0)}
                 icon={Building2Icon}
                 color="violet"
-                trend="up"
-                trendValue="+۳٫۱٪"
-                comparison="ماه گذشته"
-                sparkline={makeSparkline(Math.max(properties, 20))}
+                comparison="بدون پیش‌نویس"
               />
               <MetricCard
-                title="نرخ تبدیل"
-                value={formatPercent(24.5)}
+                title="نرخ تبدیل لید"
+                value={formatPercent((kpi?.conversion.dealRate ?? 0) * 100)}
                 icon={PercentIcon}
                 color="amber"
-                trend="up"
-                trendValue="+۳٫۲٪"
-                comparison="ماه گذشته"
-                sparkline={makeSparkline(24)}
+                comparison={`${formatNumber(kpi?.conversion.cohortSize ?? 0)} لید در کوهورت`}
+              />
+              <MetricCard
+                title="پاسخ به‌موقع"
+                value={formatPercent((kpi?.responseTime.onTimeRate ?? 0) * 100)}
+                icon={ClockIcon}
+                color="blue"
+                comparison={`میانه ${formatMinutes(kpi?.responseTime.medianMinutes ?? 0)}`}
               />
             </>
           )}
         </div>
       </AnalyticsSection>
 
-      {/* ── Main Analytics — hero trend + customer mix ── */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <AreaChart
-            title="روند سرنخ‌ها و معاملات"
-            subtitle="مقایسه سرنخ‌های جدید و معاملات بسته‌شده — ماهانه"
-            data={monthlyData}
-            index="month"
-            series={[
-              { key: "leads", label: "سرنخ", color: "blue" },
-              { key: "deals", label: "معامله", color: "emerald" },
-            ]}
+          <BarChart
+            title="فعالیت‌های تکمیل‌شده"
+            subtitle="بر اساس نوع فعالیت در بازهٔ انتخاب‌شده"
+            data={
+              activityChartData.length > 0
+                ? activityChartData
+                : [{ name: "بدون داده", value: 0 }]
+            }
+            index="name"
+            series={[{ key: "value", label: "تعداد", color: "blue" }]}
+            yAxisLabel="تعداد"
+            colors={activityColors}
             height="h-[320px]"
+            showLegend={false}
           />
         </div>
         <DonutChart
-          title="ترکیب مشتریان"
-          subtitle="بر اساس نوع سرنخ"
-          data={customerTypeData}
-          colors={customerTypeColors}
-          centerLabel="کل مشتریان"
+          title="معاملات بر اساس نوع"
+          subtitle="تعداد بسته‌شده — مشارکت جدا نمایش داده می‌شود"
+          data={dealTypeData}
+          colors={dealTypeColors}
+          centerLabel="معاملات"
           height="h-[320px]"
         />
       </div>
 
-      {/* ── Secondary Charts ── */}
       <AnalyticsSection
-        title="تحلیل تفصیلی"
-        description="توزیع املاک و عملکرد مشاوران"
+        title="قیف و افت مرحله"
+        description="کوهورت لیدهای ایجادشده در بازه — ورود واقعی به هر مرحله؛ پرش مراحل میانی را واردشده حساب نمی‌کند"
       >
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {/* Vertical categorical bars — same proven pattern as dashboard status chart */}
-          <BarChart
-            title="املاک بر اساس نوع"
-            subtitle="تعداد موجودی به تفکیک نوع ملک"
-            data={propertyTypeData}
-            index="name"
-            series={[{ key: "value", label: "تعداد", color: "blue" }]}
-            colors={propertyTypeColors}
-            height="h-[340px]"
-            showLegend={false}
-          />
-          <BarChart
-            title="عملکرد مشاوران"
-            subtitle="مقایسه معاملات و تماس‌ها"
-            data={consultantData}
-            index="name"
-            series={[
-              { key: "deals", label: "معاملات", color: "emerald" },
-              { key: "calls", label: "تماس‌ها", color: "blue" },
-            ]}
-            height="h-[340px]"
-          />
+        {kpi?.funnel?.estimated ? (
+          <div className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-xs text-amber-800 dark:text-amber-200">
+            بخشی از تاریخچهٔ مرحله تخمینی است (بک‌فیل لیدهای بدون تاریخچه).
+          </div>
+        ) : null}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+            <BarChart
+              title="ورود به مرحله"
+              subtitle={`${formatNumber(kpi?.funnel?.cohortSize ?? 0)} لید در کوهورت`}
+              data={
+                funnelChartData.some((row) => row.value > 0)
+                  ? funnelChartData
+                  : [{ name: "بدون داده", value: 0 }]
+              }
+              index="name"
+              series={[{ key: "value", label: "ورود", color: "violet" }]}
+              yAxisLabel="تعداد"
+              height="h-[320px]"
+              showLegend={false}
+            />
+          </div>
+          <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-border/60 bg-muted/40 hover:bg-transparent">
+                  <TableHead className="h-11 font-semibold">شاخص</TableHead>
+                  <TableHead className="h-11 text-left font-semibold">مقدار</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {DROP_OFF_ROWS.map((row) => {
+                  const rate = kpi?.funnel?.dropOff?.[row.key];
+                  return (
+                    <TableRow key={row.key} className="border-border/50">
+                      <TableCell className="py-3 font-medium">{row.label}</TableCell>
+                      <TableCell className="py-3 text-left font-semibold tabular-nums">
+                        {rate == null ? "—" : formatRate(rate)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+                <TableRow className="border-border/50">
+                  <TableCell className="py-3 font-medium">بسته از کوهورت</TableCell>
+                  <TableCell className="py-3 text-left font-semibold tabular-nums">
+                    {formatRate(kpi?.funnel?.closedFromCohort)}
+                  </TableCell>
+                </TableRow>
+                <TableRow className="border-border/50">
+                  <TableCell className="py-3 font-medium">از دست‌رفته از کوهورت</TableCell>
+                  <TableCell className="py-3 text-left font-semibold tabular-nums">
+                    {formatRate(kpi?.funnel?.lostFromCohort)}
+                  </TableCell>
+                </TableRow>
+                <TableRow className="border-border/50">
+                  <TableCell className="py-3 font-medium">بسته از مذاکره</TableCell>
+                  <TableCell className="py-3 text-left font-semibold tabular-nums">
+                    {formatRate(kpi?.funnel?.closedFromNegotiation)}
+                  </TableCell>
+                </TableRow>
+                <TableRow className="border-border/50">
+                  <TableCell className="py-3 font-medium">از دست‌رفته از مذاکره</TableCell>
+                  <TableCell className="py-3 text-left font-semibold tabular-nums">
+                    {formatRate(kpi?.funnel?.lostFromNegotiation)}
+                  </TableCell>
+                </TableRow>
+                <TableRow className="border-border/50">
+                  <TableCell className="py-3 font-medium">هنوز باز از مذاکره</TableCell>
+                  <TableCell className="py-3 text-left font-semibold tabular-nums">
+                    {formatRate(kpi?.funnel?.openFromNegotiation)}
+                  </TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </Card>
         </div>
       </AnalyticsSection>
 
-      {/* ── Detailed Report Table ── */}
+      <AnalyticsSection
+        title="طول چرخه"
+        description="میانهٔ روز تقویمی تهران — لید و معاملهٔ باز در نمونه نیستند"
+      >
+        {kpi?.cycle?.estimated ? (
+          <div className="mb-3 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-2 text-xs text-amber-800 dark:text-amber-200">
+            بخشی از نمونهٔ چرخه از فیلدهای بک‌فیل‌شدهٔ لید است.
+          </div>
+        ) : null}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {loading ? (
+            <>
+              <MetricCardSkeleton />
+              <MetricCardSkeleton />
+              <MetricCardSkeleton />
+            </>
+          ) : (
+            <>
+              <MetricCard
+                title="چرخه لید"
+                value={formatCalendarDays(kpi?.cycle?.leadDaysMedian)}
+                icon={TimerIcon}
+                color="violet"
+                comparison={`${formatNumber(kpi?.cycle?.leadSample ?? 0)} معاملهٔ بسته‌شده`}
+              />
+              <MetricCard
+                title="تأخیر بازدید"
+                value={formatCalendarDays(kpi?.cycle?.visitLagDaysMedian)}
+                icon={HourglassIcon}
+                color="amber"
+                comparison={`${formatNumber(kpi?.cycle?.visitSample ?? 0)} لید با بازدید`}
+              />
+              <MetricCard
+                title="چرخه معامله"
+                value={formatCalendarDays(kpi?.cycle?.dealDaysMedian)}
+                icon={FilterIcon}
+                color="emerald"
+                comparison={`${formatNumber(kpi?.cycle?.dealSample ?? 0)} معامله در بازه`}
+              />
+              <MetricCard
+                title="تأخیر توافق"
+                value={formatCalendarDays(kpi?.cycle?.agreeLagDaysMedian)}
+                icon={ClockIcon}
+                color="cyan"
+                comparison="از ایجاد تا توافق"
+              />
+              <MetricCard
+                title="بستن پس از توافق"
+                value={formatCalendarDays(kpi?.cycle?.closeAfterAgreeDaysMedian)}
+                icon={CalendarCheckIcon}
+                color="blue"
+                comparison="از توافق تا بستن"
+              />
+            </>
+          )}
+        </div>
+      </AnalyticsSection>
+
+      <AnalyticsSection
+        title="پیگیری به‌موقع"
+        description="فعالیت‌های تکمیل‌شدهٔ تماس، جلسه، بازدید و یادآور — زمان تکمیل در بازه و نه دیرتر از زمان برنامه‌ریزی"
+      >
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {loading ? (
+            <>
+              <MetricCardSkeleton emphasis="primary" />
+              <MetricCardSkeleton />
+            </>
+          ) : (
+            <>
+              <MetricCard
+                title="سهم پیگیری به‌موقع"
+                value={formatRate(kpi?.followUpOnTime?.onTimeRate)}
+                icon={CalendarCheckIcon}
+                color="emerald"
+                comparison={`${formatNumber(kpi?.followUpOnTime?.sampleSize ?? 0)} فعالیت در نمونه`}
+                emphasis="primary"
+              />
+              <MetricCard
+                title="خارج‌شده بدون تکمیل"
+                value={formatNumber(kpi?.followUpOnTime?.excludedIncomplete ?? 0)}
+                icon={ClockIcon}
+                color="rose"
+                comparison="تکمیل‌شده بدون ثبت زمان تکمیل"
+              />
+            </>
+          )}
+        </div>
+      </AnalyticsSection>
+
+      {showOrg ? (
+        <AnalyticsSection
+          title="تفکیک سازمانی"
+          description="فقط برای مدیر و سوپرادمین — انتساب معامله فقط مسئول اصلی"
+        >
+          <div className="grid grid-cols-1 gap-4">
+            <BarChart
+              title="عملکرد کارشناسان"
+              subtitle="معاملات بسته‌شده (بدون مشارکت) و فعالیت‌های تکمیل‌شده"
+              data={
+                consultantChartData.length > 0
+                  ? consultantChartData
+                  : [{ name: "بدون داده", deals: 0, activities: 0 }]
+              }
+              index="name"
+              series={[
+                { key: "deals", label: "معاملات", color: "emerald" },
+                { key: "activities", label: "فعالیت‌ها", color: "blue" },
+              ]}
+              yAxisLabel="تعداد"
+              height="h-[340px]"
+            />
+          </div>
+        </AnalyticsSection>
+      ) : null}
+
       <AnalyticsSection
         title="جدول خلاصه گزارش"
-        description="شاخص‌های کلیدی به‌صورت جدولی"
+        description="شاخص‌های نسخه ۱ و ۲ به‌صورت جدولی"
         actions={
-          <Button variant="outline" size="sm" onClick={() => handleExport("excel")}>
-            <TableIcon className="size-4" /> خروجی جدول
+          <Button variant="outline" size="sm" onClick={() => handleExport("print")}>
+            <TableIcon className="size-4" /> چاپ جدول
           </Button>
         }
       >
@@ -378,7 +665,6 @@ export default function ReportsPage() {
               <TableRow className="border-border/60 bg-muted/40 hover:bg-transparent">
                 <TableHead className="h-11 font-semibold">شاخص</TableHead>
                 <TableHead className="h-11 text-left font-semibold">مقدار</TableHead>
-                <TableHead className="h-11 text-left font-semibold">تغییر</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -386,18 +672,7 @@ export default function ReportsPage() {
                 <TableRow key={row.metric} className="border-border/50">
                   <TableCell className="py-3 font-medium">{row.metric}</TableCell>
                   <TableCell className="py-3 text-left font-semibold tabular-nums">
-                    {formatNumber(row.value)}
-                  </TableCell>
-                  <TableCell className="py-3 text-left">
-                    <span
-                      className={
-                        row.positive
-                          ? "font-medium text-success"
-                          : "font-medium text-destructive"
-                      }
-                    >
-                      {row.change}
-                    </span>
+                    {row.value}
                   </TableCell>
                 </TableRow>
               ))}
@@ -406,10 +681,15 @@ export default function ReportsPage() {
         </Card>
       </AnalyticsSection>
 
-      {/* Footer insight strip */}
       <div className="flex items-center gap-2 rounded-xl border border-border/50 bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
         <WalletIcon className="size-3.5 shrink-0" />
-        داده‌ها بر اساس بازه زمانی انتخاب‌شده و وضعیت لحظه‌ای سیستم محاسبه می‌شوند.
+        حجم مالی (تومان): فروش/پیش‌فروش = مبلغ توافق؛ اجاره = رهن + (اجاره × مدت). مشارکت جداست.
+        {activityTotal > 0 ? (
+          <span className="inline-flex items-center gap-1">
+            <PhoneIcon className="size-3" />
+            تماس مؤثر فقط «برقرار شد» یا «علاقه نشان داد» است.
+          </span>
+        ) : null}
       </div>
     </div>
   );

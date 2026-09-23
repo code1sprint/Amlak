@@ -73,6 +73,8 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 		{Keys: bson.D{{Key: "scheduledAt", Value: 1}}},
 		{Keys: bson.D{{Key: "requireSuperAdmin", Value: 1}, {Key: "scheduledAt", Value: 1}}},
 		{Keys: bson.D{{Key: "createdAt", Value: -1}}},
+		{Keys: bson.D{{Key: "status", Value: 1}, {Key: "completedAt", Value: 1}}},
+		{Keys: bson.D{{Key: "type", Value: 1}, {Key: "status", Value: 1}, {Key: "completedAt", Value: 1}}},
 	})
 	return err
 }

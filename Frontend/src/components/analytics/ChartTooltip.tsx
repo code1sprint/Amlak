@@ -3,8 +3,8 @@
 /**
  * ChartTooltip
  * ------------
- * One reusable, premium tooltip for every chart. Rendered inside a Recharts
- * `<Tooltip content={<ChartTooltip .../>} />`.
+ * One reusable, premium tooltip for every chart. Callers map engine-specific
+ * hover payloads into {@link ChartTooltipProps}.
  *
  * Features:
  *  • Series color dot + label + formatted value

@@ -108,6 +108,9 @@ func (a *App) registerRoutes() {
 	deals.DELETE("/:id/documents/:docId", a.DealHandler.DeleteDocument, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionUpdate))
 	deals.DELETE("/:id", a.DealHandler.Delete, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionDelete))
 
+	reports := protected.Group("/reports")
+	reports.GET("/kpi", a.KPIHandler.Get, middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionView))
+
 	properties := protected.Group("/properties")
 	properties.GET("", a.PropertyHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))
 	properties.POST("/images", a.PropertyHandler.UploadImages, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionCreate))

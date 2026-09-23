@@ -11,9 +11,12 @@ import (
 	"github.com/soheil/amlak/backend/pkg/requestctx"
 )
 
-// LeadLookup resolves a lead for customer-match validation (optional dependency).
+// LeadLookup resolves a lead for customer-match validation (optional dependency)
+// and writes KPI first-event timestamps without public Update validation.
 type LeadLookup interface {
 	GetByID(ctx context.Context, id string) (*lead.LeadResponse, error)
+	SetFirstEffectiveContactIfEmpty(ctx context.Context, id string, at time.Time) error
+	SetFirstVisitIfEmpty(ctx context.Context, id string, at time.Time) error
 }
 
 // DealLookup resolves a deal for customer-party validation (optional dependency).
@@ -262,6 +265,9 @@ func (s *service) Create(ctx context.Context, req CreateActivityRequest) (*Activ
 	if err := s.repo.Create(ctx, a); err != nil {
 		return nil, err
 	}
+	if err := s.applyLeadKPI(ctx, a); err != nil {
+		return nil, err
+	}
 	return ToResponse(a), nil
 }
 
@@ -408,7 +414,39 @@ func (s *service) Update(ctx context.Context, id string, req UpdateActivityReque
 	if err := s.repo.Update(ctx, a); err != nil {
 		return nil, err
 	}
+	if err := s.applyLeadKPI(ctx, a); err != nil {
+		return nil, err
+	}
 	return ToResponse(a), nil
+}
+
+func isEffectiveContact(typ, outcome string) bool {
+	if typ != TypeCall && typ != TypeMeeting {
+		return false
+	}
+	return outcome == OutcomeConnected || outcome == OutcomeInterested
+}
+
+func (s *service) applyLeadKPI(ctx context.Context, a *Activity) error {
+	if s.leads == nil || a == nil {
+		return nil
+	}
+	leadID := strings.TrimSpace(a.LeadID)
+	if leadID == "" || a.Status != StatusCompleted || a.CompletedAt == nil {
+		return nil
+	}
+	at := a.CompletedAt.UTC()
+	if isEffectiveContact(a.Type, a.Outcome) {
+		if err := s.leads.SetFirstEffectiveContactIfEmpty(s.leadCtx(ctx), leadID, at); err != nil {
+			return err
+		}
+	}
+	if a.Type == TypeVisit && a.Outcome == OutcomeVisitDone {
+		if err := s.leads.SetFirstVisitIfEmpty(s.leadCtx(ctx), leadID, at); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *service) Delete(ctx context.Context, id string) error {

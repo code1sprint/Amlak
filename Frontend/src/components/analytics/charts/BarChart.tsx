@@ -3,20 +3,11 @@
 /**
  * BarChart
  * --------
- * Grouped / stacked bar chart with rounded corners, balanced spacing,
- * animated entrance, soft hover state. Supports horizontal layout for long
- * category labels. Built on Recharts + shadcn/ui ChartContainer.
+ * Grouped / stacked bar chart with rounded corners and optional horizontal
+ * layout. Built on Nivo + the analytics ChartContainer.
  */
 import * as React from "react";
-import {
-  Bar,
-  BarChart as RechartsBarChart,
-  CartesianGrid,
-  Cell,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { ResponsiveBar, type BarDatum, type BarTooltipProps } from "@nivo/bar";
 
 import { AnalyticsCard } from "@/components/analytics/AnalyticsCard";
 import { ChartContainer } from "@/components/analytics/ChartContainer";
@@ -25,12 +16,14 @@ import { ChartTooltip } from "@/components/analytics/ChartTooltip";
 import { useSeriesVisibility } from "@/components/analytics/hooks/useSeriesVisibility";
 import { buildChartConfig, TOKEN_HEX } from "@/components/analytics/lib/chart-colors";
 import { formatNumber } from "@/components/analytics/lib/chart-format";
+import { BAR_RADIUS } from "@/components/analytics/lib/chart-theme";
+import { isDataEmpty } from "@/components/analytics/lib/chart-utils";
 import {
-  ANIMATION_DURATION,
-  BAR_RADIUS,
-  DEFAULT_Y_AXIS_WIDTH,
-} from "@/components/analytics/lib/chart-theme";
-import { compactAxisTick, isDataEmpty } from "@/components/analytics/lib/chart-utils";
+  NIVO_THEME,
+  nivoCategoryAxis,
+  nivoMargins,
+  nivoValueAxis,
+} from "@/components/analytics/lib/nivo-theme";
 import type { AnalyticsChartProps, ChartColor } from "@/components/analytics/types/analytics";
 
 export interface BarChartSeries {
@@ -45,16 +38,17 @@ export interface BarChartProps extends AnalyticsChartProps {
   series: BarChartSeries[];
   valueFormatter?: (v: number) => string;
   yAxisWidth?: number;
+  /** Value-axis title. Defaults to «تعداد». Pass an empty string to hide. */
+  yAxisLabel?: string;
+  /** Category-axis title. Hidden when omitted. */
+  xAxisLabel?: string;
   /**
    * Per-bar color palette for single-series categorical charts. When provided,
-   * each datum is colored individually (one colored bar per category) via
-   * `<Cell>` instead of using one series color. Fixes thin grouped bars and
-   * non-ASCII dataKey color resolution.
+   * each datum is colored individually (one colored bar per category).
    */
   colors?: ChartColor[];
-  /** Stack bars instead of grouping. */
   stacked?: boolean;
-  /** Layout direction: "vertical" = vertical bars, "horizontal" = horizontal bars. */
+  /** "vertical" = vertical bars, "horizontal" = horizontal bars. */
   layout?: "vertical" | "horizontal";
   showLegend?: boolean;
   showGrid?: boolean;
@@ -69,7 +63,8 @@ export function BarChart({
   height = "h-[280px]",
   className,
   valueFormatter = formatNumber,
-  yAxisWidth = DEFAULT_Y_AXIS_WIDTH,
+  yAxisLabel = "تعداد",
+  xAxisLabel,
   stacked = false,
   layout = "vertical",
   colors,
@@ -84,8 +79,6 @@ export function BarChart({
   const { visibleSeries, hiddenKeys, toggle } = useSeriesVisibility(series);
   const config = React.useMemo(() => buildChartConfig(series), [series]);
 
-  // Categorical mode: a single value series where every bar gets its own color.
-  // This avoids the "thin grouped bar" artifact and keeps color keys ASCII-safe.
   const isCategorical = Boolean(colors && colors.length > 0);
 
   const legendItems = React.useMemo(() => {
@@ -102,6 +95,69 @@ export function BarChart({
   const resolvedStatus = status === "success" && isEmpty ? "empty" : status;
 
   const isHorizontal = layout === "horizontal";
+  const angleCategories = !isHorizontal && data.length > 8;
+  const keys = visibleSeries.map((s) => s.key);
+
+  const nivoData = React.useMemo<BarDatum[]>(
+    () =>
+      data.map((row) => {
+        const next: BarDatum = { [index]: String(row[index] ?? "") };
+        for (const s of series) {
+          next[s.key] = Number(row[s.key] ?? 0);
+        }
+        return next;
+      }),
+    [data, index, series],
+  );
+
+  const colorByKey = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of series) map.set(s.key, TOKEN_HEX[s.color]);
+    return map;
+  }, [series]);
+
+  const labelByKey = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of series) map.set(s.key, s.label);
+    return map;
+  }, [series]);
+
+  const barColor = React.useCallback(
+    (bar: { id: string | number; indexValue: string | number }) => {
+      if (isCategorical && colors) {
+        const i = nivoData.findIndex((d) => String(d[index]) === String(bar.indexValue));
+        return TOKEN_HEX[colors[Math.max(0, i) % colors.length]];
+      }
+      return colorByKey.get(String(bar.id)) ?? TOKEN_HEX.blue;
+    },
+    [isCategorical, colors, nivoData, index, colorByKey],
+  );
+
+  const tooltip = React.useCallback(
+    (bar: BarTooltipProps<BarDatum>) => (
+      <ChartTooltip
+        active
+        label={String(bar.indexValue)}
+        payload={[
+          {
+            name: labelByKey.get(String(bar.id)) ?? String(bar.id),
+            value: Number(bar.value ?? 0),
+            color: bar.color,
+          },
+        ]}
+        valueFormatter={valueFormatter}
+      />
+    ),
+    [labelByKey, valueFormatter],
+  );
+
+  const valueAxis = nivoValueAxis(yAxisLabel || undefined);
+  const categoryAxis = nivoCategoryAxis(xAxisLabel, angleCategories ? -32 : 0);
+  const margins = nivoMargins({
+    hasValueLegend: Boolean(yAxisLabel),
+    categoryRotation: angleCategories,
+    horizontal: isHorizontal,
+  });
 
   return (
     <AnalyticsCard
@@ -126,105 +182,34 @@ export function BarChart({
       errorMessage={errorMessage}
       placeholderHeight={height}
     >
-      <div className="w-full">
-        <ChartContainer config={config} height={height}>
-          <RechartsBarChart
-            data={data}
-            layout={isHorizontal ? "vertical" : "horizontal"}
-            barCategoryGap="22%"
-            margin={
-              isHorizontal
-                ? { top: 8, right: 16, bottom: 8, left: 12 }
-                : { top: 8, right: 8, bottom: 0, left: -8 }
-            }
-          >
-            {showGrid ? (
-              <CartesianGrid
-                strokeDasharray="3 3"
-                vertical={isHorizontal}
-                horizontal={!isHorizontal}
-                stroke="var(--border)"
-                opacity={0.5}
-              />
-            ) : null}
-
-            {isHorizontal ? (
-              <>
-                <XAxis
-                  type="number"
-                  tickFormatter={compactAxisTick}
-                  tickLine={false}
-                  axisLine={false}
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                />
-                <YAxis
-                  type="category"
-                  dataKey={index}
-                  tickLine={false}
-                  axisLine={false}
-                  width={Math.max(yAxisWidth + 40, 96)}
-                  tickMargin={8}
-                  interval={0}
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                />
-              </>
-            ) : (
-              <>
-                <XAxis
-                  dataKey={index}
-                  tickLine={false}
-                  axisLine={false}
-                  tickMargin={8}
-                  minTickGap={8}
-                  interval={0}
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                />
-                <YAxis
-                  tickFormatter={compactAxisTick}
-                  tickLine={false}
-                  axisLine={false}
-                  width={yAxisWidth}
-                  tickMargin={4}
-                  tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-                />
-              </>
-            )}
-
-            <Tooltip
-              cursor={{ fill: "var(--muted)", opacity: 0.3, radius: 6 }}
-              content={<ChartTooltip valueFormatter={valueFormatter} />}
-              isAnimationActive={false}
-            />
-            {visibleSeries.map((s) => (
-              <Bar
-                key={s.key}
-                dataKey={s.key}
-                name={s.label}
-                stackId={stacked ? "stack" : undefined}
-                fill={isCategorical ? undefined : "var(--color-" + s.key + ")"}
-                radius={
-                  isHorizontal
-                    ? [0, BAR_RADIUS, BAR_RADIUS, 0]
-                    : [BAR_RADIUS, BAR_RADIUS, 0, 0]
-                }
-                maxBarSize={isHorizontal ? 28 : 64}
-                animationDuration={ANIMATION_DURATION}
-                animationEasing="ease-out"
-                isAnimationActive
-              >
-                {isCategorical && colors
-                  ? data.map((_, i) => (
-                      <Cell
-                        key={"cell-" + i}
-                        fill={TOKEN_HEX[colors[i % colors.length]]}
-                      />
-                    ))
-                  : null}
-              </Bar>
-            ))}
-          </RechartsBarChart>
-        </ChartContainer>
-      </div>
+      <ChartContainer config={config} height={height}>
+        <ResponsiveBar
+          data={nivoData}
+          keys={keys}
+          indexBy={index}
+          layout={isHorizontal ? "horizontal" : "vertical"}
+          groupMode={stacked ? "stacked" : "grouped"}
+          margin={margins}
+          padding={0.22}
+          innerPadding={isCategorical || keys.length === 1 ? 0 : 4}
+          borderRadius={BAR_RADIUS}
+          colors={barColor}
+          theme={NIVO_THEME}
+          enableLabel={false}
+          enableGridX={showGrid && isHorizontal}
+          enableGridY={showGrid && !isHorizontal}
+          valueScale={{ type: "linear", min: 0, max: "auto", clamp: true }}
+          indexScale={{ type: "band", round: true }}
+          axisBottom={isHorizontal ? valueAxis : categoryAxis}
+          axisLeft={isHorizontal ? categoryAxis : valueAxis}
+          axisTop={null}
+          axisRight={null}
+          tooltip={tooltip}
+          animate
+          motionConfig="gentle"
+          role="img"
+        />
+      </ChartContainer>
     </AnalyticsCard>
   );
 }

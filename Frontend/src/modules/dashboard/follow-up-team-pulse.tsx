@@ -88,7 +88,7 @@ export function FollowUpTeamPulse({
   return (
     <SectionCard
       title="نبض پیگیری تیم"
-      description="سررسید گذشته به ازای مشاور، تکمیل این هفته، و نتیجهٔ فعالیت‌ها"
+      description="سررسید گذشته و تکمیل این هفته از حداکثر ۱۰۰۰ فعالیت اخیر — عدد KPI نیست"
       actions={
         <Link
           href="/follow-ups"

@@ -3,29 +3,26 @@
 /**
  * AMLAK CRM — useDashboardData
  * ----------------------------
- * Aggregates every dataset the dashboard needs from the service layer and
- * derives KPIs + chart-ready data. Centralising this keeps the page lean and
- * ensures a single loading boundary for the whole screen.
+ * Locked KPI cards come from GET /api/v1/reports/kpi (Jalali month).
+ * Activity / customer / property lists are operational only (recents, heatmap,
+ * follow-up cue, team pulse) and are never used to invent KPI totals.
  */
 
 import * as React from "react";
+import { endOfMonth, startOfMonth } from "date-fns-jalali";
 
+import { isCrmManagerRole } from "@/lib/crm-access";
 import * as activityService from "@/services/activity-service";
 import * as customerService from "@/services/customer-service";
-import * as leadService from "@/services/lead-service";
+import { getKpi } from "@/services/kpi-service";
 import * as propertyService from "@/services/property-service";
 import * as userService from "@/services/user-service";
-import {
-  ActivityStatus,
-  ActivityType,
-  CustomerRole,
-  FollowUpStatus,
-  PropertyStatus,
-} from "@/types";
-import type { Activity, Customer, Lead, Property, User } from "@/types";
+import { useUserStore } from "@/store/user-store";
+import { DealType, UserRole } from "@/types";
+import type { Activity, Customer, KpiResponse, Property, User } from "@/types";
 
 /* ----------------------------------------------------------------------------
- * Derived data shapes
+ * Derived data shapes (HeatmapCell + leftover analytics re-exports)
  * -------------------------------------------------------------------------- */
 
 export interface SalesTrendPoint {
@@ -51,46 +48,40 @@ export interface HeatmapCell {
   day: string;
   hour: number;
   value: number;
+  /** Counts keyed by ActivityType for the slot tooltip. */
+  byType?: Record<string, number>;
 }
 
 export interface ConsultantRanking {
   id: string;
   name: string;
   avatar: string | undefined;
+  activities: number;
   registeredProperties: number;
   closedDeals: number;
-  totalCustomers: number;
-  conversionRate: number;
-  trend: "up" | "down" | "flat";
+  participationDeals: number;
 }
 
-export interface DashboardKpis {
-  totalCustomers: number;
-  totalProperties: number;
-  todaysVisits: number;
-  callsToday: number;
-  meetingsThisWeek: number;
-  conversionRate: number;
+export interface ClosedDealTotals {
+  count: number;
+  volume: number;
+  participationCount: number;
+  participationVolume: number;
 }
 
 export interface DashboardData {
   loading: boolean;
+  kpiLoading: boolean;
+  listsLoading: boolean;
   error: string | null;
-  customers: Customer[];
-  properties: Property[];
+  kpi: KpiResponse | null;
   activities: Activity[];
   users: User[];
-  kpis: DashboardKpis;
-  salesTrend: SalesTrendPoint[];
-  customerTypeDistribution: CategoryDatum[];
-  propertyStatusDistribution: CategoryDatum[];
-  monthlyActivity: MonthlyActivityPoint[];
   heatmap: HeatmapCell[];
   leaderboard: ConsultantRanking[];
   recentActivities: Activity[];
   recentCustomers: Customer[];
   recentProperties: Property[];
-  /** Quick lookup maps for resolving names in feed components. */
   customerNameById: Record<string, string>;
 }
 
@@ -98,189 +89,139 @@ export interface DashboardData {
  * Helpers
  * -------------------------------------------------------------------------- */
 
-const ALL_MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-
-function startOfDay(date: Date): Date {
-  const d = new Date(date);
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
-function isSameDay(a: Date, b: Date): boolean {
-  return startOfDay(a).getTime() === startOfDay(b).getTime();
-}
-
-function isThisWeek(date: Date, now: Date): boolean {
-  const day = now.getDay(); // 0 = Sunday
-  const weekStart = startOfDay(new Date(now));
-  weekStart.setDate(now.getDate() - day);
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekStart.getDate() + 7);
-  const t = date.getTime();
-  return t >= weekStart.getTime() && t < weekEnd.getTime();
-}
-
-/** Build the last `count` month buckets ending at the current month. */
-function lastNMonthKeys(now: Date, count: number): { key: string; label: string }[] {
-  const keys: { key: string; label: string }[] = [];
-  for (let i = count - 1; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    keys.push({ key: `${d.getFullYear()}-${d.getMonth()}`, label: ALL_MONTHS[d.getMonth()] });
+export function closedDealTotals(kpi: KpiResponse | null): ClosedDealTotals {
+  const byType = kpi?.closedDeals.byType ?? {};
+  let count = 0;
+  let volume = 0;
+  let participationCount = 0;
+  let participationVolume = 0;
+  for (const [type, row] of Object.entries(byType)) {
+    if (type === DealType.PARTICIPATION) {
+      participationCount += row.count;
+      participationVolume += row.volumeRial;
+      continue;
+    }
+    count += row.count;
+    volume += row.volumeRial;
   }
-  return keys;
+  return { count, volume, participationCount, participationVolume };
 }
 
-/* ----------------------------------------------------------------------------
- * Pure derivation functions
- * -------------------------------------------------------------------------- */
+export function buildConsultantLeaderboard(
+  kpi: KpiResponse | null,
+  users: User[],
+): ConsultantRanking[] {
+  if (!kpi || kpi.scope !== "org") return [];
 
-function computeSalesTrend(
-  leads: Lead[],
-  now: Date,
-  months = 6,
-): SalesTrendPoint[] {
-  const keys = lastNMonthKeys(now, months);
-  return keys.map(({ key, label }) => {
-    const monthLeads = leads.filter((l) => {
-      const d = new Date(l.createdAt);
-      return `${d.getFullYear()}-${d.getMonth()}` === key;
-    }).length;
-    const sales = leads.filter((l) => {
-      if (l.stage !== FollowUpStatus.CLOSED) return false;
-      const d = new Date(l.closedAt ?? l.updatedAt);
-      return `${d.getFullYear()}-${d.getMonth()}` === key;
-    }).length;
-    return { month: label, leads: monthLeads, sales };
-  });
-}
+  const names = new Map(users.map((u) => [u.id, u]));
+  const activities = new Map<string, number>();
+  for (const row of kpi.activitiesByConsultant ?? []) {
+    activities.set(row.consultantId, (activities.get(row.consultantId) ?? 0) + row.count);
+  }
 
-function computeCustomerTypeDistribution(customers: Customer[]): CategoryDatum[] {
-  const order: CustomerRole[] = [
-    CustomerRole.BUYER,
-    CustomerRole.SELLER,
-    CustomerRole.TENANT,
-    CustomerRole.LANDLORD,
-    CustomerRole.INVESTOR,
-    CustomerRole.PARTICIPATION_PARTNER,
-  ];
-  return order
-    .map((type) => ({
-      name: type,
-      value: customers.filter((c) => c.roles.includes(type)).length,
-    }))
-    .filter((d) => d.value > 0);
-}
+  const properties = new Map<string, number>();
+  for (const row of kpi.propertiesRegistered.byConsultant ?? []) {
+    properties.set(row.consultantId, (properties.get(row.consultantId) ?? 0) + row.count);
+  }
 
-function computePropertyStatusDistribution(properties: Property[]): CategoryDatum[] {
-  const order: PropertyStatus[] = [
-    PropertyStatus.AVAILABLE,
-    PropertyStatus.RESERVED,
-    PropertyStatus.SOLD,
-    PropertyStatus.RENTED,
-  ];
-  return order.map((status) => ({
-    name: status,
-    value: properties.filter((p) => p.status === status).length,
-  }));
-}
+  const deals = new Map<string, number>();
+  const participation = new Map<string, number>();
+  for (const row of kpi.closedDeals.byConsultant ?? []) {
+    if (row.type === DealType.PARTICIPATION) {
+      participation.set(row.consultantId, (participation.get(row.consultantId) ?? 0) + row.count);
+      continue;
+    }
+    deals.set(row.consultantId, (deals.get(row.consultantId) ?? 0) + row.count);
+  }
 
-function computeMonthlyActivity(activities: Activity[], now: Date, months = 6): MonthlyActivityPoint[] {
-  const keys = lastNMonthKeys(now, months);
-  return keys.map(({ key, label }) => {
-    const inMonth = activities.filter((a) => {
-      const d = new Date(a.scheduledAt);
-      return `${d.getFullYear()}-${d.getMonth()}` === key;
-    });
-    return {
-      month: label,
-      call: inMonth.filter((a) => a.type === ActivityType.CALL).length,
-      meeting: inMonth.filter((a) => a.type === ActivityType.MEETING).length,
-      visit: inMonth.filter((a) => a.type === ActivityType.VISIT).length,
-      other: inMonth.filter((a) =>
-        a.type !== ActivityType.CALL &&
-        a.type !== ActivityType.MEETING &&
-        a.type !== ActivityType.VISIT,
-      ).length,
-    };
-  });
+  const withActivity = new Set<string>([
+    ...activities.keys(),
+    ...properties.keys(),
+    ...deals.keys(),
+    ...participation.keys(),
+  ]);
+
+  const ids = new Set<string>(withActivity);
+  for (const user of users) {
+    if (user.role === UserRole.CONSULTANT || user.role === UserRole.MANAGER) {
+      ids.add(user.id);
+    }
+  }
+
+  return [...ids]
+    .map((id) => {
+      const user = names.get(id);
+      return {
+        id,
+        name: user?.name ?? "کارشناس",
+        avatar: user?.avatar,
+        activities: activities.get(id) ?? 0,
+        registeredProperties: properties.get(id) ?? 0,
+        closedDeals: deals.get(id) ?? 0,
+        participationDeals: participation.get(id) ?? 0,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.closedDeals - a.closedDeals ||
+        b.activities - a.activities ||
+        b.registeredProperties - a.registeredProperties,
+    );
 }
 
 function computeHeatmap(activities: Activity[], now: Date): HeatmapCell[] {
   const days = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri"];
   const dayShift = [6, 0, 1, 2, 3, 4, 5]; // JS getDay() -> Iranian week index
-  // last 60 days
   const cutoff = new Date(now);
   cutoff.setDate(cutoff.getDate() - 60);
-  const buckets = new Map<string, number>();
+  const buckets = new Map<string, { value: number; byType: Record<string, number> }>();
   for (const a of activities) {
     const d = new Date(a.scheduledAt);
     if (d < cutoff) continue;
     const day = days[dayShift[d.getDay()]];
     const hour = d.getHours();
     const k = `${day}-${hour}`;
-    buckets.set(k, (buckets.get(k) ?? 0) + 1);
+    const cur = buckets.get(k) ?? { value: 0, byType: {} };
+    cur.value += 1;
+    cur.byType[a.type] = (cur.byType[a.type] ?? 0) + 1;
+    buckets.set(k, cur);
   }
   const cells: HeatmapCell[] = [];
   for (const day of days) {
     for (let hour = 8; hour <= 20; hour++) {
-      cells.push({ day, hour, value: buckets.get(`${day}-${hour}`) ?? 0 });
+      const bucket = buckets.get(`${day}-${hour}`);
+      cells.push({
+        day,
+        hour,
+        value: bucket?.value ?? 0,
+        byType: bucket?.byType ?? {},
+      });
     }
   }
   return cells;
 }
 
-function computeLeaderboard(
-  users: User[],
-  customers: Customer[],
-  properties: Property[],
-  activities: Activity[],
-  leads: Lead[],
-): ConsultantRanking[] {
-  const consultants = users.filter(
-    (u) => u.isActive && (u.role === "CONSULTANT" || u.role === "MANAGER"),
-  );
+async function resolveCustomerNames(
+  recentCustomers: Customer[],
+  recentActivities: Activity[],
+): Promise<Record<string, string>> {
+  const customerNameById: Record<string, string> = {};
+  for (const c of recentCustomers) customerNameById[c.id] = c.name;
 
-  const rows = consultants.map((u) => {
-    const assignedCustomers = customers.filter((c) => c.assignedConsultantId === u.id);
-    const closedDeals = leads.filter(
-      (l) => l.assignedConsultantId === u.id && l.stage === FollowUpStatus.CLOSED,
-    ).length;
-    const registeredProperties = properties.filter((p) => p.consultantId === u.id).length;
-    const conversionRate = assignedCustomers.length
-      ? (closedDeals / Math.max(assignedCustomers.length, 1)) * 100
-      : 0;
+  const missing = [
+    ...new Set(
+      recentActivities
+        .map((a) => a.customerId)
+        .filter((id): id is string => Boolean(id) && !customerNameById[id]),
+    ),
+  ];
+  if (missing.length === 0) return customerNameById;
 
-    // Trend heuristic: did closed deals grow in the last 30 days vs prior 30?
-    const now = Date.now();
-    const recent = activities.filter(
-      (a) => a.consultantId === u.id && a.status === ActivityStatus.COMPLETED,
-    );
-    const recent30 = recent.filter(
-      (a) => now - new Date(a.completedAt ?? a.scheduledAt).getTime() <= 30 * 86_400_000,
-    ).length;
-    const prior30 = recent.filter((a) => {
-      const t = new Date(a.completedAt ?? a.scheduledAt).getTime();
-      return t > now - 60 * 86_400_000 && t <= now - 30 * 86_400_000;
-    }).length;
-    const trend: ConsultantRanking["trend"] =
-      recent30 > prior30 ? "up" : recent30 < prior30 ? "down" : "flat";
-
-    return {
-      id: u.id,
-      name: u.name,
-      avatar: u.avatar,
-      registeredProperties,
-      closedDeals,
-      totalCustomers: assignedCustomers.length,
-      conversionRate,
-      trend,
-    };
-  });
-
-  return rows.sort((a, b) => b.closedDeals - a.closedDeals || b.conversionRate - a.conversionRate);
+  const extras = await Promise.all(missing.map((id) => customerService.getCustomerById(id)));
+  for (const c of extras) {
+    if (c) customerNameById[c.id] = c.name;
+  }
+  return customerNameById;
 }
 
 /* ----------------------------------------------------------------------------
@@ -288,119 +229,129 @@ function computeLeaderboard(
  * -------------------------------------------------------------------------- */
 
 export function useDashboardData(): DashboardData {
-  const [loading, setLoading] = React.useState(true);
+  const currentUser = useUserStore((s) => s.currentUser);
+  const isManager = isCrmManagerRole(currentUser?.role);
+
+  const [kpiLoading, setKpiLoading] = React.useState(true);
+  const [listsLoading, setListsLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
-  const [data, setData] = React.useState<Omit<DashboardData, "loading" | "error"> | null>(null);
+  const [kpi, setKpi] = React.useState<KpiResponse | null>(null);
+  const [lists, setLists] = React.useState<Omit<
+    DashboardData,
+    "loading" | "kpiLoading" | "listsLoading" | "error" | "kpi"
+  > | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
+    const now = new Date();
+    const from = startOfMonth(now).toISOString();
+    const to = endOfMonth(now).toISOString();
 
-    async function load(): Promise<void> {
-      setLoading(true);
-      setError(null);
+    async function loadKpi(): Promise<void> {
+      setKpiLoading(true);
       try {
-        const [customersRes, propertiesRes, activitiesRes, leadsRes, users] = await Promise.all([
-          customerService.getCustomers({ page: 1, limit: 1000, sortBy: "createdAt", sortOrder: "desc" }),
-          propertyService.getProperties({ page: 1, limit: 1000, sortBy: "createdAt", sortOrder: "desc" }),
-          activityService.getActivities({ page: 1, limit: 1000, sortBy: "scheduledAt", sortOrder: "desc" }),
-          leadService.getLeads({ page: 1, limit: 1000, sortBy: "createdAt", sortOrder: "desc" }),
-          userService
-            .getUsers({ page: 1, limit: 1000, sortBy: "name", sortOrder: "asc" })
-            .then((res) => res.data)
-            .catch(() => [] as User[]),
+        const res = await getKpi({ from, to });
+        if (cancelled) return;
+        setKpi(res);
+      } catch (err) {
+        if (!cancelled) {
+          setKpi(null);
+          setError((prev) => prev ?? (err instanceof Error ? err.message : "بارگذاری شاخص‌ها ناموفق بود"));
+        }
+      } finally {
+        if (!cancelled) setKpiLoading(false);
+      }
+    }
+
+    async function loadLists(): Promise<void> {
+      setListsLoading(true);
+      try {
+        const [activitiesRes, customersRes, propertiesRes, users] = await Promise.all([
+          activityService.getActivities({
+            page: 1,
+            limit: 1000,
+            sortBy: "scheduledAt",
+            sortOrder: "desc",
+          }),
+          customerService.getCustomers({
+            page: 1,
+            limit: 5,
+            sortBy: "createdAt",
+            sortOrder: "desc",
+          }),
+          propertyService.getProperties({
+            page: 1,
+            limit: 4,
+            sortBy: "createdAt",
+            sortOrder: "desc",
+          }),
+          isManager
+            ? userService.getActiveUsers().catch(() => [] as User[])
+            : Promise.resolve([] as User[]),
         ]);
 
         if (cancelled) return;
 
-        const customers = customersRes.data;
-        const properties = propertiesRes.data;
         const activities = activitiesRes.data;
-        const leads = leadsRes.data;
-        const now = new Date();
+        const recentCustomers = customersRes.data;
+        const recentProperties = propertiesRes.data;
+        const recentActivities = activities.slice(0, 8);
+        const customerNameById = await resolveCustomerNames(recentCustomers, recentActivities);
+        if (cancelled) return;
 
-        const customerNameById: Record<string, string> = {};
-        for (const c of customers) customerNameById[c.id] = c.name;
-
-        const closedLeads = leads.filter(
-          (l) => l.stage === FollowUpStatus.CLOSED,
-        ).length;
-        const conversionRate = leads.length
-          ? (closedLeads / leads.length) * 100
-          : 0;
-
-        const todaysVisits = activities.filter(
-          (a) => a.type === ActivityType.VISIT && isSameDay(new Date(a.scheduledAt), now),
-        ).length;
-        const callsToday = activities.filter(
-          (a) => a.type === ActivityType.CALL && isSameDay(new Date(a.scheduledAt), now),
-        ).length;
-        const meetingsThisWeek = activities.filter(
-          (a) => a.type === ActivityType.MEETING && isThisWeek(new Date(a.scheduledAt), now),
-        ).length;
-
-        setData({
-          customers,
-          properties,
+        setLists({
           activities,
           users,
-          customerNameById,
-          kpis: {
-            totalCustomers: customers.length,
-            totalProperties: properties.length,
-            todaysVisits,
-            callsToday,
-            meetingsThisWeek,
-            conversionRate,
-          },
-          salesTrend: computeSalesTrend(leads, now),
-          customerTypeDistribution: computeCustomerTypeDistribution(customers),
-          propertyStatusDistribution: computePropertyStatusDistribution(properties),
-          monthlyActivity: computeMonthlyActivity(activities, now),
           heatmap: computeHeatmap(activities, now),
-          leaderboard: computeLeaderboard(users, customers, properties, activities, leads),
-          recentActivities: activities.slice(0, 8),
-          recentCustomers: customers.slice(0, 5),
-          recentProperties: properties.slice(0, 4),
+          leaderboard: [],
+          recentActivities,
+          recentCustomers,
+          recentProperties,
+          customerNameById,
         });
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load dashboard data");
+          setError((prev) => prev ?? (err instanceof Error ? err.message : "بارگذاری داشبورد ناموفق بود"));
         }
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setListsLoading(false);
       }
     }
 
-    load();
+    setError(null);
+    void loadKpi();
+    void loadLists();
+
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isManager]);
 
-  return { loading, error, ...(data ?? emptyData) };
+  const leaderboard = React.useMemo(
+    () => (isManager ? buildConsultantLeaderboard(kpi, lists?.users ?? []) : []),
+    [isManager, kpi, lists?.users],
+  );
+
+  return {
+    loading: kpiLoading || listsLoading,
+    kpiLoading,
+    listsLoading,
+    error,
+    kpi,
+    ...(lists ?? emptyLists),
+    leaderboard,
+  };
 }
 
-const emptyData: Omit<DashboardData, "loading" | "error"> = {
-  customers: [],
-  properties: [],
+const emptyLists: Omit<
+  DashboardData,
+  "loading" | "kpiLoading" | "listsLoading" | "error" | "kpi" | "leaderboard"
+> = {
   activities: [],
   users: [],
-  customerNameById: {},
-  kpis: {
-    totalCustomers: 0,
-    totalProperties: 0,
-    todaysVisits: 0,
-    callsToday: 0,
-    meetingsThisWeek: 0,
-    conversionRate: 0,
-  },
-  salesTrend: [],
-  customerTypeDistribution: [],
-  propertyStatusDistribution: [],
-  monthlyActivity: [],
   heatmap: [],
-  leaderboard: [],
   recentActivities: [],
   recentCustomers: [],
   recentProperties: [],
+  customerNameById: {},
 };

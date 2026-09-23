@@ -68,7 +68,7 @@ export function AnalyticsCard({
         // Match the flat, ring-only outline used by SectionCard / other cards
         // (ring-1 ring-foreground/10). No extra border or shadow → consistent
         // with the rest of the dashboard (e.g. "فعالیت‌های اخیر").
-        "gap-0 overflow-hidden rounded-2xl",
+        "gap-0 overflow-hidden rounded-2xl py-0",
         className,
       )}
     >

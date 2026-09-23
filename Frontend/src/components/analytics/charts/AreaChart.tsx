@@ -3,35 +3,26 @@
 /**
  * AreaChart
  * ---------
- * Multi-series area chart emphasising cumulative growth.
- * Soft, very low-opacity gradients (8–12%), smooth monotone curves,
- * hover crosshair, interactive legend, rich tooltip, lifecycle states.
+ * Multi-series area chart emphasising cumulative growth. Built on Nivo.
  */
 import * as React from "react";
-import {
-  Area,
-  AreaChart as RechartsAreaChart,
-  CartesianGrid,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { ResponsiveLine, type DefaultSeries, type SliceTooltipProps } from "@nivo/line";
 
 import { AnalyticsCard } from "@/components/analytics/AnalyticsCard";
 import { ChartContainer } from "@/components/analytics/ChartContainer";
 import { ChartLegend } from "@/components/analytics/ChartLegend";
 import { ChartTooltip } from "@/components/analytics/ChartTooltip";
-import { ChartFooter } from "@/components/analytics/ChartHeader";
 import { useSeriesVisibility } from "@/components/analytics/hooks/useSeriesVisibility";
-import { buildChartConfig } from "@/components/analytics/lib/chart-colors";
+import { buildChartConfig, TOKEN_HEX } from "@/components/analytics/lib/chart-colors";
 import { formatNumber } from "@/components/analytics/lib/chart-format";
+import { AREA_OPACITY } from "@/components/analytics/lib/chart-theme";
+import { isDataEmpty } from "@/components/analytics/lib/chart-utils";
 import {
-  ANIMATION_DURATION,
-  AREA_OPACITY,
-  DEFAULT_Y_AXIS_WIDTH,
-  MONOTONE_CURVE,
-} from "@/components/analytics/lib/chart-theme";
-import { compactAxisTick, gradientId, isDataEmpty } from "@/components/analytics/lib/chart-utils";
+  NIVO_THEME,
+  nivoCategoryAxis,
+  nivoMargins,
+  nivoValueAxis,
+} from "@/components/analytics/lib/nivo-theme";
 import type { AnalyticsChartProps, ChartColor } from "@/components/analytics/types/analytics";
 
 export interface AreaChartSeries {
@@ -46,9 +37,10 @@ export interface AreaChartProps extends AnalyticsChartProps {
   series: AreaChartSeries[];
   valueFormatter?: (v: number) => string;
   yAxisWidth?: number;
+  yAxisLabel?: string;
+  xAxisLabel?: string;
   showLegend?: boolean;
   showGrid?: boolean;
-  /** Stack areas. Defaults to false. */
   stacked?: boolean;
 }
 
@@ -61,7 +53,8 @@ export function AreaChart({
   height = "h-[320px]",
   className,
   valueFormatter = formatNumber,
-  yAxisWidth = DEFAULT_Y_AXIS_WIDTH,
+  yAxisLabel = "تعداد",
+  xAxisLabel,
   actions,
   footer,
   status = "success",
@@ -77,6 +70,50 @@ export function AreaChart({
   const isEmpty = isDataEmpty(data) || visibleSeries.length === 0;
   const resolvedStatus = status === "success" && isEmpty ? "empty" : status;
 
+  const lineData = React.useMemo(
+    () =>
+      visibleSeries.map((s) => ({
+        id: s.key,
+        color: TOKEN_HEX[s.color],
+        data: data.map((row) => ({
+          x: String(row[index] ?? ""),
+          y: Number(row[s.key] ?? 0),
+        })),
+      })),
+    [visibleSeries, data, index],
+  );
+
+  const labelByKey = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const s of series) map.set(s.key, s.label);
+    return map;
+  }, [series]);
+
+  const sliceTooltip = React.useCallback(
+    ({ slice }: SliceTooltipProps<DefaultSeries>) => (
+      <ChartTooltip
+        active
+        label={String(slice.points[0]?.data.x ?? "")}
+        payload={slice.points.map((p) => ({
+          name: labelByKey.get(String(p.seriesId)) ?? String(p.seriesId),
+          value: Number(p.data.y ?? 0),
+          color: p.seriesColor,
+        }))}
+        valueFormatter={valueFormatter}
+      />
+    ),
+    [labelByKey, valueFormatter],
+  );
+
+  const legend = showLegend ? (
+    <ChartLegend
+      items={series.map((s) => ({ name: s.label, color: s.color }))}
+      hiddenKeys={hiddenKeys}
+      onToggle={toggle}
+      align="start"
+    />
+  ) : null;
+
   return (
     <AnalyticsCard
       title={title}
@@ -86,23 +123,9 @@ export function AreaChart({
         footer ? (
           <>
             {footer}
-            {showLegend ? (
-              <ChartLegend
-                items={series.map((s) => ({ name: s.label, color: s.color }))}
-                hiddenKeys={hiddenKeys}
-                onToggle={toggle}
-                align="start"
-              />
-            ) : null}
+            {legend}
           </>
-        ) : showLegend ? (
-          <ChartLegend
-            items={series.map((s) => ({ name: s.label, color: s.color }))}
-            hiddenKeys={hiddenKeys}
-            onToggle={toggle}
-            align="start"
-          />
-        ) : undefined
+        ) : legend ?? undefined
       }
       className={className}
       status={resolvedStatus}
@@ -111,58 +134,32 @@ export function AreaChart({
       placeholderHeight={height}
     >
       <ChartContainer config={config} height={height}>
-        <RechartsAreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
-          <defs>
-            {series.map((s) => (
-              <linearGradient key={s.key} id={gradientId("area", s.key)} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={`var(--color-${s.key})`} stopOpacity={AREA_OPACITY.default + 0.04} />
-                <stop offset="100%" stopColor={`var(--color-${s.key})`} stopOpacity={0.01} />
-              </linearGradient>
-            ))}
-          </defs>
-          {showGrid ? (
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.5} />
-          ) : null}
-          <XAxis
-            dataKey={index}
-            tickLine={false}
-            axisLine={false}
-            tickMargin={8}
-            minTickGap={16}
-            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-          />
-          <YAxis
-            tickFormatter={compactAxisTick}
-            tickLine={false}
-            axisLine={false}
-            width={yAxisWidth}
-            tickMargin={4}
-            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-          />
-          <Tooltip
-            cursor={{ stroke: "var(--border)", strokeWidth: 1, strokeDasharray: "3 3" }}
-            content={<ChartTooltip valueFormatter={valueFormatter} />}
-            isAnimationActive={false}
-          />
-          {visibleSeries.map((s) => (
-            <Area
-              key={s.key}
-              type={MONOTONE_CURVE}
-              dataKey={s.key}
-              name={s.label}
-              stackId={stacked ? "stack" : undefined}
-              stroke={`var(--color-${s.key})`}
-              strokeWidth={2.25}
-              fill={`url(#${gradientId("area", s.key)})`}
-              fillOpacity={1}
-              dot={false}
-              activeDot={{ r: 4, strokeWidth: 0, fill: `var(--color-${s.key})` }}
-              animationDuration={ANIMATION_DURATION}
-              animationEasing="ease-out"
-              isAnimationActive
-            />
-          ))}
-        </RechartsAreaChart>
+        <ResponsiveLine
+          data={lineData}
+          margin={nivoMargins({ hasValueLegend: Boolean(yAxisLabel) })}
+          xScale={{ type: "point" }}
+          yScale={{ type: "linear", min: 0, max: "auto", stacked }}
+          curve="monotoneX"
+          colors={visibleSeries.map((s) => TOKEN_HEX[s.color])}
+          theme={NIVO_THEME}
+          lineWidth={2.25}
+          enableArea
+          areaOpacity={AREA_OPACITY.default}
+          areaBaselineValue={0}
+          enablePoints={false}
+          enableGridX={false}
+          enableGridY={showGrid}
+          useMesh
+          enableSlices="x"
+          axisBottom={nivoCategoryAxis(xAxisLabel)}
+          axisLeft={nivoValueAxis(yAxisLabel || undefined)}
+          axisTop={null}
+          axisRight={null}
+          sliceTooltip={sliceTooltip}
+          animate
+          motionConfig="gentle"
+          role="img"
+        />
       </ChartContainer>
     </AnalyticsCard>
   );

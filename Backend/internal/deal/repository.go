@@ -545,7 +545,7 @@ func (r *mongoRepository) Stats(ctx context.Context, primaryConsultantID, viewer
 	if r.col == nil {
 		return nil, errormap.ErrInternal
 	}
-	filter := bson.M{}
+	filter := bson.M{"deletedAt": nil}
 	applyDealOwnershipFilter(filter, primaryConsultantID, viewerID)
 	// Optional createdAt window for open pipeline; closed metrics use closedAt when provided.
 	createdRange := bson.M{}
@@ -593,7 +593,7 @@ func (r *mongoRepository) Stats(ctx context.Context, primaryConsultantID, viewer
 		}
 	}
 
-	closedFilter := bson.M{"status": StatusClosed}
+	closedFilter := bson.M{"status": StatusClosed, "deletedAt": nil}
 	applyDealOwnershipFilter(closedFilter, primaryConsultantID, viewerID)
 	closedAtRange := bson.M{}
 	if t, ok := parseOptionalDate(closedFrom); ok {
@@ -609,8 +609,8 @@ func (r *mongoRepository) Stats(ctx context.Context, primaryConsultantID, viewer
 	volCur, err := r.col.Aggregate(ctx, mongo.Pipeline{
 		{{Key: "$match", Value: closedFilter}},
 		{{Key: "$group", Value: bson.M{
-			"_id": nil,
-			"volume": bson.M{"$sum": bson.M{"$ifNull": bson.A{"$financials.agreedPrice", 0}}},
+			"_id":        nil,
+			"volume":     bson.M{"$sum": SaleVolumeRialBSON()},
 			"commission": bson.M{"$sum": bson.M{"$ifNull": bson.A{"$commission.totalAmount", 0}}},
 		}}},
 	})
@@ -633,6 +633,7 @@ func (r *mongoRepository) Stats(ctx context.Context, primaryConsultantID, viewer
 	}
 
 	unsettledFilter := bson.M{
+		"deletedAt":                   nil,
 		"commission.settlementStatus": bson.M{"$in": []string{SettlementUnsettled, SettlementPartial}},
 	}
 	applyDealOwnershipFilter(unsettledFilter, primaryConsultantID, viewerID)
@@ -852,7 +853,7 @@ func toDoc(d *Deal) *dealDoc {
 			TotalAmount:           d.Commission.TotalAmount,
 			FromDemandSide:        d.Commission.FromDemandSide,
 			FromSupplySide:        d.Commission.FromSupplySide,
-			ConsultantShareAmount:  d.Commission.ConsultantShareAmount,
+			ConsultantShareAmount: d.Commission.ConsultantShareAmount,
 			AgencyShareAmount:     d.Commission.AgencyShareAmount,
 			SettlementStatus:      settlement,
 			SettledAt:             d.Commission.SettledAt,
@@ -867,24 +868,24 @@ func toDoc(d *Deal) *dealDoc {
 			RegisteredAt: d.Contract.RegisteredAt,
 			Notes:        d.Contract.Notes,
 		},
-		Documents:         docs,
-		ClosedSnapshot:    snap,
-		ExpectedCloseDate: d.ExpectedCloseDate,
-		AgreedAt:          d.AgreedAt,
-		ContractSignedAt:  d.ContractSignedAt,
-		ClosedAt:          d.ClosedAt,
-		CancelledAt:       d.CancelledAt,
-		CancelReason:      d.CancelReason,
-		Notes:             d.Notes,
-		CreatedBy:         d.CreatedBy,
-		CreatedAt:         d.CreatedAt,
-		UpdatedAt:         d.UpdatedAt,
-		DeletedAt:         d.DeletedAt,
-		DeletedBy:         d.DeletedBy,
-		DeletedByName:     d.DeletedByName,
-		DeletedByRole:     d.DeletedByRole,
-		UserPurgedAt:      d.UserPurgedAt,
-		StatusAtDelete:    d.StatusAtDelete,
+		Documents:              docs,
+		ClosedSnapshot:         snap,
+		ExpectedCloseDate:      d.ExpectedCloseDate,
+		AgreedAt:               d.AgreedAt,
+		ContractSignedAt:       d.ContractSignedAt,
+		ClosedAt:               d.ClosedAt,
+		CancelledAt:            d.CancelledAt,
+		CancelReason:           d.CancelReason,
+		Notes:                  d.Notes,
+		CreatedBy:              d.CreatedBy,
+		CreatedAt:              d.CreatedAt,
+		UpdatedAt:              d.UpdatedAt,
+		DeletedAt:              d.DeletedAt,
+		DeletedBy:              d.DeletedBy,
+		DeletedByName:          d.DeletedByName,
+		DeletedByRole:          d.DeletedByRole,
+		UserPurgedAt:           d.UserPurgedAt,
+		StatusAtDelete:         d.StatusAtDelete,
 		OriginalConsultantID:   d.OriginalConsultantID,
 		OriginalConsultantName: d.OriginalConsultantName,
 		OwnershipTransferredAt: d.OwnershipTransferredAt,
@@ -968,7 +969,7 @@ func fromDoc(doc *dealDoc) *Deal {
 			TotalAmount:           doc.Commission.TotalAmount,
 			FromDemandSide:        doc.Commission.FromDemandSide,
 			FromSupplySide:        doc.Commission.FromSupplySide,
-			ConsultantShareAmount:  doc.Commission.ConsultantShareAmount,
+			ConsultantShareAmount: doc.Commission.ConsultantShareAmount,
 			AgencyShareAmount:     doc.Commission.AgencyShareAmount,
 			SettlementStatus:      doc.Commission.SettlementStatus,
 			SettledAt:             doc.Commission.SettledAt,
@@ -983,24 +984,24 @@ func fromDoc(doc *dealDoc) *Deal {
 			RegisteredAt: doc.Contract.RegisteredAt,
 			Notes:        doc.Contract.Notes,
 		},
-		Documents:         docs,
-		ClosedSnapshot:    snap,
-		ExpectedCloseDate: doc.ExpectedCloseDate,
-		AgreedAt:          doc.AgreedAt,
-		ContractSignedAt:  doc.ContractSignedAt,
-		ClosedAt:          doc.ClosedAt,
-		CancelledAt:       doc.CancelledAt,
-		CancelReason:      doc.CancelReason,
-		Notes:             doc.Notes,
-		CreatedBy:         doc.CreatedBy,
-		CreatedAt:         doc.CreatedAt,
-		UpdatedAt:         doc.UpdatedAt,
-		DeletedAt:         doc.DeletedAt,
-		DeletedBy:         doc.DeletedBy,
-		DeletedByName:     doc.DeletedByName,
-		DeletedByRole:     doc.DeletedByRole,
-		UserPurgedAt:      doc.UserPurgedAt,
-		StatusAtDelete:    doc.StatusAtDelete,
+		Documents:              docs,
+		ClosedSnapshot:         snap,
+		ExpectedCloseDate:      doc.ExpectedCloseDate,
+		AgreedAt:               doc.AgreedAt,
+		ContractSignedAt:       doc.ContractSignedAt,
+		ClosedAt:               doc.ClosedAt,
+		CancelledAt:            doc.CancelledAt,
+		CancelReason:           doc.CancelReason,
+		Notes:                  doc.Notes,
+		CreatedBy:              doc.CreatedBy,
+		CreatedAt:              doc.CreatedAt,
+		UpdatedAt:              doc.UpdatedAt,
+		DeletedAt:              doc.DeletedAt,
+		DeletedBy:              doc.DeletedBy,
+		DeletedByName:          doc.DeletedByName,
+		DeletedByRole:          doc.DeletedByRole,
+		UserPurgedAt:           doc.UserPurgedAt,
+		StatusAtDelete:         doc.StatusAtDelete,
 		OriginalConsultantID:   doc.OriginalConsultantID,
 		OriginalConsultantName: doc.OriginalConsultantName,
 		OwnershipTransferredAt: doc.OwnershipTransferredAt,

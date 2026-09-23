@@ -12,6 +12,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/auth"
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/internal/deal"
+	"github.com/soheil/amlak/backend/internal/kpi"
 	"github.com/soheil/amlak/backend/internal/landing"
 	"github.com/soheil/amlak/backend/internal/lead"
 	"github.com/soheil/amlak/backend/internal/location"
@@ -63,8 +64,10 @@ type App struct {
 	TrashService      trash.Service
 	SMSHandler        *sms.Handler
 	SMSService        sms.Service
+	KPIHandler        *kpi.Handler
+	KPIService        kpi.Service
 
-	purgeCancel    context.CancelFunc
+	purgeCancel     context.CancelFunc
 	smsWorkerCancel context.CancelFunc
 }
 
@@ -128,6 +131,10 @@ func NewApp(ctx context.Context) (*App, error) {
 	activityService := activity.NewService(activityRepo, leadService, dealService)
 	activityHandler := activity.NewHandler(activityService)
 
+	kpiRepo := kpi.NewRepository(mongoDB)
+	kpiService := kpi.NewService(kpiRepo)
+	kpiHandler := kpi.NewHandler(kpiService)
+
 	propertyService.SetUserLookup(userService)
 	dealService.SetUserLookup(userService)
 	customerService.SetUserLookup(userService)
@@ -186,6 +193,12 @@ func NewApp(ctx context.Context) (*App, error) {
 		}
 		if err := dealService.EnsureIndexes(ctx); err != nil {
 			log.Warn("deal indexes", zap.Error(err))
+		}
+		if err := kpiService.EnsureIndexes(ctx); err != nil {
+			log.Warn("kpi indexes", zap.Error(err))
+		}
+		if err := kpiService.Backfill(ctx); err != nil {
+			log.Warn("kpi backfill", zap.Error(err))
 		}
 		if err := permService.EnsureIndexes(ctx); err != nil {
 			log.Warn("permission indexes", zap.Error(err))
@@ -277,6 +290,8 @@ func NewApp(ctx context.Context) (*App, error) {
 		TrashService:      trashService,
 		SMSHandler:        smsHandler,
 		SMSService:        smsService,
+		KPIHandler:        kpiHandler,
+		KPIService:        kpiService,
 	}
 
 	app.registerMiddleware()

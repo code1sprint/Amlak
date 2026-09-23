@@ -65,6 +65,9 @@ export function FollowUpCueBanner({
           قرار نزدیک ۱ ساعت ({toPersianDigits(soon)})
         </Link>
       ) : null}
+      <span className="text-xs text-amber-800/80 dark:text-amber-100/70">
+        از حداکثر ۱۰۰۰ فعالیت اخیر
+      </span>
     </div>
   );
 }

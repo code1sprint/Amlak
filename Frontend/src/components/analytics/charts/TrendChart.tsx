@@ -3,43 +3,36 @@
 /**
  * TrendChart
  * ----------
- * A single-series area chart designed for the hero / primary KPI section.
- * Emphasises one metric's cumulative growth with a soft gradient, large value,
- * and a comparison footer. Built on Recharts + shadcn/ui ChartContainer.
+ * Single-series area chart for a hero KPI. Built on Nivo.
  */
 import * as React from "react";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { ResponsiveLine, type DefaultSeries, type SliceTooltipProps } from "@nivo/line";
 
 import { AnalyticsCard } from "@/components/analytics/AnalyticsCard";
 import { ChartContainer } from "@/components/analytics/ChartContainer";
 import { ChartTooltip } from "@/components/analytics/ChartTooltip";
-import { buildChartConfig } from "@/components/analytics/lib/chart-colors";
+import { buildChartConfig, TOKEN_HEX } from "@/components/analytics/lib/chart-colors";
 import { formatNumber } from "@/components/analytics/lib/chart-format";
+import { AREA_OPACITY } from "@/components/analytics/lib/chart-theme";
+import { isDataEmpty } from "@/components/analytics/lib/chart-utils";
 import {
-  ANIMATION_DURATION,
-  AREA_OPACITY,
-  DEFAULT_Y_AXIS_WIDTH,
-  MONOTONE_CURVE,
-} from "@/components/analytics/lib/chart-theme";
-import { compactAxisTick, gradientId, isDataEmpty } from "@/components/analytics/lib/chart-utils";
+  NIVO_THEME,
+  nivoCategoryAxis,
+  nivoMargins,
+  nivoValueAxis,
+} from "@/components/analytics/lib/nivo-theme";
 import type { AnalyticsChartProps, ChartColor } from "@/components/analytics/types/analytics";
 
 export interface TrendChartProps extends AnalyticsChartProps {
   data: Record<string, unknown>[];
   index: string;
-  /** Data key to plot. */
   key: string;
   label: string;
   color: ChartColor;
   valueFormatter?: (v: number) => string;
   yAxisWidth?: number;
+  yAxisLabel?: string;
+  xAxisLabel?: string;
   showGrid?: boolean;
 }
 
@@ -54,7 +47,8 @@ export function TrendChart({
   height = "h-[320px]",
   className,
   valueFormatter = formatNumber,
-  yAxisWidth = DEFAULT_Y_AXIS_WIDTH,
+  yAxisLabel = "تعداد",
+  xAxisLabel,
   actions,
   footer,
   status = "success",
@@ -67,7 +61,36 @@ export function TrendChart({
 
   const isEmpty = isDataEmpty(data);
   const resolvedStatus = status === "success" && isEmpty ? "empty" : status;
-  const gid = gradientId("trend", dataKey);
+
+  const lineData = React.useMemo(
+    () => [
+      {
+        id: dataKey,
+        color: TOKEN_HEX[color],
+        data: data.map((row) => ({
+          x: String(row[index] ?? ""),
+          y: Number(row[dataKey] ?? 0),
+        })),
+      },
+    ],
+    [data, dataKey, index, color],
+  );
+
+  const sliceTooltip = React.useCallback(
+    ({ slice }: SliceTooltipProps<DefaultSeries>) => (
+      <ChartTooltip
+        active
+        label={String(slice.points[0]?.data.x ?? "")}
+        payload={slice.points.map((p) => ({
+          name: label,
+          value: Number(p.data.y ?? 0),
+          color: p.seriesColor,
+        }))}
+        valueFormatter={valueFormatter}
+      />
+    ),
+    [label, valueFormatter],
+  );
 
   return (
     <AnalyticsCard
@@ -82,52 +105,32 @@ export function TrendChart({
       placeholderHeight={height}
     >
       <ChartContainer config={config} height={height}>
-        <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
-          <defs>
-            <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={`var(--color-${dataKey})`} stopOpacity={AREA_OPACITY.default + 0.06} />
-              <stop offset="100%" stopColor={`var(--color-${dataKey})`} stopOpacity={0.01} />
-            </linearGradient>
-          </defs>
-          {showGrid ? (
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.5} />
-          ) : null}
-          <XAxis
-            dataKey={index}
-            tickLine={false}
-            axisLine={false}
-            tickMargin={8}
-            minTickGap={16}
-            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-          />
-          <YAxis
-            tickFormatter={compactAxisTick}
-            tickLine={false}
-            axisLine={false}
-            width={yAxisWidth}
-            tickMargin={4}
-            tick={{ fontSize: 11, fill: "var(--muted-foreground)" }}
-          />
-          <Tooltip
-            cursor={{ stroke: "var(--border)", strokeWidth: 1, strokeDasharray: "3 3" }}
-            content={<ChartTooltip valueFormatter={valueFormatter} hideLabel={false} />}
-            isAnimationActive={false}
-          />
-          <Area
-            type={MONOTONE_CURVE}
-            dataKey={dataKey}
-            name={label}
-            stroke={`var(--color-${dataKey})`}
-            strokeWidth={2.5}
-            fill={`url(#${gid})`}
-            fillOpacity={1}
-            dot={false}
-            activeDot={{ r: 5, strokeWidth: 0, fill: `var(--color-${dataKey})` }}
-            animationDuration={ANIMATION_DURATION}
-            animationEasing="ease-out"
-            isAnimationActive
-          />
-        </AreaChart>
+        <ResponsiveLine
+          data={lineData}
+          margin={nivoMargins({ hasValueLegend: Boolean(yAxisLabel) })}
+          xScale={{ type: "point" }}
+          yScale={{ type: "linear", min: 0, max: "auto" }}
+          curve="monotoneX"
+          colors={[TOKEN_HEX[color]]}
+          theme={NIVO_THEME}
+          lineWidth={2.5}
+          enableArea
+          areaOpacity={AREA_OPACITY.default + 0.06}
+          areaBaselineValue={0}
+          enablePoints={false}
+          enableGridX={false}
+          enableGridY={showGrid}
+          useMesh
+          enableSlices="x"
+          axisBottom={nivoCategoryAxis(xAxisLabel)}
+          axisLeft={nivoValueAxis(yAxisLabel || undefined)}
+          axisTop={null}
+          axisRight={null}
+          sliceTooltip={sliceTooltip}
+          animate
+          motionConfig="gentle"
+          role="img"
+        />
       </ChartContainer>
     </AnalyticsCard>
   );

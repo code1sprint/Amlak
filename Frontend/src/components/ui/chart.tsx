@@ -3,10 +3,9 @@
 /**
  * shadcn/ui Chart primitive (slim)
  * --------------------------------
- * Wraps a Recharts chart in the design system:
+ * Wraps a chart in the design system:
  *  • injects per-series CSS variables (--color-<key>) via ChartStyle
  *  • enforces LTR rendering for the SVG plot (Persian UI stays sane)
- *  • applies muted grid / axis / cursor styling
  *
  * Note: tooltip & legend *content* components live in the analytics layer
  * (`@/components/analytics`) so they can be richer than the shadcn defaults.
@@ -62,14 +61,7 @@ export function ChartContainer({
         data-chart={chartId}
         dir="ltr"
         className={cn(
-          // Muted, consistent chart chrome
-          "[&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-axis-tick_text]:text-[11px]",
-          "[&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/40 [&_.recharts-cartesian-grid_line]:stroke-border/40",
-          "[&_.recharts-curve.recharts-tooltip-cursor]:stroke-border",
-          "[&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted/30",
-          "[&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border/40",
-          "[&_.recharts-reference-line_line]:stroke-border",
-          "flex aspect-auto w-full justify-center text-xs",
+          "flex aspect-auto w-full justify-center overflow-visible text-xs [&_svg]:overflow-visible",
           className,
         )}
         {...props}
