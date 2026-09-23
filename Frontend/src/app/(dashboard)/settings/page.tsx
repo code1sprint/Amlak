@@ -35,6 +35,7 @@ import {
   Building2Icon,
   FileTextIcon,
   MessageSquareIcon,
+  MapPinIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -93,6 +94,7 @@ import { AgencyIdentityForm } from "@/modules/settings/agency-identity-form";
 import { LandingContentForm } from "@/modules/settings/landing-content-form";
 import { OrgSecurityForm } from "@/modules/settings/org-security-form";
 import { SmsPanelForm } from "@/modules/settings/sms-panel-form";
+import { LocationSettingsForm } from "@/modules/settings/location-settings-form";
 import * as securityPolicyService from "@/services/security-policy-service";
 import type { SecurityPolicy } from "@/types";
 import { UserRole } from "@/types";
@@ -121,6 +123,7 @@ function describeDevice(userAgent: string): string {
 
 const ALL_TABS = [
   { value: "profile", label: "اطلاعات پروفایل", icon: UserIcon },
+  { value: "location", label: "موقعیت مکانی", icon: MapPinIcon },
   { value: "agency", label: "هویت آژانس", icon: Building2Icon },
   { value: "landing", label: "محتوای سایت", icon: FileTextIcon },
   { value: "sms", label: "پنل پیامکی", icon: MessageSquareIcon },
@@ -161,6 +164,7 @@ export default function SettingsPage() {
     tabParam === "security" ||
     tabParam === "org-security" ||
     tabParam === "profile" ||
+    tabParam === "location" ||
     tabParam === "agency" ||
     tabParam === "landing" ||
     tabParam === "sms"
@@ -234,6 +238,10 @@ export default function SettingsPage() {
 
         <TabsContent value="profile" className="pt-4 sm:pt-6">
           <ProfileTab />
+        </TabsContent>
+
+        <TabsContent value="location" className="pt-4 sm:pt-6">
+          <LocationSettingsForm />
         </TabsContent>
 
         {canViewSystemSettings ? (

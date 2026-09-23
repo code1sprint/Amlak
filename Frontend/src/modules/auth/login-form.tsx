@@ -49,16 +49,55 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
     }
   }, [isAuthenticated, router, searchParams]);
 
-  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  const passwordValid = password.length > 0;
-  const formValid = emailValid && passwordValid;
+  // Mobile autofill often fills the DOM without firing React onChange.
+  React.useEffect(() => {
+    const syncAutofill = () => {
+      const e =
+        (document.getElementById("email") as HTMLInputElement | null)?.value ??
+        "";
+      const p =
+        (document.getElementById("password") as HTMLInputElement | null)
+          ?.value ?? "";
+      if (e && e !== email) setEmail(e);
+      if (p && p !== password) setPassword(p);
+    };
+    const id = window.setInterval(syncAutofill, 400);
+    window.addEventListener("focusin", syncAutofill);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focusin", syncAutofill);
+    };
+  }, [email, password]);
+
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const passwordValid = password.length >= 6;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setTouched(true);
-    if (!formValid) return;
+    const liveEmail = (
+      (document.getElementById("email") as HTMLInputElement | null)?.value ||
+      email
+    )
+      .trim()
+      .toLowerCase();
+    const livePassword =
+      (document.getElementById("password") as HTMLInputElement | null)?.value ||
+      password;
+    setEmail(liveEmail);
+    setPassword(livePassword);
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(liveEmail)) {
+      toast.error("یک ایمیل معتبر وارد کنید.");
+      return;
+    }
+    if (livePassword.length < 6) {
+      toast.error("رمز عبور باید حداقل ۶ نویسه باشد.");
+      return;
+    }
+
     try {
-      const user = await login(email, password);
+      const user = await login(liveEmail, livePassword);
       toast.success(`خوش آمدید، ${user.name}`);
       const redirect = safeInternalPath(searchParams.get("redirect"));
       if (onSuccess) {
@@ -74,7 +113,6 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
   return (
     <div className="space-y-6">
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        {/* Email */}
         <div className="space-y-1.5">
           <Label htmlFor="email">ایمیل</Label>
           <div className="relative">
@@ -82,9 +120,10 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
             <Input
               id="email"
               type="email"
+              inputMode="email"
               dir="ltr"
-              autoComplete="email"
-              placeholder="name@paliz.ir"
+              autoComplete="username"
+              placeholder="superadmin@amlak.ir"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               onBlur={() => setTouched(true)}
@@ -97,11 +136,12 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
             />
           </div>
           {touched && !emailValid && email.length > 0 ? (
-            <p className="text-xs text-destructive">یک ایمیل معتبر وارد کنید.</p>
+            <p className="text-xs text-destructive">
+              یک ایمیل معتبر وارد کنید.
+            </p>
           ) : null}
         </div>
 
-        {/* Password */}
         <div className="space-y-1.5">
           <Label htmlFor="password">رمز عبور</Label>
           <div className="relative">
@@ -129,9 +169,13 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
               )}
             </button>
           </div>
+          {touched && !passwordValid ? (
+            <p className="text-xs text-destructive">
+              رمز عبور باید حداقل ۶ نویسه باشد.
+            </p>
+          ) : null}
         </div>
 
-        {/* Global auth error */}
         {authError ? (
           <div className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
             <ShieldCheckIcon className="size-3.5 shrink-0" />
@@ -143,7 +187,7 @@ export function LoginForm({ onSuccess }: LoginFormProps) {
           type="submit"
           size="lg"
           className="h-10 w-full"
-          disabled={authLoading || !formValid}
+          disabled={authLoading}
         >
           {authLoading ? (
             <Loader2 className="size-4 animate-spin" />

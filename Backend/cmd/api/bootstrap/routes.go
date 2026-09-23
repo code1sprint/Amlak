@@ -5,6 +5,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/soheil/amlak/backend/internal/deal"
+	"github.com/soheil/amlak/backend/internal/livelocation"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/pkg/middleware"
 	"github.com/soheil/amlak/backend/pkg/storage"
@@ -169,4 +170,19 @@ func (a *App) registerRoutes() {
 	smsGroup.POST("/appointments/preview", a.SMSHandler.PreviewAppointment, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionCreate))
 	smsGroup.POST("/appointments", a.SMSHandler.ScheduleAppointment, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionCreate))
 	smsGroup.POST("/appointments/:activityId/cancel", a.SMSHandler.CancelByActivity, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionUpdate))
+
+	// Staff live location: self enable/status for all roles; manager dashboard APIs are SUPER_ADMIN-gated in service.
+	liveLoc := protected.Group("/live-location")
+	a.LiveLocationHandler.RegisterRoutes(liveLoc)
+
+	// WS must not use JWT middleware (browser cannot send Authorization header on upgrade).
+	liveLocWS := api.Group("/live-location")
+	liveLocWS.Use(livelocation.AttachWSAuth(&livelocation.WSAuth{
+		JWT:            a.JWT,
+		Sessions:       a.AuthService,
+		Principals:     a.AuthService,
+		Log:            a.Log,
+		AllowedOrigins: a.Config.CORS.Origins,
+	}))
+	a.LiveLocationHandler.RegisterWS(liveLocWS)
 }

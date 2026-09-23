@@ -27,6 +27,9 @@ Backend/bin/
 # Uploads / local media
 Backend/uploads/
 
+# Local tooling binaries — never commit
+.tools/
+
 # Cursor / IDE debug
 .cursor/
 .idea/

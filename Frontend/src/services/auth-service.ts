@@ -97,7 +97,11 @@ export async function resolveSession(): Promise<User | null> {
     const fresh = await apiRequest<User>("/api/v1/users/me", { method: "GET" });
     saveStoredUser(JSON.stringify(fresh));
     return fresh;
-  } catch {
+  } catch (err) {
+    // Network blips must not wipe a valid local session (login bounce).
+    if (err instanceof ApiError && err.status === 0) {
+      return user.isActive ? user : null;
+    }
     clearAuthStorage();
     return null;
   }
@@ -160,10 +164,13 @@ export async function changePassword(
   currentPassword: string,
   newPassword: string,
 ): Promise<User> {
-  const res = await apiRequest<AuthTokenResponse>("/api/v1/auth/change-password", {
-    method: "POST",
-    body: { currentPassword, newPassword },
-  });
+  const res = await apiRequest<AuthTokenResponse>(
+    "/api/v1/auth/change-password",
+    {
+      method: "POST",
+      body: { currentPassword, newPassword },
+    },
+  );
   return persistSession(res);
 }
 
@@ -180,14 +187,20 @@ export type AuthSession = {
 /** List active refresh sessions for the current user. */
 export async function listSessions(): Promise<AuthSession[]> {
   // Current session is detected server-side via the HttpOnly refresh cookie.
-  const res = await apiRequest<{ sessions: AuthSession[] }>("/api/v1/auth/sessions", {
-    method: "GET",
-  });
+  const res = await apiRequest<{ sessions: AuthSession[] }>(
+    "/api/v1/auth/sessions",
+    {
+      method: "GET",
+    },
+  );
   return res.sessions ?? [];
 }
 
 /** Revoke a single session by id. If it is the current device, clear local auth + cookie. */
-export async function revokeSession(sessionId: string, isCurrent: boolean): Promise<void> {
+export async function revokeSession(
+  sessionId: string,
+  isCurrent: boolean,
+): Promise<void> {
   await apiRequest<{ ok: boolean }>(`/api/v1/auth/sessions/${sessionId}`, {
     method: "DELETE",
   });

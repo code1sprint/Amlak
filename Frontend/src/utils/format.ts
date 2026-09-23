@@ -72,6 +72,7 @@ export function formatPercent(value: number, fractionDigits = 1): string {
 /** Relative "time ago" label from an ISO date string. */
 export function formatRelativeTime(iso: string, now: Date = new Date()): string {
   const then = new Date(iso).getTime();
+  if (!Number.isFinite(then)) return "—";
   const diffMs = now.getTime() - then;
   const seconds = Math.round(diffMs / 1000);
   const minutes = Math.round(seconds / 60);

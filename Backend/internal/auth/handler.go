@@ -18,9 +18,8 @@ func NewHandler(service Service, cookies CookieSettings) *Handler {
 	if cookies.Path == "" {
 		cookies.Path = "/api/v1/auth"
 	}
-	// SameSite=None requires Secure; always set Secure so cross-origin SPA refresh works
-	// (browsers treat http://localhost as a secure context for this purpose).
-	cookies.Secure = true
+	// SameSite=None requires Secure. Callers may set Secure=false for plain-HTTP
+	// local development via COOKIE_SECURE=false. Production (VPS HTTPS) keeps Secure.
 	if cookies.MaxAge <= 0 {
 		cookies.MaxAge = 168 * time.Hour
 	}

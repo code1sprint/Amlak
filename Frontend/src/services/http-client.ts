@@ -16,9 +16,26 @@ import {
   stripStoredRefreshToken,
 } from "@/services/auth-token";
 
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
-  "http://localhost:8080";
+const rawApiUrl = process.env.NEXT_PUBLIC_API_URL;
+const API_BASE_ENV =
+  typeof rawApiUrl === "string" ? rawApiUrl.replace(/\/$/, "").trim() : "";
+
+/**
+ * Resolve API origin for the current browser.
+ * Explicit NEXT_PUBLIC_API_URL wins (VPS: https://api.…).
+ * On localhost → local API. Otherwise same-origin (Next rewrites / reverse proxy).
+ */
+export function resolveApiBase(): string {
+  if (API_BASE_ENV) return API_BASE_ENV;
+  if (typeof window === "undefined") return "http://127.0.0.1:8080";
+  const host = window.location.hostname;
+  if (host === "localhost" || host === "127.0.0.1" || host === "[::1]") {
+    return "http://127.0.0.1:8080";
+  }
+  return window.location.origin;
+}
+
+const API_BASE = API_BASE_ENV || "http://127.0.0.1:8080";
 
 /** Browser event fired when the server rejects the session (revoked / expired). */
 export const SESSION_EXPIRED_EVENT = "amlak:auth-expired";
@@ -64,8 +81,11 @@ type RequestOptions = {
 };
 
 function buildUrl(path: string, query?: RequestOptions["query"]): string {
+  const base = typeof window !== "undefined" ? resolveApiBase() : API_BASE;
   const url = new URL(
-    path.startsWith("http") ? path : `${API_BASE}${path.startsWith("/") ? "" : "/"}${path}`,
+    path.startsWith("http")
+      ? path
+      : `${base}${path.startsWith("/") ? "" : "/"}${path}`,
   );
   if (query) {
     for (const [key, value] of Object.entries(query)) {
@@ -112,7 +132,9 @@ async function performRefresh(): Promise<boolean> {
       method: "POST",
       headers,
       credentials: "include",
-      body: JSON.stringify(legacyRefresh ? { refreshToken: legacyRefresh } : {}),
+      body: JSON.stringify(
+        legacyRefresh ? { refreshToken: legacyRefresh } : {},
+      ),
     });
     const body = await parseBody(res);
     if (!res.ok) {
@@ -140,8 +162,7 @@ async function performRefresh(): Promise<boolean> {
     }
     return true;
   } catch {
-    clearAuthStorage();
-    notifySessionExpired();
+    // Transient network failure — keep local tokens; do not force logout.
     return false;
   }
 }
@@ -193,6 +214,8 @@ export async function apiRequest<T>(
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials,
+  }).catch(() => {
+    throw new ApiError(0, "اتصال به سرور برقرار نشد. اتصال اینترنت را بررسی کنید.");
   });
 
   if (res.status === 401 && auth && !skipRefresh) {
@@ -258,7 +281,11 @@ export async function fetchAuthenticatedBlob(pathOrUrl: string): Promise<Blob> {
   const token = getAccessToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  let res = await fetch(url, { method: "GET", headers, credentials: "include" });
+  let res = await fetch(url, {
+    method: "GET",
+    headers,
+    credentials: "include",
+  });
   if (res.status === 401) {
     const ok = await tryRefresh();
     if (!ok) {
@@ -268,7 +295,11 @@ export async function fetchAuthenticatedBlob(pathOrUrl: string): Promise<Blob> {
     const retryHeaders: Record<string, string> = {};
     const next = getAccessToken();
     if (next) retryHeaders.Authorization = `Bearer ${next}`;
-    res = await fetch(url, { method: "GET", headers: retryHeaders, credentials: "include" });
+    res = await fetch(url, {
+      method: "GET",
+      headers: retryHeaders,
+      credentials: "include",
+    });
   }
   if (!res.ok) {
     throw new ApiError(res.status, `download failed (${res.status})`);
@@ -290,7 +321,7 @@ export async function openAuthenticatedMedia(pathOrUrl: string): Promise<void> {
 }
 
 export function getApiBase(): string {
-  return API_BASE;
+  return typeof window !== "undefined" ? resolveApiBase() : API_BASE;
 }
 
 /** CSRF header pair for cookie-authenticated auth mutations (logout / refresh). */
