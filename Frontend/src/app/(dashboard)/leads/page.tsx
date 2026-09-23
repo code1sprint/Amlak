@@ -7,7 +7,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { KanbanIcon, HandshakeIcon, PlusIcon, ShieldOffIcon } from "lucide-react";
+import { BellRingIcon, KanbanIcon, HandshakeIcon, PlusIcon, ShieldOffIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -19,7 +19,7 @@ import {
   PermissionModule,
   PROPERTY_TYPE_LABELS,
 } from "@/constants";
-import { FollowUpStatus, LeadIntent, type Customer } from "@/types";
+import { FollowUpStatus, LeadIntent, type Customer, type Lead } from "@/types";
 import { useLeadStore } from "@/store/lead-store";
 import { usePermissionStore } from "@/store/permission-store";
 import { useUserStore } from "@/store/user-store";
@@ -51,6 +51,7 @@ import {
 } from "@/components/ui/select";
 import { LeadForm } from "@/modules/leads/lead-form";
 import { LeadConsultantGuide } from "@/modules/leads/lead-consultant-guide";
+import { ActivityForm } from "@/modules/followups/activity-form";
 import {
   buildCreateDealHref,
   dealTypeFromLeadIntent,
@@ -59,6 +60,7 @@ import {
 import { formatCompact } from "@/utils/format";
 import { cn } from "@/lib/utils";
 import { isCrmManagerRole } from "@/lib/crm-access";
+import { isActiveLead } from "@/modules/followups/lead-link-utils";
 
 const SENTINEL = "__all__";
 const STAGES = Object.values(FollowUpStatus);
@@ -85,6 +87,8 @@ export default function LeadsPage() {
   const [searchBox, setSearchBox] = React.useState(search);
   const [customers, setCustomers] = React.useState<Customer[]>([]);
   const [formOpen, setFormOpen] = React.useState(false);
+  const [activityTarget, setActivityTarget] = React.useState<Lead | null>(null);
+  const [activityNestedBusy, setActivityNestedBusy] = React.useState(false);
 
   React.useEffect(() => {
     void fetchPermissions();
@@ -109,6 +113,10 @@ export default function LeadsPage() {
   );
   const canCreateDeal = React.useMemo(
     () => hasPermission(PermissionModule.DEALS, PermissionAction.CREATE),
+    [hasPermission, activeRole, permissions],
+  );
+  const canCreateActivity = React.useMemo(
+    () => hasPermission(PermissionModule.ACTIVITIES, PermissionAction.CREATE),
     [hasPermission, activeRole, permissions],
   );
   const canReassign = React.useMemo(
@@ -350,6 +358,16 @@ export default function LeadsPage() {
                       </SelectContent>
                     </Select>
                   ) : null}
+                  {canCreateActivity && isActiveLead(lead) ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setActivityTarget(lead)}
+                    >
+                      <BellRingIcon className="size-4" />
+                      زمان‌بندی پیگیری
+                    </Button>
+                  ) : null}
                   {canCreateDeal && isLeadOpenForDeal(lead.stage) ? (
                     <Button
                       size="sm"
@@ -422,6 +440,45 @@ export default function LeadsPage() {
               canReassign={canReassign}
               onSuccess={() => setFormOpen(false)}
             />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(activityTarget)}
+        onOpenChange={(open) => {
+          if (!open && activityNestedBusy) return;
+          if (!open) {
+            setActivityTarget(null);
+            setActivityNestedBusy(false);
+          }
+        }}
+      >
+        <DialogContent className="flex max-h-[min(90vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
+          <DialogHeader className="shrink-0">
+            <DialogTitle>ثبت پیگیری برای لید</DialogTitle>
+            <DialogDescription>
+              مشتری و لید از قبل انتخاب شده‌اند؛ زمان و نوع پیگیری را مشخص کنید.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto pe-1">
+            {activityTarget ? (
+              <ActivityForm
+                key={activityTarget.id}
+                customers={customers}
+                consultants={users}
+                defaultCustomerId={activityTarget.customerId}
+                defaultLeadId={activityTarget.id}
+                onCustomersChange={setCustomers}
+                onNestedUiChange={setActivityNestedBusy}
+                onSuccess={() => {
+                  setActivityNestedBusy(false);
+                  setActivityTarget(null);
+                  toast.success("پیگیری برای لید ثبت شد");
+                }}
+                submitLabel="ثبت پیگیری"
+              />
+            ) : null}
           </div>
         </DialogContent>
       </Dialog>

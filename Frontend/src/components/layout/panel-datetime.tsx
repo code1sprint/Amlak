@@ -3,7 +3,6 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { format as formatGregorian } from "date-fns";
-import { CalendarClockIcon } from "lucide-react";
 
 import { formatJalali, toPersianDigits } from "@/lib/jalali";
 import { useMounted } from "@/hooks/use-mounted";
@@ -34,21 +33,21 @@ function useLiveNow(): Date {
 function RollingChar({ char }: { char: string }) {
   if (char === ":") {
     return (
-      <span className="inline-flex w-[0.35em] shrink-0 justify-center opacity-55" aria-hidden>
+      <span className="inline-flex w-[0.28em] shrink-0 justify-center text-muted-foreground/50" aria-hidden>
         :
       </span>
     );
   }
 
   return (
-    <span className="relative inline-flex h-[1.1em] w-[0.62em] shrink-0 items-center justify-center overflow-hidden">
+    <span className="relative inline-flex h-[1em] w-[0.58em] shrink-0 items-center justify-center overflow-hidden">
       <AnimatePresence initial={false}>
         <motion.span
           key={char}
-          initial={{ y: "115%", opacity: 0.35 }}
+          initial={{ y: "100%", opacity: 0.4 }}
           animate={{ y: "0%", opacity: 1 }}
-          exit={{ y: "-115%", opacity: 0 }}
-          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+          exit={{ y: "-100%", opacity: 0 }}
+          transition={{ duration: 0.7, ease: [0.33, 1, 0.32, 1] }}
           className="absolute inset-0 flex items-center justify-center"
         >
           {char}
@@ -61,7 +60,10 @@ function RollingChar({ char }: { char: string }) {
 function RollingTime({ value, className }: { value: string; className?: string }) {
   return (
     <span
-      className={cn("inline-flex items-center font-heading tabular-nums tracking-tight", className)}
+      className={cn(
+        "inline-flex items-center font-heading text-[13px] font-medium tabular-nums tracking-wide text-foreground sm:text-sm",
+        className,
+      )}
       dir="ltr"
     >
       {Array.from(value).map((char, index) => (
@@ -73,8 +75,7 @@ function RollingTime({ value, className }: { value: string; className?: string }
 
 /**
  * Live Shamsi + Gregorian date/time for the CRM top bar.
- * Sits in `TopNav` so it never covers page content; header z-index keeps it
- * readable above dialog overlays.
+ * Typographic, borderless — sits in `TopNav` without competing with actions.
  */
 export function PanelDateTime({ className }: { className?: string }) {
   const mounted = useMounted();
@@ -83,19 +84,22 @@ export function PanelDateTime({ className }: { className?: string }) {
   if (!mounted) {
     return (
       <div
-        className={cn(
-          "h-9 w-[11rem] shrink-0 animate-pulse rounded-xl bg-muted/50 sm:w-[15rem]",
-          className,
-        )}
+        className={cn("flex h-8 shrink-0 items-center gap-2.5", className)}
         aria-hidden
-      />
+      >
+        <div className="h-3.5 w-14 animate-pulse rounded-full bg-muted/60" />
+        <div className="hidden h-3 w-px bg-border/60 sm:block" />
+        <div className="hidden h-3 w-24 animate-pulse rounded-full bg-muted/50 sm:block" />
+      </div>
     );
   }
 
   const latinTime = formatGregorian(now, "HH:mm:ss");
   const time = toPersianDigits(latinTime);
+  const weekday = formatJalali(now, "EEEE");
+  const jalaliDay = formatJalali(now, "d MMMM");
+  const jalaliYear = formatJalali(now, "yyyy");
   const jalaliLong = formatJalali(now, "EEEE d MMMM yyyy");
-  const jalaliCompact = formatJalali(now, "d MMMM");
   const gregorian = formatGregorian(now, "yyyy/MM/dd");
 
   return (
@@ -105,38 +109,34 @@ export function PanelDateTime({ className }: { className?: string }) {
       aria-atomic="true"
       aria-label={`ساعت ${time}، شمسی ${jalaliLong}، میلادی ${gregorian}`}
       className={cn(
-        "flex shrink-0 items-center gap-2 rounded-xl border border-border/60",
-        "bg-muted/40 px-2 py-1 ring-1 ring-foreground/5 backdrop-blur-sm",
-        "sm:gap-2.5 sm:px-2.5 sm:py-1.5",
+        "flex shrink-0 items-center gap-2 sm:gap-2.5",
         className,
       )}
     >
-      <div
-        className="relative flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/12 text-primary sm:size-8 sm:rounded-xl"
+      <time dateTime={now.toISOString()} className="leading-none">
+        <RollingTime value={time} />
+      </time>
+
+      <span
+        className="hidden h-3 w-px shrink-0 bg-border/70 sm:block"
         aria-hidden
-      >
-        <CalendarClockIcon className="size-3.5 sm:size-4" strokeWidth={1.75} />
-        <span className="absolute top-1 end-1 size-1.5 rounded-full bg-emerald-500 shadow-[0_0_0_2px] shadow-background">
-          <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400/80" />
+      />
+
+      <div className="hidden min-w-0 flex-col justify-center leading-none sm:flex">
+        <span className="truncate text-[11px] text-muted-foreground">
+          <span className="text-foreground/80">{weekday}</span>
+          <span className="mx-1 text-border">·</span>
+          <span>{jalaliDay}</span>
+          <span className="ms-1 hidden text-muted-foreground/70 lg:inline">
+            {jalaliYear}
+          </span>
         </span>
-      </div>
-
-      <div className="min-w-0 leading-tight">
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <time dateTime={now.toISOString()} className="text-sm font-semibold text-foreground sm:text-[15px]">
-            <RollingTime value={time} />
-          </time>
-          <span className="hidden truncate text-[11px] font-medium text-foreground/80 md:inline">
-            {jalaliLong}
-          </span>
-          <span className="truncate text-[10px] font-medium text-foreground/80 md:hidden">
-            {jalaliCompact}
-          </span>
-        </div>
-
-        <p className="mt-0.5 truncate text-[10px] text-muted-foreground sm:text-[11px]" dir="ltr">
-          میلادی <span className="tabular-nums text-foreground/70">{gregorian}</span>
-        </p>
+        <span
+          className="mt-0.5 hidden text-[10px] tabular-nums tracking-wide text-muted-foreground/55 md:inline"
+          dir="ltr"
+        >
+          {gregorian}
+        </span>
       </div>
     </div>
   );

@@ -16,6 +16,7 @@ import {
   Building2Icon,
   CalendarDaysIcon,
   HandshakeIcon,
+  BellRingIcon,
   KanbanIcon,
   MailIcon,
   PencilIcon,
@@ -91,6 +92,8 @@ import { CustomerForm } from "@/modules/customers/customer-form";
 import { CustomerNotes } from "@/modules/customers/customer-notes";
 import { CustomerTimeline } from "@/modules/customers/customer-timeline";
 import { LeadForm } from "@/modules/leads/lead-form";
+import { ActivityForm } from "@/modules/followups/activity-form";
+import { isActiveLead } from "@/modules/followups/lead-link-utils";
 import {
   buildCreateDealHref,
   dealTypeFromLeadIntent,
@@ -118,6 +121,10 @@ export default function CustomerDetailPage() {
     isCrmManagerRole(currentUser?.role) ||
     hasPermission(PermissionModule.LEADS, PermissionAction.REASSIGN);
   const canCreateDeal = hasPermission(PermissionModule.DEALS, PermissionAction.CREATE);
+  const canCreateActivity = hasPermission(
+    PermissionModule.ACTIVITIES,
+    PermissionAction.CREATE,
+  );
 
   const [customer, setCustomer] = React.useState<Customer | null>(null);
   const [leads, setLeads] = React.useState<Lead[]>([]);
@@ -125,6 +132,8 @@ export default function CustomerDetailPage() {
   const [notFound, setNotFound] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
   const [leadOpen, setLeadOpen] = React.useState(false);
+  const [activityTarget, setActivityTarget] = React.useState<Lead | null>(null);
+  const [activityNestedBusy, setActivityNestedBusy] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
 
@@ -524,6 +533,16 @@ export default function CustomerDetailPage() {
                         </SelectContent>
                       </Select>
                     ) : null}
+                    {canCreateActivity && isActiveLead(lead) ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setActivityTarget(lead)}
+                      >
+                        <BellRingIcon className="size-4" />
+                        ثبت پیگیری
+                      </Button>
+                    ) : null}
                     {canCreateDeal && isLeadOpenForDeal(lead.stage) ? (
                       <Button
                         variant="outline"
@@ -630,6 +649,44 @@ export default function CustomerDetailPage() {
                 await loadCustomer();
               }}
             />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(activityTarget)}
+        onOpenChange={(open) => {
+          if (!open && activityNestedBusy) return;
+          if (!open) {
+            setActivityTarget(null);
+            setActivityNestedBusy(false);
+          }
+        }}
+      >
+        <DialogContent className="flex max-h-[min(90vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
+          <DialogHeader className="shrink-0">
+            <DialogTitle>ثبت پیگیری برای لید</DialogTitle>
+            <DialogDescription>
+              پیگیری روی قصد فعال این مشتری زمان‌بندی می‌شود.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto pe-1">
+            {activityTarget ? (
+              <ActivityForm
+                key={activityTarget.id}
+                customers={[customer]}
+                consultants={users}
+                defaultCustomerId={customer.id}
+                defaultLeadId={activityTarget.id}
+                onNestedUiChange={setActivityNestedBusy}
+                onSuccess={() => {
+                  setActivityNestedBusy(false);
+                  setActivityTarget(null);
+                  toast.success("پیگیری ثبت شد");
+                }}
+                submitLabel="ثبت پیگیری"
+              />
+            ) : null}
           </div>
         </DialogContent>
       </Dialog>

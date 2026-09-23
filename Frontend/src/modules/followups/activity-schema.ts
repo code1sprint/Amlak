@@ -56,6 +56,12 @@ export const activitySchema = z
       .string({ message: "انتخاب مشتری الزامی است" })
       .trim()
       .min(1, "انتخاب مشتری الزامی است"),
+    /** Optional linked lead (demand intent). Empty = none. */
+    leadId: z.string().trim().optional().or(z.literal("")),
+    /** Optional linked property file. Empty = none. */
+    propertyId: z.string().trim().optional().or(z.literal("")),
+    /** Optional linked deal. Empty = none. */
+    dealId: z.string().trim().optional().or(z.literal("")),
     consultantId: z.string().trim().optional().or(z.literal("")),
     /** datetime-local input value, e.g. "2026-07-05T16:00". */
     scheduledAt: z
@@ -98,6 +104,9 @@ export const activityDefaultValues: ActivityFormValues = {
   title: "",
   description: "",
   customerId: "",
+  leadId: "",
+  propertyId: "",
+  dealId: "",
   consultantId: "",
   scheduledAt: defaultLocalDateTime(),
   status: ActivityStatus.PENDING,
@@ -142,6 +151,9 @@ export function formValuesToCreateInput(
     title: values.title,
     description: values.description ?? "",
     customerId: values.customerId,
+    leadId: values.leadId?.trim() || "",
+    propertyId: values.propertyId?.trim() || "",
+    dealId: values.dealId?.trim() || "",
     consultantId: values.consultantId ?? "",
     scheduledAt: new Date(values.scheduledAt).toISOString(),
     status: values.status,
@@ -166,6 +178,9 @@ export function activityToFormValues(
     title: activity.title,
     description: activity.description ?? "",
     customerId: activity.customerId,
+    leadId: activity.leadId ?? "",
+    propertyId: activity.propertyId ?? "",
+    dealId: activity.dealId ?? "",
     consultantId: activity.consultantId ?? "",
     scheduledAt: isoToLocalDateTime(activity.scheduledAt),
     status: activity.status,

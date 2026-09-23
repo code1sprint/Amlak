@@ -23,6 +23,11 @@ func ToResponse(l *Lead) *LeadResponse {
 		s := l.ClosedAt.UTC().Format(time.RFC3339)
 		closedAt = &s
 	}
+	var nextContactAt *string
+	if l.NextContactAt != nil {
+		s := l.NextContactAt.UTC().Format(time.RFC3339)
+		nextContactAt = &s
+	}
 	return &LeadResponse{
 		ID:                   l.ID,
 		CustomerID:           l.CustomerID,
@@ -41,6 +46,7 @@ func ToResponse(l *Lead) *LeadResponse {
 		Notes:                l.Notes,
 		AssignedConsultantID: l.AssignedConsultantID,
 		MatchedPropertyIDs:   matched,
+		NextContactAt:        nextContactAt,
 		CreatedAt:            l.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:            l.UpdatedAt.UTC().Format(time.RFC3339),
 		ClosedAt:             closedAt,

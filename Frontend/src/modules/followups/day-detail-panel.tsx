@@ -24,6 +24,10 @@ export interface DayDetailPanelProps {
   activities: Activity[];
   customers?: Customer[];
   consultants?: User[];
+  /** Optional map of leadId → short label for activity cards. */
+  leadLabelById?: Map<string, string>;
+  /** Optional map of propertyId → title/address when already resolved. */
+  propertyLabelById?: Map<string, string>;
   canComplete?: boolean;
   canEdit?: boolean;
   canDelete?: boolean;
@@ -41,6 +45,8 @@ export function DayDetailPanel({
   activities,
   customers,
   consultants,
+  leadLabelById,
+  propertyLabelById,
   canComplete = true,
   canEdit = true,
   canDelete = true,
@@ -87,7 +93,7 @@ export function DayDetailPanel({
             {date ? formatScheduleDate(date.toISOString()) : "یک روز را انتخاب کنید"}
           </h3>
           <p className="text-xs text-muted-foreground">
-            {dayActivities.length} {dayActivities.length === 1 ? "activity" : "activities"}
+            {dayActivities.length} فعالیت
           </p>
         </div>
         <div className="flex items-center gap-1">
@@ -99,7 +105,7 @@ export function DayDetailPanel({
               onClick={() => onAddForDay?.(date)}
             >
               <CalendarPlusIcon className="size-4" />
-              <span className="hidden sm:inline">Add</span>
+              <span className="hidden sm:inline">افزودن</span>
             </Button>
           ) : null}
           {onClose ? (
@@ -125,7 +131,7 @@ export function DayDetailPanel({
                 canCreate && date ? (
                   <Button type="button" size="sm" onClick={() => onAddForDay?.(date)}>
                     <CalendarPlusIcon className="size-4" />
-                    Add activity
+                    افزودن فعالیت
                   </Button>
                 ) : undefined
               }
@@ -146,6 +152,16 @@ export function DayDetailPanel({
                   consultant={
                     activity.consultantId
                       ? userById.get(activity.consultantId)
+                      : undefined
+                  }
+                  leadLabel={
+                    activity.leadId
+                      ? leadLabelById?.get(activity.leadId)
+                      : undefined
+                  }
+                  propertyLabel={
+                    activity.propertyId
+                      ? propertyLabelById?.get(activity.propertyId)
                       : undefined
                   }
                   index={i}

@@ -113,7 +113,12 @@ export function formatCompletedAgo(iso: ISODateString, now: Date = new Date()): 
  * Date bucketing for the "Upcoming" list
  * -------------------------------------------------------------------------- */
 
-export type UpcomingBucketKey = "today" | "tomorrow" | "week" | "later";
+export type UpcomingBucketKey =
+  | "overdue"
+  | "today"
+  | "tomorrow"
+  | "week"
+  | "later";
 
 export interface UpcomingBucket {
   key: UpcomingBucketKey;
@@ -121,40 +126,22 @@ export interface UpcomingBucket {
   items: Activity[];
 }
 
-const BUCKET_ORDER: UpcomingBucketKey[] = ["today", "tomorrow", "week", "later"];
+const BUCKET_ORDER: UpcomingBucketKey[] = [
+  "overdue",
+  "today",
+  "tomorrow",
+  "week",
+  "later",
+];
 
-/**
- * Group upcoming (pending, scheduled for today or later) activities into the
- * buckets used by the Upcoming tab: Today, Tomorrow, This Week, Later.
- * Items are expected to already be sorted soonest-first.
- */
-export function groupUpcomingActivities(
-  activities: Activity[],
-  now: Date = new Date(),
-): UpcomingBucket[] {
-  const buckets: Record<UpcomingBucketKey, Activity[]> = {
-    today: [],
-    tomorrow: [],
-    week: [],
-    later: [],
-  };
+/** Persian label for overdue status chips / sections. */
+export const OVERDUE_LABEL = "سررسید گذشته";
 
-  for (const activity of activities) {
-    const date = new Date(activity.scheduledAt);
-    if (isToday(date, now)) buckets.today.push(activity);
-    else if (dayDiff(now, date) === 1) buckets.tomorrow.push(activity);
-    else if (isThisWeek(date, now)) buckets.week.push(activity);
-    else buckets.later.push(activity);
-  }
-
-  return BUCKET_ORDER.map((key) => ({
-    key,
-    label: BUCKET_LABELS[key],
-    items: buckets[key],
-  })).filter((bucket) => bucket.items.length > 0);
-}
+/** Compact label for later-this-week + later workbench items. */
+export const LATER_LABEL = "بعدتر";
 
 const BUCKET_LABELS: Record<UpcomingBucketKey, string> = {
+  overdue: OVERDUE_LABEL,
   today: "امروز",
   tomorrow: "فردا",
   week: "این هفته",
@@ -165,6 +152,165 @@ const BUCKET_LABELS: Record<UpcomingBucketKey, string> = {
 export function isOverdue(activity: Activity, now: Date = new Date()): boolean {
   if (activity.status !== "PENDING") return false;
   return new Date(activity.scheduledAt).getTime() < now.getTime();
+}
+
+function emptyUpcomingBuckets(): Record<UpcomingBucketKey, Activity[]> {
+  return {
+    overdue: [],
+    today: [],
+    tomorrow: [],
+    week: [],
+    later: [],
+  };
+}
+
+/**
+ * Same Phase 1 bucket rules used by the overdue metric:
+ * overdue first (pending + scheduledAt < now), then today / tomorrow / week / later.
+ */
+function bucketUpcomingActivities(
+  activities: Activity[],
+  now: Date,
+): Record<UpcomingBucketKey, Activity[]> {
+  const buckets = emptyUpcomingBuckets();
+
+  for (const activity of activities) {
+    if (isOverdue(activity, now)) {
+      buckets.overdue.push(activity);
+      continue;
+    }
+    const date = new Date(activity.scheduledAt);
+    if (isToday(date, now)) buckets.today.push(activity);
+    else if (dayDiff(now, date) === 1) buckets.tomorrow.push(activity);
+    else if (isThisWeek(date, now)) buckets.week.push(activity);
+    else buckets.later.push(activity);
+  }
+
+  return buckets;
+}
+
+/**
+ * Group pending activities for the Upcoming tab.
+ * Overdue items (past scheduled time) land in a dedicated top section;
+ * remaining items bucket into Today / Tomorrow / This Week / Later.
+ * Items are expected to already be sorted soonest-first.
+ */
+export function groupUpcomingActivities(
+  activities: Activity[],
+  now: Date = new Date(),
+): UpcomingBucket[] {
+  const buckets = bucketUpcomingActivities(activities, now);
+
+  return BUCKET_ORDER.map((key) => ({
+    key,
+    label: BUCKET_LABELS[key],
+    items: buckets[key],
+  })).filter((bucket) => bucket.items.length > 0);
+}
+
+export type WorkbenchColumnKey = "overdue" | "today" | "tomorrow";
+
+export interface WorkbenchColumns {
+  overdue: Activity[];
+  today: Activity[];
+  tomorrow: Activity[];
+  /** این هفته + بعداً — never dropped from the workbench. */
+  later: Activity[];
+}
+
+export const WORKBENCH_COLUMN_META: ReadonlyArray<{
+  key: WorkbenchColumnKey;
+  label: string;
+}> = [
+  { key: "overdue", label: OVERDUE_LABEL },
+  { key: "today", label: "امروز" },
+  { key: "tomorrow", label: "فردا" },
+];
+
+/**
+ * Consultant workbench: three focus columns + a combined later list.
+ * Overdue membership is identical to `isOverdue` / the dashboard overdue metric.
+ */
+export function groupWorkbenchColumns(
+  activities: Activity[],
+  now: Date = new Date(),
+): WorkbenchColumns {
+  const buckets = bucketUpcomingActivities(activities, now);
+  return {
+    overdue: buckets.overdue,
+    today: buckets.today,
+    tomorrow: buckets.tomorrow,
+    later: [...buckets.week, ...buckets.later],
+  };
+}
+
+export type ActivityHeatLevel = "overdue-hot" | "overdue" | "soon" | "today" | "none";
+
+export interface ActivityHeat {
+  level: ActivityHeatLevel;
+  label: string;
+}
+
+/**
+ * Visual-only urgency for pending cards. No SLA — just days overdue or
+ * proximity to today's scheduled time.
+ */
+export function getActivityHeat(
+  activity: Activity,
+  now: Date = new Date(),
+): ActivityHeat {
+  if (activity.status !== "PENDING") return { level: "none", label: "" };
+
+  if (isOverdue(activity, now)) {
+    const days = Math.max(0, -dayDiff(now, new Date(activity.scheduledAt)));
+    if (days >= 2) {
+      return {
+        level: "overdue-hot",
+        label: `${toPersianDigits(days)} روز تأخیر`,
+      };
+    }
+    if (days === 1) {
+      return { level: "overdue", label: `${toPersianDigits(1)} روز تأخیر` };
+    }
+    return { level: "overdue", label: "تأخیر امروز" };
+  }
+
+  const scheduled = new Date(activity.scheduledAt);
+  if (!isToday(scheduled, now)) return { level: "none", label: "" };
+
+  const ms = scheduled.getTime() - now.getTime();
+  if (ms <= 60 * 60 * 1000) {
+    return { level: "soon", label: "نزدیک" };
+  }
+  const hours = Math.max(1, Math.round(ms / 3_600_000));
+  return { level: "today", label: `تا ${toPersianDigits(hours)} ساعت` };
+}
+
+/** Pending activities whose scheduled time has already passed. */
+export function filterOverdueActivities(
+  activities: Activity[],
+  now: Date = new Date(),
+): Activity[] {
+  return activities.filter((a) => isOverdue(a, now));
+}
+
+const ONE_HOUR_MS = 60 * 60 * 1000;
+
+/** Pending activity due in the next hour (not yet overdue). */
+export function isUpcomingWithinHour(
+  activity: Activity,
+  now: Date = new Date(),
+): boolean {
+  if (activity.status !== "PENDING") return false;
+  const delta = new Date(activity.scheduledAt).getTime() - now.getTime();
+  return delta > 0 && delta <= ONE_HOUR_MS;
+}
+
+export function filterUpcomingWithinHour(
+  activities: Activity[],
+  now: Date = new Date(),
+): Activity[] {
+  return activities.filter((a) => isUpcomingWithinHour(a, now));
 }
 
 /** Whether an activity is completed within the last 7 days. */

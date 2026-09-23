@@ -44,6 +44,8 @@ func (h *Handler) List(c echo.Context) error {
 		SortBy:       strings.TrimSpace(c.QueryParam("sortBy")),
 		SortOrder:    strings.TrimSpace(c.QueryParam("sortOrder")),
 		CustomerID:   strings.TrimSpace(c.QueryParam("customerId")),
+		LeadID:       strings.TrimSpace(c.QueryParam("leadId")),
+		DealID:       strings.TrimSpace(c.QueryParam("dealId")),
 		ConsultantID: strings.TrimSpace(c.QueryParam("consultantId")),
 		Type:         strings.TrimSpace(c.QueryParam("type")),
 		Status:       strings.TrimSpace(c.QueryParam("status")),

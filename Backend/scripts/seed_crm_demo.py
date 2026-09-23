@@ -1,13 +1,24 @@
 #!/usr/bin/env python3
-"""Seed realistic CRM demo data via API (customers already partially seeded)."""
+"""Seed realistic CRM demo data via API.
+
+Covers users, customers, leads, properties, deals across pipeline stages,
+sample follow-up activities (today / overdue / upcoming), and soft-deleted
+items in trash (customer / property / deal).
+Idempotent: reuses rows matched by email / mobile / title / notes.
+"""
 from __future__ import annotations
 
 import json
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime, timedelta, timezone
 
 BASE = "http://127.0.0.1:8080/api/v1"
+# Super-admin seed password (existing account).
+ADMIN_PASSWORD = "123456"
+# New users must satisfy password policy (min 8, upper+lower).
+DEMO_PASSWORD = "Demo1234!"
 
 
 def req(method: str, path: str, token: str | None = None, body=None):
@@ -17,7 +28,7 @@ def req(method: str, path: str, token: str | None = None, body=None):
         headers["Authorization"] = f"Bearer {token}"
     r = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(r) as resp:
+        with urllib.request.urlopen(r, timeout=60) as resp:
             raw = resp.read().decode()
             return resp.status, json.loads(raw) if raw else None
     except urllib.error.HTTPError as e:
@@ -30,7 +41,7 @@ def req(method: str, path: str, token: str | None = None, body=None):
 
 
 def must(code, res, label):
-    if code not in (200, 201):
+    if code not in (200, 201, 204):
         raise SystemExit(f"{label} -> {code}: {res}")
     return res
 
@@ -38,33 +49,11 @@ def must(code, res, label):
 def main():
     code, login = req("POST", "/auth/login", body={
         "email": "farshad.mokamel@paliz.ir",
-        "password": "123456",
+        "password": ADMIN_PASSWORD,
     })
     login = must(code, login, "login")
     token = login["accessToken"]
     print("Logged in as", login["user"]["name"])
-
-    code, users = req("GET", "/users?limit=50", token)
-    users = must(code, users, "users")
-    by_name = {u["name"]: u["id"] for u in users["data"]}
-    consultants = [u for u in users["data"] if u.get("role") == "CONSULTANT"]
-
-    def cid(*names):
-        for n in names:
-            if n in by_name:
-                return by_name[n]
-        return consultants[0]["id"]
-
-    C = {
-        "araz": cid("آراز قلی‌وند", "آراز قلی وند"),
-        "afshin": cid("افشین نخجری"),
-        "ainaz": cid("آیناز غیائی مقدم"),
-        "reza": cid("رضا عبداللهی"),
-        "mohammad": cid("محمد مکمل"),
-        "nazanin": cid("نازنین پرنیان"),
-        "mehran": cid("مهران عابد"),
-        "mahyar": cid("مهیار قلی‌وند", "مهیار قلی وند"),
-    }
 
     def post(path, body):
         return must(*req("POST", path, token, body), f"POST {path}")
@@ -75,11 +64,166 @@ def main():
     def get(path):
         return must(*req("GET", path, token), f"GET {path}")
 
+    def delete(path):
+        return must(*req("DELETE", path, token), f"DELETE {path}")
+
     def transition(deal_id, to_status, **kw):
         return must(
             *req("POST", f"/deals/{deal_id}/transition", token, {"toStatus": to_status, **kw}),
             f"TRANSITION {to_status}",
         )
+
+    # ---- Users (team + consultants for ownership scenarios) ----
+    users_spec = [
+        ("manager", {
+            "name": "نیما مدیری",
+            "email": "nima.manager@paliz.ir",
+            "password": DEMO_PASSWORD,
+            "phone": "09121110010",
+            "role": "MANAGER",
+            "department": "فروش",
+            "jobTitle": "مدیر فروش",
+            "specialty": "مدیریت تیم و معاملات",
+            "showOnWebsite": True,
+        }),
+        ("assistant", {
+            "name": "سحر منشی",
+            "email": "sahar.assistant@paliz.ir",
+            "password": DEMO_PASSWORD,
+            "phone": "09121110011",
+            "role": "ASSISTANT",
+            "department": "پشتیبانی",
+            "jobTitle": "دستیار اداری",
+            "showOnWebsite": False,
+        }),
+        ("araz", {
+            "name": "آراز قلی‌وند",
+            "email": "araz.gholivand@paliz.ir",
+            "password": DEMO_PASSWORD,
+            "phone": "09121110021",
+            "role": "CONSULTANT",
+            "department": "فروش",
+            "jobTitle": "مشاور فروش",
+            "specialty": "آپارتمان منطقه ۲",
+            "experience": "۷ سال",
+            "languages": ["فارسی", "انگلیسی"],
+            "showOnWebsite": True,
+            "rating": 4.8,
+            "deals": 42,
+        }),
+        ("afshin", {
+            "name": "افشین نخجری",
+            "email": "afshin.nakhjari@paliz.ir",
+            "password": DEMO_PASSWORD,
+            "phone": "09121110022",
+            "role": "CONSULTANT",
+            "department": "فروش",
+            "jobTitle": "مشاور فروش",
+            "specialty": "ویلا و لوکس",
+            "experience": "۱۰ سال",
+            "showOnWebsite": True,
+            "rating": 4.6,
+            "deals": 35,
+        }),
+        ("ainaz", {
+            "name": "آیناز غیائی مقدم",
+            "email": "ainaz.ghiaei@paliz.ir",
+            "password": DEMO_PASSWORD,
+            "phone": "09121110023",
+            "role": "CONSULTANT",
+            "department": "اجاره",
+            "jobTitle": "مشاور اجاره",
+            "specialty": "رهن و اجاره مسکونی",
+            "experience": "۵ سال",
+            "showOnWebsite": True,
+            "rating": 4.9,
+            "deals": 58,
+        }),
+        ("reza", {
+            "name": "رضا عبداللهی",
+            "email": "reza.abdollahi@paliz.ir",
+            "password": DEMO_PASSWORD,
+            "phone": "09121110024",
+            "role": "CONSULTANT",
+            "department": "اجاره",
+            "jobTitle": "مشاور اداری",
+            "specialty": "دفتر و فضای کار",
+            "experience": "۶ سال",
+            "showOnWebsite": True,
+            "rating": 4.5,
+            "deals": 27,
+        }),
+        ("mohammad", {
+            "name": "محمد مکمل",
+            "email": "mohammad.mokamel@paliz.ir",
+            "password": DEMO_PASSWORD,
+            "phone": "09121110025",
+            "role": "CONSULTANT",
+            "department": "مشارکت",
+            "jobTitle": "مشاور مشارکت",
+            "specialty": "زمین و مشارکت در ساخت",
+            "experience": "۱۲ سال",
+            "showOnWebsite": True,
+            "rating": 4.7,
+            "deals": 19,
+        }),
+        ("nazanin", {
+            "name": "نازنین پرنیان",
+            "email": "nazanin.parnian@paliz.ir",
+            "password": DEMO_PASSWORD,
+            "phone": "09121110026",
+            "role": "CONSULTANT",
+            "department": "پیش‌فروش",
+            "jobTitle": "مشاور پیش‌فروش",
+            "specialty": "پروژه‌های نوساز",
+            "experience": "۴ سال",
+            "showOnWebsite": True,
+            "rating": 4.4,
+            "deals": 22,
+        }),
+        ("mehran", {
+            "name": "مهران عابد",
+            "email": "mehran.abed@paliz.ir",
+            "password": DEMO_PASSWORD,
+            "phone": "09121110027",
+            "role": "CONSULTANT",
+            "department": "سرمایه‌گذاری",
+            "jobTitle": "مشاور سرمایه‌گذاری",
+            "specialty": "بازدهی اجاره و رشد قیمت",
+            "experience": "۸ سال",
+            "showOnWebsite": True,
+            "rating": 4.6,
+            "deals": 31,
+        }),
+        ("mahyar", {
+            "name": "مهیار قلی‌وند",
+            "email": "mahyar.gholivand@paliz.ir",
+            "password": DEMO_PASSWORD,
+            "phone": "09121110028",
+            "role": "CONSULTANT",
+            "department": "فروش",
+            "jobTitle": "مشاور فروش لوکس",
+            "specialty": "نیاوران و فرمانیه",
+            "experience": "۹ سال",
+            "showOnWebsite": True,
+            "rating": 4.8,
+            "deals": 29,
+        }),
+    ]
+
+    users_list = get("/users?limit=100")
+    by_email = {u["email"].lower(): u for u in users_list["data"]}
+    C = {}
+    for key, body in users_spec:
+        email = body["email"].lower()
+        if email in by_email:
+            C[key] = by_email[email]["id"]
+            print(f"reuse user {key} {by_email[email]['name']}")
+        else:
+            created = post("/users", body)
+            C[key] = created["id"]
+            by_email[email] = created
+            print(f"created user {key} {created['name']} ({created['role']})")
 
     # ---- Customers (reuse by mobile) ----
     customers_spec = [
@@ -97,15 +241,23 @@ def main():
         ("C12", {"name": "کامران تقوی", "mobile": "09123001012", "phone": "02122001012", "nationalCode": "0012346012", "roles": ["PARTICIPATION_PARTNER"], "assignedConsultantId": C["mohammad"], "tags": ["مشارکت", "زمین"], "notes": "زمین تهرانپارس برای مشارکت در ساخت."}),
         ("C13", {"name": "زهرا موسوی", "mobile": "09123001013", "phone": "02122001013", "nationalCode": "0012346013", "roles": ["BUYER"], "assignedConsultantId": C["afshin"], "tags": ["قیف", "ریسک"], "notes": "قبلاً چند بازدید کرده؛ بودجه محدود نسبت به انتظار."}),
         ("C14", {"name": "بهرام صادقی", "mobile": "09123001014", "phone": "02122001014", "nationalCode": "0012346014", "roles": ["BUYER", "LANDLORD"], "assignedConsultantId": C["mehran"], "tags": ["چندنقش"], "notes": "هم موجر است هم به‌دنبال خرید آپارتمان نوساز."}),
+        # Dedicated trash scenario rows (soft-deleted later)
+        ("C15", {"name": "کیان تیراژی (حذف‌شده)", "mobile": "09123001015", "phone": "02122001015", "nationalCode": "0012346015", "roles": ["BUYER"], "assignedConsultantId": C["araz"], "tags": ["سطل‌زباله", "SEED"], "notes": "SEED-TRASH مشتری آزمایشی برای سطل زباله."}),
+        ("C16", {"name": "مالک فایل آرشیو", "mobile": "09123001016", "phone": "02122001016", "nationalCode": "0012346016", "roles": ["SELLER"], "assignedConsultantId": C["afshin"], "tags": ["سطل‌زباله"], "notes": "مالک فایل ملکی که به سطل زباله می‌رود."}),
     ]
 
     cust = {}
+    trash_customers = {t["title"]: t for t in get("/trash?entityType=customer&limit=100").get("data", [])}
     for key, body in customers_spec:
         existing = get(f"/customers?search={body['mobile']}&limit=10")
         found = next((r for r in existing["data"] if r.get("mobile") == body["mobile"]), None)
         if found:
             cust[key] = found
             print(f"reuse {key} {found['name']}")
+        elif body["name"] in trash_customers:
+            t = trash_customers[body["name"]]
+            cust[key] = {"id": t["id"], "name": t["title"], "mobile": body["mobile"]}
+            print(f"reuse {key} from trash")
         else:
             cust[key] = post("/customers", body)
             print(f"created {key} {cust[key]['name']}")
@@ -370,20 +522,34 @@ def main():
             description="واحد دوم خانم کاظمی؛ بدون معامله فعال.",
             coordinates={"lat": 35.7288, "lng": 51.4051},
         )),
+        ("P10", prop(
+            "آپارتمان ۷۵ متری آرشیو تجریش", "C16", "SALE", C["afshin"],
+            address="تجریش، خیابان دربند", district="تجریش",
+            area=75, price=6200000000, propertyType="APARTMENT", rooms=2, floor=1,
+            parking=False, elevator=False, warehouse=False, buildingAge="1385",
+            description="SEED-TRASH فایل ملکی برای سطل زباله.",
+            publicNotes="SEED-TRASH property — soft delete target",
+            coordinates={"lat": 35.8044, "lng": 51.4285},
+        )),
     ]
 
     props = {}
+    trash_props = {t["title"]: t for t in get("/trash?entityType=property&limit=100").get("data", [])}
     for key, body in props_spec:
         q = urllib.parse.quote(body["title"])
         existing = get(f"/properties?search={q}&limit=20")
         found = next(
             (r for r in existing["data"]
-             if r.get("title") == body["title"] and r.get("ownerCustomerId") == body["ownerCustomerId"]),
+             if r.get("title") == body["title"] and r.get("ownerCustomerId") == body.get("ownerCustomerId")),
             None,
         )
         if found:
             props[key] = found
             print(f"reuse {key} {found.get('code')} status={found.get('status')}")
+        elif body["title"] in trash_props:
+            t = trash_props[body["title"]]
+            props[key] = {"id": t["id"], "code": t.get("code"), "title": t["title"], "ownerCustomerId": body.get("ownerCustomerId")}
+            print(f"reuse {key} from trash {t.get('code')}")
         else:
             props[key] = post("/properties", body)
             print(f"created {key} {props[key].get('code')}")
@@ -643,15 +809,195 @@ def main():
         deals["D7"] = d
         print("created D7", d["code"], d["status"])
 
+    note_d8 = "SEED-D8 پیش‌نویس برای سطل زباله — حذف نرم"
+    if note_d8 in existing_notes:
+        deals["D8"] = existing_notes[note_d8]
+        print("reuse D8", deals["D8"]["status"])
+    else:
+        trash_deals = get("/trash?entityType=deal&limit=50").get("data", [])
+        found_trash = next(
+            (t for t in trash_deals if "SEED-D8" in (t.get("title") or "") or (t.get("statusAtDelete") == "DRAFT" and "سطل" in (t.get("title") or ""))),
+            None,
+        )
+        if found_trash:
+            deals["D8"] = {"id": found_trash["id"], "status": "DRAFT", "notes": note_d8, "code": found_trash.get("code")}
+            print("reuse D8 from trash", found_trash.get("code"))
+        else:
+            d = post("/deals", {
+                "type": "SALE",
+                "status": "DRAFT",
+                "title": "SEED-D8 پیش‌نویس سطل زباله",
+                "primaryConsultantId": C["araz"],
+                "parties": [
+                    {"customerId": cust["C15"]["id"], "role": "BUYER", "isPrimary": True},
+                ],
+                "notes": note_d8,
+            })
+            deals["D8"] = d
+            print("created D8", d["code"], d["status"])
+
+    # ---- Sample activities (follow-ups: today / overdue / upcoming) ----
+    def rfc3339(dt: datetime) -> str:
+        return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    now = datetime.now(timezone.utc)
+    activities_existing = get("/activities?limit=200&sortBy=scheduledAt&sortOrder=desc")
+    activity_titles = {
+        (a.get("title") or "") for a in activities_existing.get("data", [])
+    }
+
+    activities_spec = [
+        (
+            "SEED-A1 تماس پیگیری امروز — علی رضایی",
+            {
+                "customerId": cust["C1"]["id"],
+                "leadId": leads["L1"]["id"],
+                "type": "CALL",
+                "title": "SEED-A1 تماس پیگیری امروز — علی رضایی",
+                "description": "پیگیری وضعیت بازدید سعادت‌آباد؛ بودجه نقدی.",
+                "status": "PENDING",
+                "scheduledAt": rfc3339(now + timedelta(hours=2)),
+                "consultantId": C["araz"],
+            },
+        ),
+        (
+            "SEED-A2 بازدید سررسیدگذشته — سارا احمدی",
+            {
+                "customerId": cust["C3"]["id"],
+                "leadId": leads["L2"]["id"],
+                "type": "VISIT",
+                "title": "SEED-A2 بازدید سررسیدگذشته — سارا احمدی",
+                "description": "بازدید واحد اجاره‌ای الهیه که زمانش گذشته؛ نیاز به پیگیری فوری.",
+                "status": "PENDING",
+                "scheduledAt": rfc3339(now - timedelta(days=2, hours=3)),
+                "consultantId": C["ainaz"],
+            },
+        ),
+        (
+            "SEED-A3 جلسه پیش‌رو — نرگس حسینی",
+            {
+                "customerId": cust["C6"]["id"],
+                "leadId": leads["L4"]["id"],
+                "type": "MEETING",
+                "title": "SEED-A3 جلسه پیش‌رو — نرگس حسینی",
+                "description": "جلسه حضوری برای بررسی پیش‌فروش پونک.",
+                "status": "PENDING",
+                "scheduledAt": rfc3339(now + timedelta(days=3, hours=2)),
+                "consultantId": C["nazanin"],
+            },
+        ),
+        (
+            "SEED-A4 تماس تکمیل‌شده — علی رضایی",
+            {
+                "customerId": cust["C1"]["id"],
+                "leadId": leads["L1"]["id"],
+                "type": "CALL",
+                "title": "SEED-A4 تماس تکمیل‌شده — علی رضایی",
+                "description": "تماس اولیه برای معرفی واحد سعادت‌آباد.",
+                "status": "COMPLETED",
+                "scheduledAt": rfc3339(now - timedelta(days=1, hours=4)),
+                "completedAt": rfc3339(now - timedelta(days=1, hours=3)),
+                "consultantId": C["araz"],
+                "outcome": "INTERESTED",
+                "outcomeNote": "علاقه‌مند به بازدید آخر هفته؛ بودجه نقدی تأیید شد.",
+            },
+        ),
+    ]
+
+    seeded_activities = {}
+    for title_key, body in activities_spec:
+        if title_key in activity_titles:
+            found = next(
+                (a for a in activities_existing["data"] if a.get("title") == title_key),
+                None,
+            )
+            seeded_activities[title_key] = found
+            print(f"reuse activity {title_key}")
+        else:
+            created = post("/activities", body)
+            seeded_activities[title_key] = created
+            print(f"created activity {title_key} @ {body['scheduledAt']}")
+
+    # Link nextContactAt on negotiation lead (L1)
+    put(
+        f"/leads/{leads['L1']['id']}",
+        {"nextContactAt": rfc3339(now + timedelta(days=1, hours=2))},
+    )
+    print(f"set nextContactAt on L1 → {rfc3339(now + timedelta(days=1, hours=2))}")
+
+    # ---- Trash scenarios (order: deal → property → customer) ----
+    trash_all = get("/trash?limit=100")
+    trash_ids = {item.get("id") for item in trash_all.get("data", [])}
+
+    d8_id = deals["D8"]["id"]
+    if d8_id not in trash_ids:
+        code, res = req("DELETE", f"/deals/{d8_id}", token)
+        if code in (200, 204):
+            print("trashed deal D8", deals["D8"].get("code"))
+        elif code == 404:
+            print("D8 already deleted")
+        else:
+            print(f"trash D8 skipped ({code}): {res}")
+    else:
+        print("reuse trash deal D8")
+
+    if props["P10"]["id"] not in trash_ids:
+        code, res = req("DELETE", f"/properties/{props['P10']['id']}", token)
+        if code in (200, 204):
+            print("trashed property P10", props["P10"].get("code"))
+        elif code == 404:
+            print("P10 already deleted")
+        else:
+            raise SystemExit(f"trash P10 -> {code}: {res}")
+    else:
+        print("reuse trash property P10")
+
+    if cust["C15"]["id"] not in trash_ids:
+        code, res = req("DELETE", f"/customers/{cust['C15']['id']}", token)
+        if code in (200, 204):
+            print("trashed customer C15")
+        elif code == 404:
+            print("C15 already deleted")
+        else:
+            active = get(f"/customers?search={cust['C15']['mobile']}&limit=5")
+            still = next((r for r in active["data"] if r.get("id") == cust["C15"]["id"]), None)
+            if still:
+                raise SystemExit(f"trash C15 -> {code}: {res}")
+            print("C15 not in active list (assume trash)")
+    else:
+        print("reuse trash customer C15")
+
+    # Consultant-deleted items → each consultant's trash + admin deletion-log
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    helper = Path(__file__).with_name("seed_consultant_trash.py")
+    print("\n----- consultant trash seed -----")
+    subprocess.check_call([sys.executable, str(helper)])
+
     print("\n===== SUMMARY =====")
     for name, path in [
+        ("users", "/users?limit=100"),
         ("customers", "/customers?limit=100"),
         ("leads", "/leads?limit=100"),
         ("properties", "/properties?limit=100"),
         ("deals", "/deals?limit=100"),
+        ("activities", "/activities?limit=100"),
+        ("trash", "/trash?limit=100"),
+        ("deletion-log", "/admin/deletion-log?limit=100"),
     ]:
         data = get(path)
-        print(f"{name}: total={data['pagination']['total']}")
+        total = data.get("pagination", {}).get("total", data.get("total", len(data.get("data", []))))
+        print(f"{name}: total={total}")
+
+    print("\nAdmin trash (own deletes):")
+    for t in get("/trash?limit=100").get("data", []):
+        print(f"  {t.get('entityType')} | {t.get('code') or '-'} | {t.get('title')} | by {t.get('deletedByName')} ({t.get('deletedByRole')})")
+
+    print("\nAdmin deletion-log (others' deletes):")
+    for t in get("/admin/deletion-log?limit=100").get("data", []):
+        print(f"  {t.get('entityType')} | {t.get('code') or '-'} | {t.get('title')} | by {t.get('deletedByName')} ({t.get('deletedByRole')})")
 
     print("\nSeed deals:")
     for d in get("/deals?limit=100")["data"]:
@@ -667,6 +1013,11 @@ def main():
     for key in ["L1", "L2", "L3", "L4", "L5", "L6", "L7", "L8", "L9"]:
         l = get(f"/leads/{leads[key]['id']}")
         print(f"  {key} | {l.get('intent')} | {l.get('stage')}")
+
+    print("\nSeed activities:")
+    for a in get("/activities?limit=100&search=SEED-A")["data"]:
+        if (a.get("title") or "").startswith("SEED-A"):
+            print(f"  {a.get('type')} | {a.get('status')} | {a.get('scheduledAt')} | {a.get('title')}")
 
     print("\nDeal stats:", json.dumps(get("/deals/stats/summary"), ensure_ascii=False))
     print("\nDONE")

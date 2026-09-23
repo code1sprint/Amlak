@@ -26,11 +26,14 @@ import {
 import { toast } from "sonner";
 
 import {
+  ACTIVITY_OUTCOME_LABELS,
   ACTIVITY_STATUS_COLORS,
+  ACTIVITY_STATUS_LABELS,
   ACTIVITY_TYPE_COLORS,
   ACTIVITY_TYPE_LABELS,
 } from "@/constants";
 import {
+  ActivityOutcome,
   ActivityStatus,
   ActivityType,
   type Activity,
@@ -58,6 +61,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ActivityForm } from "@/modules/followups/activity-form";
+import { isSmsActivityType } from "@/modules/followups/activity-schema";
 import { formatRelativeTime, formatShortDate } from "@/utils/format";
 import { cn } from "@/lib/utils";
 
@@ -175,13 +179,28 @@ function TimelineItem({
           </p>
           <StatusBadge
             status={activity.status}
-            label={activity.status}
+            label={ACTIVITY_STATUS_LABELS[activity.status]}
             colorClassName={ACTIVITY_STATUS_COLORS[activity.status]}
           />
         </div>
         {activity.description ? (
           <p className="mt-1 text-sm text-muted-foreground">
             {activity.description}
+          </p>
+        ) : null}
+        {activity.status === ActivityStatus.COMPLETED && activity.outcome ? (
+          <p className="mt-1 text-sm text-foreground/80">
+            <span className="text-muted-foreground">نتیجه: </span>
+            <span className="font-medium">
+              {ACTIVITY_OUTCOME_LABELS[activity.outcome as ActivityOutcome] ??
+                activity.outcome}
+            </span>
+            {activity.outcomeNote ? (
+              <span className="text-muted-foreground">
+                {" "}
+                — {activity.outcomeNote}
+              </span>
+            ) : null}
           </p>
         ) : null}
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -224,18 +243,20 @@ function AddActivityForm({
     defaultDatetimeLocal(),
   );
   const [submitting, setSubmitting] = React.useState(false);
-  const [meetingOpen, setMeetingOpen] = React.useState(false);
+  const [smsFormOpen, setSmsFormOpen] = React.useState(false);
 
   const customersForSms = React.useMemo(() => {
     if (customer) return [customer];
     return [];
   }, [customer]);
 
+  const needsSmsFlow = isSmsActivityType(type);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (type === ActivityType.MEETING) {
-      // Full form with SMS confirm + reminder scheduling.
-      setMeetingOpen(true);
+    if (needsSmsFlow) {
+      // Full form with SMS confirm + reminder scheduling (CALL / MEETING / VISIT).
+      setSmsFormOpen(true);
       return;
     }
     if (!title.trim()) {
@@ -266,6 +287,8 @@ function AddActivityForm({
     }
   };
 
+  const smsTypeLabel = ACTIVITY_TYPE_LABELS[type];
+
   return (
     <>
       <form
@@ -295,12 +318,12 @@ function AddActivityForm({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder={
-            type === ActivityType.MEETING
-              ? "برای جلسه روی افزودن بزنید (پیامک در مودال بعدی)"
+            needsSmsFlow
+              ? `برای ${smsTypeLabel} روی افزودن بزنید (پیامک در مودال بعدی)`
               : "عنوان فعالیت…"
           }
           className="w-full"
-          disabled={type === ActivityType.MEETING}
+          disabled={needsSmsFlow}
         />
         <DateTimePicker
           value={scheduledAt ? new Date(scheduledAt) : undefined}
@@ -317,25 +340,29 @@ function AddActivityForm({
         </Button>
       </form>
 
-      <Dialog open={meetingOpen} onOpenChange={setMeetingOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>ثبت جلسه با پیامک</DialogTitle>
+      <Dialog open={smsFormOpen} onOpenChange={setSmsFormOpen}>
+        <DialogContent className="flex max-h-[min(82vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
+          <DialogHeader className="shrink-0">
+            <DialogTitle>ثبت {smsTypeLabel} با پیامک</DialogTitle>
             <DialogDescription>
               پس از تأیید مودال پیامک، تأیید فوری ارسال و یادآوری یک ساعت قبل
-              زمان‌بندی می‌شود.
+              زمان‌بندی می‌شود (تماس، جلسه و بازدید).
             </DialogDescription>
           </DialogHeader>
-          <ActivityForm
-            customers={customersForSms}
-            consultants={consultants}
-            defaultCustomerId={customerId}
-            defaultScheduledAt={scheduledAt}
-            onSuccess={() => {
-              setMeetingOpen(false);
-              onMeetingCreated?.();
-            }}
-          />
+          <div className="min-h-0 flex-1 overflow-y-auto pe-1">
+            <ActivityForm
+              key={type}
+              customers={customersForSms}
+              consultants={consultants}
+              defaultCustomerId={customerId}
+              defaultScheduledAt={scheduledAt}
+              defaultType={type}
+              onSuccess={() => {
+                setSmsFormOpen(false);
+                onMeetingCreated?.();
+              }}
+            />
+          </div>
         </DialogContent>
       </Dialog>
     </>

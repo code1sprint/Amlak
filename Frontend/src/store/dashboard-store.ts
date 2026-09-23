@@ -3,12 +3,16 @@
  * -------------------------------------
  * Aggregates metrics and chart datasets across all domains by calling the
  * service layer. Re-computation is triggered via `fetchDashboard()`.
+ *
+ * Upcoming follow-up counts come from real Activity records (pending,
+ * scheduled from start of today onward) — not the legacy mock FollowUp JSON.
  */
 
 import { create } from "zustand";
 
 import type { Activity, Customer, Lead, Property } from "@/types";
 import {
+  ActivityStatus,
   ActivityType,
   CustomerRole,
   FollowUpStatus,
@@ -17,7 +21,6 @@ import {
 } from "@/types";
 import * as activityService from "@/services/activity-service";
 import * as customerService from "@/services/customer-service";
-import * as followupService from "@/services/followup-service";
 import * as leadService from "@/services/lead-service";
 import * as propertyService from "@/services/property-service";
 
@@ -110,6 +113,22 @@ function groupByRoles(
   }));
 }
 
+function startOfLocalDay(date: Date): Date {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+/** Pending activities scheduled from start of today onward (truthful upcoming). */
+function countUpcomingActivities(activities: Activity[], now: Date): number {
+  const start = startOfLocalDay(now).getTime();
+  return activities.filter(
+    (a) =>
+      a.status === ActivityStatus.PENDING &&
+      new Date(a.scheduledAt).getTime() >= start,
+  ).length;
+}
+
 export const useDashboardStore = create<DashboardState>((set) => ({
   metrics: emptyMetrics,
   chartData: emptyChartData,
@@ -128,12 +147,15 @@ export const useDashboardStore = create<DashboardState>((set) => ({
       const activities = await activityService.getActivities({
         page: 1,
         limit: 1000,
+        sortBy: "scheduledAt",
+        sortOrder: "desc",
       });
       const leadsRes = await leadService.getLeads({ page: 1, limit: 1000 });
-      const upcoming = await followupService.getUpcomingFollowUps(new Date(), 1000);
 
       const allProperties = properties.data as Property[];
+      const allActivities = activities.data as Activity[];
       const leads = leadsRes.data as Lead[];
+      const now = new Date();
 
       const metrics: DashboardMetrics = {
         totalCustomers: customers.length,
@@ -147,10 +169,10 @@ export const useDashboardStore = create<DashboardState>((set) => ({
         rentedProperties: allProperties.filter(
           (p) => p.status === PropertyStatus.RENTED,
         ).length,
-        pendingActivities: (activities.data as Activity[]).filter(
-          (a) => a.status === "PENDING",
+        pendingActivities: allActivities.filter(
+          (a) => a.status === ActivityStatus.PENDING,
         ).length,
-        upcomingFollowUps: upcoming.length,
+        upcomingFollowUps: countUpcomingActivities(allActivities, now),
         totalPortfolioValue: allProperties.reduce(
           (sum, p) => sum + (p.price || 0),
           0,
@@ -171,7 +193,7 @@ export const useDashboardStore = create<DashboardState>((set) => ({
         ),
         customersByStatus: groupByValue(leads, "stage", followUpStatusLabels),
         activitiesByType: groupByValue(
-          activities.data as Activity[],
+          allActivities,
           "type",
           activityTypeLabels,
         ),

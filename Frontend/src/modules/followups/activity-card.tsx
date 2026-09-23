@@ -6,35 +6,103 @@
  * Compact, animated card representing a single follow-up activity. Renders the
  * type icon, title/description, linked customer, schedule label, consultant
  * avatar, status badge, and permission-gated quick actions (Complete / Edit /
- * Delete). Designed for the Upcoming, Completed and Day-detail lists.
+ * Delete).
+ *
+ * `compact` (workbench columns) stacks title, wrapping meta chips and a footer
+ * action row so narrow ~256px columns stay packed. The default layout stays a
+ * horizontal row for list / day-detail views.
  */
 
 import Link from "next/link";
 import * as React from "react";
 import { motion } from "framer-motion";
 import {
+  Building2Icon,
   CheckIcon,
   ClockIcon,
   PencilIcon,
+  PhoneIcon,
   Trash2Icon,
 } from "lucide-react";
 
-import { ACTIVITY_STATUS_COLORS, ACTIVITY_STATUS_LABELS, ACTIVITY_TYPE_LABELS } from "@/constants";
-import { ActivityStatus, type Activity, type Customer, type User } from "@/types";
+import { ACTIVITY_STATUS_COLORS, ACTIVITY_STATUS_LABELS, ACTIVITY_TYPE_LABELS, ACTIVITY_OUTCOME_LABELS } from "@/constants";
+import {
+  ActivityOutcome,
+  ActivityStatus,
+  ActivityType,
+  type Activity,
+  type Customer,
+  type User,
+} from "@/types";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { getInitials } from "@/utils/format";
+import { normalizeIranMobile } from "@/utils/phone";
 import { activityColor, activityIcon } from "./activity-visuals";
-import { formatCompletedAgo, formatScheduleLabel, isOverdue } from "./date-utils";
+import {
+  formatCompletedAgo,
+  formatScheduleLabel,
+  getActivityHeat,
+  isOverdue,
+  OVERDUE_LABEL,
+} from "./date-utils";
+
+function outcomeLabel(outcome?: string | null): string | null {
+  if (!outcome) return null;
+  if (outcome in ACTIVITY_OUTCOME_LABELS) {
+    return ACTIVITY_OUTCOME_LABELS[outcome as ActivityOutcome];
+  }
+  return outcome;
+}
+
+function customerTelHref(
+  customer?: Pick<Customer, "mobile" | "phone" | "contactRestricted">,
+): string | null {
+  if (!customer || customer.contactRestricted) return null;
+  const raw = customer.mobile || customer.phone || "";
+  if (!raw.trim()) return null;
+  const normalized = normalizeIranMobile(raw);
+  if (normalized) return `tel:${normalized}`;
+  const digits = raw.replace(/[^\d+]/g, "");
+  return digits ? `tel:${digits}` : null;
+}
+
+const HEAT_BADGE: Record<string, string> = {
+  "overdue-hot": "badge-destructive",
+  overdue: "badge-warning",
+  soon: "badge-amber",
+  today: "badge-info",
+};
+
+function ActivityTypeGlyph({
+  type,
+  className,
+}: {
+  type: ActivityType;
+  className?: string;
+}) {
+  return React.createElement(activityIcon(type), { className, "aria-hidden": true });
+}
 
 export interface ActivityCardProps {
   activity: Activity;
-  /** Optional linked customer (resolved by the parent for the name + link). */
-  customer?: Pick<Customer, "id" | "name">;
+  /** Optional linked customer (resolved by the parent for the name + link + tel). */
+  customer?: Pick<Customer, "id" | "name" | "mobile" | "phone" | "contactRestricted">;
   /** Optional consultant user shown as the avatar. */
   consultant?: Pick<User, "id" | "name">;
+  /** Short label for linked lead (e.g. «خرید · علاقه‌مند · سعادت‌آباد»). */
+  leadLabel?: string;
+  /** Resolved property title/address — omit when unknown (do not invent). */
+  propertyLabel?: string;
+  /**
+   * Stacked, packed layout for narrow workbench columns.
+   * List / day-detail views should leave this unset.
+   */
+  compact?: boolean;
+  /** Alias for `compact` — workbench board columns. */
+  variant?: "default" | "board";
   /** Staggered entrance animation index. */
   index?: number;
   /** Whether the current role may mark the activity complete. */
@@ -56,6 +124,10 @@ export function ActivityCard({
   activity,
   customer,
   consultant,
+  leadLabel,
+  propertyLabel,
+  compact = false,
+  variant = "default",
   index = 0,
   canComplete = true,
   canEdit = true,
@@ -65,10 +137,61 @@ export function ActivityCard({
   onDelete,
   className,
 }: ActivityCardProps) {
-  const Icon = activityIcon(activity.type);
+  const board = compact || variant === "board";
   const color = activityColor(activity.type);
   const overdue = isOverdue(activity);
   const isCompleted = activity.status === ActivityStatus.COMPLETED;
+  const resolvedOutcome = outcomeLabel(activity.outcome);
+  const heat = getActivityHeat(activity);
+  const telHref = customerTelHref(customer);
+  const heatBadgeClass = heat.level !== "none" ? HEAT_BADGE[heat.level] : "";
+
+  const heatDot =
+    heat.level !== "none" ? (
+      <span
+        className={cn(
+          "size-2 shrink-0 rounded-full",
+          board && "mt-1.5",
+          heat.level === "overdue-hot" && "bg-destructive",
+          heat.level === "overdue" && "bg-amber-500",
+          heat.level === "soon" && "bg-orange-400",
+          heat.level === "today" && "bg-sky-500",
+        )}
+        title={heat.label}
+        aria-hidden
+      />
+    ) : null;
+
+  const statusBadge = (
+    <StatusBadge
+      status={activity.status}
+      label={ACTIVITY_STATUS_LABELS[activity.status]}
+      colorClassName={ACTIVITY_STATUS_COLORS[activity.status]}
+      className={board ? "px-2 py-px text-[11px]" : undefined}
+    />
+  );
+
+  const heatBadge =
+    heat.level !== "none" ? (
+      <span
+        className={cn(
+          "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-medium",
+          board && "px-1.5 py-px text-[11px]",
+          heatBadgeClass,
+        )}
+      >
+        {heat.label}
+      </span>
+    ) : overdue ? (
+      <span
+        className={cn(
+          "badge-warning inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-medium",
+          board && "px-1.5 py-px text-[11px]",
+        )}
+      >
+        {OVERDUE_LABEL}
+      </span>
+    ) : null;
 
   return (
     <motion.article
@@ -78,88 +201,167 @@ export function ActivityCard({
       exit={{ opacity: 0, y: -6 }}
       transition={{ duration: 0.22, ease: "easeOut", delay: Math.min(index * 0.04, 0.3) }}
       className={cn(
-        "group flex gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-shadow hover:shadow-sm",
+        "group w-full min-w-0 rounded-xl bg-card ring-1 ring-foreground/10 transition-shadow hover:shadow-sm",
+        board ? "flex flex-col gap-2 p-2.5" : "flex gap-3 p-4",
         overdue && "ring-amber-400/60 dark:ring-amber-500/40",
+        heat.level === "overdue-hot" && "ring-destructive/50 dark:ring-destructive/40",
         className,
       )}
     >
-      {/* Type icon */}
-      <div
-        className={cn(
-          "flex size-10 shrink-0 items-center justify-center rounded-full",
-          color,
-        )}
-        aria-hidden
-      >
-        <Icon className="size-5" />
-      </div>
+      <div className={cn("flex min-w-0 gap-2.5", !board && "flex-1 gap-3")}>
+        <div
+          className={cn(
+            "flex shrink-0 items-center justify-center rounded-full",
+            board ? "size-8" : "size-10",
+            color,
+          )}
+          aria-hidden
+        >
+          <ActivityTypeGlyph
+            type={activity.type}
+            className={cn(board ? "size-3.5" : "size-5")}
+          />
+        </div>
 
-      {/* Body */}
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate font-medium text-foreground">
-                {activity.title}
-              </h3>
-              <StatusBadge
-                status={activity.status}
-                label={ACTIVITY_STATUS_LABELS[activity.status]}
-                colorClassName={ACTIVITY_STATUS_COLORS[activity.status]}
-              />
-              {overdue ? (
-                <span className="badge-warning inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-medium">
-                  Overdue
+        <div className="min-w-0 flex-1 space-y-1">
+          {board ? (
+            <div className="space-y-1">
+              <div className="flex items-start gap-1.5">
+                {heatDot}
+                <h3 className="min-w-0 flex-1 text-sm font-medium leading-snug text-foreground [overflow-wrap:anywhere] line-clamp-2">
+                  {activity.title}
+                </h3>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                {statusBadge}
+                {heatBadge}
+              </div>
+            </div>
+          ) : (
+            <div className="flex min-w-0 items-start justify-between gap-2">
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  {heatDot ? <span className="inline-flex self-center">{heatDot}</span> : null}
+                  <h3 className="truncate font-medium text-foreground">
+                    {activity.title}
+                  </h3>
+                  {statusBadge}
+                  {heatBadge}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activity.description ? (
+            <p
+              className={cn(
+                "text-sm text-muted-foreground",
+                board ? "line-clamp-1" : "line-clamp-2",
+              )}
+            >
+              {activity.description}
+            </p>
+          ) : null}
+          {isCompleted && resolvedOutcome ? (
+            <p className={cn("text-sm text-foreground/80", board && "line-clamp-2")}>
+              <span className="text-muted-foreground">نتیجه: </span>
+              <span className="font-medium">{resolvedOutcome}</span>
+              {activity.outcomeNote ? (
+                <span className="text-muted-foreground">
+                  {" "}
+                  — {activity.outcomeNote}
                 </span>
               ) : null}
-            </div>
-            {activity.description ? (
-              <p className="line-clamp-2 text-sm text-muted-foreground">
-                {activity.description}
-              </p>
+            </p>
+          ) : null}
+
+          <div
+            className={cn(
+              "flex flex-wrap items-center text-xs text-muted-foreground",
+              board ? "gap-x-2 gap-y-1 pt-0.5" : "gap-x-3 gap-y-1 pt-1",
+            )}
+          >
+            <span className="inline-flex items-center gap-1 font-medium">
+              <ActivityTypeGlyph
+                type={activity.type}
+                className="size-3.5 shrink-0 opacity-70"
+              />
+              {ACTIVITY_TYPE_LABELS[activity.type]}
+            </span>
+            {customer ? (
+              <Link
+                href={`/customers/${customer.id}`}
+                className="inline-flex max-w-full min-w-0 truncate transition-colors hover:text-foreground hover:underline"
+              >
+                {customer.name}
+              </Link>
+            ) : (
+              <span>—</span>
+            )}
+            {leadLabel ? (
+              <span
+                className="inline-flex max-w-full min-w-0 truncate rounded-md bg-muted/80 px-1.5 py-0.5 text-[11px] font-medium text-foreground/80"
+                title={leadLabel}
+              >
+                لید: {leadLabel}
+              </span>
+            ) : activity.leadId ? (
+              <span className="inline-flex items-center gap-1 text-[11px]">
+                لید مرتبط
+              </span>
+            ) : null}
+            {propertyLabel ? (
+              <span
+                className="inline-flex max-w-full min-w-0 items-center gap-1 truncate rounded-md bg-muted/80 px-1.5 py-0.5 text-[11px] font-medium text-foreground/80"
+                title={propertyLabel}
+              >
+                <Building2Icon className="size-3 shrink-0 opacity-70" />
+                {propertyLabel}
+              </span>
+            ) : null}
+            <span className="inline-flex items-center gap-1">
+              <ClockIcon className="size-3.5 shrink-0 opacity-70" />
+              {isCompleted
+                ? activity.completedAt
+                  ? formatCompletedAgo(activity.completedAt)
+                  : "تکمیل شده"
+                : formatScheduleLabel(activity.scheduledAt)}
+            </span>
+            {consultant ? (
+              <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+                <Avatar className="size-5 shrink-0">
+                  <AvatarFallback className="bg-muted text-[10px] font-semibold">
+                    {getInitials(consultant.name) || "?"}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="truncate">{consultant.name}</span>
+              </span>
             ) : null}
           </div>
         </div>
-
-        {/* Meta row */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1 font-medium">
-            <Icon className="size-3.5 opacity-70" />
-            {ACTIVITY_TYPE_LABELS[activity.type]}
-          </span>
-          {customer ? (
-            <Link
-              href={`/customers/${customer.id}`}
-              className="inline-flex items-center gap-1 transition-colors hover:text-foreground hover:underline"
-            >
-              {customer.name}
-            </Link>
-          ) : (
-            <span>—</span>
-          )}
-          <span className="inline-flex items-center gap-1">
-            <ClockIcon className="size-3.5 opacity-70" />
-            {isCompleted
-              ? activity.completedAt
-                ? formatCompletedAgo(activity.completedAt)
-                : "Completed"
-              : formatScheduleLabel(activity.scheduledAt)}
-          </span>
-          {consultant ? (
-            <span className="inline-flex items-center gap-1.5">
-              <Avatar className="size-5">
-                <AvatarFallback className="bg-muted text-[10px] font-semibold">
-                  {getInitials(consultant.name) || "?"}
-                </AvatarFallback>
-              </Avatar>
-              {consultant.name}
-            </span>
-          ) : null}
-        </div>
       </div>
 
-      {/* Actions */}
-      <div className="flex shrink-0 items-center gap-1">
+      <div
+        className={cn(
+          "flex shrink-0 items-center gap-0.5",
+          board
+            ? "justify-start border-t border-border/50 pt-1.5"
+            : "self-center",
+        )}
+      >
+        {telHref && !isCompleted ? (
+          <a
+            href={telHref}
+            className={cn(
+              buttonVariants({ variant: "ghost", size: "icon" }),
+              "size-8 text-sky-700 hover:bg-sky-500/10 hover:text-sky-800 dark:text-sky-300",
+            )}
+            aria-label="تماس با مشتری"
+            title="تماس"
+          >
+            <PhoneIcon className="size-4" />
+          </a>
+        ) : null}
         {!isCompleted && canComplete ? (
           <Button
             type="button"

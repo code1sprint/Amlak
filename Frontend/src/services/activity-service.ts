@@ -71,6 +71,8 @@ export async function getActivities(
       sortBy: params?.sortBy,
       sortOrder: params?.sortOrder,
       customerId: params?.filters?.customerId as string | undefined,
+      leadId: params?.filters?.leadId as string | undefined,
+      dealId: params?.filters?.dealId as string | undefined,
       consultantId: params?.filters?.consultantId as string | undefined,
       type: params?.filters?.type as string | undefined,
       status: params?.filters?.status as string | undefined,
@@ -117,7 +119,7 @@ export async function getActivitiesByCustomer(
 ): Promise<Activity[]> {
   const res = await getActivities({
     page: 1,
-    limit: 100,
+    limit: 500,
     sortBy: "scheduledAt",
     sortOrder: "desc",
     filters: { customerId },
@@ -131,7 +133,7 @@ export async function getActivitiesByStatus(
 ): Promise<Activity[]> {
   const res = await getActivities({
     page: 1,
-    limit: 100,
+    limit: 500,
     sortBy: "scheduledAt",
     sortOrder: "asc",
     filters: {
@@ -148,7 +150,7 @@ export async function getActivitiesByType(
 ): Promise<Activity[]> {
   const res = await getActivities({
     page: 1,
-    limit: 100,
+    limit: 500,
     sortBy: "scheduledAt",
     sortOrder: "desc",
     filters: {

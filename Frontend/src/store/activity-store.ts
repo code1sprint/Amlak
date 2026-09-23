@@ -2,7 +2,8 @@
  * AMLAK CRM — Activity Store (Zustand)
  * ------------------------------------
  * UI state for the Activities timeline, supporting filtering by customer,
- * status, and type.
+ * status, and type. List queries use server from/to/status params and a
+ * higher limit so calendar and overdue stats are not truncated early.
  */
 
 import { create } from "zustand";
@@ -17,6 +18,21 @@ import type {
 } from "@/types";
 import * as activityService from "@/services/activity-service";
 
+/** Max page size the activities API accepts (see Backend repository List). */
+export const ACTIVITY_LIST_LIMIT = 500;
+
+/** How far back to include when loading the agency calendar / overdue list. */
+const DEFAULT_LOOKBACK_DAYS = 120;
+/** How far ahead to include for upcoming / calendar months. */
+const DEFAULT_LOOKAHEAD_DAYS = 180;
+
+function isoDaysFromNow(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+}
+
 interface ActivityState {
   activities: Activity[];
   loading: boolean;
@@ -27,6 +43,10 @@ interface ActivityState {
   filterStatus: ActivityStatus | null;
   /** Optional type filter. */
   filterType: ActivityType | null;
+  /** Optional scheduledAt lower bound (RFC3339). */
+  filterFrom: string | null;
+  /** Optional scheduledAt upper bound (RFC3339). */
+  filterTo: string | null;
   search: string;
 
   fetchActivities: () => Promise<void>;
@@ -36,22 +56,39 @@ interface ActivityState {
   setFilterCustomer: (customerId: string | null) => void;
   setFilterStatus: (status: ActivityStatus | null) => void;
   setFilterType: (type: ActivityType | null) => void;
+  setFilterDateRange: (from: string | null, to: string | null) => void;
   setSearch: (search: string) => void;
 }
 
 export const useActivityStore = create<ActivityState>((set, get) => {
   const buildParams = (): QueryParams => {
-    const { search, filterStatus, filterType, filterCustomerId } = get();
+    const {
+      search,
+      filterStatus,
+      filterType,
+      filterCustomerId,
+      filterFrom,
+      filterTo,
+    } = get();
     const filters: Record<string, unknown> = {};
     if (filterStatus) filters.status = filterStatus;
     if (filterType) filters.type = filterType;
     if (filterCustomerId) filters.customerId = filterCustomerId;
+
+    // Explicit range wins; otherwise apply a sensible window for the agency
+    // list so overdue + multi-month calendar are covered without truncation.
+    // Customer-scoped timeline skips the default window to preserve history.
+    if (filterFrom) filters.from = filterFrom;
+    else if (!filterCustomerId) filters.from = isoDaysFromNow(-DEFAULT_LOOKBACK_DAYS);
+    if (filterTo) filters.to = filterTo;
+    else if (!filterCustomerId) filters.to = isoDaysFromNow(DEFAULT_LOOKAHEAD_DAYS);
+
     return {
       page: 1,
-      limit: 100,
+      limit: ACTIVITY_LIST_LIMIT,
       search,
       sortBy: "scheduledAt",
-      sortOrder: "desc",
+      sortOrder: filterCustomerId ? "desc" : "asc",
       filters,
     };
   };
@@ -76,6 +113,8 @@ export const useActivityStore = create<ActivityState>((set, get) => {
     filterCustomerId: null,
     filterStatus: null,
     filterType: null,
+    filterFrom: null,
+    filterTo: null,
     search: "",
 
     fetchActivities,
@@ -137,6 +176,11 @@ export const useActivityStore = create<ActivityState>((set, get) => {
 
     setFilterType(type) {
       set({ filterType: type });
+      void fetchActivities();
+    },
+
+    setFilterDateRange(from, to) {
+      set({ filterFrom: from, filterTo: to });
       void fetchActivities();
     },
 

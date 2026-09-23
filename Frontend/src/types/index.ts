@@ -270,6 +270,17 @@ export enum ActivityStatus {
   CANCELLED = "CANCELLED",
 }
 
+/** Sales result captured when completing a follow-up (Iranian real-estate). */
+export enum ActivityOutcome {
+  CONNECTED = "CONNECTED",
+  NO_ANSWER = "NO_ANSWER",
+  INTERESTED = "INTERESTED",
+  NOT_INTERESTED = "NOT_INTERESTED",
+  RESCHEDULED = "RESCHEDULED",
+  VISIT_DONE = "VISIT_DONE",
+  CALLBACK_REQUESTED = "CALLBACK_REQUESTED",
+}
+
 /** Functional modules that permissions can be granted against. */
 export enum PermissionModule {
   CUSTOMERS = "CUSTOMERS",
@@ -375,6 +386,8 @@ export interface Lead {
   notes: string;
   assignedConsultantId: string;
   matchedPropertyIds?: string[];
+  /** Next planned follow-up on this demand intent. */
+  nextContactAt?: ISODateString | null;
   createdAt: ISODateString;
   updatedAt: ISODateString;
   closedAt?: ISODateString | null;
@@ -758,6 +771,12 @@ export interface PublicTeamMember {
 export interface Activity {
   id: string;
   customerId: string;
+  /** Optional demand-intent / funnel card this follow-up belongs to. */
+  leadId?: string;
+  /** Optional linked property file. */
+  propertyId?: string;
+  /** Optional formal deal / transaction case. */
+  dealId?: string;
   type: ActivityType;
   title: string;
   description: string;
@@ -769,6 +788,10 @@ export interface Activity {
   requireSuperAdmin?: boolean;
   /** Busy window in minutes (defaults to 60 when requireSuperAdmin). */
   durationMin?: number;
+  /** Sales result when completed (CALL / MEETING / VISIT). */
+  outcome?: ActivityOutcome | string | null;
+  /** Optional free-text note about the outcome. */
+  outcomeNote?: string | null;
   createdAt: ISODateString;
   updatedAt?: ISODateString;
 }

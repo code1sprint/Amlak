@@ -6,6 +6,7 @@
  */
 
 import {
+  ActivityOutcome,
   ActivityStatus,
   ActivityType,
   ArchitectureStyle,
@@ -49,6 +50,7 @@ import {
 import iranCitiesMap from "@/constants/iran-cities.json";
 
 export {
+  ActivityOutcome,
   ActivityStatus,
   ActivityType,
   ArchitectureStyle,
@@ -615,6 +617,23 @@ export const ACTIVITY_STATUS_LABELS: Record<ActivityStatus, string> = {
   [ActivityStatus.COMPLETED]: "تکمیل شده",
   [ActivityStatus.CANCELLED]: "لغو شده",
 };
+
+export const ACTIVITY_OUTCOME_LABELS: Record<ActivityOutcome, string> = {
+  [ActivityOutcome.CONNECTED]: "برقرار شد",
+  [ActivityOutcome.NO_ANSWER]: "بدون پاسخ",
+  [ActivityOutcome.INTERESTED]: "علاقه نشان داد",
+  [ActivityOutcome.NOT_INTERESTED]: "تمایلی نداشت",
+  [ActivityOutcome.RESCHEDULED]: "زمان‌بندی مجدد",
+  [ActivityOutcome.VISIT_DONE]: "بازدید انجام شد",
+  [ActivityOutcome.CALLBACK_REQUESTED]: "درخواست تماس مجدد",
+};
+
+/** Outcome required when completing these activity types. */
+export const ACTIVITY_OUTCOME_REQUIRED_TYPES: ReadonlySet<ActivityType> = new Set([
+  ActivityType.CALL,
+  ActivityType.MEETING,
+  ActivityType.VISIT,
+]);
 
 export const SETTING_CATEGORY_LABELS: Record<SettingCategory, string> = {
   [SettingCategory.GENERAL]: "عمومی",

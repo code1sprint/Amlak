@@ -12,10 +12,18 @@
 import * as React from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { BookUserIcon, Loader2Icon, SearchIcon, UserPlusIcon } from "lucide-react";
+import { Loader2Icon, UserPlusIcon } from "lucide-react";
 import { toast } from "sonner";
 
-import { ACTIVITY_STATUS_LABELS, ACTIVITY_TYPE_LABELS, USER_ROLE_LABELS } from "@/constants";
+import {
+  ACTIVITY_STATUS_COLORS,
+  ACTIVITY_STATUS_LABELS,
+  ACTIVITY_TYPE_LABELS,
+  DEAL_STATUS_LABELS,
+  DEAL_TYPE_LABELS,
+  LEAD_INTENT_LABELS,
+  USER_ROLE_LABELS,
+} from "@/constants";
 import {
   ActivityStatus,
   ActivityType,
@@ -23,11 +31,16 @@ import {
   type Activity,
   type CreateActivityInput,
   type Customer,
+  type DealListItem,
+  type Lead,
   type User,
 } from "@/types";
 import { canAssignStaffToOthers } from "@/lib/crm-access";
 import { useActivityStore } from "@/store/activity-store";
 import { useUserStore } from "@/store/user-store";
+import * as dealService from "@/services/deal-service";
+import * as leadService from "@/services/lead-service";
+import { formatLeadShortLabel, isActiveLead } from "./lead-link-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,11 +57,11 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { cn } from "@/lib/utils";
 import {
   activityDefaultValues,
@@ -70,20 +83,47 @@ import type { SAAvailabilityResponse } from "@/services/activity-service";
 import { ApiError } from "@/services/http-client";
 import { formatJalali, formatJalaliDateTime, JALALI_TIME_FORMAT } from "@/lib/jalali";
 import { normalizeIranMobile, isValidIranMobile } from "@/utils/phone";
-import { customerMatchesQuery } from "@/utils/customer-search";
 import { PhoneInput } from "@/components/ui/phone-input";
+
+/** Statuses selectable in the edit form (completion is Phase 2 dialog only). */
+const EDITABLE_STATUS_OPTIONS = [
+  ActivityStatus.PENDING,
+  ActivityStatus.CANCELLED,
+] as const;
+
+/** Create-mode chips that fill title + matching type. */
+const TITLE_TEMPLATES: ReadonlyArray<{ title: string; type: ActivityType }> = [
+  { title: "تماس اول", type: ActivityType.CALL },
+  { title: "هماهنگی بازدید", type: ActivityType.VISIT },
+  { title: "پیگیری بعد از بازدید", type: ActivityType.REMINDER },
+  { title: "تماس پیگیری بودجه", type: ActivityType.CALL },
+];
+
+function formatDealShortLabel(deal: DealListItem): string {
+  const typeLabel = DEAL_TYPE_LABELS[deal.type] ?? deal.type;
+  const statusLabel = DEAL_STATUS_LABELS[deal.status] ?? deal.status;
+  const title = deal.title?.trim();
+  const head = title && title !== deal.code ? `${deal.code} · ${title}` : deal.code;
+  return `${head} — ${typeLabel} (${statusLabel})`;
+}
 
 export interface ActivityFormProps {
   activity?: Pick<Activity, "id"> & Partial<CreateActivityInput>;
   customers?: Customer[];
   consultants?: User[];
   defaultCustomerId?: string;
+  /** Prefill linked lead (e.g. from leads page «ثبت پیگیری»). */
+  defaultLeadId?: string;
+  defaultPropertyId?: string;
+  defaultDealId?: string;
   defaultScheduledAt?: string;
+  /** Pre-select activity type when creating (e.g. from customer timeline). */
+  defaultType?: ActivityType;
   onSuccess?: (activity: Activity) => void;
   /** Called when a new customer is created inline so the parent can refresh. */
   onCustomersChange?: (customers: Customer[]) => void;
   /**
-   * Fired when nested dialogs (SMS confirm / contact / new customer) open or
+   * Fired when nested dialogs (SMS confirm / new customer) open or
    * close so the parent can avoid dismissing this form.
    */
   onNestedUiChange?: (busy: boolean) => void;
@@ -123,7 +163,11 @@ export function ActivityForm({
   customers: customersProp = [],
   consultants = [],
   defaultCustomerId,
+  defaultLeadId,
+  defaultPropertyId,
+  defaultDealId,
   defaultScheduledAt,
+  defaultType,
   onSuccess,
   onCustomersChange,
   onNestedUiChange,
@@ -131,6 +175,9 @@ export function ActivityForm({
   className,
 }: ActivityFormProps) {
   const isEdit = Boolean(activity?.id);
+  /** Pending activities may cancel via edit; completion stays on Complete dialog. */
+  const canEditStatus =
+    isEdit && activity?.status === ActivityStatus.PENDING;
   const createActivity = useActivityStore((s) => s.createActivity);
   const updateActivity = useActivityStore((s) => s.updateActivity);
   const currentUser = useUserStore((s) => s.currentUser);
@@ -155,8 +202,6 @@ export function ActivityForm({
 
   const [sendSms, setSendSms] = React.useState(true);
   const [overrideMobile, setOverrideMobile] = React.useState("");
-  const [contactPickerOpen, setContactPickerOpen] = React.useState(false);
-  const [contactSearch, setContactSearch] = React.useState("");
   const [createCustomerOpen, setCreateCustomerOpen] = React.useState(false);
   const [smsPreview, setSmsPreview] = React.useState<SmsPreviewResponse | null>(
     null,
@@ -171,7 +216,7 @@ export function ActivityForm({
   const pendingPayloadRef = React.useRef<CreateActivityInput | null>(null);
 
   const nestedBusy =
-    contactPickerOpen || createCustomerOpen || smsDialogOpen || saConflictOpen;
+    createCustomerOpen || smsDialogOpen || saConflictOpen;
   React.useEffect(() => {
     onNestedUiChange?.(nestedBusy);
   }, [nestedBusy, onNestedUiChange]);
@@ -182,14 +227,22 @@ export function ActivityForm({
     if (activity) return activityToFormValues(activity as Activity);
     return {
       ...activityDefaultValues,
+      type: defaultType ?? activityDefaultValues.type,
       customerId: defaultCustomerId ?? activityDefaultValues.customerId,
+      leadId: defaultLeadId ?? activityDefaultValues.leadId,
+      propertyId: defaultPropertyId ?? activityDefaultValues.propertyId,
+      dealId: defaultDealId ?? activityDefaultValues.dealId,
       consultantId: currentUser?.id ?? "",
       scheduledAt: defaultScheduledAt ?? defaultLocalDateTime(),
     };
   }, [
     activity,
     defaultCustomerId,
+    defaultLeadId,
+    defaultPropertyId,
+    defaultDealId,
     defaultScheduledAt,
+    defaultType,
     currentUser?.id,
   ]);
 
@@ -207,10 +260,147 @@ export function ActivityForm({
 
   const scheduledAtValue = watch("scheduledAt");
   const typeValue = watch("type");
+  const titleValue = watch("title");
   const statusValue = watch("status");
   const customerValue = watch("customerId");
+  const leadValue = watch("leadId");
+  const dealValue = watch("dealId");
   const consultantValue = watch("consultantId");
   const requireSuperAdminValue = watch("requireSuperAdmin");
+
+  const [customerLeads, setCustomerLeads] = React.useState<Lead[]>([]);
+  const [leadsLoading, setLeadsLoading] = React.useState(false);
+  const [customerDeals, setCustomerDeals] = React.useState<DealListItem[]>([]);
+  const [dealsLoading, setDealsLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!customerValue) {
+      setCustomerLeads([]);
+      return;
+    }
+    setLeadsLoading(true);
+    void leadService
+      .getLeadsByCustomerId(customerValue)
+      .then((list) => {
+        if (cancelled) return;
+        setCustomerLeads(list);
+      })
+      .catch(() => {
+        if (!cancelled) setCustomerLeads([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLeadsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [customerValue]);
+
+  const activeLeads = React.useMemo(
+    () => customerLeads.filter(isActiveLead),
+    [customerLeads],
+  );
+
+  // Drop lead if it no longer belongs to the selected customer.
+  React.useEffect(() => {
+    if (!leadValue) return;
+    if (!customerValue) {
+      setValue("leadId", "", { shouldDirty: true });
+      return;
+    }
+    if (leadsLoading) return;
+    const stillValid = customerLeads.some((l) => l.id === leadValue);
+    if (!stillValid && leadValue !== defaultLeadId) {
+      setValue("leadId", "", { shouldDirty: true });
+    }
+  }, [
+    customerValue,
+    customerLeads,
+    leadValue,
+    leadsLoading,
+    defaultLeadId,
+    setValue,
+  ]);
+
+  const leadSelectOptions = React.useMemo(() => {
+    const opts = activeLeads.map((l) => ({
+      value: l.id,
+      label: formatLeadShortLabel(l),
+      keywords: `${LEAD_INTENT_LABELS[l.intent] ?? ""} ${l.preferredAreas?.join(" ") ?? ""} ${l.source ?? ""}`,
+    }));
+    // Keep current lead visible even if CLOSED/LOST (edit mode).
+    if (leadValue && !opts.some((o) => o.value === leadValue)) {
+      const orphan = customerLeads.find((l) => l.id === leadValue);
+      if (orphan) {
+        opts.unshift({
+          value: orphan.id,
+          label: formatLeadShortLabel(orphan),
+          keywords: "",
+        });
+      }
+    }
+    return [{ value: "", label: "بدون لید (فقط مشتری)" }, ...opts];
+  }, [activeLeads, customerLeads, leadValue]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!customerValue) {
+      setCustomerDeals([]);
+      return;
+    }
+    setDealsLoading(true);
+    void dealService
+      .getDeals({
+        page: 1,
+        limit: 100,
+        sortBy: "updatedAt",
+        sortOrder: "desc",
+        filters: { customerId: customerValue },
+      })
+      .then((res) => {
+        if (cancelled) return;
+        setCustomerDeals(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setCustomerDeals([]);
+      })
+      .finally(() => {
+        if (!cancelled) setDealsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [customerValue]);
+
+  React.useEffect(() => {
+    if (!dealValue) return;
+    if (!customerValue) {
+      setValue("dealId", "", { shouldDirty: true });
+      return;
+    }
+    if (dealsLoading) return;
+    const stillValid = customerDeals.some((d) => d.id === dealValue);
+    if (!stillValid && dealValue !== defaultDealId) {
+      setValue("dealId", "", { shouldDirty: true });
+    }
+  }, [
+    customerValue,
+    customerDeals,
+    dealValue,
+    dealsLoading,
+    defaultDealId,
+    setValue,
+  ]);
+
+  const dealSelectOptions = React.useMemo(() => {
+    const opts = customerDeals.map((d) => ({
+      value: d.id,
+      label: formatDealShortLabel(d),
+      keywords: `${d.code} ${d.title} ${DEAL_TYPE_LABELS[d.type] ?? ""} ${DEAL_STATUS_LABELS[d.status] ?? ""}`,
+    }));
+    return [{ value: "", label: "بدون معامله" }, ...opts];
+  }, [customerDeals]);
 
   // Lock non–manager roles to themselves; managers/SA still default to self.
   React.useEffect(() => {
@@ -237,11 +427,6 @@ export function ActivityForm({
   const resolvedMobile = normalizeIranMobile(
     overrideMobile || selectedCustomer?.mobile || selectedCustomer?.phone || "",
   );
-
-  const filteredContacts = React.useMemo(() => {
-    if (!contactSearch.trim()) return customers;
-    return customers.filter((c) => customerMatchesQuery(c, contactSearch));
-  }, [customers, contactSearch]);
 
   React.useEffect(() => {
     if (selectedCustomer) {
@@ -362,7 +547,10 @@ export function ActivityForm({
   };
 
   const onSubmit = async (values: ActivityFormValues) => {
-    const payload = formValuesToCreateInput(values);
+    // New activities are always PENDING; COMPLETED is only via CompleteActivityDialog.
+    const payload = formValuesToCreateInput(
+      isEdit ? values : { ...values, status: ActivityStatus.PENDING },
+    );
 
     const saOk = await assertSaAvailability(payload);
     if (!saOk) return;
@@ -485,10 +673,10 @@ export function ActivityForm({
     <>
       <form
         onSubmit={handleSubmit(onSubmit)}
-        className={cn("space-y-4", className)}
+        className={cn("space-y-3", className)}
         noValidate
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="نوع" htmlFor="type" error={errors.type?.message} required>
             <Select
               value={typeValue}
@@ -518,38 +706,79 @@ export function ActivityForm({
 
           <Field
             label="وضعیت"
-            htmlFor="status"
+            htmlFor={canEditStatus ? "status" : undefined}
             error={errors.status?.message}
-            required
+            required={canEditStatus}
           >
-            <Select
-              value={statusValue}
-              onValueChange={(v) =>
-                setValue("status", v as ActivityStatus, {
-                  shouldDirty: true,
-                  shouldValidate: true,
-                })
-              }
-              items={Object.values(ActivityStatus).map((s) => ({
-                value: s,
-                label: ACTIVITY_STATUS_LABELS[s],
-              }))}
-            >
-              <SelectTrigger id="status" className="w-full" aria-label="وضعیت">
-                <SelectValue placeholder="انتخاب وضعیت" />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.values(ActivityStatus).map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {ACTIVITY_STATUS_LABELS[s]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {canEditStatus ? (
+              <Select
+                value={statusValue}
+                onValueChange={(v) =>
+                  setValue("status", v as ActivityStatus, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+                items={EDITABLE_STATUS_OPTIONS.map((s) => ({
+                  value: s,
+                  label: ACTIVITY_STATUS_LABELS[s],
+                }))}
+              >
+                <SelectTrigger id="status" className="w-full" aria-label="وضعیت">
+                  <SelectValue placeholder="انتخاب وضعیت" />
+                </SelectTrigger>
+                <SelectContent>
+                  {EDITABLE_STATUS_OPTIONS.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {ACTIVITY_STATUS_LABELS[s]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <div className="flex h-9 items-center">
+                <StatusBadge
+                  status={statusValue}
+                  label={ACTIVITY_STATUS_LABELS[statusValue]}
+                  colorClassName={ACTIVITY_STATUS_COLORS[statusValue]}
+                />
+              </div>
+            )}
           </Field>
         </div>
 
         <Field label="عنوان" htmlFor="title" error={errors.title?.message} required>
+          {!isEdit ? (
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {TITLE_TEMPLATES.map((tpl) => {
+                const selected = titleValue === tpl.title;
+                return (
+                  <button
+                    key={tpl.title}
+                    type="button"
+                    className={cn(
+                      "rounded-full border px-2.5 py-1 text-xs transition-colors",
+                      selected
+                        ? "border-primary/40 bg-primary/10 text-foreground"
+                        : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                    )}
+                    onClick={() => {
+                      setValue("title", tpl.title, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                      setValue("type", tpl.type, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                    }}
+                  >
+                    {tpl.title}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
           <Input
             id="title"
             placeholder="مثال: تماس برای بررسی آپارتمان سعادت‌آباد"
@@ -564,13 +793,13 @@ export function ActivityForm({
         >
           <Textarea
             id="description"
-            rows={3}
+            rows={2}
             placeholder="یادداشت‌های اختیاری درباره این فعالیت"
             {...register("description")}
           />
         </Field>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field
             label="مشتری"
             htmlFor="customerId"
@@ -593,15 +822,6 @@ export function ActivityForm({
               emptyText="مشتری‌ای یافت نشد"
             />
             <div className="mt-2 flex flex-wrap gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setContactPickerOpen(true)}
-              >
-                <BookUserIcon className="size-3.5" />
-                دفترچه مخاطب
-              </Button>
               <Button
                 type="button"
                 size="sm"
@@ -644,6 +864,67 @@ export function ActivityForm({
           </Field>
         </div>
 
+        {customerValue ? (
+          <Field
+            label="لید مرتبط (اختیاری)"
+            htmlFor="leadId"
+            error={errors.leadId?.message}
+          >
+            <SearchableSelect
+              id="leadId"
+              aria-label="لید مرتبط"
+              value={leadValue || ""}
+              onValueChange={(v) =>
+                setValue("leadId", v, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+              options={leadSelectOptions}
+              placeholder={
+                leadsLoading ? "در حال بارگذاری لیدها…" : "انتخاب لید قصد خرید/اجاره"
+              }
+              searchPlaceholder="جستجوی لید…"
+              emptyText="لید فعالی برای این مشتری نیست"
+              disabled={leadsLoading}
+            />
+            <p className="text-xs text-muted-foreground">
+              پیگیری را به قصد فعال در قیف وصل کنید تا روی هویت مشتری نماند.
+            </p>
+          </Field>
+        ) : null}
+
+        {customerValue &&
+        (dealsLoading || customerDeals.length > 0 || dealValue) ? (
+          <Field
+            label="معامله مرتبط (اختیاری)"
+            htmlFor="dealId"
+            error={errors.dealId?.message}
+          >
+            <SearchableSelect
+              id="dealId"
+              aria-label="معامله مرتبط"
+              value={dealValue || ""}
+              onValueChange={(v) =>
+                setValue("dealId", v, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                })
+              }
+              options={dealSelectOptions}
+              placeholder={
+                dealsLoading ? "در حال بارگذاری معاملات…" : "انتخاب پرونده معامله"
+              }
+              searchPlaceholder="جستجوی معامله…"
+              emptyText="معامله‌ای برای این مشتری نیست"
+              disabled={dealsLoading}
+            />
+            <p className="text-xs text-muted-foreground">
+              اگر این پیگیری به پروندهٔ معامله وصل است، اینجا انتخاب کنید.
+            </p>
+          </Field>
+        ) : null}
+
         <Field
           label="تاریخ و زمان زمان‌بندی"
           htmlFor="scheduledAt"
@@ -659,7 +940,7 @@ export function ActivityForm({
               })
             }
           />
-          <label className="mt-3 flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-sm">
+          <label className="mt-2 flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 text-sm">
             <Checkbox
               checked={Boolean(requireSuperAdminValue)}
               onCheckedChange={(v) => {
@@ -686,13 +967,13 @@ export function ActivityForm({
         </Field>
 
         {showSmsPanel ? (
-          <div className="space-y-3 rounded-lg border p-3">
+          <div className="space-y-2.5 rounded-lg border p-2.5">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-medium">ارسال پیامک یادآوری</p>
                 <p className="text-xs text-muted-foreground">
-                  برای تماس، جلسه و بازدید: تأیید فوری + یادآوری یک ساعت قبل
-                  (مشتری و مشاور؛ مدیر ارشد فقط با «حضور حتمی»)
+                  تأیید فوری + یادآوری یک ساعت قبل (مشتری و مشاور؛ مدیر ارشد با
+                  «حضور حتمی»)
                 </p>
               </div>
               <Switch
@@ -730,7 +1011,7 @@ export function ActivityForm({
           </div>
         ) : null}
 
-        <div className="flex items-center justify-end gap-2 pt-2">
+        <div className="flex items-center justify-end gap-2 pt-1">
           <Button
             type="submit"
             disabled={isSubmitting || smsSending || saConflictLoading}
@@ -790,67 +1071,6 @@ export function ActivityForm({
           toast.success("زمان جلسه به بازهٔ آزاد تنظیم شد");
         }}
       />
-      <Dialog
-        open={contactPickerOpen}
-        onOpenChange={(open) => {
-          setContactPickerOpen(open);
-          if (!open) setContactSearch("");
-        }}
-      >
-        <DialogContent className="max-h-[80vh] overflow-y-auto sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>انتخاب از دفترچه مخاطب</DialogTitle>
-            <DialogDescription>
-              جستجو با نام، نام خانوادگی یا شماره تماس.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="relative">
-            <SearchIcon className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={contactSearch}
-              onChange={(e) => setContactSearch(e.target.value)}
-              placeholder="جستجو با نام یا شماره…"
-              className="ps-8"
-              autoFocus
-            />
-          </div>
-          <ul className="max-h-[50vh] space-y-1 overflow-y-auto">
-            {customers.length === 0 ? (
-              <li className="px-1 py-2 text-sm text-muted-foreground">
-                مخاطبی یافت نشد.
-              </li>
-            ) : filteredContacts.length === 0 ? (
-              <li className="px-1 py-2 text-sm text-muted-foreground">
-                نتیجه‌ای برای این جستجو نیست.
-              </li>
-            ) : (
-              filteredContacts.map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center justify-between rounded-lg border px-3 py-2 text-right text-sm hover:bg-muted/50"
-                    onClick={() => {
-                      setValue("customerId", c.id, {
-                        shouldDirty: true,
-                        shouldValidate: true,
-                      });
-                      setOverrideMobile(c.mobile || c.phone || "");
-                      setContactPickerOpen(false);
-                      setContactSearch("");
-                    }}
-                  >
-                    <span>{c.name}</span>
-                    <span className="text-xs text-muted-foreground" dir="ltr">
-                      {c.mobile || c.phone}
-                    </span>
-                  </button>
-                </li>
-              ))
-            )}
-          </ul>
-        </DialogContent>
-      </Dialog>
-
       <Dialog open={createCustomerOpen} onOpenChange={setCreateCustomerOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>

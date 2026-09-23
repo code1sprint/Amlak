@@ -83,6 +83,22 @@ func (s *service) assertCanAssign(ctx context.Context, assigneeID string) error 
 	return nil
 }
 
+func parseOptionalRFC3339(raw *string) (*time.Time, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	v := strings.TrimSpace(*raw)
+	if v == "" {
+		return nil, nil
+	}
+	t, err := time.Parse(time.RFC3339, v)
+	if err != nil {
+		return nil, errormap.New(400, "تاریخ تماس بعدی نامعتبر است", errormap.ErrValidation)
+	}
+	utc := t.UTC()
+	return &utc, nil
+}
+
 func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadResponse, error) {
 	customerID := strings.TrimSpace(req.CustomerID)
 	cust, err := s.customers.GetByID(ctx, customerID)
@@ -127,6 +143,11 @@ func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadRespo
 		closedAt = &now
 	}
 
+	nextContactAt, err := parseOptionalRFC3339(req.NextContactAt)
+	if err != nil {
+		return nil, err
+	}
+
 	l := &Lead{
 		CustomerID:           customerID,
 		Intent:               req.Intent,
@@ -144,6 +165,7 @@ func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadRespo
 		Notes:                strings.TrimSpace(req.Notes),
 		AssignedConsultantID: assignee,
 		MatchedPropertyIDs:   []string{},
+		NextContactAt:        nextContactAt,
 		CreatedAt:            now,
 		UpdatedAt:            now,
 		ClosedAt:             closedAt,
@@ -253,6 +275,13 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 	}
 	if req.MatchedPropertyIDs != nil {
 		l.MatchedPropertyIDs = req.MatchedPropertyIDs
+	}
+	if req.NextContactAt != nil {
+		next, err := parseOptionalRFC3339(req.NextContactAt)
+		if err != nil {
+			return nil, err
+		}
+		l.NextContactAt = next
 	}
 
 	if err := s.repo.Update(ctx, l); err != nil {

@@ -166,8 +166,8 @@ export function LeadForm({
             name="customerId"
             render={({ field }) => (
               <Select
-                value={field.value || undefined}
-                onValueChange={field.onChange}
+                value={field.value || null}
+                onValueChange={(v) => field.onChange(v ?? "")}
                 items={customers.map((c) => ({
                   value: c.id,
                   label: `${c.name} — ${c.mobile}`,
@@ -194,8 +194,8 @@ export function LeadForm({
             name="assignedConsultantId"
             render={({ field }) => (
               <Select
-                value={field.value || undefined}
-                onValueChange={field.onChange}
+                value={field.value || null}
+                onValueChange={(v) => field.onChange(v ?? "")}
                 disabled={!canReassign}
                 items={consultantPool.map((u) => ({
                   value: u.id,

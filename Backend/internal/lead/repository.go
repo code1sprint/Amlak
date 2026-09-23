@@ -46,6 +46,7 @@ type leadDoc struct {
 	Notes                string             `bson:"notes"`
 	AssignedConsultantID string             `bson:"assignedConsultantId"`
 	MatchedPropertyIDs   []string           `bson:"matchedPropertyIds"`
+	NextContactAt        *time.Time         `bson:"nextContactAt,omitempty"`
 	CreatedAt            time.Time          `bson:"createdAt"`
 	UpdatedAt            time.Time          `bson:"updatedAt"`
 	ClosedAt             *time.Time         `bson:"closedAt,omitempty"`
@@ -67,6 +68,7 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 		{Keys: bson.D{{Key: "stage", Value: 1}}},
 		{Keys: bson.D{{Key: "intent", Value: 1}}},
 		{Keys: bson.D{{Key: "assignedConsultantId", Value: 1}}},
+		{Keys: bson.D{{Key: "nextContactAt", Value: 1}}},
 		{Keys: bson.D{{Key: "updatedAt", Value: -1}}},
 		{Keys: bson.D{{Key: "createdAt", Value: -1}}},
 	})
@@ -241,6 +243,7 @@ func toDoc(l *Lead) *leadDoc {
 		Notes:                l.Notes,
 		AssignedConsultantID: strings.TrimSpace(l.AssignedConsultantID),
 		MatchedPropertyIDs:   matched,
+		NextContactAt:        l.NextContactAt,
 		CreatedAt:            l.CreatedAt,
 		UpdatedAt:            l.UpdatedAt,
 		ClosedAt:             l.ClosedAt,
@@ -284,6 +287,7 @@ func fromDoc(doc *leadDoc) *Lead {
 		Notes:                doc.Notes,
 		AssignedConsultantID: doc.AssignedConsultantID,
 		MatchedPropertyIDs:   matched,
+		NextContactAt:        doc.NextContactAt,
 		CreatedAt:            doc.CreatedAt,
 		UpdatedAt:            doc.UpdatedAt,
 		ClosedAt:             doc.ClosedAt,

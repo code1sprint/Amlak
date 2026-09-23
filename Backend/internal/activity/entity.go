@@ -24,6 +24,34 @@ const (
 
 var ValidStatuses = []string{StatusPending, StatusCompleted, StatusCancelled}
 
+// Sales outcome codes for Iranian real-estate follow-ups (English enum, CALL-style).
+const (
+	OutcomeConnected         = "CONNECTED"
+	OutcomeNoAnswer          = "NO_ANSWER"
+	OutcomeInterested        = "INTERESTED"
+	OutcomeNotInterested     = "NOT_INTERESTED"
+	OutcomeRescheduled       = "RESCHEDULED"
+	OutcomeVisitDone         = "VISIT_DONE"
+	OutcomeCallbackRequested = "CALLBACK_REQUESTED"
+)
+
+var ValidOutcomes = []string{
+	OutcomeConnected,
+	OutcomeNoAnswer,
+	OutcomeInterested,
+	OutcomeNotInterested,
+	OutcomeRescheduled,
+	OutcomeVisitDone,
+	OutcomeCallbackRequested,
+}
+
+// Types that should carry an outcome when marked COMPLETED.
+var OutcomePreferredTypes = map[string]bool{
+	TypeCall:    true,
+	TypeMeeting: true,
+	TypeVisit:   true,
+}
+
 // SuperAdminMandatoryDuration is the minimum conflict window when SA presence is required (~1 hour).
 const SuperAdminMandatoryDuration = 60 * time.Minute
 
@@ -31,19 +59,24 @@ const SuperAdminMandatoryDuration = 60 * time.Minute
 const DefaultDuration = 30 * time.Minute
 
 type Activity struct {
-	ID                 string
-	CustomerID         string
-	Type               string
-	Title              string
-	Description        string
-	Status             string
-	ScheduledAt        time.Time
-	CompletedAt        *time.Time
-	ConsultantID       string
-	RequireSuperAdmin  bool
-	DurationMin        int // stored minutes; when RequireSuperAdmin and <60, treated as 60
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	ID                string
+	CustomerID        string
+	LeadID            string // optional — demand intent / funnel card
+	PropertyID        string // optional — linked file (supply)
+	DealID            string // optional — formal transaction case
+	Type              string
+	Title             string
+	Description       string
+	Status            string
+	ScheduledAt       time.Time
+	CompletedAt       *time.Time
+	ConsultantID      string
+	RequireSuperAdmin bool
+	DurationMin       int // stored minutes; when RequireSuperAdmin and <60, treated as 60
+	Outcome           string
+	OutcomeNote       string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 func IsValidType(v string) bool {
@@ -62,6 +95,19 @@ func IsValidStatus(v string) bool {
 		}
 	}
 	return false
+}
+
+func IsValidOutcome(v string) bool {
+	for _, x := range ValidOutcomes {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+func RequiresOutcomeOnComplete(activityType string) bool {
+	return OutcomePreferredTypes[activityType]
 }
 
 // EffectiveDuration returns the busy window length for conflict checks.

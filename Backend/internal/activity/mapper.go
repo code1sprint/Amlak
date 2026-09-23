@@ -21,6 +21,9 @@ func ToResponse(a *Activity) *ActivityResponse {
 	return &ActivityResponse{
 		ID:                a.ID,
 		CustomerID:        a.CustomerID,
+		LeadID:            a.LeadID,
+		PropertyID:        a.PropertyID,
+		DealID:            a.DealID,
 		Type:              a.Type,
 		Title:             a.Title,
 		Description:       a.Description,
@@ -30,6 +33,8 @@ func ToResponse(a *Activity) *ActivityResponse {
 		ConsultantID:      a.ConsultantID,
 		RequireSuperAdmin: a.RequireSuperAdmin,
 		DurationMin:       dur,
+		Outcome:           a.Outcome,
+		OutcomeNote:       a.OutcomeNote,
 		CreatedAt:         a.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:         a.UpdatedAt.UTC().Format(time.RFC3339),
 	}

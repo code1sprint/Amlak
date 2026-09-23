@@ -5,9 +5,21 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/deal"
+	"github.com/soheil/amlak/backend/internal/lead"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
 )
+
+// LeadLookup resolves a lead for customer-match validation (optional dependency).
+type LeadLookup interface {
+	GetByID(ctx context.Context, id string) (*lead.LeadResponse, error)
+}
+
+// DealLookup resolves a deal for customer-party validation (optional dependency).
+type DealLookup interface {
+	GetByID(ctx context.Context, id string) (*deal.DealResponse, error)
+}
 
 type Service interface {
 	EnsureIndexes(ctx context.Context) error
@@ -20,15 +32,85 @@ type Service interface {
 }
 
 type service struct {
-	repo Repository
+	repo  Repository
+	leads LeadLookup
+	deals DealLookup
 }
 
-func NewService(repo Repository) Service {
-	return &service{repo: repo}
+func NewService(repo Repository, leads LeadLookup, deals DealLookup) Service {
+	return &service{repo: repo, leads: leads, deals: deals}
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
 	return s.repo.EnsureIndexes(ctx)
+}
+
+func (s *service) leadCtx(ctx context.Context) context.Context {
+	return requestctx.WithBypassOwnership(ctx)
+}
+
+// resolveLeadLink validates leadId against customerId. When leadId is set and
+// customerId is empty, customer is derived from the lead.
+func (s *service) resolveLeadLink(ctx context.Context, customerID, leadID string) (string, string, error) {
+	customerID = strings.TrimSpace(customerID)
+	leadID = strings.TrimSpace(leadID)
+	if leadID == "" {
+		return customerID, "", nil
+	}
+	if s.leads == nil {
+		return "", "", errormap.New(500, "سرویس لید در دسترس نیست", errormap.ErrInternal)
+	}
+	ld, err := s.leads.GetByID(s.leadCtx(ctx), leadID)
+	if err != nil {
+		if err == errormap.ErrNotFound {
+			return "", "", errormap.New(400, "لید یافت نشد", errormap.ErrValidation)
+		}
+		return "", "", err
+	}
+	if customerID == "" {
+		return ld.CustomerID, leadID, nil
+	}
+	if ld.CustomerID != customerID {
+		return "", "", errormap.New(400, "لید متعلق به این مشتری نیست", errormap.ErrValidation)
+	}
+	return customerID, leadID, nil
+}
+
+func dealHasCustomer(d *deal.DealResponse, customerID string) bool {
+	if d == nil {
+		return false
+	}
+	for _, p := range d.Parties {
+		if strings.TrimSpace(p.CustomerID) == customerID {
+			return true
+		}
+	}
+	return false
+}
+
+// resolveDealLink validates dealId against the activity customer (must be a party).
+func (s *service) resolveDealLink(ctx context.Context, customerID, dealID string) (string, error) {
+	dealID = strings.TrimSpace(dealID)
+	if dealID == "" {
+		return "", nil
+	}
+	if s.deals == nil {
+		return "", errormap.New(500, "سرویس معامله در دسترس نیست", errormap.ErrInternal)
+	}
+	d, err := s.deals.GetByID(s.leadCtx(ctx), dealID)
+	if err != nil {
+		if err == errormap.ErrNotFound {
+			return "", errormap.New(400, "معامله یافت نشد", errormap.ErrValidation)
+		}
+		return "", err
+	}
+	if strings.TrimSpace(customerID) == "" {
+		return "", errormap.New(400, "انتخاب مشتری الزامی است", errormap.ErrValidation)
+	}
+	if !dealHasCustomer(d, customerID) {
+		return "", errormap.New(400, "معامله متعلق به این مشتری نیست", errormap.ErrValidation)
+	}
+	return dealID, nil
 }
 
 func (s *service) assertCanAssign(ctx context.Context, consultantID string) error {
@@ -65,6 +147,30 @@ func resolveDurationMin(requireSA bool, explicit *int) int {
 	return int(DefaultDuration / time.Minute)
 }
 
+func normalizeOutcome(raw string) (string, error) {
+	v := strings.TrimSpace(raw)
+	if v == "" {
+		return "", nil
+	}
+	if !IsValidOutcome(v) {
+		return "", errormap.New(400, "نتیجهٔ فعالیت نامعتبر است", errormap.ErrValidation)
+	}
+	return v, nil
+}
+
+// validateOutcomeOnComplete: light check — if the client explicitly sends outcome
+// while completing CALL/MEETING/VISIT, it must be non-empty. Omitted outcome
+// (edit-form status flip) remains allowed; the complete dialog enforces required.
+func validateOutcomeOnComplete(activityType, status string, outcomeExplicit *string, resolvedOutcome string) error {
+	if status != StatusCompleted || !RequiresOutcomeOnComplete(activityType) {
+		return nil
+	}
+	if outcomeExplicit != nil && strings.TrimSpace(resolvedOutcome) == "" {
+		return errormap.New(400, "برای تکمیل تماس، جلسه یا بازدید، انتخاب نتیجه الزامی است", errormap.ErrValidation)
+	}
+	return nil
+}
+
 func (s *service) Create(ctx context.Context, req CreateActivityRequest) (*ActivityResponse, error) {
 	status := strings.TrimSpace(req.Status)
 	if status == "" {
@@ -83,6 +189,18 @@ func (s *service) Create(ctx context.Context, req CreateActivityRequest) (*Activ
 		consultantID = viewerID
 	}
 	if err := s.assertCanAssign(ctx, consultantID); err != nil {
+		return nil, err
+	}
+
+	customerID, leadID, err := s.resolveLeadLink(ctx, req.CustomerID, req.LeadID)
+	if err != nil {
+		return nil, err
+	}
+	if customerID == "" {
+		return nil, errormap.New(400, "انتخاب مشتری الزامی است", errormap.ErrValidation)
+	}
+	dealID, err := s.resolveDealLink(ctx, customerID, req.DealID)
+	if err != nil {
 		return nil, err
 	}
 
@@ -105,6 +223,12 @@ func (s *service) Create(ctx context.Context, req CreateActivityRequest) (*Activ
 
 	durationMin := resolveDurationMin(req.RequireSuperAdmin, req.DurationMin)
 
+	outcome, err := normalizeOutcome(req.Outcome)
+	if err != nil {
+		return nil, err
+	}
+	outcomeNote := strings.TrimSpace(req.OutcomeNote)
+
 	if req.RequireSuperAdmin && status == StatusPending {
 		avail, err := s.checkConflict(ctx, scheduledAt, durationMin, "")
 		if err != nil {
@@ -117,7 +241,10 @@ func (s *service) Create(ctx context.Context, req CreateActivityRequest) (*Activ
 
 	now := time.Now().UTC()
 	a := &Activity{
-		CustomerID:        strings.TrimSpace(req.CustomerID),
+		CustomerID:        customerID,
+		LeadID:            leadID,
+		PropertyID:        strings.TrimSpace(req.PropertyID),
+		DealID:            dealID,
 		Type:              req.Type,
 		Title:             strings.TrimSpace(req.Title),
 		Description:       strings.TrimSpace(req.Description),
@@ -127,6 +254,8 @@ func (s *service) Create(ctx context.Context, req CreateActivityRequest) (*Activ
 		ConsultantID:      consultantID,
 		RequireSuperAdmin: req.RequireSuperAdmin,
 		DurationMin:       durationMin,
+		Outcome:           outcome,
+		OutcomeNote:       outcomeNote,
 		CreatedAt:         now,
 		UpdatedAt:         now,
 	}
@@ -159,6 +288,28 @@ func (s *service) Update(ctx context.Context, id string, req UpdateActivityReque
 	if req.CustomerID != nil {
 		a.CustomerID = strings.TrimSpace(*req.CustomerID)
 	}
+	if req.LeadID != nil {
+		a.LeadID = strings.TrimSpace(*req.LeadID)
+	}
+	if req.PropertyID != nil {
+		a.PropertyID = strings.TrimSpace(*req.PropertyID)
+	}
+	if req.DealID != nil {
+		a.DealID = strings.TrimSpace(*req.DealID)
+	}
+
+	customerID, leadID, err := s.resolveLeadLink(ctx, a.CustomerID, a.LeadID)
+	if err != nil {
+		return nil, err
+	}
+	a.CustomerID = customerID
+	a.LeadID = leadID
+	dealID, err := s.resolveDealLink(ctx, a.CustomerID, a.DealID)
+	if err != nil {
+		return nil, err
+	}
+	a.DealID = dealID
+
 	if req.Type != nil {
 		if !IsValidType(*req.Type) {
 			return nil, errormap.New(400, "نوع فعالیت نامعتبر است", errormap.ErrValidation)
@@ -218,6 +369,30 @@ func (s *service) Update(ctx context.Context, id string, req UpdateActivityReque
 	}
 	if req.DurationMin != nil || req.RequireSuperAdmin != nil {
 		a.DurationMin = resolveDurationMin(a.RequireSuperAdmin, req.DurationMin)
+	}
+	if req.Outcome != nil {
+		outcome, err := normalizeOutcome(*req.Outcome)
+		if err != nil {
+			return nil, err
+		}
+		a.Outcome = outcome
+	}
+	if req.OutcomeNote != nil {
+		a.OutcomeNote = strings.TrimSpace(*req.OutcomeNote)
+	}
+	if a.Status == StatusPending || a.Status == StatusCancelled {
+		// Clear sales outcome when reopening / cancelling.
+		if req.Status != nil && (*req.Status == StatusPending || *req.Status == StatusCancelled) {
+			if req.Outcome == nil {
+				a.Outcome = ""
+			}
+			if req.OutcomeNote == nil {
+				a.OutcomeNote = ""
+			}
+		}
+	}
+	if err := validateOutcomeOnComplete(a.Type, a.Status, req.Outcome, a.Outcome); err != nil {
+		return nil, err
 	}
 
 	if a.RequireSuperAdmin && a.Status == StatusPending {

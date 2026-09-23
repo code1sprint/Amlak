@@ -45,6 +45,7 @@ type Lead struct {
 	Notes                string
 	AssignedConsultantID string
 	MatchedPropertyIDs   []string
+	NextContactAt        *time.Time // next planned follow-up on this demand intent
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
 	ClosedAt             *time.Time

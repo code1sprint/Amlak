@@ -115,8 +115,6 @@ func NewApp(ctx context.Context) (*App, error) {
 	leadHandler := lead.NewHandler(leadService)
 
 	activityRepo := activity.NewRepository(mongoDB)
-	activityService := activity.NewService(activityRepo)
-	activityHandler := activity.NewHandler(activityService)
 
 	propertyRepo := property.NewRepository(mongoDB)
 	propertyService := property.NewService(propertyRepo, customerService, fileStore)
@@ -126,6 +124,9 @@ func NewApp(ctx context.Context) (*App, error) {
 	dealRepo := deal.NewRepository(mongoDB)
 	dealService := deal.NewService(dealRepo, customerService, propertyService, leadService, fileStore, permService)
 	dealHandler := deal.NewHandler(dealService)
+
+	activityService := activity.NewService(activityRepo, leadService, dealService)
+	activityHandler := activity.NewHandler(activityService)
 
 	propertyService.SetUserLookup(userService)
 	dealService.SetUserLookup(userService)

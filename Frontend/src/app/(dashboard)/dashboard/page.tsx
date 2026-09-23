@@ -11,6 +11,10 @@ import { RecentActivity } from "@/modules/dashboard/recent-activity";
 import { RecentCustomers } from "@/modules/dashboard/recent-customers";
 import { RecentProperties } from "@/modules/dashboard/recent-properties";
 import { ConsultantLeaderboard } from "@/modules/dashboard/consultant-leaderboard";
+import { FollowUpTeamPulse } from "@/modules/dashboard/follow-up-team-pulse";
+import { FollowUpCueBanner } from "@/modules/followups/follow-up-cue-banner";
+import { isCrmManagerRole } from "@/lib/crm-access";
+import { useUserStore } from "@/store/user-store";
 import {
   AreaChart,
   LineChart,
@@ -44,7 +48,11 @@ export default function DashboardPage() {
     recentCustomers,
     recentProperties,
     customerNameById,
+    activities,
+    users,
   } = useDashboardData();
+  const currentUser = useUserStore((s) => s.currentUser);
+  const isManager = isCrmManagerRole(currentUser?.role);
 
   // Transform customer type data for DonutChart
   const customerTypeData = customerTypeDistribution.map((d) => ({
@@ -87,6 +95,8 @@ export default function DashboardPage() {
         </div>
       ) : null}
 
+      <FollowUpCueBanner activities={activities} />
+
       {/* Row 1 — Metric cards */}
       {loading ? (
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
@@ -97,6 +107,14 @@ export default function DashboardPage() {
       ) : (
         <DashboardMetrics kpis={kpis} />
       )}
+
+      {isManager ? (
+        <FollowUpTeamPulse
+          activities={activities}
+          users={users}
+          loading={loading}
+        />
+      ) : null}
 
       {/* Row 2 — Sales trend (2/3) + Customer type donut (1/3) */}
       <motion.div

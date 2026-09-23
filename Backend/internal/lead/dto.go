@@ -16,6 +16,7 @@ type CreateLeadRequest struct {
 	RoomsMin             *int     `json:"roomsMin" validate:"omitempty"`
 	Notes                string   `json:"notes" validate:"omitempty"`
 	AssignedConsultantID string   `json:"assignedConsultantId" validate:"omitempty"`
+	NextContactAt        *string  `json:"nextContactAt" validate:"omitempty"` // RFC3339
 }
 
 type UpdateLeadRequest struct {
@@ -34,6 +35,7 @@ type UpdateLeadRequest struct {
 	Notes                *string  `json:"notes" validate:"omitempty"`
 	AssignedConsultantID *string  `json:"assignedConsultantId" validate:"omitempty"`
 	MatchedPropertyIDs   []string `json:"matchedPropertyIds" validate:"omitempty"`
+	NextContactAt        *string  `json:"nextContactAt" validate:"omitempty"` // RFC3339; empty string clears
 }
 
 type ListLeadsQuery struct {
@@ -66,6 +68,7 @@ type LeadResponse struct {
 	Notes                string    `json:"notes"`
 	AssignedConsultantID string    `json:"assignedConsultantId"`
 	MatchedPropertyIDs   []string  `json:"matchedPropertyIds"`
+	NextContactAt        *string   `json:"nextContactAt,omitempty"`
 	CreatedAt            string    `json:"createdAt"`
 	UpdatedAt            string    `json:"updatedAt"`
 	ClosedAt             *string   `json:"closedAt"`

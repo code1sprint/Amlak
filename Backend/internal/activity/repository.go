@@ -33,6 +33,9 @@ type mongoRepository struct {
 type activityDoc struct {
 	ID                primitive.ObjectID `bson:"_id,omitempty"`
 	CustomerID        string             `bson:"customerId"`
+	LeadID            string             `bson:"leadId,omitempty"`
+	PropertyID        string             `bson:"propertyId,omitempty"`
+	DealID            string             `bson:"dealId,omitempty"`
 	Type              string             `bson:"type"`
 	Title             string             `bson:"title"`
 	Description       string             `bson:"description"`
@@ -42,6 +45,8 @@ type activityDoc struct {
 	ConsultantID      string             `bson:"consultantId"`
 	RequireSuperAdmin bool               `bson:"requireSuperAdmin"`
 	DurationMin       int                `bson:"durationMin"`
+	Outcome           string             `bson:"outcome,omitempty"`
+	OutcomeNote       string             `bson:"outcomeNote,omitempty"`
 	CreatedAt         time.Time          `bson:"createdAt"`
 	UpdatedAt         time.Time          `bson:"updatedAt"`
 }
@@ -59,6 +64,9 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 	}
 	_, err := r.col.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "customerId", Value: 1}}},
+		{Keys: bson.D{{Key: "leadId", Value: 1}}},
+		{Keys: bson.D{{Key: "propertyId", Value: 1}}},
+		{Keys: bson.D{{Key: "dealId", Value: 1}}},
 		{Keys: bson.D{{Key: "consultantId", Value: 1}}},
 		{Keys: bson.D{{Key: "status", Value: 1}}},
 		{Keys: bson.D{{Key: "type", Value: 1}}},
@@ -151,6 +159,12 @@ func (r *mongoRepository) List(ctx context.Context, q ListActivitiesQuery) ([]*A
 	if q.CustomerID != "" {
 		filter["customerId"] = q.CustomerID
 	}
+	if q.LeadID != "" {
+		filter["leadId"] = q.LeadID
+	}
+	if q.DealID != "" {
+		filter["dealId"] = q.DealID
+	}
 	if q.ConsultantID != "" {
 		filter["consultantId"] = q.ConsultantID
 	}
@@ -186,8 +200,8 @@ func (r *mongoRepository) List(ctx context.Context, q ListActivitiesQuery) ([]*A
 	if limit < 1 {
 		limit = 20
 	}
-	if limit > 200 {
-		limit = 200
+	if limit > 1000 {
+		limit = 1000
 	}
 
 	total, err := r.col.CountDocuments(ctx, filter)
@@ -277,6 +291,9 @@ func toDoc(a *Activity) *activityDoc {
 	return &activityDoc{
 		ID:                oid,
 		CustomerID:        a.CustomerID,
+		LeadID:            a.LeadID,
+		PropertyID:        a.PropertyID,
+		DealID:            a.DealID,
 		Type:              a.Type,
 		Title:             a.Title,
 		Description:       a.Description,
@@ -286,6 +303,8 @@ func toDoc(a *Activity) *activityDoc {
 		ConsultantID:      a.ConsultantID,
 		RequireSuperAdmin: a.RequireSuperAdmin,
 		DurationMin:       a.DurationMin,
+		Outcome:           a.Outcome,
+		OutcomeNote:       a.OutcomeNote,
 		CreatedAt:         a.CreatedAt.UTC(),
 		UpdatedAt:         a.UpdatedAt.UTC(),
 	}
@@ -295,6 +314,9 @@ func fromDoc(doc *activityDoc) *Activity {
 	return &Activity{
 		ID:                doc.ID.Hex(),
 		CustomerID:        doc.CustomerID,
+		LeadID:            doc.LeadID,
+		PropertyID:        doc.PropertyID,
+		DealID:            doc.DealID,
 		Type:              doc.Type,
 		Title:             doc.Title,
 		Description:       doc.Description,
@@ -304,6 +326,8 @@ func fromDoc(doc *activityDoc) *Activity {
 		ConsultantID:      doc.ConsultantID,
 		RequireSuperAdmin: doc.RequireSuperAdmin,
 		DurationMin:       doc.DurationMin,
+		Outcome:           doc.Outcome,
+		OutcomeNote:       doc.OutcomeNote,
 		CreatedAt:         doc.CreatedAt,
 		UpdatedAt:         doc.UpdatedAt,
 	}

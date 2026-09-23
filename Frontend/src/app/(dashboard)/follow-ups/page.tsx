@@ -4,13 +4,14 @@
  * AMLAK CRM — Follow-Ups Page
  * ---------------------------
  * The Follow-Up Management module. A tabbed screen with:
- *  1. Upcoming activities (grouped by Today / Tomorrow / This Week / Later)
+ *  1. Upcoming workbench (Overdue | Today | Tomorrow + later strip)
  *  2. Completed activities (filterable by type)
  *  3. Calendar view (custom monthly grid + day detail panel)
  *  4. All activities (DataTable with type/status/consultant/date filters)
  *
  * Plus stat cards (today / pending / completed this week / overdue), create &
- * edit dialogs, delete confirmation, and an optimistic "quick complete" flow.
+ * edit dialogs, delete confirmation, and a complete-with-outcome dialog
+ * (result + optional next follow-up).
  */
 
 /** Sentinel value used for the "All types" select option. */
@@ -47,14 +48,18 @@ import {
   PermissionModule,
   type Activity,
   type Customer,
+  type Lead,
   type User,
 } from "@/types";
 import { useActivityStore } from "@/store/activity-store";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
 import * as customerService from "@/services/customer-service";
+import * as leadService from "@/services/lead-service";
+import * as propertyService from "@/services/property-service";
 import * as smsService from "@/services/sms-service";
 import { MySmsReport } from "@/modules/followups/my-sms-report";
+import { formatLeadShortLabel } from "@/modules/followups/lead-link-utils";
 
 import {
   DataTable,
@@ -66,7 +71,6 @@ import {
 } from "@/components/shared";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
@@ -81,7 +85,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DatePicker } from "@/components/ui/date-picker";
 import { getInitials } from "@/utils/format";
@@ -90,16 +93,18 @@ import { cn } from "@/lib/utils";
 import { ActivityCard } from "@/modules/followups/activity-card";
 import { ActivityForm } from "@/modules/followups/activity-form";
 import { CalendarView } from "@/modules/followups/calendar-view";
+import { CompleteActivityDialog } from "@/modules/followups/complete-activity-dialog";
 import { DayDetailPanel } from "@/modules/followups/day-detail-panel";
+import { FollowUpConsultantGuide } from "@/modules/followups/follow-up-consultant-guide";
+import { FollowUpCueBanner } from "@/modules/followups/follow-up-cue-banner";
+import { FollowUpWorkbench } from "@/modules/followups/workbench-board";
 import { activityColor, activityIcon } from "@/modules/followups/activity-visuals";
 import {
-  formatScheduleDate,
   formatScheduleLabel,
+  groupWorkbenchColumns,
   isCompletedThisWeek,
   isOverdue,
   isScheduledToday,
-  groupUpcomingActivities,
-  startOfDay,
 } from "@/modules/followups/date-utils";
 import { isoToLocalDateTime } from "@/modules/followups/activity-schema";
 
@@ -126,6 +131,7 @@ export default function FollowUpsPage() {
   const activities = useActivityStore((s) => s.activities);
   const loading = useActivityStore((s) => s.loading);
   const fetchActivities = useActivityStore((s) => s.fetchActivities);
+  const setFilterCustomer = useActivityStore((s) => s.setFilterCustomer);
   const createActivity = useActivityStore((s) => s.createActivity);
   const updateActivity = useActivityStore((s) => s.updateActivity);
   const deleteActivity = useActivityStore((s) => s.deleteActivity);
@@ -139,18 +145,24 @@ export default function FollowUpsPage() {
   const hasPermission = usePermissionStore((s) => s.hasPermission);
 
   const [customers, setCustomers] = React.useState<Customer[]>([]);
+  const [leads, setLeads] = React.useState<Lead[]>([]);
   const [formNestedBusy, setFormNestedBusy] = React.useState(false);
 
   // --- Bootstrap -----------------------------------------------------------
   React.useEffect(() => {
+    // Clear customer-scoped filter left over from the customer timeline.
+    setFilterCustomer(null);
     void fetchUsers();
     void fetchPermissions();
-    void fetchActivities();
     customerService
       .getCustomers({ page: 1, limit: 500, sortBy: "name", sortOrder: "asc" })
       .then((res) => setCustomers(res.data))
       .catch(() => setCustomers([]));
-  }, [fetchUsers, fetchPermissions, fetchActivities]);
+    leadService
+      .getLeads({ page: 1, limit: 500, sortBy: "updatedAt", sortOrder: "desc" })
+      .then((res) => setLeads(res.data))
+      .catch(() => setLeads([]));
+  }, [fetchUsers, fetchPermissions, setFilterCustomer]);
 
   React.useEffect(() => {
     if (currentUser) setRole(currentUser.role);
@@ -178,6 +190,25 @@ export default function FollowUpsPage() {
     users.forEach((u) => map.set(u.id, u));
     return map;
   }, [users]);
+
+  const leadLabelById = React.useMemo(() => {
+    const map = new Map<string, string>();
+    leads.forEach((l) => map.set(l.id, formatLeadShortLabel(l)));
+    return map;
+  }, [leads]);
+
+  const linkedPropertyKey = React.useMemo(() => {
+    const ids = new Set<string>();
+    for (const a of activities) {
+      if (a.propertyId) ids.add(a.propertyId);
+    }
+    return [...ids].join(",");
+  }, [activities]);
+
+  const fetchedPropertyLabels = useResolvedPropertyLabels(linkedPropertyKey);
+  const propertyLabelById = linkedPropertyKey
+    ? fetchedPropertyLabels
+    : EMPTY_PROPERTY_LABELS;
 
   const now = React.useMemo(() => new Date(), []);
 
@@ -232,48 +263,36 @@ export default function FollowUpsPage() {
     }
   };
 
-  // --- Quick complete (optimistic) ----------------------------------------
-  const handleComplete = async (activity: Activity) => {
-    const completedAt = new Date().toISOString();
-    // Optimistic: patch the store state immediately.
-    useActivityStore.setState((s) => ({
-      activities: s.activities.map((a) =>
-        a.id === activity.id
-          ? { ...a, status: ActivityStatus.COMPLETED, completedAt }
-          : a,
-      ),
-    }));
-    toast.success("فعالیت به‌عنوان تکمیل‌شده علامت‌گذاری شد");
-    try {
-      await updateActivity(activity.id, {
-        status: ActivityStatus.COMPLETED,
-        completedAt,
-      });
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "تکمیل فعالیت ناموفق بود");
-      // Revert on failure by re-fetching.
-      void fetchActivities();
-    }
+  // --- Complete-with-outcome dialog ----------------------------------------
+  const [completeTarget, setCompleteTarget] = React.useState<Activity | null>(
+    null,
+  );
+
+  const handleRequestComplete = (activity: Activity) => {
+    setCompleteTarget(activity);
+  };
+
+  const handleCompleteSuccess = () => {
+    setCompleteTarget(null);
+    void fetchActivities();
   };
 
   // --- Derived lists -------------------------------------------------------
+  // All pending work for «پیش‌رو»: includes overdue multi-day items so the
+  // overdue metric matches what consultants see in the list.
   const upcoming = React.useMemo(
     () =>
       activities
-        .filter(
-          (a) =>
-            a.status === ActivityStatus.PENDING &&
-            new Date(a.scheduledAt).getTime() >= startOfDay(now).getTime(),
-        )
+        .filter((a) => a.status === ActivityStatus.PENDING)
         .sort(
           (a, b) =>
             new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime(),
         ),
-    [activities, now],
+    [activities],
   );
 
-  const upcomingBuckets = React.useMemo(
-    () => groupUpcomingActivities(upcoming, now),
+  const workbench = React.useMemo(
+    () => groupWorkbenchColumns(upcoming, now),
     [upcoming, now],
   );
 
@@ -441,7 +460,7 @@ export default function FollowUpsPage() {
                   className="size-7 text-success hover:bg-success/10"
                   onClick={(e) => {
                     e.stopPropagation();
-                    void handleComplete(a);
+                    handleRequestComplete(a);
                   }}
                 >
                   <CheckIcon className="size-4" />
@@ -492,7 +511,11 @@ export default function FollowUpsPage() {
     </Button>
   );
 
-  const renderActivityCard = (activity: Activity, index: number) => (
+  const renderActivityCard = (
+    activity: Activity,
+    index: number,
+    compact?: boolean,
+  ) => (
     <ActivityCard
       key={activity.id}
       activity={activity}
@@ -500,11 +523,20 @@ export default function FollowUpsPage() {
       consultant={
         activity.consultantId ? userById.get(activity.consultantId) : undefined
       }
+      leadLabel={
+        activity.leadId ? leadLabelById.get(activity.leadId) : undefined
+      }
+      propertyLabel={
+        activity.propertyId
+          ? propertyLabelById.get(activity.propertyId)
+          : undefined
+      }
+      compact={compact}
       index={index}
       canComplete={canUpdate}
       canEdit={canUpdate}
       canDelete={canDelete}
-      onComplete={handleComplete}
+      onComplete={handleRequestComplete}
       onEdit={openEdit}
       onDelete={setDeleteTarget}
     />
@@ -514,9 +546,13 @@ export default function FollowUpsPage() {
     <div className="space-y-6 p-4 md:p-6">
       <PageHeader
         title="پیگیری‌ها"
-        description="پیگیری فعالیت‌های پیش‌رو، پیگیری‌های تکمیل‌شده و تقویم تیم شما."
+        description="میزکار روزانه: سررسید گذشته، امروز و فردا — به‌علاوه پیگیری‌های تکمیل‌شده و تقویم تیم."
         actions={pageActions}
       />
+
+      <FollowUpConsultantGuide />
+
+      <FollowUpCueBanner activities={activities} />
 
       {/* Stats */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -587,21 +623,10 @@ export default function FollowUpsPage() {
               }
             />
           ) : (
-            <div className="space-y-6">
-              {upcomingBuckets.map((bucket) => (
-                <section key={bucket.key} className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <h2 className="font-heading text-sm font-semibold text-foreground">
-                      {bucket.label}
-                    </h2>
-                    <Badge variant="secondary">{bucket.items.length}</Badge>
-                  </div>
-                  <div className="space-y-3">
-                    {bucket.items.map((a, i) => renderActivityCard(a, i))}
-                  </div>
-                </section>
-              ))}
-            </div>
+            <FollowUpWorkbench
+              columns={workbench}
+              renderCard={renderActivityCard}
+            />
           )}
         </TabsContent>
 
@@ -670,11 +695,13 @@ export default function FollowUpsPage() {
                 activities={activities}
                 customers={customers}
                 consultants={users}
+                leadLabelById={leadLabelById}
+                propertyLabelById={propertyLabelById}
                 canComplete={canUpdate}
                 canEdit={canUpdate}
                 canDelete={canDelete}
                 canCreate={canCreate}
-                onComplete={handleComplete}
+                onComplete={handleRequestComplete}
                 onEdit={openEdit}
                 onDelete={setDeleteTarget}
                 onAddForDay={openCreateForDay}
@@ -773,33 +800,47 @@ export default function FollowUpsPage() {
         }}
       >
         <DialogContent
-          className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+          className="flex max-h-[min(82vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg"
           // Keep the create dialog mounted while nested SMS confirm may be open.
         >
-          <DialogHeader>
+          <DialogHeader className="shrink-0">
             <DialogTitle>
               {formState.activity ? "ویرایش فعالیت" : "فعالیت جدید"}
             </DialogTitle>
             <DialogDescription>
               {formState.activity
                 ? "جزئیات پیگیری را در زیر به‌روزرسانی کنید."
-                : "یک فعالیت پیگیری جدید زمان‌بندی کنید. برای تماس، جلسه و بازدید، پس از تأیید مودال پیامک، تأیید فوری + یادآوری یک‌ساعته برای مشتری و مشاور ارسال می‌شود."}
+                : "فعالیت پیگیری جدید زمان‌بندی کنید. برای تماس، جلسه و بازدید پس از تأیید پیامک، تأیید فوری و یادآوری یک‌ساعته ارسال می‌شود."}
             </DialogDescription>
           </DialogHeader>
-          <ActivityForm
-            activity={formState.activity ?? undefined}
-            customers={customers}
-            consultants={users}
-            defaultScheduledAt={formState.presetDate}
-            onCustomersChange={setCustomers}
-            onNestedUiChange={setFormNestedBusy}
-            onSuccess={() => {
-              setFormNestedBusy(false);
-              closeForm();
-            }}
-          />
+          <div className="min-h-0 flex-1 overflow-y-auto pe-1">
+            <ActivityForm
+              activity={formState.activity ?? undefined}
+              customers={customers}
+              consultants={users}
+              defaultScheduledAt={formState.presetDate}
+              onCustomersChange={setCustomers}
+              onNestedUiChange={setFormNestedBusy}
+              onSuccess={() => {
+                setFormNestedBusy(false);
+                closeForm();
+              }}
+            />
+          </div>
         </DialogContent>
       </Dialog>
+
+      {/* Complete with outcome */}
+      <CompleteActivityDialog
+        open={Boolean(completeTarget)}
+        activity={completeTarget}
+        onOpenChange={(open) => {
+          if (!open) setCompleteTarget(null);
+        }}
+        onComplete={updateActivity}
+        onCreateNext={createActivity}
+        onSuccess={handleCompleteSuccess}
+      />
 
       {/* Delete confirmation */}
       <ConfirmDialog
@@ -822,6 +863,43 @@ export default function FollowUpsPage() {
 /* ----------------------------------------------------------------------------
  * Small helper components local to this page
  * -------------------------------------------------------------------------- */
+
+const EMPTY_PROPERTY_LABELS = new Map<string, string>();
+
+function useResolvedPropertyLabels(linkedPropertyKey: string) {
+  const [labels, setLabels] = React.useState<Map<string, string>>(
+    () => new Map(),
+  );
+
+  React.useEffect(() => {
+    if (!linkedPropertyKey) return;
+    let cancelled = false;
+    const ids = linkedPropertyKey.split(",").slice(0, 40);
+    void Promise.all(ids.map((id) => propertyService.getPropertyById(id)))
+      .then((rows) => {
+        if (cancelled) return;
+        const map = new Map<string, string>();
+        for (const p of rows) {
+          if (!p) continue;
+          const label =
+            p.title?.trim() ||
+            p.address?.trim() ||
+            p.fullAddress?.trim() ||
+            [p.district, p.city].filter(Boolean).join("، ");
+          if (label) map.set(p.id, label);
+        }
+        setLabels(map);
+      })
+      .catch(() => {
+        if (!cancelled) setLabels(new Map());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [linkedPropertyKey]);
+
+  return labels;
+}
 
 function FilterSelect({
   label,
