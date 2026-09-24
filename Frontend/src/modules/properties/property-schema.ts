@@ -533,14 +533,15 @@ export const propertyWizardSchema = z
     });
     requireDefinedNumber(data.area, ctx, ["area"], "متراژ الزامی است", { allowZero: false });
     requireDefinedNumber(data.rooms, ctx, ["rooms"], "تعداد خواب الزامی است");
-    if ((data.rooms ?? 0) > 0) {
+    const rooms = data.rooms ?? 0;
+    if (rooms > 0) {
       if (data.masterRooms === undefined || data.masterRooms === null || Number.isNaN(Number(data.masterRooms))) {
         ctx.addIssue({
           code: "custom",
           message: "تعداد خواب مستر را مشخص کنید",
           path: ["masterRooms"],
         });
-      } else if (data.masterRooms > data.rooms) {
+      } else if (data.masterRooms > rooms) {
         ctx.addIssue({
           code: "custom",
           message: "تعداد مستر نمی‌تواند بیشتر از تعداد خواب باشد",
