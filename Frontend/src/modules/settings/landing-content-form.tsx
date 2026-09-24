@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/tabs";
 import { ApiError } from "@/services/http-client";
 import { DEFAULT_LANDING } from "@/lib/default-landing";
+import { trimOverlay } from "@/lib/landing-public-overlay";
 import { resolveMediaUrl } from "@/utils/media";
 
 const VISIBILITY_LABELS: {
@@ -267,7 +268,18 @@ export function LandingContentForm() {
         hero: draft.hero,
         trustedBy: draft.trustedBy,
         smartSearch: draft.smartSearch,
-        featured: draft.featured,
+        featured: {
+          ...draft.featured,
+          listings: (draft.featured.listings ?? []).map((listing) => ({
+            publicId: listing.publicId,
+            propertyId: listing.propertyId,
+            overlay: trimOverlay(listing.overlay),
+          })),
+          propertyIds: (draft.featured.listings ?? []).map(
+            (listing) => listing.propertyId,
+          ),
+          items: [],
+        },
         categories: draft.categories,
         why: draft.why,
         workflow: draft.workflow,
@@ -649,11 +661,12 @@ export function LandingContentForm() {
           />
           <FeaturedPropertyPicker
             disabled={!canUpdate}
-            selectedIds={draft.featured.propertyIds ?? []}
-            onChange={(propertyIds) =>
+            listings={draft.featured.listings ?? []}
+            onChange={(listings) =>
               patch("featured", {
                 ...draft.featured,
-                propertyIds,
+                listings,
+                propertyIds: listings.map((l) => l.propertyId),
                 items: [],
               })
             }

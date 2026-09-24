@@ -28,6 +28,13 @@ export interface PropertyGalleryProps {
   title: string;
   propertyType: PropertyType;
   className?: string;
+  /** Image used as the listing preview; gallery opens on this tile. */
+  coverIndex?: number;
+}
+
+function clampCoverIndex(index: number, count: number): number {
+  if (count <= 0 || !Number.isFinite(index) || index < 0) return 0;
+  return Math.min(Math.trunc(index), count - 1);
 }
 
 export function PropertyGallery({
@@ -35,8 +42,8 @@ export function PropertyGallery({
   title,
   propertyType,
   className,
+  coverIndex = 0,
 }: PropertyGalleryProps) {
-  const [active, setActive] = React.useState(0);
   const [lightbox, setLightbox] = React.useState(false);
   const Icon = propertyIcon(propertyType);
   const gradient = propertyGradient(propertyType);
@@ -50,6 +57,9 @@ export function PropertyGallery({
   );
 
   const count = resolved.length;
+  const [active, setActive] = React.useState(() =>
+    clampCoverIndex(coverIndex, count),
+  );
   const clamp = React.useCallback(
     (i: number) => (count === 0 ? 0 : ((i % count) + count) % count),
     [count],
@@ -66,8 +76,8 @@ export function PropertyGallery({
   }, []);
 
   React.useEffect(() => {
-    setActive(0);
-  }, [resolved]);
+    setActive(clampCoverIndex(coverIndex, count));
+  }, [resolved, coverIndex, count]);
 
   React.useEffect(() => {
     if (!lightbox) return;

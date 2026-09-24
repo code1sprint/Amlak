@@ -31,6 +31,8 @@ import {
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
 } from "@/constants";
+import { formatRoomsBreakdown } from "@/lib/property-rooms";
+import { formatUsageLabel } from "@/lib/property-usage";
 import {
   PermissionAction,
   PermissionModule,
@@ -196,11 +198,19 @@ export default function PropertiesPage() {
       {
         accessorKey: "propertyType",
         header: "نوع",
-        cell: ({ row }) => (
-          <Badge variant="outline">
-            {PROPERTY_TYPE_LABELS[row.original.propertyType]}
-          </Badge>
-        ),
+        cell: ({ row }) => {
+          const usage = formatUsageLabel(row.original);
+          return (
+            <div className="space-y-0.5">
+              <Badge variant="outline">
+                {PROPERTY_TYPE_LABELS[row.original.propertyType]}
+              </Badge>
+              {usage ? (
+                <p className="text-[11px] text-muted-foreground">{usage}</p>
+              ) : null}
+            </div>
+          );
+        },
       },
       {
         accessorKey: "price",
@@ -232,7 +242,8 @@ export default function PropertiesPage() {
       {
         accessorKey: "rooms",
         header: "اتاق",
-        cell: ({ row }) => row.original.rooms ?? "—",
+        cell: ({ row }) =>
+          formatRoomsBreakdown(row.original.rooms, row.original.masterRooms),
       },
       {
         accessorKey: "area",

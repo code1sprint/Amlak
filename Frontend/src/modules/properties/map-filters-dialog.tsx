@@ -11,9 +11,10 @@ import {
   IRAN_PROVINCE_NAMES,
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
+  USAGE_TYPE_LABELS,
   getCitiesForProvince,
 } from "@/constants";
-import { PropertyStatus, PropertyType } from "@/types";
+import { PropertyStatus, PropertyType, UsageType } from "@/types";
 import { Button } from "@/components/ui/button";
 import { NumberInput } from "@/components/ui/number-input";
 import {
@@ -39,6 +40,7 @@ export interface MapFilters {
   city: string;
   status?: PropertyStatus;
   propertyType?: PropertyType;
+  usageType?: UsageType;
   minPrice?: number;
   maxPrice?: number;
   rooms?: number;
@@ -243,6 +245,39 @@ export function MapFiltersDialog({
             </Select>
           </FilterField>
 
+          <FilterField label="کاربری">
+            <Select
+              value={draft.usageType ?? SENTINEL}
+              onValueChange={(v) =>
+                update({
+                  usageType:
+                    v === SENTINEL || v == null
+                      ? undefined
+                      : (v as UsageType),
+                })
+              }
+              items={[
+                { value: SENTINEL, label: "همه کاربری‌ها" },
+                ...Object.values(UsageType).map((t) => ({
+                  value: t,
+                  label: USAGE_TYPE_LABELS[t],
+                })),
+              ]}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="همه کاربری‌ها" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={SENTINEL}>همه کاربری‌ها</SelectItem>
+                {Object.values(UsageType).map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {USAGE_TYPE_LABELS[t]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FilterField>
+
           <FilterField label="تعداد اتاق">
             <Select
               value={
@@ -371,6 +406,7 @@ export function countActiveMapFilters(filters: MapFilters): number {
   if (filters.city && filters.city !== MAP_FILTER_ALL) n += 1;
   if (filters.status) n += 1;
   if (filters.propertyType) n += 1;
+  if (filters.usageType) n += 1;
   if (filters.minPrice !== undefined) n += 1;
   if (filters.maxPrice !== undefined) n += 1;
   if (filters.rooms !== undefined) n += 1;

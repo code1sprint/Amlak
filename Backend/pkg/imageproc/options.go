@@ -2,8 +2,8 @@ package imageproc
 
 // Processing defaults shared across all upload paths.
 const (
-	// MaxInputBytes is the maximum accepted upload size per image (5 MiB).
-	MaxInputBytes int64 = 5 << 20
+	// MaxInputBytes is the maximum accepted upload size per image (20 MiB).
+	MaxInputBytes int64 = 20 << 20
 
 	// MaxDecodeEdge rejects images larger than this on either side before
 	// full decode (image-bomb protection). Images between MaxAcceptEdge and

@@ -142,7 +142,30 @@ type SmartSearchContent struct {
 	SubmitLabel     string        `json:"submitLabel"`
 }
 
+// FeaturedListingOverlay is landing-only copy. Empty fields fall back to
+// the privacy defaults derived from the CRM file (never the raw file).
+type FeaturedListingOverlay struct {
+	Title        string   `json:"title,omitempty" bson:"title,omitempty"`
+	Place        string   `json:"place,omitempty" bson:"place,omitempty"`
+	PriceDisplay string   `json:"priceDisplay,omitempty" bson:"priceDisplay,omitempty"`
+	SubPrice     string   `json:"subPrice,omitempty" bson:"subPrice,omitempty"`
+	PriceValue   *float64 `json:"priceValue,omitempty" bson:"priceValue,omitempty"`
+	Area         *int     `json:"area,omitempty" bson:"area,omitempty"`
+	Rooms        *int     `json:"rooms,omitempty" bson:"rooms,omitempty"`
+	HideImages   bool     `json:"hideImages,omitempty" bson:"hideImages,omitempty"`
+	Image        string   `json:"image,omitempty" bson:"image,omitempty"`
+}
+
+// FeaturedListing is a CRM file selected for the public site, plus optional
+// landing-only overrides. The CRM property document is never mutated.
+type FeaturedListing struct {
+	PublicID   string                 `json:"publicId,omitempty" bson:"publicId,omitempty"`
+	PropertyID string                 `json:"propertyId" bson:"propertyId"`
+	Overlay    FeaturedListingOverlay `json:"overlay" bson:"overlay"`
+}
+
 type FeaturedPropertyItem struct {
+	// ID is a stable public listing id (not the CRM property id).
 	ID       string `json:"id"`
 	Title    string `json:"title"`
 	Place    string `json:"place"`
@@ -158,7 +181,7 @@ type FeaturedPropertyItem struct {
 	Accent   string `json:"accent"`
 	Featured bool   `json:"featured"`
 
-	// Filter fields for public landing search (resolved from CRM, not CMS copy).
+	// Filter fields for public landing search (sanitized / overlay, not raw CRM).
 	City       string   `json:"city,omitempty"`
 	District   string   `json:"district,omitempty"`
 	Province   string   `json:"province,omitempty"`
@@ -179,9 +202,11 @@ type FeaturedFilter struct {
 type FeaturedContent struct {
 	SectionHeading `bson:",inline"`
 	Filters        []FeaturedFilter `json:"filters"`
-	// PropertyIDs are CRM property public IDs shown in the featured section (source of truth).
+	// PropertyIDs is kept in sync with Listings for older CMS clients.
 	PropertyIDs []string `json:"propertyIds"`
-	// Items are resolved from PropertyIDs on read for the public landing (not persisted as CMS copy).
+	// Listings are the source of truth: CRM file + landing-only overlay.
+	Listings []FeaturedListing `json:"listings"`
+	// Items are resolved on read for the public landing (not persisted as CMS copy).
 	Items    []FeaturedPropertyItem `json:"items"`
 	CtaLabel string                 `json:"ctaLabel"`
 	CtaHref  string                 `json:"ctaHref"`

@@ -8,7 +8,7 @@
  */
 
 import * as React from "react";
-import { ImageIcon, UploadCloudIcon, XIcon } from "lucide-react";
+import { ImageIcon, StarIcon, UploadCloudIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,9 @@ export interface PropertyImageUploadProps {
   disabled?: boolean;
   max?: number;
   className?: string;
+  /** Index of the image used as listing / card preview. */
+  coverIndex?: number;
+  onCoverIndexChange?: (index: number) => void;
 }
 
 function nameFromUrl(url: string): string {
@@ -64,6 +67,8 @@ export function PropertyImageUpload({
   disabled = false,
   max = IMAGE_MAX_COUNT,
   className,
+  coverIndex = 0,
+  onCoverIndexChange,
 }: PropertyImageUploadProps) {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = React.useState(false);
@@ -222,38 +227,82 @@ export function PropertyImageUpload({
       </div>
 
       {images.length > 0 ? (
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-          {images.map((image, index) => (
-            <div
-              key={`${image.url}-${index}`}
-              className="group relative aspect-square overflow-hidden rounded-lg border border-border/60 bg-muted"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={resolveMediaUrl(image.url) ?? image.url}
-                alt={image.name}
-                className="size-full object-cover"
-                loading="lazy"
-              />
-              {!disabled ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="icon-sm"
-                  onClick={() => removeAt(index)}
-                  className="absolute right-1 top-1 size-6 opacity-0 shadow-sm transition group-hover:opacity-100"
-                  aria-label={`حذف تصویر ${image.name}`}
+        <div className="space-y-2">
+          {onCoverIndexChange ? (
+            <p className="text-xs text-muted-foreground">
+              روی ستاره بزنید تا همان تصویر به‌عنوان پیش‌نمایش انتخاب شود.
+            </p>
+          ) : null}
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+            {images.map((image, index) => {
+              const isCover =
+                Boolean(onCoverIndexChange) && Number(coverIndex) === index;
+              return (
+                <div
+                  key={`${image.url}-${index}`}
+                  className={cn(
+                    "group relative aspect-square overflow-hidden rounded-lg border bg-muted",
+                    isCover
+                      ? "border-primary ring-2 ring-primary/40"
+                      : "border-border/60",
+                  )}
                 >
-                  <XIcon className="size-3" />
-                </Button>
-              ) : null}
-              {image.isNew ? (
-                <span className="absolute bottom-1 left-1 rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
-                  جدید
-                </span>
-              ) : null}
-            </div>
-          ))}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={resolveMediaUrl(image.url) ?? image.url}
+                    alt={image.name}
+                    className="size-full object-cover"
+                    loading="lazy"
+                  />
+                  {onCoverIndexChange ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="icon-sm"
+                      disabled={disabled}
+                      onClick={() => onCoverIndexChange(index)}
+                      className={cn(
+                        "absolute left-1 top-1 size-6 shadow-sm",
+                        isCover
+                          ? "bg-warning text-warning-foreground hover:bg-warning"
+                          : "bg-black/50 text-white hover:bg-black/70",
+                      )}
+                      aria-label={
+                        isCover
+                          ? `پیش‌نمایش فعلی: ${image.name}`
+                          : `انتخاب ${image.name} به‌عنوان پیش‌نمایش`
+                      }
+                      aria-pressed={isCover}
+                    >
+                      <StarIcon className="size-3" />
+                    </Button>
+                  ) : null}
+                  {!disabled ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="icon-sm"
+                      onClick={() => removeAt(index)}
+                      className="absolute right-1 top-1 size-6 opacity-0 shadow-sm transition group-hover:opacity-100"
+                      aria-label={`حذف تصویر ${image.name}`}
+                    >
+                      <XIcon className="size-3" />
+                    </Button>
+                  ) : null}
+                  {isCover ? (
+                    <span className="absolute bottom-1 right-1 rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
+                      پیش‌نمایش
+                    </span>
+                  ) : null}
+                  {image.isNew && !isCover ? (
+                    <span className="absolute bottom-1 left-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      جدید
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
         </div>
       ) : (
         <div className="flex items-center justify-center gap-2 rounded-lg border border-border/40 py-3 text-xs text-muted-foreground">

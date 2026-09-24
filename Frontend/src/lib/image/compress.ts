@@ -3,6 +3,7 @@ import imageCompression from "browser-image-compression";
 import {
   IMAGE_MAX_DIMENSION,
   IMAGE_MAX_INPUT_BYTES,
+  IMAGE_MAX_INPUT_MB,
   IMAGE_OUTPUT_EXT,
   IMAGE_OUTPUT_MIME,
   IMAGE_QUALITY,
@@ -53,7 +54,7 @@ function assertProcessableImage(file: File) {
   if (file.size > IMAGE_MAX_INPUT_BYTES) {
     throw new ImageValidationError(
       "IMAGE_TOO_LARGE",
-      `حجم «${file.name}» بیشتر از ۵ مگابایت است.`,
+      `حجم «${file.name}» بیشتر از ${IMAGE_MAX_INPUT_MB} مگابایت است.`,
       file.name,
     );
   }

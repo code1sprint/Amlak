@@ -7,6 +7,7 @@
 import * as React from "react";
 import {
   CheckIcon,
+  ChevronDownIcon,
   GripVerticalIcon,
   Loader2Icon,
   SearchIcon,
@@ -18,10 +19,12 @@ import {
   DEAL_TYPE_LABELS,
   PROPERTY_TYPE_LABELS,
 } from "@/constants";
-import type { Property } from "@/types";
+import type { LandingFeaturedListing, Property } from "@/types";
 import { DealType, PropertyType } from "@/types";
 import * as propertyService from "@/services/property-service";
 import { resolveMediaUrl } from "@/utils/media";
+import { hasOverlay } from "@/lib/landing-public-overlay";
+import { FeaturedListingOverlayEditor } from "@/modules/settings/featured-listing-overlay";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,14 +59,18 @@ function typeLabel(t: PropertyType): string {
 }
 
 export function FeaturedPropertyPicker({
-  selectedIds,
+  listings,
   onChange,
   disabled,
 }: {
-  selectedIds: string[];
-  onChange: (ids: string[]) => void;
+  listings: LandingFeaturedListing[];
+  onChange: (listings: LandingFeaturedListing[]) => void;
   disabled?: boolean;
 }) {
+  const selectedIds = React.useMemo(
+    () => listings.map((l) => l.propertyId),
+    [listings],
+  );
   const [loading, setLoading] = React.useState(true);
   const [catalog, setCatalog] = React.useState<Property[]>([]);
   const [selectedCache, setSelectedCache] = React.useState<
@@ -71,6 +78,7 @@ export function FeaturedPropertyPicker({
   >({});
   const [search, setSearch] = React.useState("");
   const [query, setQuery] = React.useState("");
+  const [expandedId, setExpandedId] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     const t = window.setTimeout(() => setQuery(search.trim()), 300);
@@ -158,25 +166,33 @@ export function FeaturedPropertyPicker({
   function toggle(id: string) {
     if (disabled) return;
     if (selectedSet.has(id)) {
-      onChange(selectedIds.filter((x) => x !== id));
+      onChange(listings.filter((l) => l.propertyId !== id));
+      if (expandedId === id) setExpandedId(null);
       return;
     }
     const fromCatalog = catalog.find((p) => p.id === id);
     if (fromCatalog) {
       setSelectedCache((prev) => ({ ...prev, [id]: fromCatalog }));
     }
-    onChange([...selectedIds, id]);
+    onChange([...listings, { propertyId: id, overlay: {} }]);
+    setExpandedId(id);
   }
 
   function move(id: string, dir: -1 | 1) {
-    const idx = selectedIds.indexOf(id);
+    const idx = listings.findIndex((l) => l.propertyId === id);
     if (idx < 0) return;
     const next = idx + dir;
-    if (next < 0 || next >= selectedIds.length) return;
-    const copy = [...selectedIds];
+    if (next < 0 || next >= listings.length) return;
+    const copy = [...listings];
     const [item] = copy.splice(idx, 1);
     copy.splice(next, 0, item);
     onChange(copy);
+  }
+
+  function patchOverlay(id: string, overlay: LandingFeaturedListing["overlay"]) {
+    onChange(
+      listings.map((l) => (l.propertyId === id ? { ...l, overlay } : l)),
+    );
   }
 
   return (
@@ -184,8 +200,8 @@ export function FeaturedPropertyPicker({
       <div className="space-y-2">
         <Label>انتخاب از فایل‌های ملکی</Label>
         <p className="text-xs text-muted-foreground">
-          املاک ویژه از لیست فایل‌های ثبت‌شده در CRM انتخاب می‌شوند؛ نیازی به
-          ورود دستی نیست.
+          فایل را انتخاب کنید، سپس در «نمایش در سایت» عنوان، موقعیت و قیمت
+          عمومی را عوض کنید. فایل واقعی CRM دست‌نخورده می‌ماند.
         </p>
         <div className="relative">
           <SearchIcon className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -205,52 +221,85 @@ export function FeaturedPropertyPicker({
             انتخاب‌شده‌ها ({selectedIds.length})
           </p>
           <ul className="space-y-2">
-            {selectedIds.map((id, idx) => {
+            {listings.map((listing, idx) => {
+              const id = listing.propertyId;
               const p = selectedCache[id];
+              const open = expandedId === id;
               return (
                 <li
                   key={id}
-                  className="flex items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5"
+                  className="space-y-2 rounded-md border bg-muted/30 px-2 py-1.5"
                 >
-                  <GripVerticalIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate text-sm">
-                    {p
-                      ? `${p.code ? `${p.code} · ` : ""}${p.title}`
-                      : id}
-                  </span>
-                  <div className="flex shrink-0 gap-1">
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      disabled={disabled || idx === 0}
-                      onClick={() => move(id, -1)}
-                      aria-label="بالا"
-                    >
-                      ↑
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      disabled={disabled || idx === selectedIds.length - 1}
-                      onClick={() => move(id, 1)}
-                      aria-label="پایین"
-                    >
-                      ↓
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon-sm"
-                      variant="ghost"
-                      className="text-destructive"
-                      disabled={disabled}
-                      onClick={() => toggle(id)}
-                      aria-label="حذف از ویژه"
-                    >
-                      <Trash2Icon className="size-3.5" />
-                    </Button>
+                  <div className="flex items-center gap-2">
+                    <GripVerticalIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      {p
+                        ? `${p.code ? `${p.code} · ` : ""}${p.title}`
+                        : id}
+                    </span>
+                    {hasOverlay(listing.overlay) ? (
+                      <Badge variant="secondary" className="text-[10px]">
+                        سفارشی
+                      </Badge>
+                    ) : null}
+                    <div className="flex shrink-0 gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={disabled}
+                        onClick={() => setExpandedId(open ? null : id)}
+                      >
+                        نمایش در سایت
+                        <ChevronDownIcon
+                          className={cn(
+                            "size-3.5 transition-transform",
+                            open && "rotate-180",
+                          )}
+                        />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        disabled={disabled || idx === 0}
+                        onClick={() => move(id, -1)}
+                        aria-label="بالا"
+                      >
+                        ↑
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        disabled={disabled || idx === listings.length - 1}
+                        onClick={() => move(id, 1)}
+                        aria-label="پایین"
+                      >
+                        ↓
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon-sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        disabled={disabled}
+                        onClick={() => toggle(id)}
+                        aria-label="حذف از ویژه"
+                      >
+                        <Trash2Icon className="size-3.5" />
+                      </Button>
+                    </div>
                   </div>
+                  {open ? (
+                    <FeaturedListingOverlayEditor
+                      property={p}
+                      overlay={listing.overlay ?? {}}
+                      disabled={disabled}
+                      switchId={`hide-landing-image-${id}`}
+                      onChange={(overlay) => patchOverlay(id, overlay)}
+                    />
+                  ) : null}
                 </li>
               );
             })}

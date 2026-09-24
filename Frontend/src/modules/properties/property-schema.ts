@@ -12,6 +12,7 @@ import {
   DealType,
   DeedStatus,
   DeliveryStatus,
+  ElevatorType,
   FacadeMaterial,
   FileOwnership,
   FileScope,
@@ -37,8 +38,16 @@ import {
   isValidIranMobile,
   normalizeIranMobile,
 } from "@/utils/phone";
-import { BUILDING_YEAR_SPAN } from "@/constants";
+import {
+  BUILDING_YEAR_SPAN,
+  isConditionAllowedForPropertyType,
+  isUsageAllowedForPropertyType,
+} from "@/constants";
 import { isValidBuildingYear } from "@/lib/jalali";
+import {
+  additionalUsageTypesFromProperty,
+  usageSectionsFromProperty,
+} from "@/lib/property-usage";
 
 export const PROPERTY_TYPE_VALUES = Object.values(PropertyType);
 export const PROPERTY_STATUS_VALUES = Object.values(PropertyStatus);
@@ -61,6 +70,17 @@ const optionalNumber = (
 
 const emptyableEnum = <T extends string>(values: readonly T[]) =>
   z.union([z.enum(values as [T, ...T[]]), z.literal("")]);
+
+const uniqueUsageValues = (values: Array<UsageType | "">): UsageType[] => {
+  const out: UsageType[] = [];
+  const seen = new Set<string>();
+  for (const value of values) {
+    if (!value || value === UsageType.MIXED || seen.has(value)) continue;
+    seen.add(value);
+    out.push(value);
+  }
+  return out;
+};
 
 const requireTrimmed = (
   value: string | undefined | null,
@@ -169,7 +189,19 @@ export const propertyWizardSchema = z
     propertyType: emptyableEnum(PROPERTY_TYPE_VALUES),
     area: optionalNumber((n) => n >= 0, "متراژ نمی‌تواند منفی باشد"),
     rooms: optionalNumber((n) => n >= 0, "تعداد خواب نمی‌تواند منفی باشد"),
+    masterRooms: optionalNumber((n) => n >= 0, "تعداد خواب مستر نمی‌تواند منفی باشد"),
     usageType: emptyableEnum(Object.values(UsageType)),
+    additionalUsageTypes: z
+      .array(z.enum(Object.values(UsageType) as [UsageType, ...UsageType[]]))
+      .default([]),
+    usageSections: z
+      .array(
+        z.object({
+          name: z.string().trim().default(""),
+          usage: emptyableEnum(Object.values(UsageType)),
+        }),
+      )
+      .default([]),
 
     province: z.string().trim().default(""),
     city: z.string().trim().default(""),
@@ -205,6 +237,7 @@ export const propertyWizardSchema = z
     parkingType: emptyableEnum(Object.values(ParkingType)),
     parking: z.boolean().default(false),
     elevator: z.boolean().default(false),
+    elevatorType: emptyableEnum(Object.values(ElevatorType)),
     warehouse: z.boolean().default(false),
     facadeMaterial: emptyableEnum(Object.values(FacadeMaterial)),
     flooringType: emptyableEnum(Object.values(FlooringType)),
@@ -428,8 +461,93 @@ export const propertyWizardSchema = z
 
     requireEnum(data.propertyType, ctx, ["propertyType"], "نوع ملک الزامی است");
     requireEnum(data.usageType, ctx, ["usageType"], "نوع کاربری الزامی است");
+    if (
+      data.propertyType &&
+      data.usageType &&
+      data.usageType !== UsageType.MIXED &&
+      !isUsageAllowedForPropertyType(data.propertyType, data.usageType)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "این کاربری برای نوع ملک انتخاب‌شده مجاز نیست",
+        path: ["usageType"],
+      });
+    }
+    (data.additionalUsageTypes ?? []).forEach((usage, index) => {
+      if (usage === UsageType.MIXED) {
+        ctx.addIssue({
+          code: "custom",
+          message: "کاربری مختلط را ذخیره نکنید؛ چند کاربری واقعی انتخاب کنید",
+          path: ["additionalUsageTypes", index],
+        });
+        return;
+      }
+      if (
+        data.propertyType &&
+        !isUsageAllowedForPropertyType(data.propertyType, usage)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "این کاربری برای نوع ملک انتخاب‌شده مجاز نیست",
+          path: ["additionalUsageTypes", index],
+        });
+      }
+    });
+    (data.usageSections ?? []).forEach((section, index) => {
+      const name = section.name?.trim() ?? "";
+      const usage = section.usage ?? "";
+      if (!name && !usage) return;
+      if (!name) {
+        ctx.addIssue({
+          code: "custom",
+          message: "نام بخش الزامی است",
+          path: ["usageSections", index, "name"],
+        });
+      }
+      if (!usage) {
+        ctx.addIssue({
+          code: "custom",
+          message: "کاربری بخش الزامی است",
+          path: ["usageSections", index, "usage"],
+        });
+        return;
+      }
+      if (usage === UsageType.MIXED) {
+        ctx.addIssue({
+          code: "custom",
+          message: "کاربری بخش نمی‌تواند مختلط باشد",
+          path: ["usageSections", index, "usage"],
+        });
+        return;
+      }
+      if (
+        data.propertyType &&
+        !isUsageAllowedForPropertyType(data.propertyType, usage)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "این کاربری برای نوع ملک انتخاب‌شده مجاز نیست",
+          path: ["usageSections", index, "usage"],
+        });
+      }
+    });
     requireDefinedNumber(data.area, ctx, ["area"], "متراژ الزامی است", { allowZero: false });
     requireDefinedNumber(data.rooms, ctx, ["rooms"], "تعداد خواب الزامی است");
+    if ((data.rooms ?? 0) > 0) {
+      if (data.masterRooms === undefined || data.masterRooms === null || Number.isNaN(Number(data.masterRooms))) {
+        ctx.addIssue({
+          code: "custom",
+          message: "تعداد خواب مستر را مشخص کنید",
+          path: ["masterRooms"],
+        });
+      } else if (data.masterRooms > data.rooms) {
+        ctx.addIssue({
+          code: "custom",
+          message: "تعداد مستر نمی‌تواند بیشتر از تعداد خواب باشد",
+          path: ["masterRooms"],
+        });
+      }
+    }
 
     requireTrimmed(data.province, ctx, ["province"], "استان الزامی است");
     requireTrimmed(data.city, ctx, ["city"], "شهر الزامی است");
@@ -491,12 +609,26 @@ export const propertyWizardSchema = z
     }
     requireTrimmed(data.priceNotes, ctx, ["priceNotes"], "توضیح قیمت الزامی است");
 
-    requireEnum(data.architectureStyle, ctx, ["architectureStyle"], "سبک معماری الزامی است");
+    requireEnum(data.architectureStyle, ctx, ["architectureStyle"], "دیزاین داخلی الزامی است");
     requireEnum(data.parkingType, ctx, ["parkingType"], "نوع پارکینگ الزامی است");
+    if (data.elevator) {
+      requireEnum(data.elevatorType, ctx, ["elevatorType"], "نوع آسانسور الزامی است");
+    }
     requireEnum(data.facadeMaterial, ctx, ["facadeMaterial"], "متریال نما الزامی است");
     requireEnum(data.flooringType, ctx, ["flooringType"], "کفپوش الزامی است");
     requireEnum(data.cabinetType, ctx, ["cabinetType"], "نوع کابینت الزامی است");
     requireEnum(data.propertyCondition, ctx, ["propertyCondition"], "وضعیت کلی ملک الزامی است");
+    if (
+      data.propertyType &&
+      data.propertyCondition &&
+      !isConditionAllowedForPropertyType(data.propertyType, data.propertyCondition)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "این وضعیت برای نوع ملک انتخاب‌شده مجاز نیست",
+        path: ["propertyCondition"],
+      });
+    }
     requireEnum(data.unitPosition, ctx, ["unitPosition"], "موقعیت واحد الزامی است");
 
     if (!data.deedStatuses?.length) {
@@ -552,7 +684,18 @@ export type ParticipationFormValues = z.infer<typeof participationSchema>;
 
 /** Fields validated when advancing each standard wizard step. */
 export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
-  ["dealType", "title", "propertyType", "code", "area", "rooms", "usageType"],
+  [
+    "dealType",
+    "title",
+    "propertyType",
+    "code",
+    "area",
+    "rooms",
+    "masterRooms",
+    "usageType",
+    "additionalUsageTypes",
+    "usageSections",
+  ],
   [
     "province",
     "city",
@@ -584,6 +727,7 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
     "parkingType",
     "parking",
     "elevator",
+    "elevatorType",
     "warehouse",
     "facadeMaterial",
     "flooringType",
@@ -720,7 +864,10 @@ export const propertyDefaultValues: PropertyFormValues = {
   propertyType: "",
   area: undefined,
   rooms: undefined,
+  masterRooms: undefined,
   usageType: UsageType.RESIDENTIAL,
+  additionalUsageTypes: [],
+  usageSections: [],
   province: "اردبیل",
   city: "",
   district: "",
@@ -747,6 +894,7 @@ export const propertyDefaultValues: PropertyFormValues = {
   parkingType: "",
   parking: false,
   elevator: false,
+  elevatorType: "",
   warehouse: false,
   facadeMaterial: "",
   flooringType: "",
@@ -792,7 +940,11 @@ export function propertyToFormValues(
     propertyType: property.propertyType ?? "",
     area: property.area,
     rooms: property.rooms,
+    masterRooms:
+      property.rooms && property.rooms > 0 ? (property.masterRooms ?? 0) : 0,
     usageType: property.usageType ?? "",
+    additionalUsageTypes: additionalUsageTypesFromProperty(property),
+    usageSections: usageSectionsFromProperty(property),
     province: property.province ?? "اردبیل",
     city: property.city ?? "",
     district: property.district ?? "",
@@ -822,6 +974,7 @@ export function propertyToFormValues(
     parkingType: property.parkingType ?? "",
     parking: property.parking ?? false,
     elevator: property.elevator ?? false,
+    elevatorType: property.elevatorType ?? "",
     warehouse: property.warehouse ?? false,
     facadeMaterial: property.facadeMaterial ?? "",
     flooringType: property.flooringType ?? "",
@@ -974,9 +1127,11 @@ export function formValuesToCreateInput(
       ? PropertyType.LAND
       : (values.propertyType as PropertyType),
     rooms: values.rooms ?? 0,
+    masterRooms: values.rooms ? (values.masterRooms ?? 0) : 0,
     floor: values.floor ?? 0,
     parking: hasParking,
     elevator: values.elevator,
+    elevatorType: values.elevator ? values.elevatorType : "",
     warehouse: values.warehouse,
     images: values.images,
     coordinates: values.coordinates ?? { lat: 0, lng: 0 },
@@ -986,6 +1141,16 @@ export function formValuesToCreateInput(
     description: values.publicNotes || values.description || "",
     dealType: values.dealType,
     usageType: values.usageType,
+    usageTypes: uniqueUsageValues([
+      values.usageType,
+      ...(values.additionalUsageTypes ?? []),
+    ]),
+    usageSections: (values.usageSections ?? [])
+      .map((section) => ({
+        name: section.name.trim(),
+        usage: section.usage,
+      }))
+      .filter((section) => section.name && section.usage),
     province: values.province,
     street: values.street,
     alley: values.alley,

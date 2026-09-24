@@ -15,6 +15,7 @@ import { FilterXIcon } from "lucide-react";
 import {
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
+  USAGE_TYPE_LABELS,
   USER_ROLE_LABELS,
   IRAN_PROVINCE_NAMES,
   getCitiesForProvince,
@@ -22,6 +23,7 @@ import {
 import {
   PropertyStatus,
   PropertyType,
+  UsageType,
   type User,
 } from "@/types";
 import type { PropertySearchFilters } from "@/services/property-service";
@@ -194,6 +196,37 @@ export function PropertyFilters({
                   {Object.values(PropertyType).map((t) => (
                     <SelectItem key={t} value={t}>
                       {PROPERTY_TYPE_LABELS[t]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FilterField>
+
+            <FilterField label="کاربری">
+              <Select
+                value={draft.usageType ?? SENTINEL}
+                onValueChange={(v) =>
+                  update({
+                    usageType:
+                      v === SENTINEL ? undefined : (v as UsageType),
+                  })
+                }
+                items={[
+                  { value: SENTINEL, label: "همه کاربری‌ها" },
+                  ...Object.values(UsageType).map((t) => ({
+                    value: t,
+                    label: USAGE_TYPE_LABELS[t],
+                  })),
+                ]}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="همه کاربری‌ها" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={SENTINEL}>همه کاربری‌ها</SelectItem>
+                  {Object.values(UsageType).map((t) => (
+                    <SelectItem key={t} value={t}>
+                      {USAGE_TYPE_LABELS[t]}
                     </SelectItem>
                   ))}
                 </SelectContent>

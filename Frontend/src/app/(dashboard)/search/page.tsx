@@ -31,6 +31,8 @@ import {
   PROPERTY_TYPE_LABELS,
   UNIT_POSITION_LABELS,
   USAGE_TYPE_LABELS,
+  allowedConditionsForPropertyType,
+  isConditionAllowedForPropertyType,
   ArchitectureStyle,
   DealType,
   ParkingType,
@@ -42,6 +44,7 @@ import {
   getCitiesForProvince,
 } from "@/constants";
 import { buildingYearOptions, toPersianDigits } from "@/lib/jalali";
+import { propertyHasUsage } from "@/lib/property-usage";
 import type { Property } from "@/types";
 import { getProperties } from "@/services/property-service";
 import { useUserStore } from "@/store/user-store";
@@ -250,7 +253,7 @@ function matchesFilter(p: Property, f: SmartFilter): boolean {
   }
   if (f.dealType !== "ALL" && p.dealType !== f.dealType) return false;
   if (f.propertyType !== "ALL" && p.propertyType !== f.propertyType) return false;
-  if (f.usageType !== "ALL" && p.usageType !== f.usageType) return false;
+  if (f.usageType !== "ALL" && !propertyHasUsage(p, f.usageType)) return false;
   if (f.status !== "ALL" && p.status !== f.status) return false;
   if (f.rooms !== "ALL") {
     if (f.rooms === "4+") {
@@ -343,6 +346,15 @@ export default function SmartSearchPage() {
       if (key === "province") {
         next.city = "ALL";
         next.district = "ALL";
+      }
+      if (key === "propertyType") {
+        const type = next.propertyType === "ALL" ? "" : next.propertyType;
+        if (
+          next.propertyCondition !== "ALL" &&
+          !isConditionAllowedForPropertyType(type, next.propertyCondition)
+        ) {
+          next.propertyCondition = "ALL";
+        }
       }
       return next;
     });
@@ -637,7 +649,7 @@ export default function SmartSearchPage() {
                   ]}
                 />
                 <FilterSelect
-                  label="سبک معماری"
+                  label="دیزاین داخلی"
                   value={filter.architectureStyle}
                   onChange={(v) =>
                     update("architectureStyle", v as SmartFilter["architectureStyle"])
@@ -670,7 +682,9 @@ export default function SmartSearchPage() {
                   }
                   options={[
                     { value: "ALL", label: "همه" },
-                    ...Object.values(PropertyCondition).map((t) => ({
+                    ...allowedConditionsForPropertyType(
+                      filter.propertyType === "ALL" ? "" : filter.propertyType,
+                    ).map((t) => ({
                       value: t,
                       label: PROPERTY_CONDITION_LABELS[t],
                     })),

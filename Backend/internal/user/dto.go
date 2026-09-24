@@ -82,8 +82,10 @@ type UserResponse struct {
 	SecurityEmailAlerts bool     `json:"securityEmailAlerts"`
 	// TwoFactorRequired is true when org policy requires 2FA for this user's role (OTP enrollment is phase-2).
 	TwoFactorRequired bool   `json:"twoFactorRequired"`
-	CreatedAt         string `json:"createdAt"`
-	UpdatedAt         string `json:"updatedAt"`
+	// Password is the recoverable staff password; only set for SUPER_ADMIN viewers.
+	Password  string `json:"password,omitempty"`
+	CreatedAt string `json:"createdAt"`
+	UpdatedAt string `json:"updatedAt"`
 }
 
 // PublicTeamMember is a safe, public-facing staff card for the landing page (no email).

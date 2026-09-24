@@ -2,6 +2,7 @@ import {
   ALLOWED_IMAGE_MIME_TYPES,
   IMAGE_MAX_COUNT,
   IMAGE_MAX_INPUT_BYTES,
+  IMAGE_MAX_INPUT_MB,
   type AllowedImageMimeType,
 } from "./constants";
 
@@ -47,7 +48,7 @@ export function validateImageFile(file: File): void {
   if (file.size > IMAGE_MAX_INPUT_BYTES) {
     throw new ImageValidationError(
       "IMAGE_TOO_LARGE",
-      `حجم «${file.name}» بیشتر از ۵ مگابایت است.`,
+      `حجم «${file.name}» بیشتر از ${IMAGE_MAX_INPUT_MB} مگابایت است.`,
       file.name,
     );
   }

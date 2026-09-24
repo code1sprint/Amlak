@@ -101,7 +101,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-https://amlakepaliz.ir,https://crm.amlakepaliz.ir}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       LOG_FORMAT: ${LOG_FORMAT:-json}
-      UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-5}
+      UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-20}
       UPLOAD_PUBLIC_PATH: /uploads
       STORAGE_DRIVER: minio
       MINIO_ENDPOINT: minio:9000

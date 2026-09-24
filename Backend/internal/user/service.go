@@ -36,7 +36,7 @@ type Service interface {
 	SeedIfEmpty(ctx context.Context, users []*User) error
 	// EnsureSuperAdminIfMissing creates a SUPER_ADMIN when none exist. No-op if one already exists.
 	EnsureSuperAdminIfMissing(ctx context.Context, name, email, password string) (created bool, err error)
-	// ScrubPasswordPlain removes any historically stored recoverable plaintext passwords.
+	// ScrubPasswordPlain removes recoverable plaintext from SUPER_ADMIN accounts only.
 	ScrubPasswordPlain(ctx context.Context) (int, error)
 	SetPolicy(policy security.Service)
 }
@@ -102,7 +102,7 @@ func (s *service) SeedIfEmpty(ctx context.Context, users []*User) error {
 	}
 	for _, u := range users {
 		u.SecurityEmailAlerts = true
-		u.PasswordPlain = ""
+		u.PasswordPlain = RecoverablePassword(u.Role, u.PasswordPlain)
 		if err := s.repo.Create(ctx, u); err != nil {
 			return err
 		}
@@ -166,7 +166,7 @@ func (s *service) EnsureSuperAdminIfMissing(ctx context.Context, name, email, pa
 	return true, nil
 }
 
-// ScrubPasswordPlain removes any historically stored recoverable plaintext passwords.
+// ScrubPasswordPlain removes recoverable plaintext from SUPER_ADMIN accounts only.
 func (s *service) ScrubPasswordPlain(ctx context.Context) (int, error) {
 	return s.repo.ScrubPasswordPlain(ctx)
 }
@@ -219,6 +219,7 @@ func (s *service) Create(ctx context.Context, req CreateUserRequest) (*UserRespo
 		Name:                strings.TrimSpace(req.Name),
 		Email:               email,
 		PasswordHash:        hash,
+		PasswordPlain:       RecoverablePassword(req.Role, req.Password),
 		Phone:               strings.TrimSpace(req.Phone),
 		Role:                req.Role,
 		Avatar:              req.Avatar,
@@ -311,6 +312,15 @@ func (s *service) Update(ctx context.Context, id string, req UpdateUserRequest) 
 	if req.Deals != nil {
 		u.Deals = *req.Deals
 	}
+
+	finalRole := u.Role
+	if req.Role != nil && *req.Role != u.Role {
+		if err := s.validateRoleChange(ctx, callerRole, u, *req.Role); err != nil {
+			return nil, err
+		}
+		finalRole = *req.Role
+	}
+
 	if req.Password != nil && *req.Password != "" {
 		if err := s.validatePassword(ctx, *req.Password); err != nil {
 			return nil, err
@@ -320,15 +330,12 @@ func (s *service) Update(ctx context.Context, id string, req UpdateUserRequest) 
 			return nil, err
 		}
 		u.PasswordHash = hash
-		u.PasswordPlain = "" // never persist recoverable plaintext
+		u.PasswordPlain = RecoverablePassword(finalRole, *req.Password)
+	} else if !CanStoreRecoverablePassword(finalRole) {
+		u.PasswordPlain = ""
 	}
 
-	if req.Role != nil && *req.Role != u.Role {
-		if err := s.validateRoleChange(ctx, callerRole, u, *req.Role); err != nil {
-			return nil, err
-		}
-		u.Role = *req.Role
-	}
+	u.Role = finalRole
 
 	if req.IsActive != nil && *req.IsActive != u.IsActive {
 		if err := s.validateStatusChange(ctx, callerID, u, *req.IsActive); err != nil {
@@ -482,7 +489,7 @@ func (s *service) ChangePassword(ctx context.Context, userID, currentPassword, n
 		return err
 	}
 	u.PasswordHash = hash
-	u.PasswordPlain = "" // never persist recoverable plaintext
+	u.PasswordPlain = RecoverablePassword(u.Role, newPassword)
 	u.UpdatedAt = time.Now().UTC()
 	return s.repo.Update(ctx, u)
 }

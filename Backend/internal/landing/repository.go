@@ -26,29 +26,29 @@ type mongoRepository struct {
 }
 
 type landingDoc struct {
-	ID           primitive.ObjectID   `bson:"_id,omitempty"`
-	Key          string               `bson:"key"`
-	SEO          SEO                  `bson:"seo"`
-	NavLinks     []NavLink            `bson:"navLinks"`
-	Visibility   SectionVisibility    `bson:"visibility"`
-	Hero         HeroContent          `bson:"hero"`
-	TrustedBy    TrustedByContent     `bson:"trustedBy"`
-	SmartSearch  SmartSearchContent   `bson:"smartSearch"`
-	Featured     FeaturedContent      `bson:"featured"`
-	Map          MapContent           `bson:"map"`
-	Categories   CategoriesContent    `bson:"categories"`
-	Why          WhyContent           `bson:"why"`
-	Workflow     WorkflowContent      `bson:"workflow"`
-	Analytics    AnalyticsContent     `bson:"analytics"`
-	Testimonials TestimonialsContent  `bson:"testimonials"`
-	Agents       AgentsContent        `bson:"agents"`
-	Mobile       MobileContent        `bson:"mobile"`
-	Blog         BlogContent          `bson:"blog"`
-	FAQ          FAQContent           `bson:"faq"`
-	CTA          CTAContent           `bson:"cta"`
-	Footer       FooterContent        `bson:"footer"`
-	CreatedAt    time.Time            `bson:"createdAt"`
-	UpdatedAt    time.Time            `bson:"updatedAt"`
+	ID           primitive.ObjectID  `bson:"_id,omitempty"`
+	Key          string              `bson:"key"`
+	SEO          SEO                 `bson:"seo"`
+	NavLinks     []NavLink           `bson:"navLinks"`
+	Visibility   SectionVisibility   `bson:"visibility"`
+	Hero         HeroContent         `bson:"hero"`
+	TrustedBy    TrustedByContent    `bson:"trustedBy"`
+	SmartSearch  SmartSearchContent  `bson:"smartSearch"`
+	Featured     FeaturedContent     `bson:"featured"`
+	Map          MapContent          `bson:"map"`
+	Categories   CategoriesContent   `bson:"categories"`
+	Why          WhyContent          `bson:"why"`
+	Workflow     WorkflowContent     `bson:"workflow"`
+	Analytics    AnalyticsContent    `bson:"analytics"`
+	Testimonials TestimonialsContent `bson:"testimonials"`
+	Agents       AgentsContent       `bson:"agents"`
+	Mobile       MobileContent       `bson:"mobile"`
+	Blog         BlogContent         `bson:"blog"`
+	FAQ          FAQContent          `bson:"faq"`
+	CTA          CTAContent          `bson:"cta"`
+	Footer       FooterContent       `bson:"footer"`
+	CreatedAt    time.Time           `bson:"createdAt"`
+	UpdatedAt    time.Time           `bson:"updatedAt"`
 }
 
 func NewRepository(db *database.Mongo) Repository {

@@ -10,6 +10,7 @@ import type {
   PropertyType,
   QueryParams,
   UpdatePropertyInput,
+  UsageType,
 } from "@/types";
 import { apiRequest, apiUpload } from "@/services/http-client";
 
@@ -18,6 +19,10 @@ export interface PropertySearchFilters {
   city?: string;
   district?: string;
   propertyType?: PropertyType;
+  usageType?: UsageType;
+  /** Match listings that have all of these usages (primary, additional, or section). */
+  usageTypes?: UsageType[];
+  sectionUsage?: UsageType;
   status?: PropertyStatus;
   minPrice?: number;
   maxPrice?: number;
@@ -58,6 +63,11 @@ export async function getProperties(
       status: params?.filters?.status as string | undefined,
       dealType: params?.filters?.dealType as string | undefined,
       propertyType: params?.filters?.propertyType as string | undefined,
+      usageType: params?.filters?.usageType as string | undefined,
+      usageTypes: Array.isArray(params?.filters?.usageTypes)
+        ? (params?.filters?.usageTypes as string[]).join(",")
+        : (params?.filters?.usageTypes as string | undefined),
+      sectionUsage: params?.filters?.sectionUsage as string | undefined,
       city: params?.filters?.city as string | undefined,
       province: params?.filters?.province as string | undefined,
       consultantId: params?.filters?.consultantId as string | undefined,
@@ -163,6 +173,9 @@ export async function searchProperties(
       status: filters.status,
       dealType: filters.dealType,
       propertyType: filters.propertyType,
+      usageType: filters.usageType,
+      usageTypes: filters.usageTypes?.join(","),
+      sectionUsage: filters.sectionUsage,
       city: filters.city,
       province: filters.province,
       district: filters.district,

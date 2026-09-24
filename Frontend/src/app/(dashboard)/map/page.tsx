@@ -42,6 +42,7 @@ import { SelectField } from "@/components/ui/select-field";
 import { Card } from "@/components/ui/card";
 import { formatCurrency } from "@/utils/format";
 import { resolveMediaUrl } from "@/utils/media";
+import { propertyHasUsage } from "@/lib/property-usage";
 import { cn } from "@/lib/utils";
 
 import type { MapRef } from "@/components/map/Map";
@@ -133,6 +134,9 @@ function matchesMapFilters(property: Property, filters: MapFilters): boolean {
     filters.propertyType &&
     property.propertyType !== filters.propertyType
   ) {
+    return false;
+  }
+  if (filters.usageType && !propertyHasUsage(property, filters.usageType)) {
     return false;
   }
   if (

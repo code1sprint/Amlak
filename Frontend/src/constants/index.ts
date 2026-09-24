@@ -23,6 +23,7 @@ import {
   DealType,
   DeedStatus,
   DeliveryStatus,
+  ElevatorType,
   FacadeMaterial,
   FileOwnership,
   FileScope,
@@ -66,6 +67,7 @@ export {
   DealType,
   DeedStatus,
   DeliveryStatus,
+  ElevatorType,
   FacadeMaterial,
   FileOwnership,
   FileScope,
@@ -305,7 +307,90 @@ export const USAGE_TYPE_LABELS: Record<UsageType, string> = {
   [UsageType.MIXED]: "مختلط",
   [UsageType.INDUSTRIAL]: "صنعتی",
   [UsageType.AGRICULTURAL]: "کشاورزی",
+  [UsageType.SERVICE]: "خدماتی",
+  [UsageType.GARDEN]: "باغی",
+  [UsageType.CONSTRUCTION]: "ساختمانی",
+  [UsageType.TOURISM]: "گردشگری",
+  [UsageType.EDUCATIONAL]: "آموزشی",
+  [UsageType.MEDICAL]: "درمانی",
+  [UsageType.RELIGIOUS]: "مذهبی",
+  [UsageType.PARKING]: "پارکینگ",
+  [UsageType.WAREHOUSE]: "انبار",
 };
+
+/** MIXED is kept for legacy records; new writes store the real usages. */
+export const SELECTABLE_USAGE_TYPES: UsageType[] = Object.values(UsageType).filter(
+  (usage) => usage !== UsageType.MIXED,
+);
+
+const BUILDING_USAGES: UsageType[] = [
+  UsageType.RESIDENTIAL,
+  UsageType.COMMERCIAL,
+  UsageType.OFFICE,
+  UsageType.SERVICE,
+  UsageType.EDUCATIONAL,
+  UsageType.MEDICAL,
+  UsageType.RELIGIOUS,
+  UsageType.PARKING,
+  UsageType.WAREHOUSE,
+];
+
+export const USAGE_TYPES_BY_PROPERTY_TYPE: Record<PropertyType, UsageType[]> = {
+  [PropertyType.APARTMENT]: BUILDING_USAGES,
+  [PropertyType.HOUSE]: BUILDING_USAGES,
+  [PropertyType.VILLA]: [
+    UsageType.RESIDENTIAL,
+    UsageType.COMMERCIAL,
+    UsageType.GARDEN,
+    UsageType.AGRICULTURAL,
+    UsageType.TOURISM,
+    UsageType.OFFICE,
+    UsageType.SERVICE,
+  ],
+  [PropertyType.OFFICE]: [
+    UsageType.OFFICE,
+    UsageType.COMMERCIAL,
+    UsageType.SERVICE,
+    UsageType.EDUCATIONAL,
+    UsageType.MEDICAL,
+  ],
+  [PropertyType.SHOP]: [
+    UsageType.COMMERCIAL,
+    UsageType.SERVICE,
+    UsageType.WAREHOUSE,
+    UsageType.OFFICE,
+  ],
+  [PropertyType.LAND]: [
+    UsageType.RESIDENTIAL,
+    UsageType.COMMERCIAL,
+    UsageType.INDUSTRIAL,
+    UsageType.AGRICULTURAL,
+    UsageType.GARDEN,
+    UsageType.CONSTRUCTION,
+    UsageType.TOURISM,
+    UsageType.PARKING,
+    UsageType.WAREHOUSE,
+    UsageType.EDUCATIONAL,
+    UsageType.MEDICAL,
+    UsageType.RELIGIOUS,
+  ],
+};
+
+export function allowedUsagesForPropertyType(
+  propertyType: PropertyType | "" | undefined,
+): UsageType[] {
+  if (!propertyType) return SELECTABLE_USAGE_TYPES;
+  return USAGE_TYPES_BY_PROPERTY_TYPE[propertyType] ?? SELECTABLE_USAGE_TYPES;
+}
+
+export function isUsageAllowedForPropertyType(
+  propertyType: PropertyType | "" | undefined,
+  usage: UsageType | "" | undefined,
+): boolean {
+  if (!usage) return false;
+  if (usage === UsageType.MIXED) return true;
+  return allowedUsagesForPropertyType(propertyType).includes(usage);
+}
 
 export const BUILDING_YEAR_SPAN = 20;
 
@@ -348,6 +433,7 @@ export const FACADE_MATERIAL_LABELS: Record<FacadeMaterial, string> = {
 export const FLOORING_TYPE_LABELS: Record<FlooringType, string> = {
   [FlooringType.CERAMIC]: "سرامیک",
   [FlooringType.PARQUET]: "پارکت",
+  [FlooringType.READY_FOR_PARQUET]: "آماده به پارکت",
   [FlooringType.STONE]: "سنگ",
   [FlooringType.LAMINATE]: "لمینت",
   [FlooringType.EPOXY]: "اپوکسی",
@@ -359,7 +445,16 @@ export const CABINET_TYPE_LABELS: Record<CabinetType, string> = {
   [CabinetType.WOOD]: "چوب",
   [CabinetType.HIGH_GLOSS]: "هایگلاس",
   [CabinetType.METAL]: "فلزی",
+  [CabinetType.ENZO]: "انزو",
   [CabinetType.NONE]: "ندارد",
+};
+
+export const ELEVATOR_TYPE_LABELS: Record<ElevatorType, string> = {
+  [ElevatorType.AUTOMATIC]: "اتوماتیک",
+  [ElevatorType.HYDRAULIC]: "فشاری",
+  [ElevatorType.TRACTION]: "کششی",
+  [ElevatorType.PANORAMIC]: "پانوراما",
+  [ElevatorType.OTHER]: "سایر",
 };
 
 export const PROPERTY_CONDITION_LABELS: Record<PropertyCondition, string> = {
@@ -368,7 +463,77 @@ export const PROPERTY_CONDITION_LABELS: Record<PropertyCondition, string> = {
   [PropertyCondition.AVERAGE]: "متوسط",
   [PropertyCondition.NEEDS_RENOVATION]: "نیاز به بازسازی",
   [PropertyCondition.UNDER_CONSTRUCTION]: "در حال ساخت",
+  [PropertyCondition.RAW]: "خام",
+  [PropertyCondition.FULL]: "فول",
+  [PropertyCondition.SEMI_FULL]: "نیمه فول",
+  [PropertyCondition.DILAPIDATED]: "کلنگی",
+  [PropertyCondition.HABITABLE]: "قابل نشیمن",
+  [PropertyCondition.NEWLY_BUILT]: "نوساز",
 };
+
+/** Shared condition options for every listing type. */
+export const BASE_PROPERTY_CONDITIONS: PropertyCondition[] = [
+  PropertyCondition.EXCELLENT,
+  PropertyCondition.GOOD,
+  PropertyCondition.AVERAGE,
+  PropertyCondition.NEEDS_RENOVATION,
+  PropertyCondition.UNDER_CONSTRUCTION,
+];
+
+/** Finish-level options shown only for apartments. */
+export const APARTMENT_CONDITION_EXTRAS: PropertyCondition[] = [
+  PropertyCondition.RAW,
+  PropertyCondition.FULL,
+  PropertyCondition.SEMI_FULL,
+];
+
+/** Building-state options shown for villa / detached house. */
+export const VILLA_CONDITION_EXTRAS: PropertyCondition[] = [
+  PropertyCondition.DILAPIDATED,
+  PropertyCondition.HABITABLE,
+  PropertyCondition.NEWLY_BUILT,
+];
+
+function uniqueConditions(values: PropertyCondition[]): PropertyCondition[] {
+  const out: PropertyCondition[] = [];
+  const seen = new Set<string>();
+  for (const value of values) {
+    if (seen.has(value)) continue;
+    seen.add(value);
+    out.push(value);
+  }
+  return out;
+}
+
+export function allowedConditionsForPropertyType(
+  propertyType: PropertyType | "" | undefined,
+): PropertyCondition[] {
+  switch (propertyType) {
+    case PropertyType.APARTMENT:
+      return uniqueConditions([...APARTMENT_CONDITION_EXTRAS, ...BASE_PROPERTY_CONDITIONS]);
+    case PropertyType.VILLA:
+    case PropertyType.HOUSE:
+      return uniqueConditions([...VILLA_CONDITION_EXTRAS, ...BASE_PROPERTY_CONDITIONS]);
+    case PropertyType.OFFICE:
+    case PropertyType.SHOP:
+    case PropertyType.LAND:
+      return [...BASE_PROPERTY_CONDITIONS];
+    default:
+      return uniqueConditions([
+        ...APARTMENT_CONDITION_EXTRAS,
+        ...VILLA_CONDITION_EXTRAS,
+        ...BASE_PROPERTY_CONDITIONS,
+      ]);
+  }
+}
+
+export function isConditionAllowedForPropertyType(
+  propertyType: PropertyType | "" | undefined,
+  condition: PropertyCondition | "" | undefined,
+): boolean {
+  if (!condition) return false;
+  return allowedConditionsForPropertyType(propertyType).includes(condition);
+}
 
 export const UNIT_POSITION_LABELS: Record<UnitPosition, string> = {
   [UnitPosition.NORTH]: "شمالی",
@@ -389,13 +554,18 @@ export const DELIVERY_STATUS_LABELS: Record<DeliveryStatus, string> = {
 
 export const DEED_STATUS_LABELS: Record<DeedStatus, string> = {
   [DeedStatus.SINGLE_SHEET]: "سند تک‌برگی",
-  [DeedStatus.FIVE_SHEET]: "سند ۵ برگی",
+  [DeedStatus.FIVE_SHEET]: "سند منقوله‌دار",
   [DeedStatus.ABSOLUTE]: "سند طلق (بدون ریشه)",
-  [DeedStatus.ENDOWMENT_ROOT]: "سند ریشه اوقاف",
+  [DeedStatus.ENDOWMENT_ROOT]: "سند اوقافی",
   [DeedStatus.PROMISSORY]: "قولنامه‌ای",
   [DeedStatus.JOINT]: "سند مشاع",
   [DeedStatus.UNDER_TRANSFER]: "در حال انتقال",
 };
+
+/** Deed options shown in the wizard; ABSOLUTE is kept only for legacy records. */
+export const DEED_STATUS_FORM_VALUES: DeedStatus[] = Object.values(DeedStatus).filter(
+  (status) => status !== DeedStatus.ABSOLUTE,
+);
 
 export const FILE_OWNERSHIP_LABELS: Record<FileOwnership, string> = {
   [FileOwnership.AGENCY]: "این فایل مربوط به دفتر املاک است",
@@ -526,7 +696,16 @@ export const AMENITY_GROUPS: { title: string; items: string[] }[] = [
   },
   {
     title: "آشپزخانه و سرویس",
-    items: ["گاز رومیزی", "هود", "فر توکار", "سینک دولگنه", "سرویس فرنگی", "سرویس ایرانی", "جکوزی واحد"],
+    items: [
+      "گاز رومیزی",
+      "هود",
+      "فر توکار",
+      "سینک دولگنه",
+      "سرویس فرنگی",
+      "سرویس ایرانی",
+      "جکوزی واحد",
+      "آشپزخانه سرد و گرم",
+    ],
   },
   {
     title: "امکانات عمومی",
@@ -539,6 +718,7 @@ export const AMENITY_GROUPS: { title: string; items: string[] }[] = [
       "دوربین مداربسته",
       "رخت‌شوی‌خانه",
       "فضای سبز",
+      "شوتینگ زباله",
     ],
   },
 ];

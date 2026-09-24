@@ -34,9 +34,13 @@ import {
   PROPERTY_STATUS_COLORS,
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
+  USAGE_TYPE_LABELS,
   DEAL_TYPE_LABELS,
+  ELEVATOR_TYPE_LABELS,
   USER_ROLE_LABELS,
 } from "@/constants";
+import { formatRoomsBreakdown } from "@/lib/property-rooms";
+import { formatUsageLabel } from "@/lib/property-usage";
 import type { Customer, Property, User } from "@/types";
 import { PermissionAction, PermissionModule, UserRole } from "@/types";
 import * as propertyService from "@/services/property-service";
@@ -192,7 +196,12 @@ export default function PropertyDetailPage() {
     <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         title={property.title}
-        description={PROPERTY_TYPE_LABELS[property.propertyType]}
+        description={[
+          PROPERTY_TYPE_LABELS[property.propertyType],
+          formatUsageLabel(property),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         breadcrumbs={[
           { label: "خانه", href: "/dashboard" },
           { label: "املاک", href: "/properties" },
@@ -325,6 +334,7 @@ export default function PropertyDetailPage() {
         <div className="min-w-0 xl:col-span-2">
           <PropertyGallery
             images={property.images}
+            coverIndex={property.coverImageIndex}
             title={property.title}
             propertyType={property.propertyType}
           />
@@ -345,11 +355,45 @@ export default function PropertyDetailPage() {
                 }
               />
               <SpecRow icon={Building2Icon} label="نوع" value={PROPERTY_TYPE_LABELS[property.propertyType]} />
+              <SpecRow
+                icon={Building2Icon}
+                label="کاربری"
+                value={formatUsageLabel(property) || "—"}
+              />
+              {property.usageSections && property.usageSections.length > 0
+                ? property.usageSections.map((section) => (
+                    <SpecRow
+                      key={`${section.name}-${section.usage}`}
+                      icon={LayersIcon}
+                      label={section.name || "بخش"}
+                      value={
+                        section.usage
+                          ? USAGE_TYPE_LABELS[section.usage] ?? section.usage
+                          : "—"
+                      }
+                    />
+                  ))
+                : null}
               <SpecRow icon={MaximizeIcon} label="متراژ" value={`${property.area} مترمربع`} />
               <SpecRow icon={LayersIcon} label="طبقه" value={String(property.floor ?? 0)} />
-              <SpecRow icon={UserIcon} label="اتاق" value={String(property.rooms ?? 0)} />
+              <SpecRow
+                icon={UserIcon}
+                label="اتاق"
+                value={formatRoomsBreakdown(property.rooms, property.masterRooms)}
+              />
               <SpecRow icon={CarIcon} label="پارکینگ" value={property.parking ? "دارد" : "ندارد"} />
-              <SpecRow icon={ZapIcon} label="آسانسور" value={property.elevator ? "دارد" : "ندارد"} />
+              <SpecRow
+                icon={ZapIcon}
+                label="آسانسور"
+                value={
+                  property.elevator
+                    ? property.elevatorType
+                      ? ELEVATOR_TYPE_LABELS[property.elevatorType] ??
+                        property.elevatorType
+                      : "دارد"
+                    : "ندارد"
+                }
+              />
               <SpecRow icon={WarehouseIcon} label="انباری" value={property.warehouse ? "دارد" : "ندارد"} />
             </dl>
           </SectionCard>

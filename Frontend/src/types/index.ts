@@ -78,7 +78,7 @@ export enum DealType {
   PARTICIPATION = "PARTICIPATION",
 }
 
-/** Intended usage of a property. */
+/** Intended usage of a property. MIXED is legacy-only; new records store real usages. */
 export enum UsageType {
   RESIDENTIAL = "RESIDENTIAL",
   COMMERCIAL = "COMMERCIAL",
@@ -86,6 +86,21 @@ export enum UsageType {
   MIXED = "MIXED",
   INDUSTRIAL = "INDUSTRIAL",
   AGRICULTURAL = "AGRICULTURAL",
+  SERVICE = "SERVICE",
+  GARDEN = "GARDEN",
+  CONSTRUCTION = "CONSTRUCTION",
+  TOURISM = "TOURISM",
+  EDUCATIONAL = "EDUCATIONAL",
+  MEDICAL = "MEDICAL",
+  RELIGIOUS = "RELIGIOUS",
+  PARKING = "PARKING",
+  WAREHOUSE = "WAREHOUSE",
+}
+
+/** Named part of a listing (floor, garden, shop, …) with its own usage. */
+export interface PropertyUsageSection {
+  name: string;
+  usage: UsageType | "";
 }
 
 /** Building construction year stored as Jalali year string, e.g. `"1404"`. */
@@ -132,6 +147,7 @@ export enum FacadeMaterial {
 export enum FlooringType {
   CERAMIC = "CERAMIC",
   PARQUET = "PARQUET",
+  READY_FOR_PARQUET = "READY_FOR_PARQUET",
   STONE = "STONE",
   LAMINATE = "LAMINATE",
   EPOXY = "EPOXY",
@@ -144,7 +160,17 @@ export enum CabinetType {
   WOOD = "WOOD",
   HIGH_GLOSS = "HIGH_GLOSS",
   METAL = "METAL",
+  ENZO = "ENZO",
   NONE = "NONE",
+}
+
+/** Elevator mechanism / operation type. */
+export enum ElevatorType {
+  AUTOMATIC = "AUTOMATIC",
+  HYDRAULIC = "HYDRAULIC",
+  TRACTION = "TRACTION",
+  PANORAMIC = "PANORAMIC",
+  OTHER = "OTHER",
 }
 
 /** Overall property condition. */
@@ -154,6 +180,18 @@ export enum PropertyCondition {
   AVERAGE = "AVERAGE",
   NEEDS_RENOVATION = "NEEDS_RENOVATION",
   UNDER_CONSTRUCTION = "UNDER_CONSTRUCTION",
+  /** Apartment finish level: unfinished / raw. */
+  RAW = "RAW",
+  /** Apartment finish level: fully finished. */
+  FULL = "FULL",
+  /** Apartment finish level: semi-finished. */
+  SEMI_FULL = "SEMI_FULL",
+  /** Villa / house: old building, typically for rebuild. */
+  DILAPIDATED = "DILAPIDATED",
+  /** Villa / house: livable as-is. */
+  HABITABLE = "HABITABLE",
+  /** Villa / house: newly built. */
+  NEWLY_BUILT = "NEWLY_BUILT",
 }
 
 /** Unit position within the building. */
@@ -637,9 +675,12 @@ export interface Property {
   rent: number;
   propertyType: PropertyType;
   rooms: number;
+  /** Count of master bedrooms; regular = rooms - masterRooms. */
+  masterRooms?: number;
   floor: number;
   parking: boolean;
   elevator: boolean;
+  elevatorType?: ElevatorType | "";
   warehouse: boolean;
   images: string[];
   coordinates: Coordinates;
@@ -653,6 +694,9 @@ export interface Property {
   /** Extended wizard fields (optional for legacy mock records). */
   dealType?: DealType;
   usageType?: UsageType | "";
+  /** All usages including primary. Source of truth for multi-use search. */
+  usageTypes?: UsageType[];
+  usageSections?: PropertyUsageSection[];
   province?: string;
   street?: string;
   alley?: string;
@@ -736,6 +780,8 @@ export interface User {
   securityEmailAlerts?: boolean;
   /** True when org policy requires 2FA for this role. */
   twoFactorRequired?: boolean;
+  /** Recoverable staff password — only present for SUPER_ADMIN on GET/PUT /users. */
+  password?: string;
 }
 
 /** Public landing team card (no email). */
@@ -980,7 +1026,28 @@ export interface LandingSmartSearch extends LandingSectionHeading {
   submitLabel: string;
 }
 
+/** Landing-only overrides. Empty fields use privacy defaults from the CRM file. */
+export interface LandingFeaturedOverlay {
+  title?: string;
+  place?: string;
+  priceDisplay?: string;
+  subPrice?: string;
+  priceValue?: number;
+  area?: number;
+  rooms?: number;
+  hideImages?: boolean;
+  image?: string;
+}
+
+/** CRM file selected for the public site, plus optional landing-only copy. */
+export interface LandingFeaturedListing {
+  publicId?: string;
+  propertyId: string;
+  overlay?: LandingFeaturedOverlay;
+}
+
 export interface LandingFeaturedProperty {
+  /** Stable public listing id — not the CRM property id. */
   id: string;
   title: string;
   place: string;
@@ -995,7 +1062,7 @@ export interface LandingFeaturedProperty {
   gallery: number;
   accent: string;
   featured?: boolean;
-  /** Filter metadata resolved from CRM for public landing search. */
+  /** Filter metadata (sanitized / overlay, not raw CRM). */
   city?: string;
   district?: string;
   province?: string;
@@ -1015,9 +1082,11 @@ export interface LandingFeaturedFilter {
 
 export interface LandingFeatured extends LandingSectionHeading {
   filters: LandingFeaturedFilter[];
-  /** CRM property IDs selected for the landing featured section. */
+  /** Kept in sync with listings for older CMS clients. */
   propertyIds: string[];
-  /** Resolved cards from CRM (filled by API on read). */
+  /** CRM files + landing-only overlays (source of truth). */
+  listings: LandingFeaturedListing[];
+  /** Resolved public cards (filled by API on read). */
   items: LandingFeaturedProperty[];
   ctaLabel: string;
   ctaHref: string;
@@ -1301,7 +1370,7 @@ export type CreatePropertyInput = Omit<Property, "id" | "createdAt" | "updatedAt
 export type UpdatePropertyInput = Partial<CreatePropertyInput>;
 
 export type CreateUserInput = Omit<User, "id" | "createdAt"> & {
-  /** Required when creating a user; never returned by the API. */
+  /** Required when creating a user. */
   password: string;
 };
 export type UpdateUserInput = Partial<Omit<User, "id" | "createdAt">> & {

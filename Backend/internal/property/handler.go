@@ -49,6 +49,9 @@ func (h *Handler) List(c echo.Context) error {
 		Status:          strings.TrimSpace(c.QueryParam("status")),
 		DealType:        strings.TrimSpace(c.QueryParam("dealType")),
 		PropertyType:    strings.TrimSpace(c.QueryParam("propertyType")),
+		UsageType:       strings.TrimSpace(c.QueryParam("usageType")),
+		UsageTypes:      parseCSV(c.QueryParam("usageTypes")),
+		SectionUsage:    strings.TrimSpace(c.QueryParam("sectionUsage")),
 		OwnerCustomerID: strings.TrimSpace(firstNonEmpty(c.QueryParam("ownerCustomerId"), c.QueryParam("ownerId"))),
 		ConsultantID:    strings.TrimSpace(c.QueryParam("consultantId")),
 		City:            strings.TrimSpace(c.QueryParam("city")),
@@ -217,6 +220,28 @@ func parseRoomsFilter(raw string) (*int, bool) {
 		minMode = true
 	}
 	return &v, minMode
+}
+
+func parseCSV(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+	parts := strings.Split(raw, ",")
+	out := make([]string, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if _, ok := seen[part]; ok {
+			continue
+		}
+		seen[part] = struct{}{}
+		out = append(out, part)
+	}
+	return out
 }
 
 func firstNonEmpty(values ...string) string {
