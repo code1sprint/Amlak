@@ -17,6 +17,8 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeftIcon, ArrowRightIcon, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
+import { formatJalaliDateTime } from "@/lib/jalali";
+import { revokePreviewUrl } from "@/lib/image";
 
 import {
   ArchiveCategory,
@@ -49,6 +51,14 @@ import {
   propertyWizardSchema,
   type PropertyFormValues,
 } from "@/modules/properties/property-schema";
+import {
+  clearWizardDraft,
+  isMeaningfulDraft,
+  loadWizardDraft,
+  peekWizardDraft,
+  saveWizardDraft,
+  type WizardDraftPeek,
+} from "./wizard-draft";
 import { WizardStepper } from "./wizard-stepper";
 import { BasicInfoStep } from "./steps/basic-info-step";
 import { LocationStep } from "./steps/location-step";
@@ -70,9 +80,12 @@ const FIELD_LABELS: Partial<Record<string, string>> = {
   title: "عنوان ملک",
   code: "کد ملک",
   propertyType: "نوع ملک",
-  usageType: "نوع کاربری",
+  usageType: "کاربری اصلی",
+  additionalUsageTypes: "کاربری‌های دیگر",
+  usageSections: "جزئیات کاربری بخش‌ها",
   area: "متراژ",
   rooms: "تعداد خواب",
+  masterRooms: "نوع خواب",
   province: "استان",
   city: "شهر",
   district: "محدوده / منطقه",
@@ -92,11 +105,12 @@ const FIELD_LABELS: Partial<Record<string, string>> = {
   rent: "اجاره ماهانه",
   paymentCash: "روش پرداخت",
   priceNotes: "توضیح قیمت",
-  architectureStyle: "سبک معماری",
+  architectureStyle: "دیزاین داخلی",
   parkingType: "نوع پارکینگ",
   facadeMaterial: "متریال نما",
   flooringType: "کفپوش",
   cabinetType: "نوع کابینت",
+  elevatorType: "نوع آسانسور",
   guardName: "نام نگهبان",
   guardPhone: "شماره تماس نگهبان",
   propertyCondition: "وضعیت کلی ملک",
@@ -123,6 +137,38 @@ function toastRequiredFields(labels: string[]) {
       <span className="font-semibold text-amber-300">{unique.join("، ")}</span>
     </span>,
   );
+}
+
+function isPersistedImageUrl(url: string): boolean {
+  return Boolean(url) && !url.startsWith("data:") && !url.startsWith("blob:");
+}
+
+/** Keep gallery order (and cover) instead of appending new uploads at the end. */
+function finalizeGalleryUrls(
+  images: PropertyImage[],
+  uploadedUrls: string[],
+  coverIndex: number,
+): { urls: string[]; coverImageIndex: number } {
+  const urls: string[] = [];
+  let uploadCursor = 0;
+  let coverUrl: string | undefined;
+
+  images.forEach((img, index) => {
+    const url = img.file
+      ? (uploadedUrls[uploadCursor++] ?? "")
+      : isPersistedImageUrl(img.url)
+        ? img.url
+        : "";
+    if (!url) return;
+    if (index === coverIndex) coverUrl = url;
+    urls.push(url);
+  });
+
+  const nextCover = coverUrl ? urls.indexOf(coverUrl) : 0;
+  return {
+    urls,
+    coverImageIndex: nextCover >= 0 ? nextCover : 0,
+  };
 }
 
 function labelsFromErrors(errors: FieldErrors<PropertyFormValues>): string[] {
@@ -162,6 +208,21 @@ export function PropertyWizard({
   const [owners, setOwners] = React.useState(initialOwners);
   const [archiving, setArchiving] = React.useState(false);
   const [checkingCode, setCheckingCode] = React.useState(false);
+  const [pendingDraft, setPendingDraft] = React.useState<WizardDraftPeek | null>(
+    null,
+  );
+  const [draftDecision, setDraftDecision] = React.useState<
+    "loading" | "pending" | "none" | "resumed" | "discarded"
+  >("loading");
+  const [draftSaveState, setDraftSaveState] = React.useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
+  const holdDraftFieldsRef = React.useRef(false);
+  const suppressDraftRef = React.useRef(false);
+  const draftTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const quotaWarnedRef = React.useRef(false);
+  const imagesWarnedRef = React.useRef(false);
+  const [restoringDraft, setRestoringDraft] = React.useState(false);
 
   React.useEffect(() => {
     setOwners(initialOwners);
@@ -181,9 +242,11 @@ export function PropertyWizard({
 
   const {
     handleSubmit,
+    register,
     trigger,
     watch,
     setValue,
+    getValues,
     setError,
     getFieldState,
     reset,
@@ -207,7 +270,7 @@ export function PropertyWizard({
     if (isEdit) return;
     let cancelled = false;
     void getNextPropertyCode().then((code) => {
-      if (cancelled || !code) return;
+      if (cancelled || !code || holdDraftFieldsRef.current) return;
       setValue("code", code, { shouldDirty: false, shouldValidate: true });
     });
     return () => {
@@ -218,6 +281,7 @@ export function PropertyWizard({
   // Default primary consultant to the signed-in user on create.
   React.useEffect(() => {
     if (property?.id || !currentUser?.id) return;
+    if (holdDraftFieldsRef.current) return;
     if (watch("consultantId")) return;
     setValue("consultantId", currentUser.id, { shouldDirty: false });
     if (watch("fileOwnership") === FileOwnership.AGENCY) {
@@ -229,6 +293,141 @@ export function PropertyWizard({
       }
     }
   }, [property?.id, currentUser?.id, setValue, watch]);
+
+  const userId = currentUser?.id;
+  const canAutosave =
+    !isEdit &&
+    Boolean(userId) &&
+    (draftDecision === "none" ||
+      draftDecision === "resumed" ||
+      draftDecision === "discarded");
+
+  React.useEffect(() => {
+    if (isEdit) {
+      setPendingDraft(null);
+      setDraftDecision("none");
+      return;
+    }
+    if (!userId) return;
+    const peek = peekWizardDraft(userId);
+    setPendingDraft(peek);
+    setDraftDecision(peek ? "pending" : "none");
+  }, [isEdit, userId]);
+
+  const persistDraftNow = React.useCallback(async () => {
+    if (isEdit || !userId || suppressDraftRef.current) return;
+    if (
+      draftDecision !== "none" &&
+      draftDecision !== "resumed" &&
+      draftDecision !== "discarded"
+    ) {
+      return;
+    }
+    const values = form.getValues();
+    if (!isMeaningfulDraft(values, imageMeta, step)) return;
+
+    setDraftSaveState("saving");
+    const result = await saveWizardDraft(userId, step, values, imageMeta);
+    if (result.ok) {
+      setDraftSaveState("saved");
+      if (result.imagesFailed && !imagesWarnedRef.current) {
+        imagesWarnedRef.current = true;
+        toast.error(
+          "فیلدها ذخیره شد؛ ذخیره تصاویر پیش‌نویس ناموفق بود (سهمیه مرورگر)",
+        );
+      }
+      return;
+    }
+    if (result.reason === "empty") {
+      setDraftSaveState("idle");
+      return;
+    }
+    setDraftSaveState("error");
+    if (result.reason === "quota" && !quotaWarnedRef.current) {
+      quotaWarnedRef.current = true;
+      toast.error("فضای مرورگر پر است؛ پیش‌نویس ذخیره نشد");
+    }
+  }, [draftDecision, form, imageMeta, isEdit, step, userId]);
+
+  const scheduleDraftSave = React.useCallback(() => {
+    if (!canAutosave) return;
+    if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+    draftTimerRef.current = setTimeout(() => {
+      void persistDraftNow();
+    }, 1000);
+  }, [canAutosave, persistDraftNow]);
+
+  React.useEffect(() => {
+    if (!canAutosave) return;
+    scheduleDraftSave();
+  }, [canAutosave, scheduleDraftSave, step, imageMeta]);
+
+  React.useEffect(() => {
+    if (!canAutosave) return;
+    const sub = form.watch(() => scheduleDraftSave());
+    return () => sub.unsubscribe();
+  }, [canAutosave, form, scheduleDraftSave]);
+
+  React.useEffect(() => {
+    if (!canAutosave) return;
+    const flush = () => {
+      if (draftTimerRef.current) {
+        clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+      }
+      void persistDraftNow();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+    };
+  }, [canAutosave, persistDraftNow]);
+
+  const resumeDraft = async () => {
+    if (!userId || restoringDraft) return;
+    holdDraftFieldsRef.current = true;
+    setRestoringDraft(true);
+    try {
+      const draft = await loadWizardDraft(userId);
+      if (!draft) {
+        holdDraftFieldsRef.current = false;
+        setPendingDraft(null);
+        setDraftDecision("none");
+        toast.error("پیش‌نویس پیدا نشد");
+        return;
+      }
+      imageMeta.forEach((img) => revokePreviewUrl(img.url));
+      reset(draft.values);
+      setImageMeta(draft.images);
+      const maxStep =
+        draft.values.dealType === DealType.PARTICIPATION ? 4 : 5;
+      setStep(Math.min(draft.step, maxStep));
+      setPendingDraft(null);
+      setDraftDecision("resumed");
+      setDraftSaveState("saved");
+      toast.success("پیش‌نویس بازیابی شد");
+    } catch {
+      holdDraftFieldsRef.current = false;
+      toast.error("بازیابی پیش‌نویس ناموفق بود");
+    } finally {
+      setRestoringDraft(false);
+    }
+  };
+
+  const discardDraft = async () => {
+    if (userId) await clearWizardDraft(userId);
+    setPendingDraft(null);
+    setDraftDecision("discarded");
+    setDraftSaveState("idle");
+    quotaWarnedRef.current = false;
+    imagesWarnedRef.current = false;
+  };
 
   const dealType = watch("dealType");
   const isParticipation = dealType === DealType.PARTICIPATION;
@@ -244,15 +443,21 @@ export function PropertyWizard({
   }, [isParticipation, stepLabels.length]);
 
   const handleImagesChange = (next: PropertyImage[]) => {
+    const cover = watch("coverImageIndex") ?? 0;
+    const coverUrl = imageMeta[cover]?.url;
+    let nextCover = 0;
+    if (next.length > 0) {
+      const found = coverUrl ? next.findIndex((img) => img.url === coverUrl) : -1;
+      nextCover = found >= 0 ? found : Math.min(cover, next.length - 1);
+    }
     setImageMeta(next);
     setValue(
       "images",
       next.map((i) => i.url),
       { shouldDirty: true, shouldValidate: true },
     );
-    const cover = watch("coverImageIndex") ?? 0;
-    if (cover >= next.length) {
-      setValue("coverImageIndex", 0, { shouldDirty: true });
+    if (nextCover !== cover) {
+      setValue("coverImageIndex", nextCover, { shouldDirty: true });
     }
   };
 
@@ -302,6 +507,8 @@ export function PropertyWizard({
               "code",
               "propertyType",
               "usageType",
+              "additionalUsageTypes",
+              "usageSections",
               "area",
               "rooms",
             ] as const)
@@ -437,12 +644,8 @@ export function PropertyWizard({
     if (!payload.consultantId && currentUser?.id) {
       payload.consultantId = currentUser.id;
     }
-    // Enforce ownership ↔ confidential mutual exclusion client-side (backend also normalizes).
-    if (payload.isConfidential) {
-      payload.fileOwnership = FileOwnership.CONSULTANT;
-      payload.followerIds = [];
-    } else if (payload.fileOwnership === FileOwnership.AGENCY) {
-      payload.isConfidential = false;
+    payload.isConfidential = false;
+    if (payload.fileOwnership === FileOwnership.AGENCY) {
       const team = new Set(payload.followerIds ?? []);
       if (payload.consultantId) team.add(payload.consultantId);
       payload.followerIds = [...team];
@@ -452,10 +655,6 @@ export function PropertyWizard({
 
     try {
       // Upload newly picked files to API, keep already-remote URLs.
-      const existingUrls = imageMeta
-        .filter((i) => !i.file)
-        .map((i) => i.url)
-        .filter((u) => u && !u.startsWith("data:"));
       const newFiles = imageMeta
         .map((i) => i.file)
         .filter((f): f is File => Boolean(f));
@@ -468,7 +667,12 @@ export function PropertyWizard({
         uploadedUrls = uploaded.urls;
         allocatedPropertyId = uploaded.propertyId || allocatedPropertyId;
       }
-      payload.images = [...existingUrls, ...uploadedUrls];
+      const coverIndex = Number(
+        getValues("coverImageIndex") ?? values.coverImageIndex ?? 0,
+      );
+      const gallery = finalizeGalleryUrls(imageMeta, uploadedUrls, coverIndex);
+      payload.images = gallery.urls;
+      payload.coverImageIndex = gallery.coverImageIndex;
 
       const saved =
         isEdit && property?.id
@@ -481,6 +685,16 @@ export function PropertyWizard({
       toast.success(
         isEdit ? "ملک با موفقیت به‌روزرسانی شد" : "ملک با موفقیت ایجاد شد",
       );
+      if (!isEdit && userId) {
+        suppressDraftRef.current = true;
+        if (draftTimerRef.current) {
+          clearTimeout(draftTimerRef.current);
+          draftTimerRef.current = null;
+        }
+        await clearWizardDraft(userId);
+        setDraftSaveState("idle");
+        setPendingDraft(null);
+      }
 
       const newImages = imageMeta.filter((i) => i.isNew);
       if (newImages.length > 0) {
@@ -506,11 +720,39 @@ export function PropertyWizard({
     }
   };
 
-  const busy = isSubmitting || archiving || checkingCode;
+  const busy = isSubmitting || archiving || checkingCode || restoringDraft;
   const isLast = step === stepLabels.length - 1;
 
   return (
     <div className={cn("space-y-6", className)}>
+      {draftDecision === "pending" && pendingDraft ? (
+        <div className="flex flex-col gap-3 rounded-xl border border-violet-500/30 bg-violet-500/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <p className="text-sm font-medium">پیش‌نویس ذخیره‌شده پیدا شد</p>
+            <p className="text-xs text-muted-foreground">
+              آخرین ذخیره: {formatJalaliDateTime(pendingDraft.savedAt)}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void discardDraft()}
+              disabled={busy}
+            >
+              حذف
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void resumeDraft()}
+              disabled={busy}
+            >
+              ادامه
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
       <WizardStepper
         steps={stepLabels}
         current={step}
@@ -537,6 +779,10 @@ export function PropertyWizard({
         className="rounded-xl border border-border/60 bg-card p-4 sm:p-6"
         noValidate
       >
+        <input
+          type="hidden"
+          {...register("coverImageIndex", { valueAsNumber: true })}
+        />
         {step === 0 ? (
           <BasicInfoStep form={form} codeReadOnly isEdit={isEdit} />
         ) : null}
@@ -570,13 +816,26 @@ export function PropertyWizard({
         ) : null}
         {isParticipation && step === 4 ? (
           <div className="space-y-6">
-            <ParticipationFinalizeStep form={form} />
+            <ParticipationFinalizeStep
+              form={form}
+              consultants={consultants}
+              currentUserId={currentUser?.id}
+              canFullManage={!isEdit || property?.canFullManage !== false}
+            />
             <div className="space-y-2">
               <p className="text-sm font-medium">تصاویر / مدارک تصویری</p>
               <PropertyImageUpload
                 images={imageMeta}
                 onChange={handleImagesChange}
                 disabled={busy}
+                coverIndex={watch("coverImageIndex") ?? 0}
+                onCoverIndexChange={(index) =>
+                  setValue("coverImageIndex", index, {
+                    shouldDirty: true,
+                    shouldTouch: true,
+                    shouldValidate: true,
+                  })
+                }
               />
             </div>
           </div>
@@ -593,7 +852,16 @@ export function PropertyWizard({
             قبلی
           </Button>
 
-          <div className="flex gap-2">
+          <div className="flex items-center gap-3">
+            {!isEdit && draftSaveState !== "idle" ? (
+              <span className="text-xs text-muted-foreground">
+                {draftSaveState === "saving"
+                  ? "در حال ذخیره…"
+                  : draftSaveState === "saved"
+                    ? "ذخیره شد"
+                    : "ذخیره پیش‌نویس ناموفق"}
+              </span>
+            ) : null}
             {!isLast ? (
               <Button type="button" onClick={() => void goNext()} disabled={busy}>
                 {checkingCode ? <Loader2Icon className="animate-spin" /> : null}

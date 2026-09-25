@@ -14,9 +14,11 @@ type CreatePropertyRequest struct {
 	Rent            float64     `json:"rent" validate:"omitempty"`
 	PropertyType    string      `json:"propertyType" validate:"required,oneof=APARTMENT HOUSE VILLA OFFICE SHOP LAND"`
 	Rooms           int         `json:"rooms" validate:"omitempty"`
+	MasterRooms     int         `json:"masterRooms" validate:"omitempty"`
 	Floor           int         `json:"floor" validate:"omitempty"`
 	Parking         bool        `json:"parking"`
 	Elevator        bool        `json:"elevator"`
+	ElevatorType    string      `json:"elevatorType" validate:"omitempty"`
 	Warehouse       bool        `json:"warehouse"`
 	Images          []string    `json:"images" validate:"omitempty"`
 	Coordinates     Coordinates `json:"coordinates"`
@@ -27,16 +29,18 @@ type CreatePropertyRequest struct {
 	Description     string      `json:"description" validate:"omitempty"`
 	DealType        string      `json:"dealType" validate:"required,oneof=SALE PRE_SALE RENT PARTICIPATION"`
 
-	UsageType      string `json:"usageType" validate:"omitempty"`
-	Province       string `json:"province" validate:"omitempty"`
-	Street         string `json:"street" validate:"omitempty"`
-	Alley          string `json:"alley" validate:"omitempty"`
-	Plaque         string `json:"plaque" validate:"omitempty"`
-	UnitNumber     string `json:"unitNumber" validate:"omitempty"`
-	BuildingFloors int    `json:"buildingFloors" validate:"omitempty"`
-	UnitsPerFloor  string `json:"unitsPerFloor" validate:"omitempty"`
-	BuildingAge    string `json:"buildingAge" validate:"omitempty"`
-	FullAddress    string `json:"fullAddress" validate:"omitempty"`
+	UsageType      string         `json:"usageType" validate:"omitempty"`
+	UsageTypes     []string       `json:"usageTypes" validate:"omitempty"`
+	UsageSections  []UsageSection `json:"usageSections" validate:"omitempty"`
+	Province       string         `json:"province" validate:"omitempty"`
+	Street         string         `json:"street" validate:"omitempty"`
+	Alley          string         `json:"alley" validate:"omitempty"`
+	Plaque         string         `json:"plaque" validate:"omitempty"`
+	UnitNumber     string         `json:"unitNumber" validate:"omitempty"`
+	BuildingFloors int            `json:"buildingFloors" validate:"omitempty"`
+	UnitsPerFloor  string         `json:"unitsPerFloor" validate:"omitempty"`
+	BuildingAge    string         `json:"buildingAge" validate:"omitempty"`
+	FullAddress    string         `json:"fullAddress" validate:"omitempty"`
 
 	PricePerMeter      float64 `json:"pricePerMeter" validate:"omitempty"`
 	PriceNegotiable    bool    `json:"priceNegotiable"`
@@ -87,9 +91,11 @@ type UpdatePropertyRequest struct {
 	Rent            *float64     `json:"rent" validate:"omitempty"`
 	PropertyType    *string      `json:"propertyType" validate:"omitempty,oneof=APARTMENT HOUSE VILLA OFFICE SHOP LAND"`
 	Rooms           *int         `json:"rooms" validate:"omitempty"`
+	MasterRooms     *int         `json:"masterRooms" validate:"omitempty"`
 	Floor           *int         `json:"floor" validate:"omitempty"`
 	Parking         *bool        `json:"parking" validate:"omitempty"`
 	Elevator        *bool        `json:"elevator" validate:"omitempty"`
+	ElevatorType    *string      `json:"elevatorType" validate:"omitempty"`
 	Warehouse       *bool        `json:"warehouse" validate:"omitempty"`
 	Images          []string     `json:"images" validate:"omitempty"`
 	Coordinates     *Coordinates `json:"coordinates" validate:"omitempty"`
@@ -100,16 +106,18 @@ type UpdatePropertyRequest struct {
 	Description     *string      `json:"description" validate:"omitempty"`
 	DealType        *string      `json:"dealType" validate:"omitempty,oneof=SALE PRE_SALE RENT PARTICIPATION"`
 
-	UsageType      *string `json:"usageType" validate:"omitempty"`
-	Province       *string `json:"province" validate:"omitempty"`
-	Street         *string `json:"street" validate:"omitempty"`
-	Alley          *string `json:"alley" validate:"omitempty"`
-	Plaque         *string `json:"plaque" validate:"omitempty"`
-	UnitNumber     *string `json:"unitNumber" validate:"omitempty"`
-	BuildingFloors *int    `json:"buildingFloors" validate:"omitempty"`
-	UnitsPerFloor  *string `json:"unitsPerFloor" validate:"omitempty"`
-	BuildingAge    *string `json:"buildingAge" validate:"omitempty"`
-	FullAddress    *string `json:"fullAddress" validate:"omitempty"`
+	UsageType      *string        `json:"usageType" validate:"omitempty"`
+	UsageTypes     []string       `json:"usageTypes" validate:"omitempty"`
+	UsageSections  []UsageSection `json:"usageSections" validate:"omitempty"`
+	Province       *string        `json:"province" validate:"omitempty"`
+	Street         *string        `json:"street" validate:"omitempty"`
+	Alley          *string        `json:"alley" validate:"omitempty"`
+	Plaque         *string        `json:"plaque" validate:"omitempty"`
+	UnitNumber     *string        `json:"unitNumber" validate:"omitempty"`
+	BuildingFloors *int           `json:"buildingFloors" validate:"omitempty"`
+	UnitsPerFloor  *string        `json:"unitsPerFloor" validate:"omitempty"`
+	BuildingAge    *string        `json:"buildingAge" validate:"omitempty"`
+	FullAddress    *string        `json:"fullAddress" validate:"omitempty"`
 
 	PricePerMeter      *float64 `json:"pricePerMeter" validate:"omitempty"`
 	PriceNegotiable    *bool    `json:"priceNegotiable" validate:"omitempty"`
@@ -157,6 +165,9 @@ type ListPropertiesQuery struct {
 	Status          string
 	DealType        string
 	PropertyType    string
+	UsageType       string
+	UsageTypes      []string
+	SectionUsage    string
 	OwnerCustomerID string
 	ConsultantID    string
 	City            string
@@ -173,8 +184,13 @@ type ListPropertiesQuery struct {
 	Elevator        *bool
 	Warehouse       *bool
 
-	// ViewerID / ViewerRole drive confidential-file visibility filtering.
-	// Managers see all; others only see confidential listings they own.
+	// IDs restricts the result to these publicIds (export / selected rows).
+	IDs []string
+
+	// MaxLimit raises the repository page-size cap (List is 100; export uses 2000).
+	MaxLimit int
+
+	// ViewerID / ViewerRole are retained for callers; listing visibility is office-wide.
 	ViewerID   string
 	ViewerRole string
 }
@@ -192,9 +208,11 @@ type PropertyResponse struct {
 	Rent            float64     `json:"rent"`
 	PropertyType    string      `json:"propertyType"`
 	Rooms           int         `json:"rooms"`
+	MasterRooms     int         `json:"masterRooms"`
 	Floor           int         `json:"floor"`
 	Parking         bool        `json:"parking"`
 	Elevator        bool        `json:"elevator"`
+	ElevatorType    string      `json:"elevatorType,omitempty"`
 	Warehouse       bool        `json:"warehouse"`
 	Images          []string    `json:"images"`
 	Coordinates     Coordinates `json:"coordinates"`
@@ -205,16 +223,18 @@ type PropertyResponse struct {
 	Description     string      `json:"description"`
 	DealType        string      `json:"dealType"`
 
-	UsageType      string `json:"usageType,omitempty"`
-	Province       string `json:"province,omitempty"`
-	Street         string `json:"street,omitempty"`
-	Alley          string `json:"alley,omitempty"`
-	Plaque         string `json:"plaque,omitempty"`
-	UnitNumber     string `json:"unitNumber,omitempty"`
-	BuildingFloors int    `json:"buildingFloors,omitempty"`
-	UnitsPerFloor  string `json:"unitsPerFloor,omitempty"`
-	BuildingAge    string `json:"buildingAge,omitempty"`
-	FullAddress    string `json:"fullAddress,omitempty"`
+	UsageType      string         `json:"usageType,omitempty"`
+	UsageTypes     []string       `json:"usageTypes"`
+	UsageSections  []UsageSection `json:"usageSections"`
+	Province       string         `json:"province,omitempty"`
+	Street         string         `json:"street,omitempty"`
+	Alley          string         `json:"alley,omitempty"`
+	Plaque         string         `json:"plaque,omitempty"`
+	UnitNumber     string         `json:"unitNumber,omitempty"`
+	BuildingFloors int            `json:"buildingFloors,omitempty"`
+	UnitsPerFloor  string         `json:"unitsPerFloor,omitempty"`
+	BuildingAge    string         `json:"buildingAge,omitempty"`
+	FullAddress    string         `json:"fullAddress,omitempty"`
 
 	PricePerMeter      float64 `json:"pricePerMeter,omitempty"`
 	PriceNegotiable    bool    `json:"priceNegotiable"`
@@ -237,17 +257,17 @@ type PropertyResponse struct {
 	DeliveryStatus string   `json:"deliveryStatus,omitempty"`
 	Amenities      []string `json:"amenities"`
 
-	OwnerName              string   `json:"ownerName,omitempty"`
-	OwnerMobile            string   `json:"ownerMobile,omitempty"`
-	IntroductionMethod     string   `json:"introductionMethod,omitempty"`
-	HideOwnerPhone         bool     `json:"hideOwnerPhone"`
-	OwnerPhoneHidden       bool     `json:"ownerPhoneHidden"`
-	CanManage              bool     `json:"canManage"`
-	CanFullManage          bool     `json:"canFullManage"`
-	FileOwnership          string   `json:"fileOwnership,omitempty"`
-	FileScope              string   `json:"fileScope,omitempty"`
-	PublishNationalNetwork bool     `json:"publishNationalNetwork"`
-	IsConfidential         bool     `json:"isConfidential"`
+	OwnerName              string `json:"ownerName,omitempty"`
+	OwnerMobile            string `json:"ownerMobile,omitempty"`
+	IntroductionMethod     string `json:"introductionMethod,omitempty"`
+	HideOwnerPhone         bool   `json:"hideOwnerPhone"`
+	OwnerPhoneHidden       bool   `json:"ownerPhoneHidden"`
+	CanManage              bool   `json:"canManage"`
+	CanFullManage          bool   `json:"canFullManage"`
+	FileOwnership          string `json:"fileOwnership,omitempty"`
+	FileScope              string `json:"fileScope,omitempty"`
+	PublishNationalNetwork bool   `json:"publishNationalNetwork"`
+	IsConfidential         bool   `json:"isConfidential"`
 	// FollowerIDs are agency team collaborator user IDs (unused for CONSULTANT ownership).
 	FollowerIDs     []string `json:"followerIds"`
 	PrivateNotes    string   `json:"privateNotes,omitempty"`

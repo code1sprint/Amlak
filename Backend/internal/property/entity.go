@@ -63,33 +63,33 @@ type ParticipationOwner struct {
 }
 
 type ParticipationDetails struct {
-	FileRange             string               `json:"fileRange" bson:"fileRange"`
-	Neighborhood          string               `json:"neighborhood" bson:"neighborhood"`
-	Street                string               `json:"street" bson:"street"`
-	Alley                 string               `json:"alley" bson:"alley"`
-	Plaque                string               `json:"plaque" bson:"plaque"`
-	LandArea              float64              `json:"landArea" bson:"landArea"`
-	LandFrontage          float64              `json:"landFrontage" bson:"landFrontage"`
-	LandPosition          string               `json:"landPosition" bson:"landPosition"`
-	CurrentUsage          string               `json:"currentUsage" bson:"currentUsage"`
-	OwnershipModel        string               `json:"ownershipModel" bson:"ownershipModel"`
-	Owners                []ParticipationOwner `json:"owners" bson:"owners"`
-	PermitStatus          string               `json:"permitStatus" bson:"permitStatus"`
-	AllowedFloors         float64              `json:"allowedFloors" bson:"allowedFloors"`
-	AllowedDensity        float64              `json:"allowedDensity" bson:"allowedDensity"`
-	OccupancyRatio        float64              `json:"occupancyRatio" bson:"occupancyRatio"`
-	BuildableUnits        float64              `json:"buildableUnits" bson:"buildableUnits"`
-	ApproxUsefulArea      float64              `json:"approxUsefulArea" bson:"approxUsefulArea"`
-	OwnersSharePercent    float64              `json:"ownersSharePercent" bson:"ownersSharePercent"`
-	BuilderSharePercent   float64              `json:"builderSharePercent" bson:"builderSharePercent"`
-	TotalBlaavaz          float64              `json:"totalBlaavaz" bson:"totalBlaavaz"`
-	ValuationAddendum     string               `json:"valuationAddendum" bson:"valuationAddendum"`
-	BuildProposalTime     string               `json:"buildProposalTime" bson:"buildProposalTime"`
-	ExpectedMaterialCost  float64              `json:"expectedMaterialCost" bson:"expectedMaterialCost"`
-	ProposedContractType  string               `json:"proposedContractType" bson:"proposedContractType"`
-	ConsultantNotes       string               `json:"consultantNotes" bson:"consultantNotes"`
-	Documents             []string             `json:"documents" bson:"documents"`
-	GiftSuite             string               `json:"giftSuite" bson:"giftSuite"`
+	FileRange            string               `json:"fileRange" bson:"fileRange"`
+	Neighborhood         string               `json:"neighborhood" bson:"neighborhood"`
+	Street               string               `json:"street" bson:"street"`
+	Alley                string               `json:"alley" bson:"alley"`
+	Plaque               string               `json:"plaque" bson:"plaque"`
+	LandArea             float64              `json:"landArea" bson:"landArea"`
+	LandFrontage         float64              `json:"landFrontage" bson:"landFrontage"`
+	LandPosition         string               `json:"landPosition" bson:"landPosition"`
+	CurrentUsage         string               `json:"currentUsage" bson:"currentUsage"`
+	OwnershipModel       string               `json:"ownershipModel" bson:"ownershipModel"`
+	Owners               []ParticipationOwner `json:"owners" bson:"owners"`
+	PermitStatus         string               `json:"permitStatus" bson:"permitStatus"`
+	AllowedFloors        float64              `json:"allowedFloors" bson:"allowedFloors"`
+	AllowedDensity       float64              `json:"allowedDensity" bson:"allowedDensity"`
+	OccupancyRatio       float64              `json:"occupancyRatio" bson:"occupancyRatio"`
+	BuildableUnits       float64              `json:"buildableUnits" bson:"buildableUnits"`
+	ApproxUsefulArea     float64              `json:"approxUsefulArea" bson:"approxUsefulArea"`
+	OwnersSharePercent   float64              `json:"ownersSharePercent" bson:"ownersSharePercent"`
+	BuilderSharePercent  float64              `json:"builderSharePercent" bson:"builderSharePercent"`
+	TotalBlaavaz         float64              `json:"totalBlaavaz" bson:"totalBlaavaz"`
+	ValuationAddendum    string               `json:"valuationAddendum" bson:"valuationAddendum"`
+	BuildProposalTime    string               `json:"buildProposalTime" bson:"buildProposalTime"`
+	ExpectedMaterialCost float64              `json:"expectedMaterialCost" bson:"expectedMaterialCost"`
+	ProposedContractType string               `json:"proposedContractType" bson:"proposedContractType"`
+	ConsultantNotes      string               `json:"consultantNotes" bson:"consultantNotes"`
+	Documents            []string             `json:"documents" bson:"documents"`
+	GiftSuite            string               `json:"giftSuite" bson:"giftSuite"`
 }
 
 // Property is the listing / supply file (full wizard fields).
@@ -106,9 +106,11 @@ type Property struct {
 	Rent            float64
 	PropertyType    string
 	Rooms           int
+	MasterRooms     int
 	Floor           int
 	Parking         bool
 	Elevator        bool
+	ElevatorType    string
 	Warehouse       bool
 	Images          []string
 	Coordinates     Coordinates
@@ -119,6 +121,8 @@ type Property struct {
 	DealType        string
 
 	UsageType      string
+	UsageTypes     []string
+	UsageSections  []UsageSection
 	Province       string
 	Street         string
 	Alley          string
@@ -150,18 +154,18 @@ type Property struct {
 	DeliveryStatus string
 	Amenities      []string
 
-	OwnerName           string
-	OwnerMobile         string
-	IntroductionMethod  string
-	HideOwnerPhone      bool
-	FileOwnership       string
-	FileScope           string
+	OwnerName              string
+	OwnerMobile            string
+	IntroductionMethod     string
+	HideOwnerPhone         bool
+	FileOwnership          string
+	FileScope              string
 	PublishNationalNetwork bool
-	IsConfidential      bool
-	FollowerIDs         []string
-	PrivateNotes        string
-	PublicNotes         string
-	CoverImageIndex     int
+	IsConfidential         bool
+	FollowerIDs            []string
+	PrivateNotes           string
+	PublicNotes            string
+	CoverImageIndex        int
 
 	Participation *ParticipationDetails
 

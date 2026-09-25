@@ -93,6 +93,7 @@ func DefaultPalizLanding() *Landing {
 			CtaLabel:    "مشاهدهٔ همهٔ املاک",
 			CtaHref:     "/listings",
 			PropertyIDs: []string{},
+			Listings:    []FeaturedListing{},
 			Items:       []FeaturedPropertyItem{},
 		},
 		Map: MapContent{},

@@ -84,9 +84,11 @@ export default function UsersPage() {
     setUserActive,
   } = useUserStore();
 
+  const currentUser = useUserStore((s) => s.currentUser);
   const hasPermission = usePermissionStore((s) => s.hasPermission);
   const canCreate = hasPermission(PermissionModule.USERS, PermissionAction.CREATE);
   const canUpdate = hasPermission(PermissionModule.USERS, PermissionAction.UPDATE);
+  const canRevealPassword = currentUser?.role === UserRole.SUPER_ADMIN;
 
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<User | null>(null);
@@ -182,6 +184,7 @@ export default function UsersPage() {
                 user={user}
                 index={idx}
                 canUpdate={canUpdate}
+                canRevealPassword={canRevealPassword}
                 onEdit={() => {
                   setEditing(user);
                   setFormOpen(true);
@@ -206,6 +209,11 @@ export default function UsersPage() {
                   <tr>
                     <th className="px-4 py-3 text-right font-semibold">کاربر</th>
                     <th className="px-4 py-3 text-right font-semibold">تماس</th>
+                    {canRevealPassword ? (
+                      <th className="px-4 py-3 text-right font-semibold">
+                        رمز عبور
+                      </th>
+                    ) : null}
                     <th className="px-4 py-3 text-right font-semibold">نقش</th>
                     <th className="px-4 py-3 text-right font-semibold">وضعیت</th>
                     <th className="hidden px-4 py-3 text-right font-semibold lg:table-cell">
@@ -256,6 +264,14 @@ export default function UsersPage() {
                       <td className="px-4 py-3 text-muted-foreground">
                         {user.phone || "—"}
                       </td>
+                      {canRevealPassword ? (
+                        <td className="px-4 py-3">
+                          <StaffPasswordCell
+                            password={user.password}
+                            revealable={user.role !== UserRole.SUPER_ADMIN}
+                          />
+                        </td>
+                      ) : null}
                       <td className="px-4 py-3">
                         <span
                           className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${ROLE_COLORS[user.role]}`}
@@ -368,16 +384,58 @@ function isPasswordPolicyError(message: string): boolean {
   return /رمز عبور/.test(message);
 }
 
+function StaffPasswordCell({
+  password,
+  revealable,
+}: {
+  password?: string;
+  revealable: boolean;
+}) {
+  const [visible, setVisible] = React.useState(false);
+  if (!revealable) {
+    return <span className="text-xs text-muted-foreground">—</span>;
+  }
+  if (!password) {
+    return (
+      <span className="text-xs text-muted-foreground" title="پس از تنظیم رمز جدید در ویرایش، اینجا نمایش داده می‌شود">
+        ثبت‌نشده
+      </span>
+    );
+  }
+  return (
+    <div className="flex items-center gap-1">
+      <span className="font-mono text-xs" dir="ltr">
+        {visible ? password : "••••••••"}
+      </span>
+      <button
+        type="button"
+        onClick={() => setVisible((v) => !v)}
+        className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
+        aria-label={visible ? "پنهان کردن رمز" : "نمایش رمز"}
+        title={visible ? "پنهان کردن رمز" : "نمایش رمز"}
+      >
+        {visible ? (
+          <EyeOffIcon className="h-3.5 w-3.5" />
+        ) : (
+          <EyeIcon className="h-3.5 w-3.5" />
+        )}
+      </button>
+    </div>
+  );
+}
+
 function UserCard({
   user,
   index,
   canUpdate,
+  canRevealPassword,
   onEdit,
   onToggleStatus,
 }: {
   user: User;
   index: number;
   canUpdate: boolean;
+  canRevealPassword: boolean;
   onEdit: () => void;
   onToggleStatus: () => void;
 }) {
@@ -455,6 +513,15 @@ function UserCard({
             {user.department ? <span>{user.department}</span> : null}
             <span>عضویت: {formatDate(user.createdAt)}</span>
           </div>
+          {canRevealPassword ? (
+            <div className="flex items-center gap-2 pt-1 text-xs">
+              <span className="text-muted-foreground">رمز عبور:</span>
+              <StaffPasswordCell
+                password={user.password}
+                revealable={user.role !== UserRole.SUPER_ADMIN}
+              />
+            </div>
+          ) : null}
         </div>
       </div>
     </motion.div>
@@ -860,10 +927,17 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
               <p className="text-xs text-muted-foreground">
                 {passwordPolicyHint(passwordRules)}
               </p>
+            ) : editing && canResetPassword && editing.password ? (
+              <p className="text-xs text-muted-foreground">
+                رمز فعلی:{" "}
+                <span className="font-mono" dir="ltr">
+                  {editing.password}
+                </span>
+              </p>
             ) : editing && canResetPassword ? (
               <p className="text-xs text-muted-foreground">
-                رمزهای قبلی قابل بازیابی نیستند؛ برای تغییر، رمز جدید را اینجا
-                وارد کنید.
+                رمز فعلی ثبت نشده؛ برای نمایش در لیست، رمز جدید را اینجا وارد
+                کنید.
               </p>
             ) : !editing ? (
               <p id="u-password-hint" className="text-xs text-muted-foreground">

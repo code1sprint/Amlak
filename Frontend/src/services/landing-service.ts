@@ -5,6 +5,7 @@
 
 import type { LandingContent, LandingNavLink, UpdateLandingInput } from "@/types";
 import { DEFAULT_LANDING } from "@/lib/default-landing";
+import { normalizeFeaturedListings } from "@/lib/landing-public-overlay";
 import { apiRequest, apiUpload } from "@/services/http-client";
 
 /** Ensure About appears in the public navbar for older CMS payloads. */
@@ -103,6 +104,10 @@ export function mergeLandingWithDefaults(
   ) {
     seo.ogImage = base.seo.ogImage;
   }
+  const featuredListings = normalizeFeaturedListings(
+    data.featured?.listings,
+    data.featured?.propertyIds,
+  );
   return {
     ...base,
     ...data,
@@ -120,9 +125,8 @@ export function mergeLandingWithDefaults(
     featured: {
       ...base.featured,
       ...data.featured,
-      propertyIds: Array.isArray(data.featured?.propertyIds)
-        ? data.featured.propertyIds
-        : base.featured.propertyIds,
+      listings: featuredListings,
+      propertyIds: featuredListings.map((l) => l.propertyId),
       items: Array.isArray(data.featured?.items)
         ? data.featured.items
         : base.featured.items,

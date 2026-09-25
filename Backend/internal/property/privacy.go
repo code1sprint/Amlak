@@ -75,7 +75,7 @@ func effectiveOwnership(ownership string) string {
 }
 
 // CanFullManageProperty reports whether the viewer is the primary consultant or a manager.
-// Full manage: change consultantId, private notes, owner phone, ownership/confidentiality, delete.
+// Full manage: change consultantId, private notes, owner phone, ownership, team list, delete.
 func CanFullManageProperty(viewerID, viewerRole, consultantID string) bool {
 	if IsManagerRole(viewerRole) {
 		return true
@@ -87,14 +87,11 @@ func CanFullManageProperty(viewerID, viewerRole, consultantID string) bool {
 }
 
 // CanManageProperty reports whether the viewer may update the listing (full or limited team edit).
-// Personal/confidential: consultant + managers only.
+// Personal (no team): consultant + managers only.
 // Agency: consultant, managers, or a member of followerIds (team collaborators).
 func CanManageProperty(viewerID, viewerRole string, a PropertyAccess) bool {
 	if CanFullManageProperty(viewerID, viewerRole, a.ConsultantID) {
 		return true
-	}
-	if a.IsConfidential {
-		return false
 	}
 	if effectiveOwnership(a.FileOwnership) != FileOwnershipAgency {
 		return false
@@ -103,12 +100,9 @@ func CanManageProperty(viewerID, viewerRole string, a PropertyAccess) bool {
 }
 
 // CanViewProperty reports whether the viewer may see the listing at all.
-// Confidential files are visible only to the assigned consultant and managers.
-func CanViewProperty(viewerID, viewerRole string, a PropertyAccess) bool {
-	if !a.IsConfidential {
-		return true
-	}
-	return CanFullManageProperty(viewerID, viewerRole, a.ConsultantID)
+// Inventory is office-wide; owner phone / private notes stay separately redacted.
+func CanViewProperty(_, _ string, _ PropertyAccess) bool {
+	return true
 }
 
 // CanViewPrivatePropertyFields is owner phone + private notes (full manage only).
@@ -170,17 +164,12 @@ func requireCanFullManage(ctx context.Context, consultantID string) error {
 	return nil
 }
 
-// NormalizeOwnershipRules enforces AGENCY ↔ confidential mutual exclusion and
-// ensures the primary consultant is on the agency team list.
-func NormalizeOwnershipRules(fileOwnership string, isConfidential bool, consultantID string, followerIDs []string) (ownership string, confidential bool, followers []string) {
+// NormalizeOwnershipRules keeps agency team lists valid and always clears
+// isConfidential (legacy field; no longer gates visibility or edit).
+func NormalizeOwnershipRules(fileOwnership string, _ bool, consultantID string, followerIDs []string) (ownership string, confidential bool, followers []string) {
 	ownership = effectiveOwnership(fileOwnership)
-	confidential = isConfidential
 	consultantID = strings.TrimSpace(consultantID)
 
-	if confidential {
-		ownership = FileOwnershipConsultant
-		return ownership, true, nil
-	}
 	if ownership == FileOwnershipAgency {
 		return ownership, false, ensureIDInSlice(followerIDs, consultantID)
 	}
@@ -277,9 +266,6 @@ func LimitedUpdateForbiddenFields(req UpdatePropertyRequest, existing *Property)
 		}
 	}
 	if req.FileOwnership != nil && effectiveOwnership(*req.FileOwnership) != effectiveOwnership(existing.FileOwnership) {
-		return fullManageForbiddenErr()
-	}
-	if req.IsConfidential != nil && *req.IsConfidential != existing.IsConfidential {
 		return fullManageForbiddenErr()
 	}
 	if req.FollowerIDs != nil && !sameIDSet(req.FollowerIDs, existing.FollowerIDs) {

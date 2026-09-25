@@ -1,19 +1,24 @@
 "use client";
 
+import * as React from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 
 import {
   ARCHITECTURE_STYLE_LABELS,
   CABINET_TYPE_LABELS,
+  ELEVATOR_TYPE_LABELS,
   FACADE_MATERIAL_LABELS,
   FLOORING_TYPE_LABELS,
   PARKING_TYPE_LABELS,
   PROPERTY_CONDITION_LABELS,
   UNIT_POSITION_LABELS,
+  allowedConditionsForPropertyType,
+  isConditionAllowedForPropertyType,
 } from "@/constants";
 import {
   ArchitectureStyle,
   CabinetType,
+  ElevatorType,
   FacadeMaterial,
   FlooringType,
   ParkingType,
@@ -44,15 +49,41 @@ export function DetailsStep({
     register,
     control,
     setValue,
+    getValues,
+    watch,
     formState: { errors },
   } = form;
+  const hasElevator = watch("elevator");
+  const propertyType = watch("propertyType");
+  const propertyCondition = watch("propertyCondition");
+
+  const conditionOptions = React.useMemo(() => {
+    const allowed = allowedConditionsForPropertyType(propertyType);
+    if (
+      propertyCondition &&
+      !allowed.includes(propertyCondition as PropertyCondition)
+    ) {
+      return [propertyCondition as PropertyCondition, ...allowed];
+    }
+    return allowed;
+  }, [propertyCondition, propertyType]);
+
+  const previousPropertyType = React.useRef(propertyType);
+  React.useEffect(() => {
+    if (previousPropertyType.current === propertyType) return;
+    previousPropertyType.current = propertyType;
+    const current = getValues("propertyCondition");
+    if (current && !isConditionAllowedForPropertyType(propertyType, current)) {
+      setValue("propertyCondition", "", { shouldDirty: true, shouldValidate: true });
+    }
+  }, [getValues, propertyType, setValue]);
 
   return (
     <div className="space-y-6">
-      <SectionTitle title="سبک و پارکینگ" />
+      <SectionTitle title="دیزاین داخلی و پارکینگ" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="سبک معماری" required error={errors.architectureStyle?.message}>
+        <Field label="دیزاین داخلی" required error={errors.architectureStyle?.message}>
           <Controller
             control={control}
             name="architectureStyle"
@@ -121,13 +152,41 @@ export function DetailsStep({
             render={({ field }) => (
               <RHFSelect
                 value={field.value ? "true" : "false"}
-                onChange={(v) => field.onChange(v === "true")}
+                onChange={(v) => {
+                  const next = v === "true";
+                  field.onChange(next);
+                  if (!next) {
+                    setValue("elevatorType", "", { shouldDirty: true, shouldValidate: true });
+                  }
+                }}
                 placeholder="انتخاب"
                 options={[...YES_NO_OPTIONS]}
               />
             )}
           />
         </Field>
+        {hasElevator ? (
+          <Field label="نوع آسانسور" required error={errors.elevatorType?.message}>
+            <Controller
+              control={control}
+              name="elevatorType"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...Object.values(ElevatorType).map((v) => ({
+                      value: v,
+                      label: ELEVATOR_TYPE_LABELS[v],
+                    })),
+                  ]}
+                />
+              )}
+            />
+          </Field>
+        ) : null}
       </div>
 
       <SectionTitle title="نما، کفپوش و کابینت" />
@@ -229,13 +288,13 @@ export function DetailsStep({
                 value={field.value || (SENTINEL as never)}
                 onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
                 placeholder="انتخاب"
-                options={[
-                  { value: SENTINEL, label: "—" },
-                  ...Object.values(PropertyCondition).map((v) => ({
-                    value: v,
-                    label: PROPERTY_CONDITION_LABELS[v],
-                  })),
-                ]}
+                    options={[
+                      { value: SENTINEL, label: "—" },
+                      ...conditionOptions.map((v) => ({
+                        value: v,
+                        label: PROPERTY_CONDITION_LABELS[v],
+                      })),
+                    ]}
               />
             )}
           />

@@ -6,7 +6,8 @@
     "dev": "next dev --webpack",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:unit": "node --experimental-strip-types --test src/modules/properties/*.test.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

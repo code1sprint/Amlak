@@ -100,22 +100,11 @@ func (s *service) Update(ctx context.Context, req UpdateLandingRequest) (*Landin
 		l.SmartSearch = *req.SmartSearch
 	}
 	if req.Featured != nil {
+		prevListings := l.Featured.Listings
 		l.Featured = *req.Featured
-		// Persist selection only; cards are resolved from CRM on read.
-		ids := make([]string, 0, len(l.Featured.PropertyIDs))
-		seen := map[string]struct{}{}
-		for _, id := range l.Featured.PropertyIDs {
-			id = strings.TrimSpace(id)
-			if id == "" {
-				continue
-			}
-			if _, ok := seen[id]; ok {
-				continue
-			}
-			seen[id] = struct{}{}
-			ids = append(ids, id)
-		}
-		l.Featured.PropertyIDs = ids
+		// Persist selection + overlay only; cards are resolved from CRM on read.
+		l.Featured.Listings = mergeFeaturedListings(prevListings, l.Featured.Listings, l.Featured.PropertyIDs)
+		l.Featured.PropertyIDs = listingPropertyIDs(l.Featured.Listings)
 		l.Featured.Items = nil
 	}
 	// Map section retired — ignore client payload and keep cleared.

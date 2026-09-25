@@ -28,6 +28,15 @@ export interface PropertyGalleryProps {
   title: string;
   propertyType: PropertyType;
   className?: string;
+  /** Image used as the listing preview; gallery opens on this tile. */
+  coverIndex?: number;
+  /** Stretch the cover to fill the parent column instead of a fixed aspect. */
+  fillHeight?: boolean;
+}
+
+function clampCoverIndex(index: number, count: number): number {
+  if (count <= 0 || !Number.isFinite(index) || index < 0) return 0;
+  return Math.min(Math.trunc(index), count - 1);
 }
 
 export function PropertyGallery({
@@ -35,8 +44,9 @@ export function PropertyGallery({
   title,
   propertyType,
   className,
+  coverIndex = 0,
+  fillHeight = false,
 }: PropertyGalleryProps) {
-  const [active, setActive] = React.useState(0);
   const [lightbox, setLightbox] = React.useState(false);
   const Icon = propertyIcon(propertyType);
   const gradient = propertyGradient(propertyType);
@@ -50,6 +60,9 @@ export function PropertyGallery({
   );
 
   const count = resolved.length;
+  const [active, setActive] = React.useState(() =>
+    clampCoverIndex(coverIndex, count),
+  );
   const clamp = React.useCallback(
     (i: number) => (count === 0 ? 0 : ((i % count) + count) % count),
     [count],
@@ -66,8 +79,8 @@ export function PropertyGallery({
   }, []);
 
   React.useEffect(() => {
-    setActive(0);
-  }, [resolved]);
+    setActive(clampCoverIndex(coverIndex, count));
+  }, [resolved, coverIndex, count]);
 
   React.useEffect(() => {
     if (!lightbox) return;
@@ -86,9 +99,21 @@ export function PropertyGallery({
   }, [lightbox, go]);
 
   return (
-    <div className={cn("flex min-w-0 flex-col gap-2 sm:gap-3", className)}>
-      {/* Main image — fixed aspect so all listings look the same size */}
-      <div className="group relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10 sm:aspect-[16/10]">
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-2 sm:gap-3",
+        fillHeight && "h-full",
+        className,
+      )}
+    >
+      <div
+        className={cn(
+          "group relative w-full overflow-hidden rounded-2xl bg-muted ring-1 ring-foreground/10",
+          fillHeight
+            ? "min-h-[280px] flex-1 sm:min-h-[360px]"
+            : "aspect-[4/3] sm:aspect-[16/10]",
+        )}
+      >
         {count > 0 ? (
           <button
             type="button"

@@ -174,6 +174,49 @@ func DealFolderFromObjectKey(objectKey string) (string, bool) {
 
 // DealFolderFromPublicPath extracts the deal folder from a public URL path
 // (e.g. "/uploads/deals/D-0001/x.pdf").
+// ObjectKeyFromPublicPath turns a stored public URL/path into a bucket key
+// (e.g. "/uploads/properties/abc/1.webp" → "properties/abc/1.webp").
+func ObjectKeyFromPublicPath(publicPrefix, public string) (string, bool) {
+	public = strings.TrimSpace(public)
+	if public == "" {
+		return "", false
+	}
+	prefix := strings.TrimRight(strings.TrimSpace(publicPrefix), "/")
+	if prefix == "" {
+		prefix = "/uploads"
+	}
+	if i := strings.Index(public, "://"); i >= 0 {
+		if slash := strings.Index(public[i+3:], "/"); slash >= 0 {
+			public = public[i+3+slash:]
+		}
+	}
+	if idx := strings.Index(public, prefix+"/"); idx >= 0 {
+		public = public[idx+len(prefix)+1:]
+	} else {
+		public = strings.TrimPrefix(public, prefix)
+		public = strings.TrimPrefix(public, "/")
+	}
+	public = strings.TrimPrefix(public, "/")
+	if public == "" || strings.Contains(public, "..") {
+		return "", false
+	}
+	return public, true
+}
+
+// PublicPathBelongsToProperty reports whether the stored image lives under
+// properties/{propertyID}/ — used so a zip cannot pull another listing's files.
+func PublicPathBelongsToProperty(publicPrefix, public, propertyID string) bool {
+	key, ok := ObjectKeyFromPublicPath(publicPrefix, public)
+	if !ok {
+		return false
+	}
+	want, err := PropertyPrefix(propertyID)
+	if err != nil {
+		return false
+	}
+	return key == want || strings.HasPrefix(key, want+"/")
+}
+
 func DealFolderFromPublicPath(publicPrefix, reqPath string) (string, bool) {
 	prefix := strings.TrimRight(strings.TrimSpace(publicPrefix), "/")
 	if prefix == "" {

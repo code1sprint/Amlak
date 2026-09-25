@@ -1,0 +1,480 @@
+/* ISO A4 portrait: one listing = one page. */
+.sheet-paper,
+.property-sheet:not(.property-sheet-catalog) {
+  width: 210mm;
+  height: 297mm;
+  box-sizing: border-box;
+}
+
+.property-sheet {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  color: #161210;
+  padding: 8mm 10mm 7mm;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.property-sheet-inner {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.property-sheet-watermark {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 0;
+}
+
+.property-sheet-watermark img {
+  width: 46%;
+  max-width: 280px;
+  max-height: 280px;
+  object-fit: contain;
+  opacity: 0.045;
+}
+
+.property-sheet-watermark-text {
+  padding: 0 24px;
+  text-align: center;
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  opacity: 0.04;
+}
+
+.property-sheet-inner > * {
+  position: relative;
+  z-index: 1;
+}
+
+.property-sheet-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 4mm;
+  border-bottom: 1px solid color-mix(in srgb, var(--sheet-accent, #480010) 55%, #e8e4de);
+}
+
+.property-sheet-brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.property-sheet-logo {
+  width: 14mm;
+  height: 14mm;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.property-sheet-logo-mark {
+  flex-shrink: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.property-sheet-header h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+
+.property-sheet-header p {
+  margin: 3px 0 0;
+  color: #6b6560;
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.property-sheet-deal {
+  margin: 0;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+
+/* RTL: first column sits on the right (photo + specs), second on the left (facts). */
+.property-sheet-hero {
+  display: grid;
+  grid-template-columns: 62mm 1fr;
+  gap: 6mm;
+  align-items: start;
+  margin-top: 4mm;
+  flex-shrink: 0;
+}
+
+.property-sheet-media {
+  display: flex;
+  width: 62mm;
+  flex-direction: column;
+  gap: 3mm;
+}
+
+.property-sheet-cover {
+  width: 62mm;
+  height: 46mm;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: #111;
+}
+
+.property-sheet-cover img,
+.property-sheet-cover-empty {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.property-sheet-cover-empty {
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 13px;
+}
+
+.property-sheet-intro {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.property-sheet-meta {
+  margin: 0 0 6px;
+  color: #6b6560;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.property-sheet-intro h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+}
+
+.property-sheet-street {
+  margin: 6px 0 0;
+  color: #6b6560;
+  font-size: 12px;
+}
+
+.property-sheet-price {
+  margin-top: 10px;
+}
+
+.property-sheet-price-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.property-sheet-price-row span {
+  color: #6b6560;
+  font-size: 11px;
+}
+
+.property-sheet-price-row strong {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+}
+
+.property-sheet-price-notes {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 6px 0 0;
+  color: #4a4541;
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.property-sheet-specs {
+  display: grid;
+  margin: 0;
+}
+
+.property-sheet-specs > div {
+  display: grid;
+  grid-template-columns: 20mm 1fr;
+  align-items: baseline;
+  gap: 4px;
+  padding: 1.2mm 0;
+  border-bottom: 1px solid #f0ece7;
+}
+
+.property-sheet-specs dt {
+  color: #8a847e;
+  font-size: 10px;
+}
+
+.property-sheet-specs dd {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.property-sheet-block {
+  margin-top: 4mm;
+  min-height: 0;
+}
+
+.property-sheet-section-label {
+  margin: 0 0 1.5mm;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+}
+
+.property-sheet-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 10mm;
+}
+
+.property-sheet-details > div {
+  display: grid;
+  grid-template-columns: 28mm 1fr;
+  align-items: baseline;
+  gap: 6px;
+  padding: 1.3mm 0;
+  border-bottom: 1px solid #f0ece7;
+}
+
+.property-sheet-details dt {
+  color: #8a847e;
+  font-size: 10px;
+}
+
+.property-sheet-details dd {
+  margin: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.property-sheet-amenities,
+.property-sheet-notes {
+  margin: 0;
+  color: #3d3935;
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.property-sheet-amenities {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.property-sheet-notes {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+}
+
+.property-sheet-footer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: auto;
+  padding-top: 3mm;
+  border-top: 1px solid #ece8e3;
+  color: #6b6560;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.property-sheet-footer p {
+  margin: 0;
+}
+
+.sheet-paper-landscape {
+  width: 297mm;
+  min-height: 210mm;
+}
+
+.property-sheet-catalog {
+  page: sheet-landscape;
+  width: 297mm;
+  height: auto;
+  min-height: 210mm;
+  overflow: visible;
+  box-sizing: border-box;
+  padding: 9mm 10mm 8mm;
+}
+
+.property-sheet-catalog .property-sheet-inner {
+  min-height: calc(210mm - 17mm);
+}
+
+.property-sheet-catalog-heading {
+  min-width: 0;
+}
+
+.property-sheet-catalog-title {
+  margin: 0;
+  color: #6b6560;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.property-sheet-catalog-note {
+  margin: 3px 0 0;
+  color: #8a847e;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.property-sheet-table {
+  width: 100%;
+  margin-top: 6mm;
+  border-collapse: collapse;
+}
+
+.property-sheet-table th,
+.property-sheet-table td {
+  padding: 2.6mm 2mm;
+  border-bottom: 1px solid #ece8e3;
+  text-align: right;
+  vertical-align: top;
+}
+
+.property-sheet-table th {
+  color: #8a847e;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.property-sheet-table td {
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.property-sheet-table td.col-title {
+  font-weight: 600;
+}
+
+.property-sheet-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+@page sheet-portrait {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@page sheet-landscape {
+  size: A4 landscape;
+  margin: 8mm;
+}
+
+.property-sheet:not(.property-sheet-catalog) {
+  page: sheet-portrait;
+}
+
+@media screen {
+  .sheet-paper,
+  .sheet-paper-landscape {
+    box-shadow: 0 18px 50px rgba(22, 18, 16, 0.1);
+  }
+}
+
+@media print {
+  html,
+  body {
+    width: auto;
+    height: auto;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  .sheet-page {
+    min-height: 0 !important;
+    background: #fff !important;
+  }
+
+  .sheet-toolbar,
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+
+  .sheet-paper {
+    width: 210mm !important;
+    height: 297mm !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .sheet-paper-landscape {
+    width: auto !important;
+    min-height: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .property-sheet:not(.property-sheet-catalog) {
+    width: 210mm;
+    height: 297mm;
+    max-height: 297mm;
+    overflow: hidden;
+    break-after: avoid;
+    break-inside: avoid;
+    page-break-after: avoid;
+    page-break-inside: avoid;
+  }
+
+  .property-sheet-catalog {
+    width: auto;
+    min-height: auto;
+    padding: 0;
+  }
+
+  .property-sheet-table thead {
+    display: table-header-group;
+  }
+
+  .property-sheet-table thead,
+  .property-sheet-table tr {
+    break-inside: avoid;
+  }
+}

@@ -26,6 +26,7 @@ import {
 import type { Property, User } from "@/types";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { formatCompact, formatCurrency, getInitials } from "@/utils/format";
 import { resolveMediaUrl } from "@/utils/media";
@@ -37,6 +38,11 @@ export interface PropertyCardProps {
   consultant?: User;
   /** Optional index for staggered entrance animation. */
   index?: number;
+  /** Extra actions (e.g. Divar copy). Clicks are isolated from card navigation. */
+  actions?: React.ReactNode;
+  selectable?: boolean;
+  selected?: boolean;
+  onSelectedChange?: (selected: boolean) => void;
   className?: string;
 }
 
@@ -44,6 +50,10 @@ export function PropertyCard({
   property,
   consultant,
   index = 0,
+  actions,
+  selectable = false,
+  selected = false,
+  onSelectedChange,
   className,
 }: PropertyCardProps) {
   const Icon = propertyIcon(property.propertyType);
@@ -65,7 +75,8 @@ export function PropertyCard({
       transition={{ duration: 0.25, delay: Math.min(index * 0.03, 0.3) }}
       whileHover={{ y: -4 }}
       className={cn(
-        "group flex cursor-pointer flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 transition-shadow hover:shadow-lg",
+        "group relative flex cursor-pointer flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10 transition-shadow hover:shadow-lg",
+        selected && "ring-2 ring-primary/60",
         className,
       )}
       role="link"
@@ -92,10 +103,31 @@ export function PropertyCard({
           </div>
         )}
 
+        {selectable ? (
+          <div
+            className="absolute left-2 top-2 z-10"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <Checkbox
+              checked={selected}
+              aria-label={`انتخاب ${property.code}`}
+              className="size-5 border-white/70 bg-black/45 data-checked:border-primary"
+              onCheckedChange={(value) => onSelectedChange?.(Boolean(value))}
+            />
+          </div>
+        ) : null}
+
         {/* Code badge */}
         <Badge
           variant="secondary"
-          className="absolute left-2 top-2 bg-black/55 text-white backdrop-blur-sm"
+          className={cn(
+            "absolute top-2 bg-black/55 text-white backdrop-blur-sm",
+            selectable ? "left-9" : "left-2",
+          )}
         >
           {property.code}
         </Badge>
@@ -164,6 +196,24 @@ export function PropertyCard({
             <span className="line-clamp-1 text-[11px] text-muted-foreground">
               {consultant.name}
             </span>
+          </div>
+        ) : null}
+
+        {actions ? (
+          <div
+            className={cn(
+              "absolute inset-x-0 bottom-0 z-20 bg-card/95 p-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur-sm",
+              "opacity-0 pointer-events-none transition-opacity duration-200",
+              "group-hover:pointer-events-auto group-hover:opacity-100",
+              "group-focus-within:pointer-events-auto group-focus-within:opacity-100",
+            )}
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            {actions}
           </div>
         ) : null}
       </div>

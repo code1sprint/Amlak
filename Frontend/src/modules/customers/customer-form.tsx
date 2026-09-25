@@ -137,10 +137,11 @@ export function CustomerForm({
   }, [consultants, currentUser, canPickOtherAssignees]);
 
   const [tagDraft, setTagDraft] = React.useState("");
+  const [areaDraft, setAreaDraft] = React.useState("");
   const [createInitialLead, setCreateInitialLead] = React.useState(!isEdit);
   const [leadIntent, setLeadIntent] = React.useState<LeadIntent>(LeadIntent.BUY);
   const [leadBudgetMax, setLeadBudgetMax] = React.useState<string>("");
-  const [leadArea, setLeadArea] = React.useState("");
+  const [leadAreas, setLeadAreas] = React.useState<string[]>([]);
   const [leadPropertyType, setLeadPropertyType] = React.useState<PropertyType>(
     PropertyType.APARTMENT,
   );
@@ -211,6 +212,17 @@ export function CustomerForm({
     );
   };
 
+  const addArea = () => {
+    const value = areaDraft.trim();
+    if (!value || leadAreas.includes(value)) return;
+    setLeadAreas([...leadAreas, value]);
+    setAreaDraft("");
+  };
+
+  const removeArea = (area: string) => {
+    setLeadAreas(leadAreas.filter((a) => a !== area));
+  };
+
   const onSubmit = async (values: CustomerFormValues) => {
     try {
       const payload = formValuesToCreateInput(values);
@@ -224,6 +236,10 @@ export function CustomerForm({
       const created = await createCustomer(payload);
 
       if (showLeadSection) {
+        const pendingArea = areaDraft.trim();
+        const areas = pendingArea && !leadAreas.includes(pendingArea)
+          ? [...leadAreas, pendingArea]
+          : leadAreas;
         const budget = Number(leadBudgetMax) || undefined;
         await leadService.createLead({
           customerId: created.id,
@@ -233,7 +249,7 @@ export function CustomerForm({
           budgetMax: leadIntent === LeadIntent.BUY ? budget : undefined,
           rentMax: leadIntent === LeadIntent.RENT ? budget : undefined,
           propertyTypes: [leadPropertyType],
-          preferredAreas: leadArea.trim() ? [leadArea.trim()] : [],
+          preferredAreas: areas,
           notes: values.notes,
           assignedConsultantId: values.assignedConsultantId,
           matchedPropertyIds: [],
@@ -348,27 +364,29 @@ export function CustomerForm({
           </label>
 
           {showLeadSection ? (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="نوع قصد">
-                <RHFSelect
-                  value={leadIntent}
-                  onChange={setLeadIntent}
-                  options={Object.values(LeadIntent).map((v) => ({
-                    value: v,
-                    label: LEAD_INTENT_LABELS[v],
-                  }))}
-                />
-              </Field>
-              <Field label="نوع ملک">
-                <RHFSelect
-                  value={leadPropertyType}
-                  onChange={setLeadPropertyType}
-                  options={Object.values(PropertyType).map((v) => ({
-                    value: v,
-                    label: PROPERTY_TYPE_LABELS[v],
-                  }))}
-                />
-              </Field>
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="نوع قصد">
+                  <RHFSelect
+                    value={leadIntent}
+                    onChange={setLeadIntent}
+                    options={Object.values(LeadIntent).map((v) => ({
+                      value: v,
+                      label: LEAD_INTENT_LABELS[v],
+                    }))}
+                  />
+                </Field>
+                <Field label="نوع ملک">
+                  <RHFSelect
+                    value={leadPropertyType}
+                    onChange={setLeadPropertyType}
+                    options={Object.values(PropertyType).map((v) => ({
+                      value: v,
+                      label: PROPERTY_TYPE_LABELS[v],
+                    }))}
+                  />
+                </Field>
+              </div>
               <Field label={leadIntent === LeadIntent.RENT ? "سقف اجاره / رهن" : "سقف بودجه"}>
                 <NumberInput
                   value={leadBudgetMax}
@@ -377,54 +395,86 @@ export function CustomerForm({
                 />
               </Field>
               <Field label="محله موردنظر">
-                <Input
-                  value={leadArea}
-                  onChange={(e) => setLeadArea(e.target.value)}
-                  placeholder="مثلاً سعادت‌آباد"
-                />
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <Input
+                      value={areaDraft}
+                      onChange={(e) => setAreaDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addArea();
+                        }
+                      }}
+                      placeholder="محله + Enter"
+                    />
+                    <Button type="button" variant="outline" size="icon" onClick={addArea} aria-label="افزودن محله">
+                      <PlusIcon />
+                    </Button>
+                  </div>
+                  {leadAreas.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {leadAreas.map((area) => (
+                        <Badge key={area} variant="secondary" className="gap-1">
+                          {area}
+                          <button
+                            type="button"
+                            onClick={() => removeArea(area)}
+                            className="inline-flex size-3.5 items-center justify-center rounded-full hover:bg-muted"
+                            aria-label={`Remove ${area}`}
+                          >
+                            <XIcon className="size-2.5" />
+                          </button>
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
               </Field>
             </div>
           ) : null}
         </div>
       ) : null}
 
-      <Field label="برچسب‌ها" error={errors.tags?.message}>
-        <div className="space-y-2">
-          <div className="flex gap-2">
-            <Input
-              value={tagDraft}
-              onChange={(e) => setTagDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addTag();
-                }
-              }}
-              placeholder="برچسب + Enter"
-            />
-            <Button type="button" variant="outline" size="icon" onClick={addTag} aria-label="افزودن برچسب">
-              <PlusIcon />
-            </Button>
-          </div>
-          {tags.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
-              {tags.map((tag) => (
-                <Badge key={tag} variant="secondary" className="gap-1">
-                  {tag}
-                  <button
-                    type="button"
-                    onClick={() => removeTag(tag)}
-                    className="inline-flex size-3.5 items-center justify-center rounded-full hover:bg-muted"
-                    aria-label={`Remove ${tag}`}
-                  >
-                    <XIcon className="size-2.5" />
-                  </button>
-                </Badge>
-              ))}
+      {!showLeadSection ? (
+        <Field label="برچسب‌ها" error={errors.tags?.message}>
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <Input
+                value={tagDraft}
+                onChange={(e) => setTagDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addTag();
+                  }
+                }}
+                placeholder="برچسب + Enter"
+              />
+              <Button type="button" variant="outline" size="icon" onClick={addTag} aria-label="افزودن برچسب">
+                <PlusIcon />
+              </Button>
             </div>
-          ) : null}
-        </div>
-      </Field>
+            {tags.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {tags.map((tag) => (
+                  <Badge key={tag} variant="secondary" className="gap-1">
+                    {tag}
+                    <button
+                      type="button"
+                      onClick={() => removeTag(tag)}
+                      className="inline-flex size-3.5 items-center justify-center rounded-full hover:bg-muted"
+                      aria-label={`Remove ${tag}`}
+                    >
+                      <XIcon className="size-2.5" />
+                    </button>
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </Field>
+      ) : null}
 
       <Field label="یادداشت‌ها" htmlFor="notes" error={errors.notes?.message}>
         <Textarea id="notes" rows={3} placeholder="توضیحات تکمیلی…" {...register("notes")} />

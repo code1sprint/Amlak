@@ -19,8 +19,10 @@ const collectionName = "properties"
 type Repository interface {
 	EnsureIndexes(ctx context.Context) error
 	BackfillPublicIDs(ctx context.Context) (int, error)
+	BackfillUsageTypes(ctx context.Context) (int, error)
 	Create(ctx context.Context, p *Property) error
 	FindByID(ctx context.Context, id string) (*Property, error)
+	FindByIDs(ctx context.Context, ids []string) ([]*Property, error)
 	FindByIDIncludingDeleted(ctx context.Context, id string) (*Property, error)
 	FindByCode(ctx context.Context, code string) (*Property, error)
 	Update(ctx context.Context, p *Property) error
@@ -56,9 +58,11 @@ type propertyDoc struct {
 	Rent            float64            `bson:"rent"`
 	PropertyType    string             `bson:"propertyType"`
 	Rooms           int                `bson:"rooms"`
+	MasterRooms     int                `bson:"masterRooms"`
 	Floor           int                `bson:"floor"`
 	Parking         bool               `bson:"parking"`
 	Elevator        bool               `bson:"elevator"`
+	ElevatorType    string             `bson:"elevatorType"`
 	Warehouse       bool               `bson:"warehouse"`
 	Images          []string           `bson:"images"`
 	Coordinates     Coordinates        `bson:"coordinates"`
@@ -68,16 +72,18 @@ type propertyDoc struct {
 	Description     string             `bson:"description"`
 	DealType        string             `bson:"dealType"`
 
-	UsageType      string `bson:"usageType"`
-	Province       string `bson:"province"`
-	Street         string `bson:"street"`
-	Alley          string `bson:"alley"`
-	Plaque         string `bson:"plaque"`
-	UnitNumber     string `bson:"unitNumber"`
-	BuildingFloors int    `bson:"buildingFloors"`
-	UnitsPerFloor  string `bson:"unitsPerFloor"`
-	BuildingAge    string `bson:"buildingAge"`
-	FullAddress    string `bson:"fullAddress"`
+	UsageType      string         `bson:"usageType"`
+	UsageTypes     []string       `bson:"usageTypes"`
+	UsageSections  []UsageSection `bson:"usageSections"`
+	Province       string         `bson:"province"`
+	Street         string         `bson:"street"`
+	Alley          string         `bson:"alley"`
+	Plaque         string         `bson:"plaque"`
+	UnitNumber     string         `bson:"unitNumber"`
+	BuildingFloors int            `bson:"buildingFloors"`
+	UnitsPerFloor  string         `bson:"unitsPerFloor"`
+	BuildingAge    string         `bson:"buildingAge"`
+	FullAddress    string         `bson:"fullAddress"`
 
 	PricePerMeter      float64 `bson:"pricePerMeter"`
 	PriceNegotiable    bool    `bson:"priceNegotiable"`
@@ -154,6 +160,9 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 		{Keys: bson.D{{Key: "status", Value: 1}}},
 		{Keys: bson.D{{Key: "dealType", Value: 1}}},
 		{Keys: bson.D{{Key: "propertyType", Value: 1}}},
+		{Keys: bson.D{{Key: "usageType", Value: 1}}},
+		{Keys: bson.D{{Key: "usageTypes", Value: 1}}},
+		{Keys: bson.D{{Key: "usageSections.usage", Value: 1}}},
 		{Keys: bson.D{{Key: "ownerCustomerId", Value: 1}}},
 		{Keys: bson.D{{Key: "consultantId", Value: 1}}},
 		{Keys: bson.D{{Key: "province", Value: 1}}},
@@ -208,6 +217,51 @@ func (r *mongoRepository) BackfillPublicIDs(ctx context.Context) (int, error) {
 	return updated, cur.Err()
 }
 
+// BackfillUsageTypes copies legacy usageType into usageTypes when the array is missing.
+func (r *mongoRepository) BackfillUsageTypes(ctx context.Context) (int, error) {
+	if r.col == nil {
+		return 0, nil
+	}
+	filter := bson.M{
+		"$and": []bson.M{
+			{"usageType": bson.M{"$exists": true, "$nin": []interface{}{"", nil}}},
+			{"$or": []bson.M{
+				{"usageTypes": bson.M{"$exists": false}},
+				{"usageTypes": nil},
+				{"usageTypes": bson.A{}},
+			}},
+		},
+	}
+	cur, err := r.col.Find(ctx, filter)
+	if err != nil {
+		return 0, err
+	}
+	defer cur.Close(ctx)
+
+	updated := 0
+	for cur.Next(ctx) {
+		var doc propertyDoc
+		if err := cur.Decode(&doc); err != nil {
+			return updated, err
+		}
+		primary := strings.TrimSpace(doc.UsageType)
+		if primary == "" {
+			continue
+		}
+		res, err := r.col.UpdateOne(ctx,
+			bson.M{"_id": doc.OID},
+			bson.M{"$set": bson.M{"usageTypes": []string{primary}}},
+		)
+		if err != nil {
+			return updated, err
+		}
+		if res.ModifiedCount > 0 {
+			updated++
+		}
+	}
+	return updated, cur.Err()
+}
+
 func (r *mongoRepository) Create(ctx context.Context, p *Property) error {
 	if r.col == nil {
 		return errormap.ErrInternal
@@ -251,6 +305,40 @@ func (r *mongoRepository) FindByID(ctx context.Context, id string) (*Property, e
 		return nil, err
 	}
 	return fromDoc(&doc), nil
+}
+
+func (r *mongoRepository) FindByIDs(ctx context.Context, ids []string) ([]*Property, error) {
+	if r.col == nil {
+		return nil, errormap.ErrInternal
+	}
+	ids = normalizeIDs(ids, 0)
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	cur, err := r.col.Find(ctx, bson.M{"publicId": bson.M{"$in": ids}, "deletedAt": nil})
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+	byID := make(map[string]*Property, len(ids))
+	for cur.Next(ctx) {
+		var doc propertyDoc
+		if err := cur.Decode(&doc); err != nil {
+			return nil, err
+		}
+		p := fromDoc(&doc)
+		byID[p.ID] = p
+	}
+	if err := cur.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]*Property, 0, len(ids))
+	for _, id := range ids {
+		if p := byID[id]; p != nil {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }
 
 func (r *mongoRepository) FindByIDIncludingDeleted(ctx context.Context, id string) (*Property, error) {
@@ -601,11 +689,17 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 	if q.PropertyType != "" {
 		filter["propertyType"] = q.PropertyType
 	}
+	for _, clause := range UsageFilterClauses(q.UsageType, q.UsageTypes, q.SectionUsage) {
+		filter = mergeAndFilter(filter, clause)
+	}
 	if q.OwnerCustomerID != "" {
 		filter["ownerCustomerId"] = q.OwnerCustomerID
 	}
 	if q.ConsultantID != "" {
 		filter["consultantId"] = q.ConsultantID
+	}
+	if len(q.IDs) > 0 {
+		filter["publicId"] = bson.M{"$in": q.IDs}
 	}
 	if q.City != "" {
 		filter["city"] = q.City
@@ -659,21 +753,6 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 		filter["warehouse"] = *q.Warehouse
 	}
 
-	// Hide confidential listings from viewers who are not the assigned consultant or a manager.
-	if q.ViewerRole != "" && !IsManagerRole(q.ViewerRole) {
-		viewerID := strings.TrimSpace(q.ViewerID)
-		confidentialOK := bson.M{"isConfidential": bson.M{"$ne": true}}
-		if viewerID != "" {
-			confidentialOK = bson.M{
-				"$or": []bson.M{
-					{"isConfidential": bson.M{"$ne": true}},
-					{"isConfidential": true, "consultantId": viewerID},
-				},
-			}
-		}
-		filter = bson.M{"$and": []bson.M{filter, confidentialOK}}
-	}
-
 	total, err := r.col.CountDocuments(ctx, filter)
 	if err != nil {
 		return nil, 0, err
@@ -687,8 +766,12 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 	if limit < 1 {
 		limit = 10
 	}
-	if limit > 100 {
-		limit = 100
+	capLimit := 100
+	if q.MaxLimit > capLimit {
+		capLimit = q.MaxLimit
+	}
+	if limit > capLimit {
+		limit = capLimit
 	}
 	skip := int64((page - 1) * limit)
 
@@ -738,9 +821,11 @@ func toDoc(p *Property) *propertyDoc {
 		Rent:                   p.Rent,
 		PropertyType:           p.PropertyType,
 		Rooms:                  p.Rooms,
+		MasterRooms:            p.MasterRooms,
 		Floor:                  p.Floor,
 		Parking:                p.Parking,
 		Elevator:               p.Elevator,
+		ElevatorType:           strings.TrimSpace(p.ElevatorType),
 		Warehouse:              p.Warehouse,
 		Images:                 stringSlicesOrEmpty(p.Images),
 		Coordinates:            p.Coordinates,
@@ -750,6 +835,8 @@ func toDoc(p *Property) *propertyDoc {
 		Description:            p.Description,
 		DealType:               p.DealType,
 		UsageType:              strings.TrimSpace(p.UsageType),
+		UsageTypes:             stringSlicesOrEmpty(p.UsageTypes),
+		UsageSections:          cloneUsageSections(p.UsageSections),
 		Province:               strings.TrimSpace(p.Province),
 		Street:                 strings.TrimSpace(p.Street),
 		Alley:                  strings.TrimSpace(p.Alley),
@@ -807,6 +894,7 @@ func toDoc(p *Property) *propertyDoc {
 }
 
 func fromDoc(doc *propertyDoc) *Property {
+	primary, usages, sections := HydrateUsage(doc.UsageType, doc.UsageTypes, doc.UsageSections)
 	return &Property{
 		ID:                     doc.PublicID,
 		Code:                   doc.Code,
@@ -820,9 +908,11 @@ func fromDoc(doc *propertyDoc) *Property {
 		Rent:                   doc.Rent,
 		PropertyType:           doc.PropertyType,
 		Rooms:                  doc.Rooms,
+		MasterRooms:            doc.MasterRooms,
 		Floor:                  doc.Floor,
 		Parking:                doc.Parking,
 		Elevator:               doc.Elevator,
+		ElevatorType:           doc.ElevatorType,
 		Warehouse:              doc.Warehouse,
 		Images:                 stringSlicesOrEmpty(doc.Images),
 		Coordinates:            doc.Coordinates,
@@ -831,7 +921,9 @@ func fromDoc(doc *propertyDoc) *Property {
 		ConsultantID:           doc.ConsultantID,
 		Description:            doc.Description,
 		DealType:               doc.DealType,
-		UsageType:              doc.UsageType,
+		UsageType:              primary,
+		UsageTypes:             usages,
+		UsageSections:          sections,
 		Province:               doc.Province,
 		Street:                 doc.Street,
 		Alley:                  doc.Alley,
@@ -887,3 +979,12 @@ func fromDoc(doc *propertyDoc) *Property {
 	}
 }
 
+func mergeAndFilter(filter, extra bson.M) bson.M {
+	if len(extra) == 0 {
+		return filter
+	}
+	if existing, ok := filter["$and"].([]bson.M); ok {
+		return bson.M{"$and": append(existing, extra)}
+	}
+	return bson.M{"$and": []bson.M{filter, extra}}
+}

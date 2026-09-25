@@ -18,7 +18,7 @@
   { "id": "perm-014", "role": "MANAGER", "module": "SETTINGS", "actions": ["VIEW"] },
 
   { "id": "perm-015", "role": "CONSULTANT", "module": "CUSTOMERS", "actions": ["VIEW", "CREATE", "UPDATE", "EXPORT", "COPY", "PRINT"] },
-  { "id": "perm-016", "role": "CONSULTANT", "module": "PROPERTIES", "actions": ["VIEW", "CREATE", "UPDATE", "COPY", "PRINT"] },
+  { "id": "perm-016", "role": "CONSULTANT", "module": "PROPERTIES", "actions": ["VIEW", "CREATE", "UPDATE", "EXPORT", "DOWNLOAD", "COPY", "PRINT"] },
   { "id": "perm-017", "role": "CONSULTANT", "module": "ACTIVITIES", "actions": ["VIEW", "CREATE", "UPDATE", "EXPORT"] },
   { "id": "perm-018", "role": "CONSULTANT", "module": "LEADS", "actions": ["VIEW", "CREATE", "UPDATE", "EXPORT", "COPY", "PRINT"] },
   { "id": "perm-018b", "role": "CONSULTANT", "module": "DEALS", "actions": ["VIEW", "CREATE", "UPDATE", "EXPORT", "COPY", "PRINT"] },

@@ -4,6 +4,7 @@ import { Controller, type UseFormReturn } from "react-hook-form";
 
 import {
   AMENITY_GROUPS,
+  DEED_STATUS_FORM_VALUES,
   DEED_STATUS_LABELS,
   DELIVERY_STATUS_LABELS,
 } from "@/constants";
@@ -31,6 +32,10 @@ export function AmenitiesStep({
   } = form;
   const deedStatuses = watch("deedStatuses") ?? [];
   const amenities = watch("amenities") ?? [];
+  const deedOptions = [
+    ...DEED_STATUS_FORM_VALUES,
+    ...deedStatuses.filter((status) => !DEED_STATUS_FORM_VALUES.includes(status)),
+  ];
 
   const toggleDeed = (status: DeedStatus) => {
     const next = deedStatuses.includes(status)
@@ -54,7 +59,7 @@ export function AmenitiesStep({
           وضعیت سند <span className="text-destructive">*</span>
         </p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {Object.values(DeedStatus).map((status) => (
+          {deedOptions.map((status) => (
             <label key={status} className="flex items-center gap-2 text-sm">
               <Checkbox
                 checked={deedStatuses.includes(status)}

@@ -121,7 +121,7 @@ func Load(envFiles ...string) (*Config, error) {
 		return nil, fmt.Errorf("invalid REDIS_DB: %w", err)
 	}
 
-	maxUploadMB, err := strconv.ParseInt(getEnv("UPLOAD_MAX_MB", "5"), 10, 64)
+	maxUploadMB, err := strconv.ParseInt(getEnv("UPLOAD_MAX_MB", "20"), 10, 64)
 	if err != nil {
 		return nil, fmt.Errorf("invalid UPLOAD_MAX_MB: %w", err)
 	}

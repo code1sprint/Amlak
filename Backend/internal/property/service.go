@@ -36,6 +36,9 @@ type Service interface {
 	SetStatusInternal(ctx context.Context, id, status string) error
 	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPropertiesResponse, error)
+	ExportCSV(ctx context.Context, q ListPropertiesQuery, includeOwnerPhone bool) ([]byte, error)
+	DownloadImagesZip(ctx context.Context, id string) (data []byte, filename string, err error)
+	DownloadImagesZipMany(ctx context.Context, ids []string) (data []byte, filename string, err error)
 	CheckCode(ctx context.Context, code, excludeID string) (*CheckCodeResponse, error)
 	UploadImages(ctx context.Context, propertyID string, files []UploadedFile) (*UploadImagesResponse, error)
 	EnsureIndexes(ctx context.Context) error
@@ -71,6 +74,9 @@ func (s *service) Repo() Repository {
 func (s *service) EnsureIndexes(ctx context.Context) error {
 	// Assign publicIds before creating the unique index (legacy docs).
 	if _, err := s.repo.BackfillPublicIDs(ctx); err != nil {
+		return err
+	}
+	if _, err := s.repo.BackfillUsageTypes(ctx); err != nil {
 		return err
 	}
 	return s.repo.EnsureIndexes(ctx)
@@ -137,6 +143,32 @@ func requireTrimmed(value, field string) error {
 func requirePositive(value float64, field string) error {
 	if value <= 0 {
 		return errormap.New(400, field+" is required", errormap.ErrValidation)
+	}
+	return nil
+}
+
+func normalizeMasterRooms(rooms, masterRooms int) int {
+	if rooms <= 0 || masterRooms <= 0 {
+		return 0
+	}
+	if masterRooms > rooms {
+		return rooms
+	}
+	return masterRooms
+}
+
+func validateMasterRooms(rooms, masterRooms int) error {
+	if masterRooms < 0 {
+		return errormap.New(400, "masterRooms cannot be negative", errormap.ErrValidation)
+	}
+	if rooms <= 0 {
+		if masterRooms > 0 {
+			return errormap.New(400, "masterRooms must be 0 when rooms is 0", errormap.ErrValidation)
+		}
+		return nil
+	}
+	if masterRooms > rooms {
+		return errormap.New(400, "masterRooms cannot exceed rooms", errormap.ErrValidation)
 	}
 	return nil
 }
@@ -275,14 +307,14 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	if err := requireTrimmed(req.PropertyType, "propertyType"); err != nil {
 		return err
 	}
-	if err := requireTrimmed(req.UsageType, "usageType"); err != nil {
-		return err
-	}
 	if err := requirePositive(req.Area, "area"); err != nil {
 		return err
 	}
 	if req.Rooms < 0 {
 		return errormap.New(400, "rooms cannot be negative", errormap.ErrValidation)
+	}
+	if err := validateMasterRooms(req.Rooms, req.MasterRooms); err != nil {
+		return err
 	}
 
 	if err := requireTrimmed(req.Province, "province"); err != nil {
@@ -350,6 +382,11 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	if err := requireTrimmed(req.ParkingType, "parkingType"); err != nil {
 		return err
 	}
+	if req.Elevator {
+		if err := requireTrimmed(req.ElevatorType, "elevatorType"); err != nil {
+			return err
+		}
+	}
 	if err := requireTrimmed(req.FacadeMaterial, "facadeMaterial"); err != nil {
 		return err
 	}
@@ -360,6 +397,9 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 		return err
 	}
 	if err := requireTrimmed(req.PropertyCondition, "propertyCondition"); err != nil {
+		return err
+	}
+	if err := ValidatePropertyCondition(req.PropertyType, req.PropertyCondition); err != nil {
 		return err
 	}
 	if err := requireTrimmed(req.UnitPosition, "unitPosition"); err != nil {
@@ -414,6 +454,18 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		return nil, err
 	}
 
+	usageRequired := req.DealType != DealParticipation
+	usagePrimary, usageTypes, usageSections, err := applyUsageFields(
+		req.PropertyType,
+		req.UsageType,
+		req.UsageTypes,
+		req.UsageSections,
+		usageRequired,
+	)
+	if err != nil {
+		return nil, err
+	}
+
 	ownerMobile, err := normalizeOptionalMobile(req.OwnerMobile)
 	if err != nil {
 		return nil, err
@@ -461,6 +513,11 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		desc = strings.TrimSpace(req.PublicNotes)
 	}
 
+	elevatorType := ""
+	if req.Elevator {
+		elevatorType = strings.TrimSpace(req.ElevatorType)
+	}
+
 	now := time.Now().UTC()
 	publicID := strings.TrimSpace(req.ID)
 	if publicID != "" {
@@ -492,9 +549,11 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		Rent:                   req.Rent,
 		PropertyType:           req.PropertyType,
 		Rooms:                  req.Rooms,
+		MasterRooms:            normalizeMasterRooms(req.Rooms, req.MasterRooms),
 		Floor:                  req.Floor,
 		Parking:                req.Parking,
 		Elevator:               req.Elevator,
+		ElevatorType:           elevatorType,
 		Warehouse:              req.Warehouse,
 		Images:                 stringSlicesOrEmpty(req.Images),
 		Coordinates:            req.Coordinates,
@@ -503,7 +562,9 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		ConsultantID:           strings.TrimSpace(req.ConsultantID),
 		Description:            desc,
 		DealType:               req.DealType,
-		UsageType:              strings.TrimSpace(req.UsageType),
+		UsageType:              usagePrimary,
+		UsageTypes:             usageTypes,
+		UsageSections:          usageSections,
 		Province:               strings.TrimSpace(req.Province),
 		Street:                 strings.TrimSpace(req.Street),
 		Alley:                  strings.TrimSpace(req.Alley),
@@ -777,9 +838,29 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	setFloat(&p.Rent, req.Rent)
 	setStr(&p.PropertyType, req.PropertyType)
 	setInt(&p.Rooms, req.Rooms)
+	setInt(&p.MasterRooms, req.MasterRooms)
+	if req.Rooms != nil || req.MasterRooms != nil {
+		if p.Rooms < 0 {
+			return nil, errormap.New(400, "rooms cannot be negative", errormap.ErrValidation)
+		}
+		if p.Rooms == 0 {
+			p.MasterRooms = 0
+		} else if req.MasterRooms == nil && p.MasterRooms > p.Rooms {
+			p.MasterRooms = p.Rooms
+		} else if err := validateMasterRooms(p.Rooms, p.MasterRooms); err != nil {
+			return nil, err
+		}
+	}
 	setInt(&p.Floor, req.Floor)
 	setBool(&p.Parking, req.Parking)
 	setBool(&p.Elevator, req.Elevator)
+	setStr(&p.ElevatorType, req.ElevatorType)
+	if req.Elevator != nil && !*req.Elevator {
+		p.ElevatorType = ""
+	}
+	if p.Elevator && req.Elevator != nil && strings.TrimSpace(p.ElevatorType) == "" {
+		return nil, errormap.New(400, "elevatorType is required", errormap.ErrValidation)
+	}
 	setBool(&p.Warehouse, req.Warehouse)
 	if req.Images != nil {
 		if len(req.Images) == 0 {
@@ -817,7 +898,31 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	}
 	setStr(&p.Description, req.Description)
 	setStr(&p.DealType, req.DealType)
-	setStr(&p.UsageType, req.UsageType)
+	usageTouched := req.UsageType != nil || req.UsageTypes != nil || req.UsageSections != nil || req.PropertyType != nil
+	if usageTouched {
+		primary := p.UsageType
+		if req.UsageType != nil {
+			primary = *req.UsageType
+		}
+		usages := p.UsageTypes
+		if req.UsageTypes != nil {
+			usages = req.UsageTypes
+		}
+		sections := p.UsageSections
+		if req.UsageSections != nil {
+			sections = req.UsageSections
+		}
+		required := p.DealType != DealParticipation
+		nextPrimary, nextUsages, nextSections, err := applyUsageFields(p.PropertyType, primary, usages, sections, required)
+		if err != nil {
+			return nil, err
+		}
+		p.UsageType = nextPrimary
+		p.UsageTypes = nextUsages
+		p.UsageSections = nextSections
+	} else {
+		p.UsageType, p.UsageTypes, p.UsageSections = HydrateUsage(p.UsageType, p.UsageTypes, p.UsageSections)
+	}
 	setStr(&p.Province, req.Province)
 	setStr(&p.Street, req.Street)
 	setStr(&p.Alley, req.Alley)
@@ -849,6 +954,11 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	setStr(&p.GuardName, req.GuardName)
 	setStr(&p.GuardPhone, req.GuardPhone)
 	setStr(&p.PropertyCondition, req.PropertyCondition)
+	if strings.TrimSpace(p.PropertyCondition) != "" {
+		if err := ValidatePropertyCondition(p.PropertyType, p.PropertyCondition); err != nil {
+			return nil, err
+		}
+	}
 	setStr(&p.UnitPosition, req.UnitPosition)
 	if req.DeedStatuses != nil {
 		p.DeedStatuses = req.DeedStatuses
@@ -952,15 +1062,33 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	return resp, nil
 }
 
-func (s *service) List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPropertiesResponse, error) {
+func validateListFilters(q ListPropertiesQuery) error {
 	if q.Status != "" && !IsValidStatus(q.Status) {
-		return nil, errormap.New(400, "invalid status filter", errormap.ErrValidation)
+		return errormap.New(400, "invalid status filter", errormap.ErrValidation)
 	}
 	if q.DealType != "" && !IsValidDealType(q.DealType) {
-		return nil, errormap.New(400, "invalid dealType filter", errormap.ErrValidation)
+		return errormap.New(400, "invalid dealType filter", errormap.ErrValidation)
 	}
 	if q.PropertyType != "" && !IsValidPropertyType(q.PropertyType) {
-		return nil, errormap.New(400, "invalid propertyType filter", errormap.ErrValidation)
+		return errormap.New(400, "invalid propertyType filter", errormap.ErrValidation)
+	}
+	if q.UsageType != "" && !IsValidUsageType(q.UsageType) {
+		return errormap.New(400, "invalid usageType filter", errormap.ErrValidation)
+	}
+	for _, u := range q.UsageTypes {
+		if !IsValidUsageType(u) {
+			return errormap.New(400, "invalid usageTypes filter", errormap.ErrValidation)
+		}
+	}
+	if q.SectionUsage != "" && !IsValidUsageType(q.SectionUsage) {
+		return errormap.New(400, "invalid sectionUsage filter", errormap.ErrValidation)
+	}
+	return nil
+}
+
+func (s *service) List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPropertiesResponse, error) {
+	if err := validateListFilters(q); err != nil {
+		return nil, err
 	}
 	q.ViewerID = requestctx.UserID(ctx)
 	q.ViewerRole = requestctx.UserRole(ctx)

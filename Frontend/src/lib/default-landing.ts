@@ -730,7 +730,8 @@ export const DEFAULT_LANDING: LandingContent = {
     "ctaLabel": "مشاهدهٔ همهٔ املاک",
     "ctaHref": "/listings",
     "items": [],
-    "propertyIds": []
+    "propertyIds": [],
+    "listings": []
   },
   "map": {
     "eyebrow": "",

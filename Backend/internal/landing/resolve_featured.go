@@ -26,107 +26,65 @@ func (s *service) resolveFeaturedItems(ctx context.Context, f *FeaturedContent) 
 	if f == nil {
 		return
 	}
-	ids := make([]string, 0, len(f.PropertyIDs))
-	seen := map[string]struct{}{}
-	for _, id := range f.PropertyIDs {
-		id = strings.TrimSpace(id)
-		if id == "" {
-			continue
-		}
-		if _, ok := seen[id]; ok {
-			continue
-		}
-		seen[id] = struct{}{}
-		ids = append(ids, id)
-	}
-	f.PropertyIDs = ids
+	f.Listings = normalizeFeaturedListings(f.Listings, f.PropertyIDs)
+	f.PropertyIDs = listingPropertyIDs(f.Listings)
 
-	if s.properties == nil || len(ids) == 0 {
+	if s.properties == nil || len(f.Listings) == 0 {
 		if f.Items == nil {
 			f.Items = []FeaturedPropertyItem{}
 		}
 		return
 	}
 
-	items := make([]FeaturedPropertyItem, 0, len(ids))
-	for i, id := range ids {
-		p, err := s.properties.FindByID(ctx, id)
-		if err != nil || p == nil {
+	items := make([]FeaturedPropertyItem, 0, len(f.Listings))
+	for i, listing := range f.Listings {
+		p, err := s.properties.FindByID(ctx, listing.PropertyID)
+		if err != nil || !isPubliclyListable(p) {
 			continue
 		}
-		items = append(items, propertyToFeaturedItem(p, i))
+		items = append(items, propertyToFeaturedItem(p, listing, i))
 	}
 	f.Items = items
 }
 
-func propertyToFeaturedItem(p *property.Property, index int) FeaturedPropertyItem {
-	place := strings.TrimSpace(p.FullAddress)
-	if place == "" {
-		parts := make([]string, 0, 3)
-		for _, part := range []string{p.District, p.City} {
-			part = strings.TrimSpace(part)
-			if part != "" {
-				parts = append(parts, part)
-			}
-		}
-		if len(parts) == 0 && strings.TrimSpace(p.Address) != "" {
-			place = strings.TrimSpace(p.Address)
-		} else {
-			place = strings.Join(parts, "، ")
-		}
-	}
+func propertyToFeaturedItem(p *property.Property, listing FeaturedListing, index int) FeaturedPropertyItem {
+	card := applyOverlay(publicDefaults(p), listing.Overlay, p.DealType)
 
-	img := ""
-	if len(p.Images) > 0 {
-		idx := p.CoverImageIndex
-		if idx < 0 || idx >= len(p.Images) {
-			idx = 0
-		}
-		img = p.Images[idx]
-	}
-
-	price, sub := formatPropertyPrice(p)
 	amenities := p.Amenities
 	if amenities == nil {
 		amenities = []string{}
 	}
+
+	id := strings.TrimSpace(listing.PublicID)
+	if id == "" {
+		id = publicListingID(listing.PropertyID)
+	}
+
 	return FeaturedPropertyItem{
-		ID:         p.ID,
-		Title:      strings.TrimSpace(p.Title),
-		Place:      place,
+		ID:         id,
+		Title:      card.Title,
+		Place:      card.Place,
 		Type:       propertyTypeLabel(p.PropertyType),
 		Status:     dealStatusLabel(p.DealType),
-		Price:      price,
-		SubPrice:   sub,
-		Area:       int(p.Area),
-		Rooms:      p.Rooms,
+		Price:      card.Price,
+		SubPrice:   card.SubPrice,
+		Area:       card.Area,
+		Rooms:      card.Rooms,
 		Baths:      0,
-		Img:        img,
-		Gallery:    len(p.Images),
+		Img:        card.Img,
+		Gallery:    card.Gallery,
 		Accent:     featuredAccents[index%len(featuredAccents)],
 		Featured:   true,
 		City:       strings.TrimSpace(p.City),
 		District:   strings.TrimSpace(p.District),
 		Province:   strings.TrimSpace(p.Province),
 		DealType:   strings.ToUpper(strings.TrimSpace(p.DealType)),
-		PriceValue: primaryPriceValue(p),
+		PriceValue: card.PriceValue,
 		Parking:    p.Parking,
 		Elevator:   p.Elevator,
 		Warehouse:  p.Warehouse,
 		HasGuard:   strings.TrimSpace(p.GuardName) != "",
 		Amenities:  amenities,
-	}
-}
-
-func primaryPriceValue(p *property.Property) float64 {
-	switch strings.ToUpper(strings.TrimSpace(p.DealType)) {
-	case property.DealRent:
-		if p.Rent > 0 {
-			return p.Rent
-		}
-		return p.Mortgage
-	default:
-		return p.Price
 	}
 }
 
@@ -160,26 +118,6 @@ func propertyTypeLabel(t string) string {
 			return "ملک"
 		}
 		return t
-	}
-}
-
-func formatPropertyPrice(p *property.Property) (price string, sub string) {
-	switch strings.ToUpper(strings.TrimSpace(p.DealType)) {
-	case property.DealRent:
-		if p.Rent > 0 {
-			price = fmt.Sprintf("%s ماهانه", formatTomanAmount(p.Rent))
-		} else {
-			price = "اجاره توافقی"
-		}
-		if p.Mortgage > 0 {
-			sub = fmt.Sprintf("رهن %s", formatTomanAmount(p.Mortgage))
-		}
-		return price, sub
-	default:
-		if p.Price > 0 {
-			return formatTomanAmount(p.Price), ""
-		}
-		return "قیمت توافقی", ""
 	}
 }
 

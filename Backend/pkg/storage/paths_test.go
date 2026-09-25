@@ -61,3 +61,28 @@ func TestDealFolderFromObjectKey(t *testing.T) {
 		t.Fatal("empty folder must fail")
 	}
 }
+
+func TestPublicPathBelongsToProperty(t *testing.T) {
+	id := "abc123"
+	okPaths := []string{
+		"/uploads/properties/abc123/1.webp",
+		"properties/abc123/cover.webp",
+		"https://cdn.example/uploads/properties/abc123/x.webp",
+	}
+	for _, p := range okPaths {
+		if !PublicPathBelongsToProperty("/uploads", p, id) {
+			t.Fatalf("expected own image: %q", p)
+		}
+	}
+	bad := []string{
+		"/uploads/properties/other/1.webp",
+		"/uploads/users/abc123/avatar.webp",
+		"/uploads/properties/abc123/../other/x.webp",
+		"",
+	}
+	for _, p := range bad {
+		if PublicPathBelongsToProperty("/uploads", p, id) {
+			t.Fatalf("foreign/invalid path must be rejected: %q", p)
+		}
+	}
+}

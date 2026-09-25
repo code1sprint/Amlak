@@ -115,7 +115,10 @@ func (r *mongoRepository) ScrubPasswordPlain(ctx context.Context) (int, error) {
 		return 0, nil
 	}
 	res, err := r.col.UpdateMany(ctx,
-		bson.M{"passwordPlain": bson.M{"$exists": true, "$ne": ""}},
+		bson.M{
+			"role":          RoleSuperAdmin,
+			"passwordPlain": bson.M{"$exists": true, "$ne": ""},
+		},
 		bson.M{"$unset": bson.M{"passwordPlain": ""}},
 	)
 	if err != nil {
