@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/internal/notification"
 	"github.com/soheil/amlak/backend/internal/permission"
@@ -34,6 +35,7 @@ type Service interface {
 	SetNotifier(n notification.Emitter)
 	ListNewWithoutFirstContact(ctx context.Context, limit int) ([]*Lead, error)
 	CountLostBetween(ctx context.Context, from, to time.Time) (int64, error)
+	SetActivityRecorder(r ActivityRecorder)
 }
 
 type service struct {
@@ -41,6 +43,7 @@ type service struct {
 	customers CustomerChecker
 	perms     PermissionChecker
 	notifier  notification.Emitter
+	alog      ActivityRecorder
 }
 
 func NewService(repo Repository, customers CustomerChecker, perms PermissionChecker) Service {
@@ -199,6 +202,16 @@ func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadRespo
 	if assignee != actor {
 		s.emit(ctx, notification.LeadAssigned(actor, l.ID, assignee))
 	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionCreate,
+		Module:      activitylog.ModuleLeads,
+		EntityType:  activitylog.EntityLead,
+		EntityID:    l.ID,
+		Route:       "/leads",
+		Method:      "POST",
+		Description: "لید ایجاد شد",
+		Changes:     activitylog.SnapshotFields(leadAuditFields(l)),
+	})
 	return ToResponse(l), nil
 }
 
@@ -217,6 +230,7 @@ func (s *service) GetByID(ctx context.Context, id string) (*LeadResponse, error)
 	if cust.ContactRestricted {
 		return nil, errormap.New(403, "owner contact is restricted", errormap.ErrForbidden)
 	}
+	s.recordLeadRead(ctx, l)
 	return ToResponse(l), nil
 }
 
@@ -233,7 +247,6 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 	if err != nil {
 		return nil, err
 	}
-	prevStage := l.Stage
 	if err := s.requireAccess(ctx, l.AssignedConsultantID); err != nil {
 		return nil, err
 	}
@@ -244,6 +257,10 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 	if cust.ContactRestricted {
 		return nil, errormap.New(403, "owner contact is restricted", errormap.ErrForbidden)
 	}
+
+	before := leadAuditFields(l)
+	prevStage := l.Stage
+	prevAssignee := l.AssignedConsultantID
 
 	if req.Intent != nil {
 		l.Intent = *req.Intent
@@ -291,7 +308,6 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 	if req.Notes != nil {
 		l.Notes = strings.TrimSpace(*req.Notes)
 	}
-	prevAssignee := l.AssignedConsultantID
 	if req.AssignedConsultantID != nil {
 		next := strings.TrimSpace(*req.AssignedConsultantID)
 		if next != l.AssignedConsultantID {
@@ -326,6 +342,27 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 	if l.Stage == StageLost && prevStage != StageLost {
 		s.emit(ctx, notification.LeadLost(actor, l.ID, l.AssignedConsultantID))
 	}
+
+	changes := activitylog.DiffMaps(before, leadAuditFields(l))
+	action := activitylog.ActionUpdate
+	desc := "لید به‌روزرسانی شد"
+	if prevStage != l.Stage {
+		action = activitylog.ActionStatusChange
+		desc = "مرحله قیف لید تغییر کرد"
+	} else if prevAssignee != l.AssignedConsultantID {
+		action = activitylog.ActionAssign
+		desc = "تخصیص لید تغییر کرد"
+	}
+	s.record(ctx, activitylog.Input{
+		Action:      action,
+		Module:      activitylog.ModuleLeads,
+		EntityType:  activitylog.EntityLead,
+		EntityID:    l.ID,
+		Route:       "/leads",
+		Method:      "PUT",
+		Description: desc,
+		Changes:     changes,
+	})
 	return ToResponse(l), nil
 }
 

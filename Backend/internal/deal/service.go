@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/internal/lead"
 	"github.com/soheil/amlak/backend/internal/notification"
@@ -63,6 +64,7 @@ type Service interface {
 	SetUserLookup(lookup UserLookup)
 	SetNotifier(n notification.Emitter)
 	CountCancelledBetween(ctx context.Context, from, to time.Time) (int64, error)
+	SetActivityRecorder(r ActivityRecorder)
 	Repo() Repository
 }
 
@@ -75,6 +77,7 @@ type service struct {
 	perms      PermissionChecker
 	users      UserLookup
 	notifier   notification.Emitter
+	alog       ActivityRecorder
 }
 
 func NewService(repo Repository, customers CustomerFacade, properties PropertyFacade, leads LeadFacade, store storage.Store, perms PermissionChecker) Service {
@@ -334,6 +337,16 @@ func (s *service) Create(ctx context.Context, req CreateDealRequest) (*DealRespo
 		return nil, err
 	}
 	s.emitAssignment(ctx, d, requestctx.UserID(ctx), "", nil)
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionCreate,
+		Module:      activitylog.ModuleDeals,
+		EntityType:  activitylog.EntityDeal,
+		EntityID:    d.ID,
+		Route:       "/deals",
+		Method:      "POST",
+		Description: "معامله ایجاد شد",
+		Changes:     activitylog.SnapshotFields(dealAuditFields(d)),
+	})
 	return ToResponse(d), nil
 }
 
@@ -344,6 +357,17 @@ func (s *service) GetByID(ctx context.Context, id string) (*DealResponse, error)
 	}
 	if err := s.requireAccess(ctx, d); err != nil {
 		return nil, err
+	}
+	if requestctx.ActivityRead(ctx) {
+		s.record(ctx, activitylog.Input{
+			Action:      activitylog.ActionRead,
+			Module:      activitylog.ModuleDeals,
+			EntityType:  activitylog.EntityDeal,
+			EntityID:    d.ID,
+			Route:       "/deals",
+			Method:      "GET",
+			Description: "معامله مشاهده شد",
+		})
 	}
 	return ToResponse(d), nil
 }
@@ -356,6 +380,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdateDealRequest) 
 	if err := s.requireAccess(ctx, d); err != nil {
 		return nil, err
 	}
+	before := dealAuditFields(d)
 	prevStatus := d.Status
 	prevPrimary := d.PrimaryConsultantID
 	prevCollabs := append([]string(nil), d.CollaboratorIDs...)
@@ -482,6 +507,26 @@ func (s *service) Update(ctx context.Context, id string, req UpdateDealRequest) 
 		return nil, err
 	}
 	s.emitAssignment(ctx, d, requestctx.UserID(ctx), prevPrimary, prevCollabs)
+	changes := activitylog.DiffMaps(before, dealAuditFields(d))
+	action := activitylog.ActionUpdate
+	desc := "معامله به‌روزرسانی شد"
+	if prevStatus != d.Status {
+		action = activitylog.ActionStatusChange
+		desc = "وضعیت معامله تغییر کرد"
+	} else if prevPrimary != d.PrimaryConsultantID {
+		action = activitylog.ActionAssign
+		desc = "تخصیص معامله تغییر کرد"
+	}
+	s.record(ctx, activitylog.Input{
+		Action:      action,
+		Module:      activitylog.ModuleDeals,
+		EntityType:  activitylog.EntityDeal,
+		EntityID:    d.ID,
+		Route:       "/deals",
+		Method:      "PUT",
+		Description: desc,
+		Changes:     changes,
+	})
 	return ToResponse(d), nil
 }
 
@@ -549,6 +594,18 @@ func (s *service) Transition(ctx context.Context, id string, req TransitionDealR
 		return nil, err
 	}
 	s.emitPipeline(ctx, d, toStatus, outcome)
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionStatusChange,
+		Module:      activitylog.ModuleDeals,
+		EntityType:  activitylog.EntityDeal,
+		EntityID:    d.ID,
+		Route:       "/deals",
+		Method:      "POST",
+		Description: "وضعیت معامله انتقال یافت",
+		Changes: []activitylog.FieldChange{{
+			Field: "status", OldValue: prevStatus, NewValue: toStatus,
+		}},
+	})
 	return ToResponse(d), nil
 }
 
@@ -596,7 +653,24 @@ func (s *service) Delete(ctx context.Context, id string) error {
 			deletedByName = u.Name
 		}
 	}
-	return s.repo.SoftDelete(ctx, id, deletedBy, deletedByName, deletedByRole, d.Status)
+	if err := s.repo.SoftDelete(ctx, id, deletedBy, deletedByName, deletedByRole, d.Status); err != nil {
+		return err
+	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionDelete,
+		Module:      activitylog.ModuleDeals,
+		EntityType:  activitylog.EntityDeal,
+		EntityID:    d.ID,
+		Route:       "/deals",
+		Method:      "DELETE",
+		Description: "معامله حذف شد",
+		Changes: activitylog.SnapshotFields(map[string]any{
+			"code":   d.Code,
+			"title":  d.Title,
+			"status": d.Status,
+		}),
+	})
+	return nil
 }
 
 func (s *service) List(ctx context.Context, q ListDealsQuery) (*PaginatedDealsResponse, error) {

@@ -131,5 +131,12 @@ func Run(ctx context.Context, users user.Service, perms permission.Service) erro
 			return err
 		}
 	}
+	// Dashboard KPI (/reports/kpi) needs REPORTS:view. SUPER_ADMIN bypasses checks;
+	// ensure other roles keep the seed default so the dashboard is not 403.
+	for _, role := range []string{user.RoleManager, user.RoleConsultant, user.RoleAssistant} {
+		if err := perms.EnsureActions(ctx, role, permission.ModuleReports, permission.ActionView); err != nil {
+			return err
+		}
+	}
 	return nil
 }

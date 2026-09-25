@@ -110,6 +110,10 @@ func (a *App) registerRoutes() {
 
 	reports := protected.Group("/reports")
 	reports.GET("/kpi", a.KPIHandler.Get, middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionView))
+	reports.GET("/activity-logs/meta", a.ActivityLogHandler.Meta, middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionView))
+	reports.GET("/activity-logs/export", a.ActivityLogHandler.Export, middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionExport))
+	reports.GET("/activity-logs", a.ActivityLogHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionView))
+	reports.GET("/activity-logs/:id", a.ActivityLogHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionView))
 
 	properties := protected.Group("/properties")
 	properties.GET("", a.PropertyHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))

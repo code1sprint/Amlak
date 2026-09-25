@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/internal/deal"
 	"github.com/soheil/amlak/backend/internal/lead"
 	"github.com/soheil/amlak/backend/internal/notification"
@@ -36,6 +37,7 @@ type Service interface {
 	SetNotifier(n notification.Emitter)
 	ListPendingOverdue(ctx context.Context, now time.Time, limit int) ([]*Activity, error)
 	ListPendingSoon(ctx context.Context, from, to time.Time, limit int) ([]*Activity, error)
+	SetActivityRecorder(r ActivityRecorder)
 }
 
 type service struct {
@@ -43,6 +45,7 @@ type service struct {
 	leads    LeadLookup
 	deals    DealLookup
 	notifier notification.Emitter
+	alog     ActivityRecorder
 }
 
 func NewService(repo Repository, leads LeadLookup, deals DealLookup) Service {
@@ -295,6 +298,16 @@ func (s *service) Create(ctx context.Context, req CreateActivityRequest) (*Activ
 	if consultantID != viewerID {
 		s.emit(ctx, notification.ActivityAssigned(viewerID, a.ID, consultantID, a.Title))
 	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionCreate,
+		Module:      activitylog.ModuleFollowUps,
+		EntityType:  activitylog.EntityActivity,
+		EntityID:    a.ID,
+		Route:       "/follow-ups",
+		Method:      "POST",
+		Description: "پیگیری ایجاد شد",
+		Changes:     activitylog.SnapshotFields(activityAuditFields(a)),
+	})
 	return ToResponse(a), nil
 }
 
@@ -306,6 +319,7 @@ func (s *service) GetByID(ctx context.Context, id string) (*ActivityResponse, er
 	if !CanViewActivity(requestctx.UserID(ctx), requestctx.UserRole(ctx), a.ConsultantID) {
 		return nil, errActivityForbidden()
 	}
+	s.maybeRecordRead(ctx, a)
 	return ToResponse(a), nil
 }
 
@@ -318,6 +332,8 @@ func (s *service) Update(ctx context.Context, id string, req UpdateActivityReque
 	if !CanManageActivity(requestctx.UserID(ctx), requestctx.UserRole(ctx), a.ConsultantID) {
 		return nil, errActivityForbidden()
 	}
+	before := activityAuditFields(a)
+	prevStatus := a.Status
 
 	if req.CustomerID != nil {
 		a.CustomerID = strings.TrimSpace(*req.CustomerID)
@@ -449,6 +465,29 @@ func (s *service) Update(ctx context.Context, id string, req UpdateActivityReque
 	if a.ConsultantID != prevConsultant && a.ConsultantID != "" && a.ConsultantID != viewerID {
 		s.emit(ctx, notification.ActivityAssigned(viewerID, a.ID, a.ConsultantID, a.Title))
 	}
+	changes := activitylog.DiffMaps(before, activityAuditFields(a))
+	action := activitylog.ActionUpdate
+	desc := "پیگیری به‌روزرسانی شد"
+	if prevStatus != a.Status {
+		switch a.Status {
+		case StatusCompleted:
+			action = activitylog.ActionComplete
+			desc = "پیگیری تکمیل شد"
+		default:
+			action = activitylog.ActionStatusChange
+			desc = "وضعیت پیگیری تغییر کرد"
+		}
+	}
+	s.record(ctx, activitylog.Input{
+		Action:      action,
+		Module:      activitylog.ModuleFollowUps,
+		EntityType:  activitylog.EntityActivity,
+		EntityID:    a.ID,
+		Route:       "/follow-ups",
+		Method:      "PUT",
+		Description: desc,
+		Changes:     changes,
+	})
 	return ToResponse(a), nil
 }
 
@@ -489,7 +528,23 @@ func (s *service) Delete(ctx context.Context, id string) error {
 	if !CanManageActivity(requestctx.UserID(ctx), requestctx.UserRole(ctx), a.ConsultantID) {
 		return errActivityForbidden()
 	}
-	return s.repo.Delete(ctx, id)
+	if err := s.repo.Delete(ctx, id); err != nil {
+		return err
+	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionDelete,
+		Module:      activitylog.ModuleFollowUps,
+		EntityType:  activitylog.EntityActivity,
+		EntityID:    a.ID,
+		Route:       "/follow-ups",
+		Method:      "DELETE",
+		Description: "پیگیری حذف شد",
+		Changes: activitylog.SnapshotFields(map[string]any{
+			"title": a.Title,
+			"type":  a.Type,
+		}),
+	})
+	return nil
 }
 
 func (s *service) List(ctx context.Context, q ListActivitiesQuery) (*PaginatedActivitiesResponse, error) {

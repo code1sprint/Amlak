@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/imageproc"
@@ -23,11 +24,13 @@ type Service interface {
 	UploadFavicon(ctx context.Context, contentType string, r io.Reader) (*AgencyResponse, error)
 	EnsureIndexes(ctx context.Context) error
 	EnsureDefault(ctx context.Context) error
+	SetActivityRecorder(r ActivityRecorder)
 }
 
 type service struct {
 	repo  Repository
 	store storage.Store
+	alog  ActivityRecorder
 }
 
 func NewService(repo Repository, store storage.Store) Service {
@@ -185,6 +188,20 @@ func (s *service) Update(ctx context.Context, req UpdateAgencyRequest) (*AgencyR
 	if err := s.repo.Upsert(ctx, a); err != nil {
 		return nil, err
 	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionUpdate,
+		Module:      activitylog.ModuleSettings,
+		EntityType:  activitylog.EntityAgency,
+		Route:       "/settings",
+		Method:      "PUT",
+		Description: "تنظیمات آژانس به‌روزرسانی شد",
+		Changes: activitylog.SnapshotFields(map[string]any{
+			"name":         a.Name,
+			"primaryColor": a.PrimaryColor,
+			"phone":        a.Phone,
+			"email":        a.Email,
+		}),
+	})
 	return ToResponse(a), nil
 }
 

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/internal/notification"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/errormap"
@@ -30,6 +31,7 @@ type Service interface {
 	ProcessDueReminders(ctx context.Context) (int, error)
 	SetNotifier(n notification.Emitter)
 	CountFailedBetween(ctx context.Context, from, to time.Time) (int64, error)
+	SetActivityRecorder(r ActivityRecorder)
 }
 
 type ActorLookup interface {
@@ -45,6 +47,7 @@ type service struct {
 	defaults  Settings
 	users     ActorLookup
 	notifier  notification.Emitter
+	alog      ActivityRecorder
 }
 
 type staffTarget struct {
@@ -231,6 +234,24 @@ func (s *service) UpdateSettings(ctx context.Context, req UpdateSettingsRequest)
 	if err := s.repo.UpsertSettings(ctx, st); err != nil {
 		return nil, err
 	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionUpdate,
+		Module:      activitylog.ModuleSettings,
+		EntityType:  activitylog.EntitySMS,
+		Route:       "/settings",
+		Method:      "PUT",
+		Description: "تنظیمات پنل پیامک به‌روزرسانی شد",
+		Changes: activitylog.SnapshotFields(map[string]any{
+			"enabled":           st.Enabled,
+			"templateId":        st.TemplateID,
+			"staffTemplateId":   st.StaffTemplateID,
+			"lineNumber":        st.LineNumber,
+			"senderName":        st.SenderName,
+			"reminderOffsetMin": st.ReminderOffsetMin,
+			"allowedIp":         st.AllowedIP,
+			"apiKeyConfigured":  strings.TrimSpace(st.APIKey) != "",
+		}),
+	})
 	return s.settingsResponse(st), nil
 }
 
@@ -771,6 +792,19 @@ func (s *service) ScheduleAppointment(ctx context.Context, req ScheduleAppointme
 		}
 	}
 
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionSendSMS,
+		Module:      activitylog.ModuleFollowUps,
+		EntityType:  activitylog.EntityActivity,
+		EntityID:    strings.TrimSpace(req.ActivityID),
+		Route:       "/follow-ups",
+		Method:      "POST",
+		Description: "پیامک قرار ملاقات زمان‌بندی شد",
+		Metadata: map[string]any{
+			"customerId":  strings.TrimSpace(req.CustomerID),
+			"hasReminder": willScheduleReminder,
+		},
+	})
 	return out, nil
 }
 

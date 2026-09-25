@@ -186,6 +186,17 @@ function NavList({
     [activeRole, permissions, hasPermission, currentUser],
   );
 
+  // Longest matching href wins so nested paths do not also highlight a parent item.
+  const activeHref = React.useMemo(() => {
+    const matches = items
+      .map((item) => item.href)
+      .filter((href) => pathname === href || pathname.startsWith(`${href}/`));
+    if (matches.length === 0) return null;
+    return matches.reduce((best, href) =>
+      href.length > best.length ? href : best,
+    );
+  }, [pathname, items]);
+
   if (items.length === 0) {
     return (
       <p className="px-2 py-4 text-xs text-muted-foreground">
@@ -197,8 +208,7 @@ function NavList({
   return (
     <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 py-3">
       {items.map((item) => {
-        const active =
-          pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const active = item.href === activeHref;
         return (
           <NavLink
             key={item.href}

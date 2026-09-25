@@ -8,6 +8,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/soheil/amlak/backend/internal/activity"
+	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/internal/agency"
 	"github.com/soheil/amlak/backend/internal/auth"
 	"github.com/soheil/amlak/backend/internal/customer"
@@ -42,38 +43,40 @@ type App struct {
 	JWT    *jwt.Manager
 	Store  storage.Store
 
-	AuthHandler       *auth.Handler
-	AuthService       auth.Service
-	UserHandler       *user.Handler
-	CustomerHandler   *customer.Handler
-	LeadHandler       *lead.Handler
-	ActivityHandler   *activity.Handler
-	ActivityService   activity.Service
-	DealHandler       *deal.Handler
-	DealService       deal.Service
-	PropertyHandler   *property.Handler
-	LocationHandler   *location.Handler
-	PermissionHandler *permission.Handler
-	PermissionService permission.Service
-	AgencyHandler     *agency.Handler
-	AgencyService     agency.Service
-	LandingHandler    *landing.Handler
-	LandingService    landing.Service
-	SecurityHandler   *security.Handler
-	SecurityService   security.Service
-	TrashHandler      *trash.Handler
-	TrashService      trash.Service
+	AuthHandler         *auth.Handler
+	AuthService         auth.Service
+	UserHandler         *user.Handler
+	CustomerHandler     *customer.Handler
+	LeadHandler         *lead.Handler
+	ActivityHandler     *activity.Handler
+	ActivityService     activity.Service
+	DealHandler         *deal.Handler
+	DealService         deal.Service
+	PropertyHandler     *property.Handler
+	LocationHandler     *location.Handler
+	PermissionHandler   *permission.Handler
+	PermissionService   permission.Service
+	AgencyHandler       *agency.Handler
+	AgencyService       agency.Service
+	LandingHandler      *landing.Handler
+	LandingService      landing.Service
+	SecurityHandler     *security.Handler
+	SecurityService     security.Service
+	TrashHandler        *trash.Handler
+	TrashService        trash.Service
 	SMSHandler          *sms.Handler
 	SMSService          sms.Service
 	KPIHandler          *kpi.Handler
 	KPIService          kpi.Service
 	NotificationHandler *notification.Handler
 	NotificationService notification.Service
+	ActivityLogHandler  *activitylog.Handler
+	ActivityLogService  activitylog.Service
 
-	purgeCancel      context.CancelFunc
-	smsWorkerCancel  context.CancelFunc
-	notifyCueCancel  context.CancelFunc
-	notifySLACancel  context.CancelFunc
+	purgeCancel        context.CancelFunc
+	smsWorkerCancel    context.CancelFunc
+	notifyCueCancel    context.CancelFunc
+	notifySLACancel    context.CancelFunc
 	notifyDigestCancel context.CancelFunc
 }
 
@@ -141,6 +144,10 @@ func NewApp(ctx context.Context) (*App, error) {
 	kpiService := kpi.NewService(kpiRepo)
 	kpiHandler := kpi.NewHandler(kpiService)
 
+	activityLogRepo := activitylog.NewRepository(mongoDB)
+	activityLogService := activitylog.NewService(activityLogRepo, activityActorAdapter{users: userService}, log)
+	activityLogHandler := activitylog.NewHandler(activityLogService)
+
 	propertyService.SetUserLookup(userService)
 	dealService.SetUserLookup(userService)
 	customerService.SetUserLookup(userService)
@@ -199,6 +206,17 @@ func NewApp(ctx context.Context) (*App, error) {
 		Path:   "/api/v1/auth",
 	})
 
+	customerService.SetActivityRecorder(activityLogService)
+	leadService.SetActivityRecorder(activityLogService)
+	dealService.SetActivityRecorder(activityLogService)
+	propertyService.SetActivityRecorder(activityLogService)
+	activityService.SetActivityRecorder(activityLogService)
+	agencyService.SetActivityRecorder(activityLogService)
+	landingService.SetActivityRecorder(activityLogService)
+	securityService.SetActivityRecorder(activityLogService)
+	smsService.SetActivityRecorder(activityLogService)
+	authService.SetActivityRecorder(activityLogService)
+
 	if mongoDB != nil {
 		if err := userService.EnsureIndexes(ctx); err != nil {
 			log.Warn("user indexes", zap.Error(err))
@@ -241,6 +259,9 @@ func NewApp(ctx context.Context) (*App, error) {
 		}
 		if err := notifyService.EnsureIndexes(ctx); err != nil {
 			log.Warn("notification indexes", zap.Error(err))
+		}
+		if err := activityLogService.EnsureIndexes(ctx); err != nil {
+			log.Warn("activity log indexes", zap.Error(err))
 		}
 		if err := authRepo.EnsureIndexes(ctx); err != nil {
 			log.Warn("session indexes", zap.Error(err))
@@ -287,40 +308,42 @@ func NewApp(ctx context.Context) (*App, error) {
 	e.Validator = validator.New()
 
 	app := &App{
-		Config:            cfg,
-		Log:               log,
-		Echo:              e,
-		Mongo:             mongoDB,
-		Redis:             redisDB,
-		JWT:               jwtManager,
-		Store:             fileStore,
-		AuthHandler:       authHandler,
-		AuthService:       authService,
-		UserHandler:       userHandler,
-		CustomerHandler:   customerHandler,
-		LeadHandler:       leadHandler,
-		ActivityHandler:   activityHandler,
-		ActivityService:   activityService,
-		DealHandler:       dealHandler,
-		DealService:       dealService,
-		PropertyHandler:   propertyHandler,
-		LocationHandler:   locationHandler,
-		PermissionHandler: permHandler,
-		PermissionService: permService,
-		AgencyHandler:     agencyHandler,
-		AgencyService:     agencyService,
-		LandingHandler:    landingHandler,
-		LandingService:    landingService,
-		SecurityHandler:   securityHandler,
-		SecurityService:   securityService,
-		TrashHandler:      trashHandler,
-		TrashService:      trashService,
+		Config:              cfg,
+		Log:                 log,
+		Echo:                e,
+		Mongo:               mongoDB,
+		Redis:               redisDB,
+		JWT:                 jwtManager,
+		Store:               fileStore,
+		AuthHandler:         authHandler,
+		AuthService:         authService,
+		UserHandler:         userHandler,
+		CustomerHandler:     customerHandler,
+		LeadHandler:         leadHandler,
+		ActivityHandler:     activityHandler,
+		ActivityService:     activityService,
+		DealHandler:         dealHandler,
+		DealService:         dealService,
+		PropertyHandler:     propertyHandler,
+		LocationHandler:     locationHandler,
+		PermissionHandler:   permHandler,
+		PermissionService:   permService,
+		AgencyHandler:       agencyHandler,
+		AgencyService:       agencyService,
+		LandingHandler:      landingHandler,
+		LandingService:      landingService,
+		SecurityHandler:     securityHandler,
+		SecurityService:     securityService,
+		TrashHandler:        trashHandler,
+		TrashService:        trashService,
 		SMSHandler:          smsHandler,
 		SMSService:          smsService,
 		KPIHandler:          kpiHandler,
 		KPIService:          kpiService,
 		NotificationHandler: notifyHandler,
 		NotificationService: notifyService,
+		ActivityLogHandler:  activityLogHandler,
+		ActivityLogService:  activityLogService,
 	}
 
 	app.registerMiddleware()
@@ -418,4 +441,19 @@ func (a *App) Close(ctx context.Context) error {
 	}
 
 	return firstErr
+}
+
+type activityActorAdapter struct {
+	users user.Service
+}
+
+func (a activityActorAdapter) FindActivityActor(ctx context.Context, id string) (*activitylog.UserInfo, error) {
+	u, err := a.users.FindEntityByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if u == nil {
+		return nil, nil
+	}
+	return &activitylog.UserInfo{Name: u.Name, Role: u.Role, Avatar: u.Avatar}, nil
 }

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 )
 
@@ -15,12 +16,14 @@ type Service interface {
 	EnsureIndexes(ctx context.Context) error
 	EnsureDefault(ctx context.Context) error
 	ValidatePassword(ctx context.Context, password string) error
+	SetActivityRecorder(r ActivityRecorder)
 }
 
 type service struct {
 	repo              Repository
 	accessTTLMinutes  int
 	defaultRefreshMin int
+	alog              ActivityRecorder
 }
 
 func NewService(repo Repository, accessTTL, refreshTTL time.Duration) Service {
@@ -176,6 +179,24 @@ func (s *service) Update(ctx context.Context, req UpdatePolicyRequest) (*PolicyR
 	if err := s.repo.Upsert(ctx, p); err != nil {
 		return nil, err
 	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionUpdate,
+		Module:      activitylog.ModuleSettings,
+		EntityType:  activitylog.EntitySecurity,
+		Route:       "/settings",
+		Method:      "PUT",
+		Description: "سیاست امنیتی به‌روزرسانی شد",
+		Changes: activitylog.SnapshotFields(map[string]any{
+			"passwordMinLength":          p.PasswordMinLength,
+			"passwordRequireNumber":      p.PasswordRequireNumber,
+			"passwordRequireLetter":      p.PasswordRequireLetter,
+			"passwordRequireSpecial":     p.PasswordRequireSpecial,
+			"sessionIdleTimeoutMinutes":  p.SessionIdleTimeoutMinutes,
+			"sessionMaxAgeMinutes":       p.SessionMaxAgeMinutes,
+			"maxConcurrentSessions":      p.MaxConcurrentSessions,
+			"require2FAGlobal":           p.Require2FAGlobal,
+		}),
+	})
 	return ToResponse(p, s.accessTTLMinutes), nil
 }
 

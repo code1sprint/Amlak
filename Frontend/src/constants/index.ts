@@ -142,6 +142,13 @@ export const NAV_ITEMS: NavItem[] = [
     roles: [UserRole.SUPER_ADMIN],
   },
   { label: "گزارش‌ها", href: "/reports", icon: "BarChart3", module: PermissionModule.REPORTS },
+  {
+    label: "لاگ فعالیت‌ها",
+    href: "/activity-log",
+    icon: "ScrollText",
+    module: PermissionModule.REPORTS,
+    roles: [UserRole.SUPER_ADMIN],
+  },
   { label: "کاربران", href: "/users", icon: "UserCog", module: PermissionModule.USERS },
   {
     label: "مجوزها",
