@@ -190,8 +190,7 @@ type ListPropertiesQuery struct {
 	// MaxLimit raises the repository page-size cap (List is 100; export uses 2000).
 	MaxLimit int
 
-	// ViewerID / ViewerRole drive confidential-file visibility filtering.
-	// Managers see all; others only see confidential listings they own.
+	// ViewerID / ViewerRole are retained for callers; listing visibility is office-wide.
 	ViewerID   string
 	ViewerRole string
 }

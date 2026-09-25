@@ -738,7 +738,7 @@ export interface Property {
   fileScope?: FileScope | "";
   publishNationalNetwork?: boolean;
   isConfidential?: boolean;
-  /** Agency team collaborator user IDs (ignored for CONSULTANT / confidential files). */
+  /** Agency team collaborator user IDs (ignored for CONSULTANT / no-team files). */
   followerIds?: string[];
   privateNotes?: string;
   publicNotes?: string;

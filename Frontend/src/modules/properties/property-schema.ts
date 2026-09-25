@@ -256,7 +256,7 @@ export const propertyWizardSchema = z
     ownerMobile: z.string().trim().default(""),
     introductionMethod: emptyableEnum(Object.values(IntroductionMethod)),
     hideOwnerPhone: z.boolean().default(false),
-    fileOwnership: z.enum(Object.values(FileOwnership) as [FileOwnership, ...FileOwnership[]]).default(FileOwnership.AGENCY),
+    fileOwnership: z.enum(Object.values(FileOwnership) as [FileOwnership, ...FileOwnership[]]).default(FileOwnership.CONSULTANT),
     fileScope: emptyableEnum(Object.values(FileScope)),
     status: z.enum(PROPERTY_STATUS_VALUES).default(PropertyStatus.AVAILABLE),
     publishNationalNetwork: z.boolean().default(false),
@@ -912,7 +912,7 @@ export const propertyDefaultValues: PropertyFormValues = {
   ownerMobile: "",
   introductionMethod: "",
   hideOwnerPhone: false,
-  fileOwnership: FileOwnership.AGENCY,
+  fileOwnership: FileOwnership.CONSULTANT,
   fileScope: "",
   status: PropertyStatus.AVAILABLE,
   publishNationalNetwork: false,
@@ -992,11 +992,11 @@ export function propertyToFormValues(
     ownerMobile: property.ownerMobile ?? "",
     introductionMethod: property.introductionMethod ?? "",
     hideOwnerPhone: property.hideOwnerPhone ?? false,
-    fileOwnership: property.fileOwnership ?? FileOwnership.AGENCY,
+    fileOwnership: property.fileOwnership ?? FileOwnership.CONSULTANT,
     fileScope: property.fileScope ?? "",
     status: property.status ?? PropertyStatus.AVAILABLE,
     publishNationalNetwork: property.publishNationalNetwork ?? false,
-    isConfidential: property.isConfidential ?? false,
+    isConfidential: false,
     followerIds: property.followerIds ?? [],
     consultantId: property.consultantId ?? "",
     privateNotes: property.privateNotes ?? "",
@@ -1186,7 +1186,7 @@ export function formValuesToCreateInput(
     fileOwnership: values.fileOwnership,
     fileScope: values.fileScope,
     publishNationalNetwork: values.publishNationalNetwork,
-    isConfidential: values.isConfidential,
+    isConfidential: false,
     followerIds: values.followerIds,
     privateNotes: values.privateNotes,
     publicNotes: values.publicNotes,
@@ -1194,6 +1194,3 @@ export function formValuesToCreateInput(
     participation: participationPayload,
   };
 }
-
-/** Legacy alias kept for any remaining imports. */
-export const propertySchema = propertyWizardSchema;

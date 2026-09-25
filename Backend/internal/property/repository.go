@@ -753,21 +753,6 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 		filter["warehouse"] = *q.Warehouse
 	}
 
-	// Hide confidential listings from viewers who are not the assigned consultant or a manager.
-	if q.ViewerRole != "" && !IsManagerRole(q.ViewerRole) {
-		viewerID := strings.TrimSpace(q.ViewerID)
-		confidentialOK := bson.M{"isConfidential": bson.M{"$ne": true}}
-		if viewerID != "" {
-			confidentialOK = bson.M{
-				"$or": []bson.M{
-					{"isConfidential": bson.M{"$ne": true}},
-					{"isConfidential": true, "consultantId": viewerID},
-				},
-			}
-		}
-		filter = bson.M{"$and": []bson.M{filter, confidentialOK}}
-	}
-
 	total, err := r.col.CountDocuments(ctx, filter)
 	if err != nil {
 		return nil, 0, err

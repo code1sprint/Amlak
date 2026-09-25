@@ -74,7 +74,11 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { formatCompact, formatCurrency } from "@/utils/format";
 import { PropertyCard } from "@/modules/properties/property-card";
 import { DivarAdDialog } from "@/modules/properties/divar-ad-dialog";
-import { SHEET_TABLE_MAX_IDS } from "@/modules/properties/property-sheet-data";
+import {
+  SHEET_TABLE_MAX_FILTER_ROWS,
+  SHEET_TABLE_MAX_IDS,
+  buildSheetFilterHref,
+} from "@/modules/properties/property-sheet-data";
 import {
   ActivePropertyFilterBadge,
   PropertyFilters,
@@ -233,6 +237,26 @@ export default function PropertiesPage() {
     }
   };
 
+  const handleFilterPdf = () => {
+    if (pagination.total === 0) {
+      toast.error("فایلی برای خروجی PDF نیست");
+      return;
+    }
+    if (pagination.total > SHEET_TABLE_MAX_FILTER_ROWS) {
+      toast.message(
+        `فقط ${toPersianDigits(SHEET_TABLE_MAX_FILTER_ROWS)} فایل اول در فهرست PDF می‌آید. برای همه ردیف‌ها از Excel استفاده کنید.`,
+      );
+    }
+    window.location.assign(
+      buildSheetFilterHref({
+        search,
+        sortBy: "createdAt",
+        sortOrder: "desc",
+        filters: advancedFilters,
+      }),
+    );
+  };
+
   const handleExportSelected = async () => {
     if (selectedIds.length === 0) return;
     setExporting(true);
@@ -355,11 +379,6 @@ export default function PropertiesPage() {
         cell: ({ row }) => (
           <div className="flex max-w-[220px] items-center gap-1.5">
             <span className="line-clamp-1">{row.original.title}</span>
-            {row.original.isConfidential ? (
-              <Badge variant="destructive" className="shrink-0 text-[10px]">
-                محرمانه
-              </Badge>
-            ) : null}
           </div>
         ),
       },
@@ -572,7 +591,13 @@ export default function PropertiesPage() {
                 onClick={() => void handleExport("filters")}
               >
                 <DownloadIcon />
-                خروجی فیلتر فعلی
+                خروجی Excel فیلتر فعلی
+              </Button>
+            ) : null}
+            {canPrint && isManager ? (
+              <Button variant="outline" onClick={handleFilterPdf}>
+                <PrinterIcon />
+                خروجی PDF فیلتر فعلی
               </Button>
             ) : null}
             {canCreate ? (

@@ -18,7 +18,7 @@ import {
 import { PropertyType } from "@/types";
 
 /** Gradient class strings keyed by property type — brand-harmonized. */
-export const PROPERTY_GRADIENTS: Record<PropertyType, string> = {
+const PROPERTY_GRADIENTS: Record<PropertyType, string> = {
   [PropertyType.APARTMENT]: "from-[var(--brand-primary)]/85 to-[var(--brand-secondary)]/85",
   [PropertyType.HOUSE]: "from-[var(--success)]/80 to-[var(--chart-emerald)]/80",
   [PropertyType.VILLA]: "from-[var(--warning)]/80 to-[var(--chart-amber)]/80",
@@ -28,7 +28,7 @@ export const PROPERTY_GRADIENTS: Record<PropertyType, string> = {
 };
 
 /** Lucide icon per property type for placeholder overlays. */
-export const PROPERTY_ICONS: Record<PropertyType, LucideIcon> = {
+const PROPERTY_ICONS: Record<PropertyType, LucideIcon> = {
   [PropertyType.APARTMENT]: Building2Icon,
   [PropertyType.HOUSE]: HomeIcon,
   [PropertyType.VILLA]: BuildingIcon,

@@ -95,15 +95,28 @@ export function PropertySheetTemplate({
         </header>
 
         <div className="property-sheet-hero">
-          <div className="property-sheet-cover">
-            {model.coverUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={model.coverUrl} alt={model.title} />
-            ) : (
-              <div className="property-sheet-cover-empty" style={{ background: accent }}>
-                بدون تصویر
-              </div>
-            )}
+          <div className="property-sheet-media">
+            <div className="property-sheet-cover">
+              {model.coverUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={model.coverUrl} alt={model.title} />
+              ) : (
+                <div className="property-sheet-cover-empty" style={{ background: accent }}>
+                  بدون تصویر
+                </div>
+              )}
+            </div>
+
+            {model.specs.length > 0 ? (
+              <dl className="property-sheet-specs">
+                {model.specs.map((spec) => (
+                  <div key={spec.label}>
+                    <dt>{spec.label}</dt>
+                    <dd>{spec.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
           </div>
 
           <section className="property-sheet-intro">
@@ -123,17 +136,6 @@ export function PropertySheetTemplate({
                   <p className="property-sheet-price-notes">{model.priceNotes}</p>
                 ) : null}
               </div>
-            ) : null}
-
-            {model.specs.length > 0 ? (
-              <dl className="property-sheet-specs">
-                {model.specs.map((spec) => (
-                  <div key={spec.label}>
-                    <dt>{spec.label}</dt>
-                    <dd>{spec.value}</dd>
-                  </div>
-                ))}
-              </dl>
             ) : null}
           </section>
         </div>

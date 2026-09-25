@@ -14,9 +14,13 @@ import type {
 export function PropertySheetTableTemplate({
   brand,
   rows,
+  title = "فهرست فایل‌ها",
+  note,
 }: {
   brand: PropertySheetBrand;
   rows: PropertySheetTableRow[];
+  title?: string;
+  note?: string;
 }) {
   const accent = brand.primaryColor || "#480010";
   const [logoBroken, setLogoBroken] = React.useState(false);
@@ -60,9 +64,12 @@ export function PropertySheetTableTemplate({
               {brand.tagline ? <p>{brand.tagline}</p> : null}
             </div>
           </div>
-          <p className="property-sheet-catalog-title">
-            فهرست فایل‌ها · {toPersianDigits(rows.length)} مورد
-          </p>
+          <div className="property-sheet-catalog-heading">
+            <p className="property-sheet-catalog-title">
+              {title} · {toPersianDigits(rows.length)} مورد
+            </p>
+            {note ? <p className="property-sheet-catalog-note">{note}</p> : null}
+          </div>
         </header>
 
         <table className="property-sheet-table">

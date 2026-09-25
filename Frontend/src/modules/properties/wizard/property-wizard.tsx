@@ -644,12 +644,8 @@ export function PropertyWizard({
     if (!payload.consultantId && currentUser?.id) {
       payload.consultantId = currentUser.id;
     }
-    // Enforce ownership ↔ confidential mutual exclusion client-side (backend also normalizes).
-    if (payload.isConfidential) {
-      payload.fileOwnership = FileOwnership.CONSULTANT;
-      payload.followerIds = [];
-    } else if (payload.fileOwnership === FileOwnership.AGENCY) {
-      payload.isConfidential = false;
+    payload.isConfidential = false;
+    if (payload.fileOwnership === FileOwnership.AGENCY) {
       const team = new Set(payload.followerIds ?? []);
       if (payload.consultantId) team.add(payload.consultantId);
       payload.followerIds = [...team];
@@ -820,7 +816,12 @@ export function PropertyWizard({
         ) : null}
         {isParticipation && step === 4 ? (
           <div className="space-y-6">
-            <ParticipationFinalizeStep form={form} />
+            <ParticipationFinalizeStep
+              form={form}
+              consultants={consultants}
+              currentUserId={currentUser?.id}
+              canFullManage={!isEdit || property?.canFullManage !== false}
+            />
             <div className="space-y-2">
               <p className="text-sm font-medium">تصاویر / مدارک تصویری</p>
               <PropertyImageUpload

@@ -30,6 +30,8 @@ export interface PropertyGalleryProps {
   className?: string;
   /** Image used as the listing preview; gallery opens on this tile. */
   coverIndex?: number;
+  /** Stretch the cover to fill the parent column instead of a fixed aspect. */
+  fillHeight?: boolean;
 }
 
 function clampCoverIndex(index: number, count: number): number {
@@ -43,6 +45,7 @@ export function PropertyGallery({
   propertyType,
   className,
   coverIndex = 0,
+  fillHeight = false,
 }: PropertyGalleryProps) {
   const [lightbox, setLightbox] = React.useState(false);
   const Icon = propertyIcon(propertyType);
@@ -96,9 +99,21 @@ export function PropertyGallery({
   }, [lightbox, go]);
 
   return (
-    <div className={cn("flex min-w-0 flex-col gap-2 sm:gap-3", className)}>
-      {/* Main image — fixed aspect so all listings look the same size */}
-      <div className="group relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-muted ring-1 ring-foreground/10 sm:aspect-[16/10]">
+    <div
+      className={cn(
+        "flex min-w-0 flex-col gap-2 sm:gap-3",
+        fillHeight && "h-full",
+        className,
+      )}
+    >
+      <div
+        className={cn(
+          "group relative w-full overflow-hidden rounded-2xl bg-muted ring-1 ring-foreground/10",
+          fillHeight
+            ? "min-h-[280px] flex-1 sm:min-h-[360px]"
+            : "aspect-[4/3] sm:aspect-[16/10]",
+        )}
+      >
         {count > 0 ? (
           <button
             type="button"

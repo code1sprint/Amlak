@@ -14,8 +14,10 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared";
 import { PropertySheetTableTemplate } from "@/modules/properties/property-sheet-table";
 import {
+  SHEET_TABLE_MAX_FILTER_ROWS,
   buildPropertySheetBrand,
   buildPropertySheetTableRow,
+  parseSheetFilterQuery,
   parseSheetIds,
 } from "@/modules/properties/property-sheet-data";
 import { toPersianDigits } from "@/lib/jalali";
@@ -41,6 +43,10 @@ function PropertySheetsContent() {
     () => parseSheetIds(searchParams.get("ids")),
     [searchParams],
   );
+  const filterQuery = React.useMemo(
+    () => parseSheetFilterQuery(searchParams),
+    [searchParams],
+  );
 
   const { agency } = useAgency();
   const currentUser = useUserStore((s) => s.currentUser);
@@ -51,6 +57,8 @@ function PropertySheetsContent() {
 
   const [properties, setProperties] = React.useState<Property[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [truncated, setTruncated] = React.useState(false);
+  const [matchedTotal, setMatchedTotal] = React.useState(0);
 
   React.useEffect(() => {
     void fetchPermissions();
@@ -64,20 +72,49 @@ function PropertySheetsContent() {
     let cancelled = false;
     void (async () => {
       setLoading(true);
-      if (ids.length === 0) {
+      setTruncated(false);
+      setMatchedTotal(0);
+      if (ids.length > 0) {
+        const results = await Promise.all(
+          ids.map((id) => propertyService.getPropertyById(id)),
+        );
+        if (cancelled) return;
+        setProperties(
+          results.filter((item): item is Property => Boolean(item?.canFullManage)),
+        );
+        setLoading(false);
+        return;
+      }
+      if (!filterQuery) {
         setProperties([]);
         setLoading(false);
         return;
       }
-      const results = await Promise.all(ids.map((id) => propertyService.getPropertyById(id)));
-      if (cancelled) return;
-      setProperties(results.filter((item): item is Property => Boolean(item?.canFullManage)));
-      setLoading(false);
+      try {
+        const result = await propertyService.searchPropertiesUpTo(
+          filterQuery.filters,
+          {
+            search: filterQuery.search,
+            sortBy: filterQuery.sortBy,
+            sortOrder: filterQuery.sortOrder,
+            maxRows: SHEET_TABLE_MAX_FILTER_ROWS,
+          },
+        );
+        if (cancelled) return;
+        const printable = result.data.filter((item) => item.canFullManage);
+        setProperties(printable);
+        setMatchedTotal(result.total);
+        setTruncated(result.truncated || printable.length < result.data.length);
+      } catch {
+        if (!cancelled) setProperties([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [ids]);
+  }, [filterQuery, ids]);
 
   const brand = buildPropertySheetBrand(agency);
   const rows = properties.map((property) => buildPropertySheetTableRow(property));
@@ -104,7 +141,11 @@ function PropertySheetsContent() {
       <div className="mx-auto max-w-lg p-6">
         <EmptyState
           title="فهرستی برای چاپ نیست"
-          description="فقط فایل‌های خودتان را می‌توانید به‌صورت جدول PDF بگیرید."
+          description={
+            filterQuery
+              ? "با فیلتر فعلی فایلی برای فهرست PDF پیدا نشد."
+              : "فقط فایل‌های خودتان را می‌توانید به‌صورت جدول PDF بگیرید."
+          }
           action={
             <Button nativeButton={false} render={<Link href="/properties" />}>
               <ArrowRightIcon className="rtl:rotate-180" />
@@ -125,7 +166,11 @@ function PropertySheetsContent() {
         </Button>
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-xs text-[#5c514c]">
-            {toPersianDigits(rows.length)} فایل · برگه افقی A4 · مقصد چاپ را PDF بگذارید.
+            {toPersianDigits(rows.length)} فایل
+            {truncated && matchedTotal > rows.length
+              ? ` از ${toPersianDigits(matchedTotal)}`
+              : ""}{" "}
+            · برگه افقی A4 · مقصد چاپ را PDF بگذارید.
           </p>
           <Button onClick={() => window.print()}>
             <PrinterIcon />
@@ -136,7 +181,16 @@ function PropertySheetsContent() {
 
       <div className="overflow-x-auto px-4 pb-8 print:overflow-visible print:px-0 print:pb-0">
         <div className="sheet-paper-landscape mx-auto">
-          <PropertySheetTableTemplate brand={brand} rows={rows} />
+          <PropertySheetTableTemplate
+            brand={brand}
+            rows={rows}
+            title={filterQuery ? "فهرست فایل‌ها — فیلتر فعلی" : "فهرست فایل‌ها"}
+            note={
+              truncated && matchedTotal > rows.length
+                ? `فقط ${toPersianDigits(rows.length)} فایل اول از ${toPersianDigits(matchedTotal)} مورد فیلتر در این فهرست آمده است.`
+                : undefined
+            }
+          />
         </div>
       </div>
     </div>

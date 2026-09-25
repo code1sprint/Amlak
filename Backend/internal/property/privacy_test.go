@@ -51,7 +51,7 @@ func TestCanManageProperty_AgencyTeam(t *testing.T) {
 	}
 }
 
-func TestCanManageProperty_PersonalAndConfidential(t *testing.T) {
+func TestCanManageProperty_Personal(t *testing.T) {
 	personal := PropertyAccess{
 		ConsultantID:  "c-1",
 		FileOwnership: FileOwnershipConsultant,
@@ -63,46 +63,31 @@ func TestCanManageProperty_PersonalAndConfidential(t *testing.T) {
 	if !CanManageProperty("c-1", "CONSULTANT", personal) {
 		t.Fatal("assigned consultant should manage personal file")
 	}
-
-	conf := PropertyAccess{
-		ConsultantID:   "c-1",
-		FileOwnership:  FileOwnershipConsultant,
-		IsConfidential: true,
-		FollowerIDs:    []string{"c-2"},
-	}
-	if CanManageProperty("c-2", "CONSULTANT", conf) {
-		t.Fatal("followers must not manage confidential files")
-	}
-	if !CanManageProperty("mgr", "MANAGER", conf) {
-		t.Fatal("manager should manage confidential")
+	if !CanManageProperty("mgr", "MANAGER", personal) {
+		t.Fatal("manager should manage personal file")
 	}
 }
 
-func TestCanViewProperty_Confidential(t *testing.T) {
-	conf := PropertyAccess{
+func TestCanViewProperty_OfficeWide(t *testing.T) {
+	legacyHidden := PropertyAccess{
 		ConsultantID:   "c-1",
 		IsConfidential: true,
 	}
-	if CanViewProperty("c-2", "CONSULTANT", conf) {
-		t.Fatal("other consultant must not view confidential")
+	if !CanViewProperty("c-2", "CONSULTANT", legacyHidden) {
+		t.Fatal("legacy confidential flag must not hide listings")
 	}
-	if !CanViewProperty("c-1", "CONSULTANT", conf) {
-		t.Fatal("assigned consultant should view")
-	}
-	if !CanViewProperty("mgr", "MANAGER", conf) {
-		t.Fatal("manager should view")
-	}
-
-	open := PropertyAccess{ConsultantID: "c-1", IsConfidential: false}
-	if !CanViewProperty("anyone", "CONSULTANT", open) {
-		t.Fatal("non-confidential should be visible")
+	if !CanViewProperty("anyone", "CONSULTANT", PropertyAccess{ConsultantID: "c-1"}) {
+		t.Fatal("listings should be visible office-wide")
 	}
 }
 
 func TestNormalizeOwnershipRules(t *testing.T) {
 	own, conf, followers := NormalizeOwnershipRules(FileOwnershipAgency, true, "c-1", []string{"c-2"})
-	if own != FileOwnershipConsultant || !conf || followers != nil {
-		t.Fatalf("confidential should force CONSULTANT and clear team: %q %v %v", own, conf, followers)
+	if own != FileOwnershipAgency || conf {
+		t.Fatalf("legacy confidential must not force personal: %q %v %v", own, conf, followers)
+	}
+	if len(followers) != 2 || followers[0] != "c-2" || followers[1] != "c-1" {
+		t.Fatalf("agency must include consultant in team: %v", followers)
 	}
 
 	own, conf, followers = NormalizeOwnershipRules(FileOwnershipAgency, false, "c-1", []string{"c-2"})

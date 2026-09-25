@@ -5,20 +5,16 @@ import { Controller, type UseFormReturn } from "react-hook-form";
 import { ChevronsUpDownIcon, UserPlusIcon } from "lucide-react";
 
 import {
-  FILE_OWNERSHIP_LABELS,
   INTRODUCTION_METHOD_LABELS,
   PROPERTY_STATUS_LABELS,
-  USER_ROLE_LABELS,
 } from "@/constants";
 import {
-  FileOwnership,
   IntroductionMethod,
   PropertyStatus,
   type Customer,
   type User,
 } from "@/types";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { PhoneInput } from "@/components/ui/phone-input";
 import {
@@ -54,13 +50,12 @@ import {
 import { getCustomers } from "@/services/customer-service";
 import { sanitizePhoneInput, toLatinDigits } from "@/utils/phone";
 import { cn } from "@/lib/utils";
+import { TeamCollaboratorsField } from "../team-collaborators-field";
 import {
-  ChoiceButton,
   Field,
   RHFSelect,
   SectionTitle,
   SENTINEL,
-  TagToggle,
 } from "../wizard-fields";
 
 function mergeCustomers(...lists: Customer[][]): Customer[] {
@@ -251,48 +246,9 @@ export function OwnerGalleryStep({
 
   const [ownerDialogOpen, setOwnerDialogOpen] = React.useState(false);
   const [directory, setDirectory] = React.useState(owners);
-  const fileOwnership = watch("fileOwnership");
-  const isConfidential = watch("isConfidential");
-  const followerIds = watch("followerIds") ?? [];
   const coverImageIndex = Number(watch("coverImageIndex") ?? 0);
-  const consultantId = watch("consultantId");
   const ownerId = watch("ownerId");
   const ownerName = watch("ownerName");
-  const isAgency = fileOwnership === FileOwnership.AGENCY;
-  const lockedTeamId = consultantId || currentUserId;
-
-  // Keep primary consultant on the agency team list.
-  React.useEffect(() => {
-    if (!isAgency || !lockedTeamId) return;
-    if (followerIds.includes(lockedTeamId)) return;
-    setValue("followerIds", [...followerIds, lockedTeamId], { shouldDirty: false });
-  }, [isAgency, lockedTeamId, followerIds, setValue]);
-
-  const selectFileOwnership = (v: FileOwnership) => {
-    setValue("fileOwnership", v, { shouldDirty: true });
-    if (v === FileOwnership.AGENCY) {
-      setValue("isConfidential", false, { shouldDirty: true });
-      if (lockedTeamId) {
-        const next = followerIds.includes(lockedTeamId)
-          ? followerIds
-          : [...followerIds, lockedTeamId];
-        setValue("followerIds", next, { shouldDirty: true });
-      }
-    } else {
-      setValue("followerIds", [], { shouldDirty: true });
-    }
-  };
-
-  const setConfidential = (checked: boolean) => {
-    if (!canFullManage) return;
-    if (checked) {
-      setValue("isConfidential", true, { shouldDirty: true });
-      setValue("fileOwnership", FileOwnership.CONSULTANT, { shouldDirty: true });
-      setValue("followerIds", [], { shouldDirty: true });
-      return;
-    }
-    setValue("isConfidential", false, { shouldDirty: true });
-  };
 
   React.useEffect(() => {
     setDirectory((prev) => mergeCustomers(prev, owners));
@@ -332,18 +288,6 @@ export function OwnerGalleryStep({
   const handleOwnerCreated = (customer: Customer) => {
     applyOwner(customer);
     setOwnerDialogOpen(false);
-  };
-
-  const toggleFollower = (id: string) => {
-    if (!canFullManage) return;
-    // Primary consultant cannot be removed from agency team.
-    if (lockedTeamId && id === lockedTeamId && followerIds.includes(id)) {
-      return;
-    }
-    const next = followerIds.includes(id)
-      ? followerIds.filter((x) => x !== id)
-      : [...followerIds, id];
-    setValue("followerIds", next, { shouldDirty: true });
   };
 
   return (
@@ -429,33 +373,12 @@ export function OwnerGalleryStep({
 
         <SectionTitle title="نوع فایل و وضعیت" />
 
-        <div className="space-y-2">
-          <p className="text-sm font-medium">نوع فایل</p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            {Object.values(FileOwnership).map((v) => {
-              const blocked =
-                !canFullManage ||
-                (v === FileOwnership.AGENCY && isConfidential);
-              return (
-                <ChoiceButton
-                  key={v}
-                  selected={fileOwnership === v}
-                  onClick={() => {
-                    if (blocked) return;
-                    selectFileOwnership(v);
-                  }}
-                  className={
-                    blocked
-                      ? "pointer-events-none text-right opacity-50"
-                      : "text-right"
-                  }
-                >
-                  {FILE_OWNERSHIP_LABELS[v]}
-                </ChoiceButton>
-              );
-            })}
-          </div>
-        </div>
+        <TeamCollaboratorsField
+          form={form}
+          consultants={consultants}
+          currentUserId={currentUserId}
+          canFullManage={canFullManage}
+        />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="وضعیت فایل" error={errors.status?.message}>
@@ -479,42 +402,6 @@ export function OwnerGalleryStep({
             />
           </Field>
         </div>
-
-        <div className="space-y-2">
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={isConfidential}
-              disabled={!canFullManage || isAgency}
-              onCheckedChange={(v) => setConfidential(Boolean(v))}
-            />
-            <span>این فایل محرمانه است</span>
-          </label>
-          {isAgency ? (
-            <p className="text-xs text-muted-foreground">
-              فایل‌های آژانس نمی‌توانند محرمانه باشند.
-            </p>
-          ) : null}
-        </div>
-
-        {isAgency ? (
-          <div className="space-y-2">
-            <p className="text-sm font-medium">همکاران تیم (دسترسی محدود ویرایش)</p>
-            <p className="text-xs text-muted-foreground">
-              اعضای تیم می‌توانند عکس، قیمت، وضعیت و توضیحات عمومی را ویرایش کنند؛
-              شماره مالک و یادداشت خصوصی فقط برای مشاور مسئول و مدیران است.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {consultants.map((u) => (
-                <TagToggle
-                  key={u.id}
-                  label={`${u.name} (${USER_ROLE_LABELS[u.role]})`}
-                  selected={followerIds.includes(u.id)}
-                  onToggle={() => toggleFollower(u.id)}
-                />
-              ))}
-            </div>
-          </div>
-        ) : null}
 
         <SectionTitle title="توضیحات تکمیلی" />
 

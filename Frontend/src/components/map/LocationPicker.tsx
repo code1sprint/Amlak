@@ -11,7 +11,7 @@
  *
  * Note: this component touches `window` (via MapLibre) and must be loaded
  * client-side only — consumers import it through `next/dynamic` with
- * `ssr: false` (see `property-form.tsx`).
+ * `ssr: false` (see `location-step.tsx`).
  */
 
 import * as React from "react";

@@ -97,6 +97,40 @@ export async function getAllProperties(
   return first.data.concat(...rest.map((r) => r.data));
 }
 
+/** Fetch filtered listings up to `maxRows` (list API page size is 100). */
+export async function searchPropertiesUpTo(
+  filters: PropertySearchFilters,
+  params: Omit<QueryParams, "page" | "limit"> & { maxRows: number },
+): Promise<{ data: Property[]; total: number; truncated: boolean }> {
+  const maxRows = Math.max(0, Math.floor(params.maxRows));
+  if (maxRows === 0) {
+    return { data: [], total: 0, truncated: false };
+  }
+  const pageSize = Math.min(100, maxRows);
+  const query = {
+    search: params.search,
+    sortBy: params.sortBy,
+    sortOrder: params.sortOrder,
+  };
+  const first = await searchProperties(filters, {
+    ...query,
+    page: 1,
+    limit: pageSize,
+  });
+  const total = first.pagination?.total ?? first.data.length;
+  let data = first.data.slice(0, maxRows);
+  const neededPages = Math.max(1, Math.ceil(Math.min(total, maxRows) / pageSize));
+  if (neededPages > 1) {
+    const rest = await Promise.all(
+      Array.from({ length: neededPages - 1 }, (_, i) =>
+        searchProperties(filters, { ...query, page: i + 2, limit: pageSize }),
+      ),
+    );
+    data = first.data.concat(...rest.map((page) => page.data)).slice(0, maxRows);
+  }
+  return { data, total, truncated: total > data.length };
+}
+
 /** Get a single property by id (or `null`). */
 export async function getPropertyById(id: string): Promise<Property | null> {
   try {

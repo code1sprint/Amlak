@@ -130,8 +130,8 @@ export default function PropertySheetPage() {
         </div>
       </div>
 
-      <div className="overflow-x-auto px-4 pb-8 print:overflow-visible print:px-0 print:pb-0">
-        <div className="sheet-paper mx-auto">
+      <div className="overflow-x-auto px-4 pb-8 print:m-0 print:overflow-visible print:p-0">
+        <div className="sheet-paper mx-auto print:m-0">
           <PropertySheetTemplate brand={brand} model={model} />
         </div>
       </div>
