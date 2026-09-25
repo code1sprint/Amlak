@@ -70,6 +70,9 @@ export interface DealFormProps {
   defaultType?: DealType;
   /** When false, primary consultant field is locked to default/self. */
   canReassign?: boolean;
+  currentUserId?: string;
+  /** Managers may pick any listing; consultants only their own files. */
+  canPickAnyProperty?: boolean;
   onSuccess?: (deal: Deal) => void;
   className?: string;
 }
@@ -124,6 +127,8 @@ export function DealForm({
   defaultCustomerId,
   defaultType,
   canReassign = false,
+  currentUserId,
+  canPickAnyProperty = false,
   onSuccess,
   className,
 }: DealFormProps) {
@@ -156,9 +161,16 @@ export function DealForm({
   const isDraft = status === DealStatus.DRAFT;
   const isRent = type === DealType.RENT;
 
+  const scopedProperties = React.useMemo(() => {
+    if (canPickAnyProperty) return properties;
+    const me = currentUserId?.trim();
+    if (!me) return [];
+    return properties.filter((p) => p.consultantId === me);
+  }, [canPickAnyProperty, currentUserId, properties]);
+
   const availableProperties = React.useMemo(
-    () => filterPropertiesForType(properties, type),
-    [properties, type],
+    () => filterPropertiesForType(scopedProperties, type),
+    [scopedProperties, type],
   );
   const availableLeads = React.useMemo(
     () => filterLeadsForType(leads, type),
@@ -348,7 +360,9 @@ export function DealForm({
             error={errors.propertyId?.message}
             hint={
               availableProperties.length === 0
-                ? "ملکی با این نوع معامله موجود نیست"
+                ? canPickAnyProperty
+                  ? "ملکی با این نوع معامله موجود نیست"
+                  : "فقط فایل‌هایی که مشاور آن هستید قابل انتخاب است"
                 : selectedProperty?.ownerId
                   ? "مالک فایل در صورت امکان به‌صورت خودکار به طرفین اضافه می‌شود"
                   : undefined

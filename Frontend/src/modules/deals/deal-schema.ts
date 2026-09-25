@@ -208,6 +208,8 @@ export function localizeDealApiError(message: string): string {
       "نوع معامله و مشاور الزامی است",
     "deal can only be deleted in DRAFT or CANCELLED":
       "حذف فقط برای پیش‌نویس یا لغوشده مجاز است",
+    "only the listing consultant can create or close a deal on this property":
+      "فقط مشاور صاحب این فایل می‌تواند روی آن معامله بسازد یا ببندد",
   };
   return map[message] ?? message;
 }

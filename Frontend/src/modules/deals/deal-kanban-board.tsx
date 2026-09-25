@@ -58,6 +58,8 @@ export interface DealKanbanBoardProps {
   canUpdate: boolean;
   consultantNameById: Map<string, string>;
   showCancelled: boolean;
+  currentUserId?: string;
+  currentUserRole?: string;
   onMoved?: () => void;
 }
 
@@ -68,6 +70,8 @@ export function DealKanbanBoard({
   canUpdate,
   consultantNameById,
   showCancelled,
+  currentUserId,
+  currentUserRole,
   onMoved,
 }: DealKanbanBoardProps) {
   const [items, setItems] = React.useState<DealListItem[]>([]);
@@ -188,7 +192,10 @@ export function DealKanbanBoard({
 
     setBusyId(deal.id);
     try {
-      const gate = await prepareDealMove(deal, toStatus);
+      const gate = await prepareDealMove(deal, toStatus, {
+        userId: currentUserId,
+        role: currentUserRole,
+      });
       setBusyId(null);
 
       switch (gate.kind) {

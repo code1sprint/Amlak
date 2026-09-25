@@ -5,10 +5,21 @@
 
 import { DealStatus, type Deal, type DealListItem } from "@/types";
 import * as dealService from "@/services/deal-service";
+import * as propertyService from "@/services/property-service";
+import { canOperateDealOnProperty } from "@/modules/deals/deal-entry";
+import { isCrmManagerRole } from "@/lib/crm-access";
 import {
   allowedDealTransitions,
   transitionBlockers,
 } from "@/modules/deals/deal-transitions";
+
+export type DealMoveActor = {
+  userId?: string;
+  role?: string;
+};
+
+const listingCloseForbidden =
+  "فقط مشاور صاحب این فایل می‌تواند معامله را ببندد";
 
 export type DealMoveGate =
   | { kind: "ok"; deal: Deal; toStatus: DealStatus }
@@ -22,6 +33,7 @@ export type DealMoveGate =
 export async function prepareDealMove(
   dealOrId: Deal | DealListItem | string,
   toStatus: DealStatus,
+  actor?: DealMoveActor,
 ): Promise<DealMoveGate> {
   let deal: Deal | null =
     typeof dealOrId === "string"
@@ -64,6 +76,22 @@ export async function prepareDealMove(
   }
 
   if (toStatus === DealStatus.CLOSED) {
+    if (deal.propertyId && actor && !isCrmManagerRole(actor.role)) {
+      try {
+        const prop = await propertyService.getPropertyById(deal.propertyId);
+        if (
+          !canOperateDealOnProperty(
+            prop?.consultantId,
+            actor.userId,
+            actor.role,
+          )
+        ) {
+          return { kind: "forbidden", message: listingCloseForbidden };
+        }
+      } catch {
+        return { kind: "forbidden", message: listingCloseForbidden };
+      }
+    }
     return { kind: "confirm-close", deal };
   }
 

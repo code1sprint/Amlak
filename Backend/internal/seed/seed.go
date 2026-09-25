@@ -121,11 +121,15 @@ func Run(ctx context.Context, users user.Service, perms permission.Service) erro
 			}
 		}
 	}
-	if err := perms.EnsureActions(ctx, user.RoleConsultant, permission.ModuleProperties, permission.ActionExport); err != nil {
-		return err
-	}
-	if err := perms.EnsureActions(ctx, user.RoleConsultant, permission.ModuleProperties, permission.ActionDownload); err != nil {
-		return err
+	for _, action := range []string{
+		permission.ActionExport,
+		permission.ActionDownload,
+		permission.ActionCopy,
+		permission.ActionPrint,
+	} {
+		if err := perms.EnsureActions(ctx, user.RoleConsultant, permission.ModuleProperties, action); err != nil {
+			return err
+		}
 	}
 	return nil
 }

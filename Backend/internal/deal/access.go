@@ -53,6 +53,18 @@ func CanEditCollaborators(viewerID, viewerRole, primaryConsultantID string) bool
 	return strings.TrimSpace(viewerID) != "" && strings.TrimSpace(viewerID) == strings.TrimSpace(primaryConsultantID)
 }
 
+// CanOperateDealOnListing reports whether the actor may create a deal on a
+// property or close a deal tied to it. Only the listing consultant (not
+// agency team followers) or a manager.
+func CanOperateDealOnListing(viewerID, viewerRole, listingConsultantID string) bool {
+	if IsManagerRole(viewerRole) {
+		return true
+	}
+	viewerID = strings.TrimSpace(viewerID)
+	listingConsultantID = strings.TrimSpace(listingConsultantID)
+	return viewerID != "" && listingConsultantID != "" && viewerID == listingConsultantID
+}
+
 func errDealForbidden() error {
 	return errormap.New(403, "deal access denied", errormap.ErrForbidden)
 }
@@ -63,4 +75,8 @@ func errDealReassignForbidden() error {
 
 func errDealCollaboratorsForbidden() error {
 	return errormap.New(403, "only primary consultant or manager can edit collaborators", errormap.ErrForbidden)
+}
+
+func errDealListingForbidden() error {
+	return errormap.New(403, "only the listing consultant can create or close a deal on this property", errormap.ErrForbidden)
 }

@@ -136,6 +136,24 @@ func (s *service) hasReassign(ctx context.Context) (bool, error) {
 	return s.perms.HasPermission(ctx, requestctx.UserRole(ctx), permission.ModuleDeals, permission.ActionReassign)
 }
 
+func (s *service) assertListingConsultant(ctx context.Context, propertyID string) error {
+	propertyID = strings.TrimSpace(propertyID)
+	if propertyID == "" {
+		return nil
+	}
+	p, err := s.properties.GetByID(ctx, propertyID)
+	if err != nil {
+		if err == errormap.ErrNotFound {
+			return errormap.New(400, "property not found", errormap.ErrValidation)
+		}
+		return err
+	}
+	if !CanOperateDealOnListing(requestctx.UserID(ctx), requestctx.UserRole(ctx), p.ConsultantID) {
+		return errDealListingForbidden()
+	}
+	return nil
+}
+
 func (s *service) assertCanAssignPrimary(ctx context.Context, primaryID string) error {
 	primaryID = strings.TrimSpace(primaryID)
 	viewerID := strings.TrimSpace(requestctx.UserID(ctx))
@@ -219,6 +237,9 @@ func (s *service) Create(ctx context.Context, req CreateDealRequest) (*DealRespo
 	d.ExpectedCloseDate = expected
 
 	if err := s.enrichFromRelations(ctx, d, !req.SkipAutoParties); err != nil {
+		return nil, err
+	}
+	if err := s.assertListingConsultant(ctx, d.PropertyID); err != nil {
 		return nil, err
 	}
 	if err := s.ensurePartyCustomers(ctx, d); err != nil {
@@ -309,6 +330,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdateDealRequest) 
 			return nil, errormap.New(400, "propertyId can only change in DRAFT or ACTIVE_NEGOTIATION", errormap.ErrValidation)
 		}
 		d.PropertyID = strings.TrimSpace(*req.PropertyID)
+		if err := s.assertListingConsultant(ctx, d.PropertyID); err != nil {
+			return nil, err
+		}
 	}
 	if req.LeadID != nil {
 		d.LeadID = strings.TrimSpace(*req.LeadID)
@@ -391,6 +415,11 @@ func (s *service) Update(ctx context.Context, id string, req UpdateDealRequest) 
 	if err := ValidateStatusGates(d, targetStatus); err != nil {
 		return nil, err
 	}
+	if targetStatus == StatusClosed {
+		if err := s.assertListingConsultant(ctx, d.PropertyID); err != nil {
+			return nil, err
+		}
+	}
 
 	now := time.Now().UTC()
 	if targetStatus != d.Status {
@@ -441,6 +470,11 @@ func (s *service) Transition(ctx context.Context, id string, req TransitionDealR
 
 	if err := ValidateStatusGates(d, toStatus); err != nil {
 		return nil, err
+	}
+	if toStatus == StatusClosed {
+		if err := s.assertListingConsultant(ctx, d.PropertyID); err != nil {
+			return nil, err
+		}
 	}
 	if err := s.assertUniqueness(ctx, d, d.ID); err != nil {
 		return nil, err
