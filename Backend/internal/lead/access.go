@@ -32,5 +32,5 @@ func errLeadForbidden() error {
 }
 
 func errLeadReassignForbidden() error {
-	return errormap.New(403, "lead reassignment requires REASSIGN permission", errormap.ErrForbidden)
+	return errormap.New(403, "انتقال مالکیت لید فعلاً غیرفعال است", errormap.ErrForbidden)
 }

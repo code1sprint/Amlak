@@ -98,6 +98,17 @@ export {
  * Navigation
  * ========================================================================== */
 
+/** Sidebar section for grouping the rail (daily work → tools → system). */
+export type NavGroup = "daily" | "tools" | "system";
+
+export const NAV_GROUP_ORDER: NavGroup[] = ["daily", "tools", "system"];
+
+export const NAV_GROUP_LABELS: Record<NavGroup, string> = {
+  daily: "روزمره",
+  tools: "ابزار",
+  system: "سیستم",
+};
+
 /** A single item in the application sidebar. */
 export interface NavItem {
   label: string;
@@ -106,6 +117,8 @@ export interface NavItem {
   icon: string;
   /** Module this route belongs to (used for permission checks). */
   module: PermissionModule;
+  /** Sidebar section. Hidden items still keep a group for a stable IA. */
+  group: NavGroup;
   /**
    * When set, the item is only shown for these roles (in addition to
    * the module VIEW permission check).
@@ -113,52 +126,62 @@ export interface NavItem {
   roles?: UserRole[];
   /** When true, any authenticated user may open the route. */
   alwaysAllow?: boolean;
+  /**
+   * Keep the entry for breadcrumbs / route access, but do not render it
+   * in the sidebar (e.g. inbox — already in the top-nav bell).
+   */
+  hideFromSidebar?: boolean;
 }
 
 /** Primary sidebar navigation entries. */
 export const NAV_ITEMS: NavItem[] = [
-  { label: "داشبورد", href: "/dashboard", icon: "LayoutDashboard", module: PermissionModule.CUSTOMERS },
-  { label: "مشتریان", href: "/customers", icon: "Users", module: PermissionModule.CUSTOMERS },
-  { label: "املاک", href: "/properties", icon: "Building2", module: PermissionModule.PROPERTIES },
-  { label: "نقشه املاک", href: "/map", icon: "MapPin", module: PermissionModule.PROPERTIES },
-  { label: "جستجوی هوشمند", href: "/search", icon: "Search", module: PermissionModule.PROPERTIES },
-  { label: "پیگیری‌ها", href: "/follow-ups", icon: "BellRing", module: PermissionModule.ACTIVITIES },
+  { label: "داشبورد", href: "/dashboard", icon: "LayoutDashboard", module: PermissionModule.CUSTOMERS, group: "daily" },
+  { label: "مشتریان", href: "/customers", icon: "Users", module: PermissionModule.CUSTOMERS, group: "daily" },
+  { label: "قیف و لید", href: "/leads", icon: "Kanban", module: PermissionModule.LEADS, group: "daily" },
+  { label: "پیگیری‌ها", href: "/follow-ups", icon: "BellRing", module: PermissionModule.ACTIVITIES, group: "daily" },
+  { label: "املاک", href: "/properties", icon: "Building2", module: PermissionModule.PROPERTIES, group: "daily" },
+  { label: "معاملات", href: "/deals", icon: "Handshake", module: PermissionModule.DEALS, group: "daily" },
   {
     label: "صندوق اعلان",
     href: "/notifications",
     icon: "Inbox",
     module: PermissionModule.SETTINGS,
+    group: "daily",
     alwaysAllow: true,
+    hideFromSidebar: true,
   },
-  { label: "آرشیو", href: "/archive", icon: "FolderArchive", module: PermissionModule.ACTIVITIES },
-  { label: "قیف و لید", href: "/leads", icon: "Kanban", module: PermissionModule.LEADS },
-  { label: "معاملات", href: "/deals", icon: "Handshake", module: PermissionModule.DEALS },
-  { label: "سطل زباله", href: "/trash", icon: "Trash2", module: PermissionModule.SETTINGS, alwaysAllow: true },
-  {
-    label: "لاگ حذف",
-    href: "/admin/deletion-log",
-    icon: "ScrollText",
-    module: PermissionModule.USERS,
-    roles: [UserRole.SUPER_ADMIN],
-  },
-  { label: "گزارش‌ها", href: "/reports", icon: "BarChart3", module: PermissionModule.REPORTS },
-  {
-    label: "لاگ فعالیت‌ها",
-    href: "/activity-log",
-    icon: "ScrollText",
-    module: PermissionModule.REPORTS,
-    roles: [UserRole.SUPER_ADMIN],
-  },
-  { label: "کاربران", href: "/users", icon: "UserCog", module: PermissionModule.USERS },
+  { label: "نقشه املاک", href: "/map", icon: "MapPin", module: PermissionModule.PROPERTIES, group: "tools" },
+  { label: "جستجوی هوشمند", href: "/search", icon: "Search", module: PermissionModule.PROPERTIES, group: "tools" },
+  { label: "آرشیو", href: "/archive", icon: "FolderArchive", module: PermissionModule.ACTIVITIES, group: "tools" },
+  { label: "گزارش‌ها", href: "/reports", icon: "BarChart3", module: PermissionModule.REPORTS, group: "tools" },
+  { label: "کاربران", href: "/users", icon: "UserCog", module: PermissionModule.USERS, group: "system" },
   {
     label: "مجوزها",
     href: "/permissions",
     icon: "ShieldCheck",
     module: PermissionModule.USERS,
     roles: [UserRole.SUPER_ADMIN],
+    group: "system",
   },
-  { label: "پشتیبانی", href: "/support", icon: "LifeBuoy", module: PermissionModule.SETTINGS },
-  { label: "تنظیمات", href: "/settings", icon: "Settings", module: PermissionModule.SETTINGS },
+  { label: "پشتیبانی", href: "/support", icon: "LifeBuoy", module: PermissionModule.SETTINGS, group: "system" },
+  { label: "تنظیمات", href: "/settings", icon: "Settings", module: PermissionModule.SETTINGS, group: "system" },
+  { label: "سطل زباله", href: "/trash", icon: "Trash2", module: PermissionModule.SETTINGS, alwaysAllow: true, group: "system" },
+  {
+    label: "لاگ حذف",
+    href: "/admin/deletion-log",
+    icon: "ScrollText",
+    module: PermissionModule.USERS,
+    roles: [UserRole.SUPER_ADMIN],
+    group: "system",
+  },
+  {
+    label: "لاگ فعالیت‌ها",
+    href: "/activity-log",
+    icon: "ScrollText",
+    module: PermissionModule.REPORTS,
+    roles: [UserRole.SUPER_ADMIN],
+    group: "system",
+  },
 ];
 
 /* ============================================================================

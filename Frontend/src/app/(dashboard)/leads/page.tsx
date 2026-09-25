@@ -24,7 +24,6 @@ import { useLeadStore } from "@/store/lead-store";
 import { usePermissionStore } from "@/store/permission-store";
 import { useUserStore } from "@/store/user-store";
 import * as customerService from "@/services/customer-service";
-import { ApiError } from "@/services/http-client";
 import {
   EmptyState,
   ListSkeleton,
@@ -321,43 +320,9 @@ export default function LeadsPage() {
               </div>
 
               {canUpdate ||
-              canReassign ||
-              (canCreateDeal && isLeadOpenForDeal(lead.stage)) ? (
+              (canCreateDeal && isLeadOpenForDeal(lead.stage)) ||
+              (canCreateActivity && isActiveLead(lead)) ? (
                 <div className="flex w-full flex-col gap-2 lg:w-auto lg:flex-row lg:items-center">
-                  {canReassign ? (
-                    <Select
-                      value={lead.assignedConsultantId}
-                      onValueChange={(v) => {
-                        if (!v || v === lead.assignedConsultantId) return;
-                        void updateLead(lead.id, {
-                          assignedConsultantId: v,
-                        })
-                          .then(() => toast.success("مشاور مسئول لید به‌روز شد"))
-                          .catch((err) => {
-                            const msg =
-                              err instanceof ApiError
-                                ? err.message
-                                : "انتقال مالکیت ناموفق بود";
-                            toast.error(msg);
-                          });
-                      }}
-                      items={users.map((u) => ({
-                        value: u.id,
-                        label: u.name,
-                      }))}
-                    >
-                      <SelectTrigger className="w-full lg:w-44">
-                        <SelectValue placeholder="انتقال مالکیت" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {users.map((u) => (
-                          <SelectItem key={u.id} value={u.id}>
-                            {u.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : null}
                   {canCreateActivity && isActiveLead(lead) ? (
                     <Button
                       size="sm"

@@ -51,7 +51,6 @@ import { isCrmManagerRole } from "@/lib/crm-access";
 import * as customerService from "@/services/customer-service";
 import * as leadService from "@/services/lead-service";
 import * as propertyService from "@/services/property-service";
-import { ApiError } from "@/services/http-client";
 import { useCustomerStore } from "@/store/customer-store";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
@@ -493,46 +492,6 @@ export default function CustomerDetailPage() {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {canReassignLead ? (
-                      <Select
-                        value={lead.assignedConsultantId}
-                        onValueChange={(v) => {
-                          if (!v || v === lead.assignedConsultantId) return;
-                          void leadService
-                            .updateLead(lead.id, { assignedConsultantId: v })
-                            .then((updated) => {
-                              setLeads((prev) =>
-                                prev.map((l) =>
-                                  l.id === updated.id ? updated : l,
-                                ),
-                              );
-                              toast.success("مشاور مسئول لید به‌روز شد");
-                            })
-                            .catch((err) => {
-                              const msg =
-                                err instanceof ApiError
-                                  ? err.message
-                                  : "انتقال مالکیت ناموفق بود";
-                              toast.error(msg);
-                            });
-                        }}
-                        items={users.map((u) => ({
-                          value: u.id,
-                          label: u.name,
-                        }))}
-                      >
-                        <SelectTrigger className="h-8 w-44">
-                          <SelectValue placeholder="انتقال مالکیت" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {users.map((u) => (
-                            <SelectItem key={u.id} value={u.id}>
-                              {u.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : null}
                     {canCreateActivity && isActiveLead(lead) ? (
                       <Button
                         variant="outline"

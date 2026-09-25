@@ -2,13 +2,18 @@
 
 import * as React from "react";
 import Link, { useLinkStatus } from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeftIcon, LogOutIcon } from "lucide-react";
-import { toast } from "sonner";
+import { ChevronLeftIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { NAV_ITEMS, PermissionAction, USER_ROLE_LABELS } from "@/constants";
+import {
+  NAV_GROUP_LABELS,
+  NAV_GROUP_ORDER,
+  NAV_ITEMS,
+  PermissionAction,
+  USER_ROLE_LABELS,
+} from "@/constants";
 import { useUIStore } from "@/store/ui-store";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
@@ -28,10 +33,7 @@ import {
 import { resolveNavIcon } from "@/components/layout/nav-icons";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { useAgency } from "@/components/agency-provider";
-import { ConfirmDialog } from "@/components/shared";
-import { Button } from "@/components/ui/button";
 import { resolveMediaUrl } from "@/utils/media";
-import { navigateToLogin } from "@/lib/crm-url";
 
 /** Shared brand/logo block rendered at the top of the sidebar. */
 function Brand({ collapsed }: { collapsed: boolean }) {
@@ -166,6 +168,7 @@ function NavList({
   const items = React.useMemo(
     () =>
       NAV_ITEMS.filter((item) => {
+        if (item.hideFromSidebar) return false;
         // Self-service routes stay visible regardless of SETTINGS matrix.
         if (
           item.alwaysAllow ||
@@ -184,6 +187,16 @@ function NavList({
         return true;
       }),
     [activeRole, permissions, hasPermission, currentUser],
+  );
+
+  const groups = React.useMemo(
+    () =>
+      NAV_GROUP_ORDER.map((group) => ({
+        group,
+        label: NAV_GROUP_LABELS[group],
+        items: items.filter((item) => item.group === group),
+      })).filter((section) => section.items.length > 0),
+    [items],
   );
 
   // Longest matching href wins so nested paths do not also highlight a parent item.
@@ -206,26 +219,42 @@ function NavList({
   }
 
   return (
-    <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 py-3">
-      {items.map((item) => {
-        const active = item.href === activeHref;
-        return (
-          <NavLink
-            key={item.href}
-            href={item.href}
-            label={item.label}
-            iconName={item.icon}
-            active={active}
-            collapsed={collapsed}
-            onClick={onNavigate}
-          />
-        );
-      })}
+    <nav className="flex flex-1 flex-col overflow-y-auto px-2 py-3">
+      {groups.map((section, index) => (
+        <div
+          key={section.group}
+          className={cn(index > 0 && (collapsed ? "mt-2" : "mt-3"))}
+        >
+          {!collapsed ? (
+            <p className="px-2.5 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground/70">
+              {section.label}
+            </p>
+          ) : index > 0 ? (
+            <div
+              aria-hidden
+              className="mx-2 mb-2 h-px bg-sidebar-border"
+            />
+          ) : null}
+          <div className="flex flex-col gap-1">
+            {section.items.map((item) => (
+              <NavLink
+                key={item.href}
+                href={item.href}
+                label={item.label}
+                iconName={item.icon}
+                active={item.href === activeHref}
+                collapsed={collapsed}
+                onClick={onNavigate}
+              />
+            ))}
+          </div>
+        </div>
+      ))}
     </nav>
   );
 }
 
-/** Mini user profile + logout in the sidebar footer. */
+/** Mini user profile in the sidebar footer (logout lives in the top-nav menu). */
 function UserFooter({
   collapsed,
   onNavigate,
@@ -233,11 +262,7 @@ function UserFooter({
   collapsed: boolean;
   onNavigate?: () => void;
 }) {
-  const router = useRouter();
   const currentUser = useUserStore((s) => s.currentUser);
-  const logout = useUserStore((s) => s.logout);
-  const loggingOut = useUserStore((s) => s.loggingOut);
-  const [confirmOpen, setConfirmOpen] = React.useState(false);
 
   const name = currentUser?.name ?? "Guest";
   const initials = name
@@ -248,40 +273,8 @@ function UserFooter({
     .toUpperCase();
   const avatarUrl = resolveMediaUrl(currentUser?.avatar, currentUser?.updatedAt);
 
-  async function handleLogout() {
-    try {
-      await logout();
-      setConfirmOpen(false);
-      onNavigate?.();
-      toast.success("از حساب خود خارج شدید");
-      navigateToLogin(router);
-    } catch {
-      toast.error("خروج ناموفق بود");
-    }
-  }
-
-  const logoutButton = (
-    <Button
-      type="button"
-      variant="ghost"
-      size={collapsed ? "icon-sm" : "sm"}
-      className={cn(
-        "text-destructive hover:bg-destructive/10 hover:text-destructive",
-        collapsed ? "size-8" : "w-full justify-start gap-2",
-      )}
-      disabled={loggingOut}
-      onClick={() => setConfirmOpen(true)}
-      aria-label="خروج از حساب"
-    >
-      <LogOutIcon className="size-4 shrink-0" />
-      {!collapsed ? (
-        <span>{loggingOut ? "در حال خروج…" : "خروج از حساب"}</span>
-      ) : null}
-    </Button>
-  );
-
   return (
-    <div className="space-y-1 border-t border-sidebar-border p-2">
+    <div className="border-t border-sidebar-border p-2">
       <Link
         href="/settings?tab=profile"
         onClick={onNavigate}
@@ -307,27 +300,6 @@ function UserFooter({
           </div>
         ) : null}
       </Link>
-
-      {collapsed ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={<div className="flex justify-center">{logoutButton}</div>}
-          />
-          <TooltipContent side="right">خروج از حساب</TooltipContent>
-        </Tooltip>
-      ) : (
-        logoutButton
-      )}
-
-      <ConfirmDialog
-        open={confirmOpen}
-        onConfirm={() => void handleLogout()}
-        onCancel={() => setConfirmOpen(false)}
-        title="خروج از حساب"
-        description="آیا مطمئن هستید که می‌خواهید از حساب کاربری خارج شوید؟"
-        confirmText={loggingOut ? "در حال خروج…" : "خروج"}
-        variant="danger"
-      />
     </div>
   );
 }

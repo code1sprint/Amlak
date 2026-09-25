@@ -310,15 +310,8 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 	}
 	if req.AssignedConsultantID != nil {
 		next := strings.TrimSpace(*req.AssignedConsultantID)
-		if next != l.AssignedConsultantID {
-			ok, err := s.hasReassign(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if !ok {
-				return nil, errLeadReassignForbidden()
-			}
-			l.AssignedConsultantID = next
+		if next != "" && next != l.AssignedConsultantID {
+			return nil, errLeadReassignForbidden()
 		}
 	}
 	if req.MatchedPropertyIDs != nil {

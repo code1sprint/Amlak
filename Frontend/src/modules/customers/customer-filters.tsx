@@ -72,6 +72,13 @@ export function CustomerFilters({ consultants, open, onClose }: CustomerFiltersP
                     roles: v === SENTINEL ? undefined : (v as CustomerRole),
                   })
                 }
+                items={[
+                  { value: SENTINEL, label: "همه نقش‌ها" },
+                  ...Object.values(CustomerRole).map((t) => ({
+                    value: t,
+                    label: CUSTOMER_ROLE_LABELS[t],
+                  })),
+                ]}
               >
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="همه نقش‌ها" />
@@ -96,6 +103,13 @@ export function CustomerFilters({ consultants, open, onClose }: CustomerFiltersP
                       v === SENTINEL || v == null ? undefined : v,
                   })
                 }
+                items={[
+                  { value: SENTINEL, label: "همه مشاوران" },
+                  ...consultants.map((u) => ({
+                    value: u.id,
+                    label: `${u.name} (${USER_ROLE_LABELS[u.role]})`,
+                  })),
+                ]}
               >
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="همه مشاوران" />
