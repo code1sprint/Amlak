@@ -24,6 +24,8 @@ type Repository interface {
 	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, q ListActivitiesQuery) ([]*Activity, int64, error)
 	ListSABusy(ctx context.Context, from, to time.Time, excludeID string) ([]*Activity, error)
+	ListPendingOverdue(ctx context.Context, now time.Time, limit int) ([]*Activity, error)
+	ListPendingSoon(ctx context.Context, from, to time.Time, limit int) ([]*Activity, error)
 }
 
 type mongoRepository struct {
@@ -284,6 +286,56 @@ func (r *mongoRepository) ListSABusy(ctx context.Context, from, to time.Time, ex
 		if a.BusyEnd().After(from) && a.ScheduledAt.Before(to) {
 			out = append(out, a)
 		}
+	}
+	return out, cur.Err()
+}
+
+func (r *mongoRepository) ListPendingOverdue(ctx context.Context, now time.Time, limit int) ([]*Activity, error) {
+	if r.col == nil {
+		return nil, nil
+	}
+	if limit <= 0 || limit > 1000 {
+		limit = 500
+	}
+	filter := bson.M{
+		"status":      StatusPending,
+		"scheduledAt": bson.M{"$lt": now.UTC()},
+	}
+	opts := options.Find().SetSort(bson.D{{Key: "scheduledAt", Value: 1}}).SetLimit(int64(limit))
+	return r.findActivities(ctx, filter, opts)
+}
+
+func (r *mongoRepository) ListPendingSoon(ctx context.Context, from, to time.Time, limit int) ([]*Activity, error) {
+	if r.col == nil {
+		return nil, nil
+	}
+	if limit <= 0 || limit > 1000 {
+		limit = 500
+	}
+	filter := bson.M{
+		"status": StatusPending,
+		"scheduledAt": bson.M{
+			"$gt":  from.UTC(),
+			"$lte": to.UTC(),
+		},
+	}
+	opts := options.Find().SetSort(bson.D{{Key: "scheduledAt", Value: 1}}).SetLimit(int64(limit))
+	return r.findActivities(ctx, filter, opts)
+}
+
+func (r *mongoRepository) findActivities(ctx context.Context, filter bson.M, opts *options.FindOptions) ([]*Activity, error) {
+	cur, err := r.col.Find(ctx, filter, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+	var out []*Activity
+	for cur.Next(ctx) {
+		var doc activityDoc
+		if err := cur.Decode(&doc); err != nil {
+			return nil, err
+		}
+		out = append(out, fromDoc(&doc))
 	}
 	return out, cur.Err()
 }

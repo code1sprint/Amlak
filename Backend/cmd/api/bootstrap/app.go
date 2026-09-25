@@ -16,6 +16,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/landing"
 	"github.com/soheil/amlak/backend/internal/lead"
 	"github.com/soheil/amlak/backend/internal/location"
+	"github.com/soheil/amlak/backend/internal/notification"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/internal/property"
 	"github.com/soheil/amlak/backend/internal/security"
@@ -62,13 +63,18 @@ type App struct {
 	SecurityService   security.Service
 	TrashHandler      *trash.Handler
 	TrashService      trash.Service
-	SMSHandler        *sms.Handler
-	SMSService        sms.Service
-	KPIHandler        *kpi.Handler
-	KPIService        kpi.Service
+	SMSHandler          *sms.Handler
+	SMSService          sms.Service
+	KPIHandler          *kpi.Handler
+	KPIService          kpi.Service
+	NotificationHandler *notification.Handler
+	NotificationService notification.Service
 
-	purgeCancel     context.CancelFunc
-	smsWorkerCancel context.CancelFunc
+	purgeCancel      context.CancelFunc
+	smsWorkerCancel  context.CancelFunc
+	notifyCueCancel  context.CancelFunc
+	notifySLACancel  context.CancelFunc
+	notifyDigestCancel context.CancelFunc
 }
 
 func NewApp(ctx context.Context) (*App, error) {
@@ -149,6 +155,24 @@ func NewApp(ctx context.Context) (*App, error) {
 	smsService := sms.NewService(smsRepo, smsClient, cfg.SMS.APIKey, cfg.SMS.BaseURL, cfg.SMS.TemplateID, cfg.SMS.StaffTemplateID, cfg.SMS.AllowedIP, cfg.SMS.Enabled, userService)
 	smsHandler := sms.NewHandler(smsService)
 
+	notifyRepo := notification.NewRepository(mongoDB)
+	notifyService := notification.NewService(notifyRepo, log)
+	notifyService.SetVAPID(cfg.VAPID.PublicKey, cfg.VAPID.PrivateKey, cfg.VAPID.Subject)
+	notifyService.SetActivityCues(activityCueAdapter{svc: activityService})
+	notifyService.SetLeadSLA(leadSLAAdapter{svc: leadService})
+	notifyService.SetManagers(managerAdapter{svc: userService})
+	notifyService.SetDigestSource(digestAdapter{
+		leads: leadService,
+		deals: dealService,
+		sms:   smsService,
+	})
+	notifyService.SetStaff(staffAdapter{svc: userService})
+	notifyHandler := notification.NewHandler(notifyService)
+	leadService.SetNotifier(notifyService)
+	dealService.SetNotifier(notifyService)
+	activityService.SetNotifier(notifyService)
+	smsService.SetNotifier(notifyService)
+
 	locationHandler, err := location.NewHandler()
 	if err != nil {
 		return nil, fmt.Errorf("init location data: %w", err)
@@ -214,6 +238,9 @@ func NewApp(ctx context.Context) (*App, error) {
 		}
 		if err := smsService.EnsureIndexes(ctx); err != nil {
 			log.Warn("sms indexes", zap.Error(err))
+		}
+		if err := notifyService.EnsureIndexes(ctx); err != nil {
+			log.Warn("notification indexes", zap.Error(err))
 		}
 		if err := authRepo.EnsureIndexes(ctx); err != nil {
 			log.Warn("session indexes", zap.Error(err))
@@ -288,16 +315,19 @@ func NewApp(ctx context.Context) (*App, error) {
 		SecurityService:   securityService,
 		TrashHandler:      trashHandler,
 		TrashService:      trashService,
-		SMSHandler:        smsHandler,
-		SMSService:        smsService,
-		KPIHandler:        kpiHandler,
-		KPIService:        kpiService,
+		SMSHandler:          smsHandler,
+		SMSService:          smsService,
+		KPIHandler:          kpiHandler,
+		KPIService:          kpiService,
+		NotificationHandler: notifyHandler,
+		NotificationService: notifyService,
 	}
 
 	app.registerMiddleware()
 	app.registerRoutes()
 	app.startTrashPurgeJob()
 	app.startSMSReminderWorker()
+	app.startNotificationWorkers()
 
 	return app, nil
 }
@@ -307,6 +337,15 @@ func (a *App) startSMSReminderWorker() {
 		return
 	}
 	a.smsWorkerCancel = sms.StartReminderWorker(context.Background(), a.SMSService, a.Log, 30*time.Second)
+}
+
+func (a *App) startNotificationWorkers() {
+	if a.NotificationService == nil {
+		return
+	}
+	a.notifyCueCancel = notification.StartCueWorker(context.Background(), a.NotificationService, a.Log, 30*time.Second)
+	a.notifySLACancel = notification.StartSLAWorker(context.Background(), a.NotificationService, a.Log, 60*time.Second)
+	a.notifyDigestCancel = notification.StartMorningDigestWorker(context.Background(), a.NotificationService, a.Log, 5*time.Minute)
 }
 
 func (a *App) startTrashPurgeJob() {
@@ -349,6 +388,15 @@ func (a *App) Close(ctx context.Context) error {
 	}
 	if a.smsWorkerCancel != nil {
 		a.smsWorkerCancel()
+	}
+	if a.notifyCueCancel != nil {
+		a.notifyCueCancel()
+	}
+	if a.notifySLACancel != nil {
+		a.notifySLACancel()
+	}
+	if a.notifyDigestCancel != nil {
+		a.notifyDigestCancel()
 	}
 
 	var firstErr error

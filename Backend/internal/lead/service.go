@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/soheil/amlak/backend/internal/customer"
+	"github.com/soheil/amlak/backend/internal/notification"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
@@ -30,16 +31,31 @@ type Service interface {
 	SetFirstEffectiveContactIfEmpty(ctx context.Context, id string, at time.Time) error
 	SetFirstVisitIfEmpty(ctx context.Context, id string, at time.Time) error
 	SetConvertedDealIfEmpty(ctx context.Context, id, dealID string) error
+	SetNotifier(n notification.Emitter)
+	ListNewWithoutFirstContact(ctx context.Context, limit int) ([]*Lead, error)
+	CountLostBetween(ctx context.Context, from, to time.Time) (int64, error)
 }
 
 type service struct {
 	repo      Repository
 	customers CustomerChecker
 	perms     PermissionChecker
+	notifier  notification.Emitter
 }
 
 func NewService(repo Repository, customers CustomerChecker, perms PermissionChecker) Service {
 	return &service{repo: repo, customers: customers, perms: perms}
+}
+
+func (s *service) SetNotifier(n notification.Emitter) {
+	s.notifier = n
+}
+
+func (s *service) emit(ctx context.Context, ev notification.Event) {
+	if s.notifier == nil {
+		return
+	}
+	_ = s.notifier.Emit(ctx, ev)
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
@@ -179,6 +195,10 @@ func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadRespo
 	if err := s.repo.Create(ctx, l); err != nil {
 		return nil, err
 	}
+	actor := strings.TrimSpace(requestctx.UserID(ctx))
+	if assignee != actor {
+		s.emit(ctx, notification.LeadAssigned(actor, l.ID, assignee))
+	}
 	return ToResponse(l), nil
 }
 
@@ -200,11 +220,20 @@ func (s *service) GetByID(ctx context.Context, id string) (*LeadResponse, error)
 	return ToResponse(l), nil
 }
 
+func (s *service) ListNewWithoutFirstContact(ctx context.Context, limit int) ([]*Lead, error) {
+	return s.repo.ListNewWithoutFirstContact(ctx, limit)
+}
+
+func (s *service) CountLostBetween(ctx context.Context, from, to time.Time) (int64, error) {
+	return s.repo.CountLostBetween(ctx, from, to)
+}
+
 func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) (*LeadResponse, error) {
 	l, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
+	prevStage := l.Stage
 	if err := s.requireAccess(ctx, l.AssignedConsultantID); err != nil {
 		return nil, err
 	}
@@ -262,6 +291,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 	if req.Notes != nil {
 		l.Notes = strings.TrimSpace(*req.Notes)
 	}
+	prevAssignee := l.AssignedConsultantID
 	if req.AssignedConsultantID != nil {
 		next := strings.TrimSpace(*req.AssignedConsultantID)
 		if next != l.AssignedConsultantID {
@@ -288,6 +318,13 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 
 	if err := s.repo.Update(ctx, l); err != nil {
 		return nil, err
+	}
+	actor := strings.TrimSpace(requestctx.UserID(ctx))
+	if l.AssignedConsultantID != prevAssignee && l.AssignedConsultantID != "" {
+		s.emit(ctx, notification.LeadAssigned(actor, l.ID, l.AssignedConsultantID))
+	}
+	if l.Stage == StageLost && prevStage != StageLost {
+		s.emit(ctx, notification.LeadLost(actor, l.ID, l.AssignedConsultantID))
 	}
 	return ToResponse(l), nil
 }

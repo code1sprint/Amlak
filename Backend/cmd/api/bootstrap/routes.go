@@ -175,4 +175,20 @@ func (a *App) registerRoutes() {
 	smsGroup.POST("/appointments/preview", a.SMSHandler.PreviewAppointment, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionCreate))
 	smsGroup.POST("/appointments", a.SMSHandler.ScheduleAppointment, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionCreate))
 	smsGroup.POST("/appointments/:activityId/cancel", a.SMSHandler.CancelByActivity, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionUpdate))
+
+	// Staff inbox — scoped to the authenticated user (no extra permission module).
+	if a.NotificationHandler != nil {
+		notes := protected.Group("/notifications")
+		notes.GET("", a.NotificationHandler.List)
+		notes.GET("/unread-count", a.NotificationHandler.UnreadCount)
+		notes.GET("/preferences", a.NotificationHandler.GetPreferences)
+		notes.PUT("/preferences", a.NotificationHandler.UpdatePreferences)
+		notes.GET("/vapid-public-key", a.NotificationHandler.VAPIDPublic)
+		notes.POST("/push-subscribe", a.NotificationHandler.SubscribePush)
+		notes.DELETE("/push-subscribe", a.NotificationHandler.UnsubscribePush)
+		notes.GET("/manual-quota", a.NotificationHandler.ManualQuota)
+		notes.POST("/manual", a.NotificationHandler.SendManual)
+		notes.POST("/read-all", a.NotificationHandler.MarkAllRead)
+		notes.POST("/:id/read", a.NotificationHandler.MarkRead)
+	}
 }

@@ -20,6 +20,14 @@ type Config struct {
 	CORS      CORSConfig
 	Bootstrap BootstrapConfig
 	SMS       SMSConfig
+	VAPID     VAPIDConfig
+}
+
+// VAPIDConfig holds Web Push keys (Phase B). Empty keys disable send; inbox still works.
+type VAPIDConfig struct {
+	PublicKey  string
+	PrivateKey string
+	Subject    string
 }
 
 // SMSConfig holds sms.ir provider defaults. APIKey from SMS_API_KEY is a fallback
@@ -194,6 +202,11 @@ func Load(envFiles ...string) (*Config, error) {
 			StaffTemplateID: smsStaffTemplateID,
 			AllowedIP:       getEnv("SMS_ALLOWED_IP", "192.168.1.1"),
 			Enabled:         !strings.EqualFold(getEnv("SMS_ENABLED", "true"), "false"),
+		},
+		VAPID: VAPIDConfig{
+			PublicKey:  os.Getenv("VAPID_PUBLIC_KEY"),
+			PrivateKey: os.Getenv("VAPID_PRIVATE_KEY"),
+			Subject:    getEnv("VAPID_SUBJECT", "mailto:crm@amlakepaliz.ir"),
 		},
 	}
 

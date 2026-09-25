@@ -31,6 +31,7 @@ type Repository interface {
 	CountByStatus(ctx context.Context, sentByUserID string) (sent, failed, pending, total int64, err error)
 	CancelPendingByActivity(ctx context.Context, activityID string) (int64, error)
 	ClaimDueReminders(ctx context.Context, now time.Time, limit int) ([]Log, error)
+	CountFailedBetween(ctx context.Context, from, to time.Time) (int64, error)
 }
 
 type listLogsFilter struct {
@@ -357,6 +358,19 @@ func (r *mongoRepository) CountByStatus(ctx context.Context, visibleToUserID str
 	}
 	pending, err = count(StatusPending)
 	return
+}
+
+func (r *mongoRepository) CountFailedBetween(ctx context.Context, from, to time.Time) (int64, error) {
+	if r.logs == nil {
+		return 0, nil
+	}
+	return r.logs.CountDocuments(ctx, bson.M{
+		"status": StatusFailed,
+		"updatedAt": bson.M{
+			"$gte": from,
+			"$lt":  to,
+		},
+	})
 }
 
 func (r *mongoRepository) CancelPendingByActivity(ctx context.Context, activityID string) (int64, error) {
