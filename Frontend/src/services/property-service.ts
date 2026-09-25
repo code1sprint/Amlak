@@ -12,7 +12,7 @@ import type {
   UpdatePropertyInput,
   UsageType,
 } from "@/types";
-import { apiRequest, apiUpload } from "@/services/http-client";
+import { apiRequest, apiUpload, fetchAuthenticatedBlob } from "@/services/http-client";
 
 /** Shape of the advanced property search filters. */
 export interface PropertySearchFilters {
@@ -190,6 +190,90 @@ export async function searchProperties(
       warehouse: filters.warehouse,
     },
   });
+}
+
+export type PropertyExportParams = {
+  search?: string;
+  sortBy?: string;
+  sortOrder?: "asc" | "desc";
+  includeOwnerPhone?: boolean;
+  ids?: string[];
+  filters?: PropertySearchFilters;
+};
+
+/** Download a CSV of the current user's (or filtered) listings. */
+export async function exportPropertiesCsv(
+  params: PropertyExportParams = {},
+): Promise<void> {
+  const selectedOnly = Boolean(params.ids?.length);
+  const filters = selectedOnly ? {} : (params.filters ?? {});
+  const blob = await fetchAuthenticatedBlob("/api/v1/properties/export", {
+    ids: selectedOnly ? params.ids?.join(",") : undefined,
+    search: selectedOnly ? undefined : params.search,
+    sortBy: params.sortBy,
+    sortOrder: params.sortOrder,
+    includeOwnerPhone: params.includeOwnerPhone ? true : undefined,
+    status: filters.status,
+    dealType: filters.dealType,
+    propertyType: filters.propertyType,
+    usageType: filters.usageType,
+    usageTypes: filters.usageTypes?.join(","),
+    sectionUsage: filters.sectionUsage,
+    city: filters.city,
+    province: filters.province,
+    district: filters.district,
+    consultantId: filters.consultantId,
+    minPrice: filters.minPrice,
+    maxPrice: filters.maxPrice,
+    minArea: filters.minArea,
+    maxArea: filters.maxArea,
+    rooms: filters.rooms,
+    parking: filters.parking,
+    elevator: filters.elevator,
+    warehouse: filters.warehouse,
+  });
+  const stamp = new Date().toISOString().slice(0, 10);
+  triggerBlobDownload(blob, `amlak-properties-${stamp}.csv`);
+}
+
+function triggerBlobDownload(blob: Blob, filename: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+}
+
+/** ZIP of listing photos — only the assigned consultant / managers. */
+export async function downloadPropertyImagesZip(
+  id: string,
+  code?: string,
+): Promise<void> {
+  const blob = await fetchAuthenticatedBlob(
+    `/api/v1/properties/${encodeURIComponent(id)}/images.zip`,
+  );
+  const safeCode = (code ?? "property").replace(/[^\w.-]+/g, "") || "property";
+  triggerBlobDownload(blob, `${safeCode}-images.zip`);
+}
+
+const IMAGES_ZIP_MAX_IDS = 40;
+
+/** ZIP of photos for several owned listings (one folder per file). */
+export async function downloadPropertyImagesZipMany(ids: string[]): Promise<void> {
+  const unique = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
+  if (unique.length === 0) return;
+  if (unique.length === 1) {
+    await downloadPropertyImagesZip(unique[0]);
+    return;
+  }
+  const limited = unique.slice(0, IMAGES_ZIP_MAX_IDS);
+  const blob = await fetchAuthenticatedBlob("/api/v1/properties/images.zip", {
+    ids: limited.join(","),
+  });
+  triggerBlobDownload(blob, "selected-images.zip");
 }
 
 /** Result of a property-code uniqueness check. */

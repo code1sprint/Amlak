@@ -66,7 +66,7 @@ func DefaultPermissions() []*permission.Permission {
 		{user.RoleManager, permission.ModuleSettings, []string{permission.ActionView, permission.ActionUpdate}},
 
 		{user.RoleConsultant, permission.ModuleCustomers, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionCopy, permission.ActionPrint}},
-		{user.RoleConsultant, permission.ModuleProperties, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionCopy, permission.ActionPrint}},
+		{user.RoleConsultant, permission.ModuleProperties, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionDownload, permission.ActionCopy, permission.ActionPrint}},
 		{user.RoleConsultant, permission.ModuleActivities, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport}},
 		{user.RoleConsultant, permission.ModuleLeads, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionCopy, permission.ActionPrint}},
 		{user.RoleConsultant, permission.ModuleDeals, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionCopy, permission.ActionPrint}},
@@ -120,6 +120,12 @@ func Run(ctx context.Context, users user.Service, perms permission.Service) erro
 				return err
 			}
 		}
+	}
+	if err := perms.EnsureActions(ctx, user.RoleConsultant, permission.ModuleProperties, permission.ActionExport); err != nil {
+		return err
+	}
+	if err := perms.EnsureActions(ctx, user.RoleConsultant, permission.ModuleProperties, permission.ActionDownload); err != nil {
+		return err
 	}
 	return nil
 }

@@ -16,13 +16,19 @@ import { motion } from "framer-motion";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   Building2Icon,
+  DownloadIcon,
   EyeIcon,
+  ImagesIcon,
   LayoutGridIcon,
+  MegaphoneIcon,
+  MoreHorizontalIcon,
   PencilIcon,
+  PrinterIcon,
   PlusIcon,
   SlidersHorizontalIcon,
   TableIcon,
   Trash2Icon,
+  XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -31,16 +37,19 @@ import {
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
 } from "@/constants";
+import { toPersianDigits } from "@/lib/jalali";
 import { formatRoomsBreakdown } from "@/lib/property-rooms";
 import { formatUsageLabel } from "@/lib/property-usage";
 import {
   PermissionAction,
   PermissionModule,
+  UserRole,
   type Property,
 } from "@/types";
 import { usePropertyStore } from "@/store/property-store";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
+import * as propertyService from "@/services/property-service";
 import {
   DataTable,
   EmptyState,
@@ -53,9 +62,19 @@ import { DataTablePagination } from "@/components/shared/data-table-pagination";
 import { Skeleton } from "@/components/shared/loading-skeleton";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { formatCompact, formatCurrency } from "@/utils/format";
 import { PropertyCard } from "@/modules/properties/property-card";
+import { DivarAdDialog } from "@/modules/properties/divar-ad-dialog";
+import { SHEET_TABLE_MAX_IDS } from "@/modules/properties/property-sheet-data";
 import {
   ActivePropertyFilterBadge,
   PropertyFilters,
@@ -89,6 +108,13 @@ export default function PropertiesPage() {
   const canCreate = hasPermission(PermissionModule.PROPERTIES, PermissionAction.CREATE);
   const canUpdate = hasPermission(PermissionModule.PROPERTIES, PermissionAction.UPDATE);
   const canDelete = hasPermission(PermissionModule.PROPERTIES, PermissionAction.DELETE);
+  const canCopy = hasPermission(PermissionModule.PROPERTIES, PermissionAction.COPY);
+  const canDownload = hasPermission(PermissionModule.PROPERTIES, PermissionAction.DOWNLOAD);
+  const canPrint = hasPermission(PermissionModule.PROPERTIES, PermissionAction.PRINT);
+  const canExport = hasPermission(PermissionModule.PROPERTIES, PermissionAction.EXPORT);
+  const isManager =
+    currentUser?.role === UserRole.MANAGER ||
+    currentUser?.role === UserRole.SUPER_ADMIN;
 
   // --- Bootstrap data + permissions -------------------------------------
   React.useEffect(() => {
@@ -115,6 +141,131 @@ export default function PropertiesPage() {
   React.useEffect(() => {
     setSearchBox(search);
   }, [search]);
+
+  const [divarTarget, setDivarTarget] = React.useState<Property | null>(null);
+  const [exporting, setExporting] = React.useState(false);
+  const [zipping, setZipping] = React.useState(false);
+  const [selected, setSelected] = React.useState<
+    Map<string, { hasImages: boolean }>
+  >(() => new Map());
+
+  const canSelect = canExport || canDownload || canPrint;
+  const selectableOnPage = React.useMemo(
+    () => properties.filter((p) => p.canFullManage),
+    [properties],
+  );
+  const selectedCount = selected.size;
+  const selectedIds = React.useMemo(() => Array.from(selected.keys()), [selected]);
+  const selectedHasImages = React.useMemo(
+    () => Array.from(selected.values()).some((item) => item.hasImages),
+    [selected],
+  );
+  const allPageSelected =
+    selectableOnPage.length > 0 &&
+    selectableOnPage.every((p) => selected.has(p.id));
+
+  const toggleSelected = React.useCallback((property: Property, next: boolean) => {
+    if (!property.canFullManage) return;
+    setSelected((prev) => {
+      const nextMap = new Map(prev);
+      if (next) {
+        nextMap.set(property.id, {
+          hasImages: (property.images?.length ?? 0) > 0,
+        });
+      } else {
+        nextMap.delete(property.id);
+      }
+      return nextMap;
+    });
+  }, []);
+
+  const togglePageSelection = React.useCallback(
+    (next: boolean) => {
+      setSelected((prev) => {
+        const nextMap = new Map(prev);
+        for (const property of selectableOnPage) {
+          if (next) {
+            nextMap.set(property.id, {
+              hasImages: (property.images?.length ?? 0) > 0,
+            });
+          } else {
+            nextMap.delete(property.id);
+          }
+        }
+        return nextMap;
+      });
+    },
+    [selectableOnPage],
+  );
+
+  const handleExport = async (scope: "mine" | "filters") => {
+    if (!currentUser) return;
+    setExporting(true);
+    try {
+      await propertyService.exportPropertiesCsv({
+        search,
+        sortBy: "createdAt",
+        sortOrder: "desc",
+        filters: {
+          ...advancedFilters,
+          consultantId:
+            scope === "mine" ? currentUser.id : advancedFilters.consultantId,
+        },
+      });
+      toast.success("خروجی Excel آماده شد");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "خروجی فایل‌ها ناموفق بود",
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleDownloadImages = async (property: Property) => {
+    try {
+      await propertyService.downloadPropertyImagesZip(property.id, property.code);
+      toast.success("عکس‌های فایل دانلود شد");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "دانلود عکس‌ها ناموفق بود",
+      );
+    }
+  };
+
+  const handleExportSelected = async () => {
+    if (selectedIds.length === 0) return;
+    setExporting(true);
+    try {
+      await propertyService.exportPropertiesCsv({ ids: selectedIds });
+      toast.success("خروجی Excel فایل‌های انتخاب‌شده آماده شد");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "خروجی فایل‌ها ناموفق بود",
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleDownloadSelectedImages = async () => {
+    if (selectedIds.length === 0) return;
+    if (selectedIds.length > 40) {
+      toast.error("حداکثر ۴۰ فایل را می‌توانید یکجا برای عکس انتخاب کنید");
+      return;
+    }
+    setZipping(true);
+    try {
+      await propertyService.downloadPropertyImagesZipMany(selectedIds);
+      toast.success("عکس‌های فایل‌های انتخاب‌شده دانلود شد");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "دانلود عکس‌ها ناموفق بود",
+      );
+    } finally {
+      setZipping(false);
+    }
+  };
 
   // --- Delete flow ------------------------------------------------------
   const [deleteTarget, setDeleteTarget] = React.useState<Property | null>(null);
@@ -159,6 +310,33 @@ export default function PropertiesPage() {
   // --- Columns ----------------------------------------------------------
   const columns = React.useMemo<ColumnDef<Property>[]>(
     () => [
+      ...(canSelect
+        ? [
+            {
+              id: "select",
+              enableSorting: false,
+              size: 48,
+              header: () => (
+                <Checkbox
+                  checked={allPageSelected}
+                  disabled={selectableOnPage.length === 0}
+                  aria-label="انتخاب همه در این صفحه"
+                  onCheckedChange={(value) => togglePageSelection(Boolean(value))}
+                />
+              ),
+              cell: ({ row }) =>
+                row.original.canFullManage ? (
+                  <Checkbox
+                    checked={selected.has(row.original.id)}
+                    aria-label={`انتخاب ${row.original.code}`}
+                    onCheckedChange={(value) =>
+                      toggleSelected(row.original, Boolean(value))
+                    }
+                  />
+                ) : null,
+            } satisfies ColumnDef<Property>,
+          ]
+        : []),
       {
         accessorKey: "code",
         header: "کد",
@@ -280,43 +458,93 @@ export default function PropertiesPage() {
         enableSorting: false,
         cell: ({ row }) => {
           const p = row.original;
+          const hasShareActions =
+            p.canFullManage &&
+            (canCopy ||
+              canPrint ||
+              (canDownload && (p.images?.length ?? 0) > 0));
           return (
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                nativeButton={false}
-                render={<Link href={`/properties/${p.id}`} aria-label="مشاهده" />}
-              >
-                <EyeIcon />
-              </Button>
-              {canUpdate && p.canManage ? (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="ویرایش"
-                  nativeButton={false}
-                  render={<Link href={`/properties/${p.id}/edit`} />}
-                >
-                  <PencilIcon />
-                </Button>
-              ) : null}
-              {canDelete && p.canFullManage ? (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="حذف"
-                  onClick={() => setDeleteTarget(p)}
-                >
-                  <Trash2Icon className="text-destructive" />
-                </Button>
-              ) : null}
-            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`عملیات ${p.code}`}
+                  >
+                    <MoreHorizontalIcon />
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="end" className="min-w-48">
+                <DropdownMenuItem render={<Link href={`/properties/${p.id}`} />}>
+                  <EyeIcon />
+                  مشاهده
+                </DropdownMenuItem>
+                {canUpdate && p.canManage ? (
+                  <DropdownMenuItem
+                    render={<Link href={`/properties/${p.id}/edit`} />}
+                  >
+                    <PencilIcon />
+                    ویرایش
+                  </DropdownMenuItem>
+                ) : null}
+                {hasShareActions ? <DropdownMenuSeparator /> : null}
+                {canCopy && p.canFullManage ? (
+                  <DropdownMenuItem onClick={() => setDivarTarget(p)}>
+                    <MegaphoneIcon />
+                    کپی آگهی دیوار
+                  </DropdownMenuItem>
+                ) : null}
+                {canDownload &&
+                p.canFullManage &&
+                (p.images?.length ?? 0) > 0 ? (
+                  <DropdownMenuItem onClick={() => void handleDownloadImages(p)}>
+                    <ImagesIcon />
+                    دانلود عکس‌ها
+                  </DropdownMenuItem>
+                ) : null}
+                {canPrint && p.canFullManage ? (
+                  <DropdownMenuItem
+                    render={<Link href={`/properties/${p.id}/sheet`} />}
+                  >
+                    <PrinterIcon />
+                    برگه PDF
+                  </DropdownMenuItem>
+                ) : null}
+                {canDelete && p.canFullManage ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => setDeleteTarget(p)}
+                    >
+                      <Trash2Icon />
+                      حذف
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
           );
         },
       },
     ],
-    [userById, canUpdate, canDelete],
+    [
+      userById,
+      canUpdate,
+      canDelete,
+      canCopy,
+      canDownload,
+      canPrint,
+      canSelect,
+      allPageSelected,
+      selectableOnPage.length,
+      selected,
+      togglePageSelection,
+      toggleSelected,
+      handleDownloadImages,
+    ],
   );
 
   return (
@@ -326,12 +554,34 @@ export default function PropertiesPage() {
         description="مدیریت آگهی‌ها — آپارتمان، خانه، ویلا، اداری، مغازه و زمین."
         breadcrumbs={[{ label: "خانه", href: "/dashboard" }, { label: "املاک" }]}
         actions={
-          canCreate ? (
-            <Button nativeButton={false} render={<Link href="/properties/new" />}>
-              <PlusIcon />
-              افزودن ملک
-            </Button>
-          ) : null
+          <>
+            {canExport ? (
+              <Button
+                variant="outline"
+                disabled={exporting || !currentUser}
+                onClick={() => void handleExport("mine")}
+              >
+                <DownloadIcon />
+                خروجی Excel فایل‌های من
+              </Button>
+            ) : null}
+            {canExport && isManager ? (
+              <Button
+                variant="outline"
+                disabled={exporting}
+                onClick={() => void handleExport("filters")}
+              >
+                <DownloadIcon />
+                خروجی فیلتر فعلی
+              </Button>
+            ) : null}
+            {canCreate ? (
+              <Button nativeButton={false} render={<Link href="/properties/new" />}>
+                <PlusIcon />
+                افزودن ملک
+              </Button>
+            ) : null}
+          </>
         }
       />
 
@@ -369,6 +619,15 @@ export default function PropertiesPage() {
               جدولی
             </Button>
           </div>
+          {canSelect && viewMode === "card" && selectableOnPage.length > 0 ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => togglePageSelection(!allPageSelected)}
+            >
+              {allPageSelected ? "لغو انتخاب صفحه" : "انتخاب این صفحه"}
+            </Button>
+          ) : null}
           <Button
             variant={filtersOpen ? "default" : "outline"}
             onClick={() => setFiltersOpen((v) => !v)}
@@ -385,6 +644,75 @@ export default function PropertiesPage() {
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
       />
+
+      {canSelect && selectedCount > 0 ? (
+        <div className="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm font-medium">
+            {toPersianDigits(selectedCount)} فایل انتخاب شده
+            {selectableOnPage.length > 0 ? (
+              <button
+                type="button"
+                className="ms-2 text-xs text-muted-foreground underline-offset-2 hover:underline"
+                onClick={() => togglePageSelection(!allPageSelected)}
+              >
+                {allPageSelected ? "لغو انتخاب این صفحه" : "انتخاب این صفحه"}
+              </button>
+            ) : null}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {canExport ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={exporting}
+                onClick={() => void handleExportSelected()}
+              >
+                <DownloadIcon />
+                Excel انتخاب‌شده
+              </Button>
+            ) : null}
+            {canDownload ? (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={zipping || !selectedHasImages}
+                onClick={() => void handleDownloadSelectedImages()}
+              >
+                <ImagesIcon />
+                عکس انتخاب‌شده
+              </Button>
+            ) : null}
+            {canPrint ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  if (selectedIds.length > SHEET_TABLE_MAX_IDS) {
+                    toast.error(
+                      `حداکثر ${toPersianDigits(SHEET_TABLE_MAX_IDS)} فایل را می‌توانید در یک فهرست PDF بگیرید`,
+                    );
+                    return;
+                  }
+                  window.location.assign(
+                    `/properties/sheets?ids=${selectedIds.join(",")}`,
+                  );
+                }}
+              >
+                <PrinterIcon />
+                PDF انتخاب‌شده
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setSelected(new Map())}
+            >
+              <XIcon />
+              پاک کردن
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       {search ? (
         <p className="text-sm text-muted-foreground">
@@ -446,6 +774,58 @@ export default function PropertiesPage() {
                       consultant={consultant}
                       index={index}
                       className="h-full"
+                      selectable={canSelect && Boolean(property.canFullManage)}
+                      selected={selected.has(property.id)}
+                      onSelectedChange={(next) => toggleSelected(property, next)}
+                      actions={
+                        property.canFullManage &&
+                        (canCopy ||
+                          canPrint ||
+                          (canDownload && (property.images?.length ?? 0) > 0)) ? (
+                          <div className="flex w-full flex-col gap-1.5">
+                            {canCopy ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="w-full"
+                                onClick={() => setDivarTarget(property)}
+                              >
+                                <MegaphoneIcon />
+                                کپی آگهی دیوار
+                              </Button>
+                            ) : null}
+                            {canDownload && (property.images?.length ?? 0) > 0 ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="w-full"
+                                onClick={() => void handleDownloadImages(property)}
+                              >
+                                <ImagesIcon />
+                                دانلود عکس‌ها
+                              </Button>
+                            ) : null}
+                            {canPrint ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="w-full"
+                                onClick={() => {
+                                  window.location.assign(
+                                    `/properties/${property.id}/sheet`,
+                                  );
+                                }}
+                              >
+                                <PrinterIcon />
+                                برگه PDF
+                              </Button>
+                            ) : null}
+                          </div>
+                        ) : null
+                      }
                     />
                   </Link>
                 );
@@ -503,6 +883,13 @@ export default function PropertiesPage() {
         confirmText="حذف"
         onConfirm={handleConfirmDelete}
         onCancel={() => setDeleteTarget(null)}
+      />
+      <DivarAdDialog
+        property={divarTarget}
+        open={Boolean(divarTarget)}
+        onOpenChange={(next) => {
+          if (!next) setDivarTarget(null);
+        }}
       />
     </div>
   );

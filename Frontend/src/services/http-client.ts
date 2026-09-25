@@ -249,10 +249,13 @@ export async function apiUpload<T>(
 }
 
 /** Authenticated GET of a binary/media URL (e.g. private deal documents). */
-export async function fetchAuthenticatedBlob(pathOrUrl: string): Promise<Blob> {
+export async function fetchAuthenticatedBlob(
+  pathOrUrl: string,
+  query?: RequestOptions["query"],
+): Promise<Blob> {
   const url = pathOrUrl.startsWith("http")
     ? pathOrUrl
-    : buildUrl(pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`);
+    : buildUrl(pathOrUrl.startsWith("/") ? pathOrUrl : `/${pathOrUrl}`, query);
 
   const headers: Record<string, string> = {};
   const token = getAccessToken();

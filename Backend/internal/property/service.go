@@ -36,6 +36,9 @@ type Service interface {
 	SetStatusInternal(ctx context.Context, id, status string) error
 	Delete(ctx context.Context, id string) error
 	List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPropertiesResponse, error)
+	ExportCSV(ctx context.Context, q ListPropertiesQuery, includeOwnerPhone bool) ([]byte, error)
+	DownloadImagesZip(ctx context.Context, id string) (data []byte, filename string, err error)
+	DownloadImagesZipMany(ctx context.Context, ids []string) (data []byte, filename string, err error)
 	CheckCode(ctx context.Context, code, excludeID string) (*CheckCodeResponse, error)
 	UploadImages(ctx context.Context, propertyID string, files []UploadedFile) (*UploadImagesResponse, error)
 	EnsureIndexes(ctx context.Context) error
@@ -1059,26 +1062,33 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	return resp, nil
 }
 
-func (s *service) List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPropertiesResponse, error) {
+func validateListFilters(q ListPropertiesQuery) error {
 	if q.Status != "" && !IsValidStatus(q.Status) {
-		return nil, errormap.New(400, "invalid status filter", errormap.ErrValidation)
+		return errormap.New(400, "invalid status filter", errormap.ErrValidation)
 	}
 	if q.DealType != "" && !IsValidDealType(q.DealType) {
-		return nil, errormap.New(400, "invalid dealType filter", errormap.ErrValidation)
+		return errormap.New(400, "invalid dealType filter", errormap.ErrValidation)
 	}
 	if q.PropertyType != "" && !IsValidPropertyType(q.PropertyType) {
-		return nil, errormap.New(400, "invalid propertyType filter", errormap.ErrValidation)
+		return errormap.New(400, "invalid propertyType filter", errormap.ErrValidation)
 	}
 	if q.UsageType != "" && !IsValidUsageType(q.UsageType) {
-		return nil, errormap.New(400, "invalid usageType filter", errormap.ErrValidation)
+		return errormap.New(400, "invalid usageType filter", errormap.ErrValidation)
 	}
 	for _, u := range q.UsageTypes {
 		if !IsValidUsageType(u) {
-			return nil, errormap.New(400, "invalid usageTypes filter", errormap.ErrValidation)
+			return errormap.New(400, "invalid usageTypes filter", errormap.ErrValidation)
 		}
 	}
 	if q.SectionUsage != "" && !IsValidUsageType(q.SectionUsage) {
-		return nil, errormap.New(400, "invalid sectionUsage filter", errormap.ErrValidation)
+		return errormap.New(400, "invalid sectionUsage filter", errormap.ErrValidation)
+	}
+	return nil
+}
+
+func (s *service) List(ctx context.Context, q ListPropertiesQuery) (*PaginatedPropertiesResponse, error) {
+	if err := validateListFilters(q); err != nil {
+		return nil, err
 	}
 	q.ViewerID = requestctx.UserID(ctx)
 	q.ViewerRole = requestctx.UserRole(ctx)

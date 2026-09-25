@@ -18,11 +18,14 @@ import {
   Building2Icon,
   CarIcon,
   HandshakeIcon,
+  ImagesIcon,
   LayersIcon,
   MapPinIcon,
   MaximizeIcon,
+  MegaphoneIcon,
   PencilIcon,
   PhoneIcon,
+  PrinterIcon,
   Trash2Icon,
   UserIcon,
   WarehouseIcon,
@@ -62,6 +65,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { formatCurrency, formatDate, getInitials } from "@/utils/format";
 import { PropertyGallery } from "@/modules/properties/property-gallery";
 import { PropertyCard } from "@/modules/properties/property-card";
+import { DivarAdDialog } from "@/modules/properties/divar-ad-dialog";
 import {
   buildCreateDealHref,
   isPropertyOpenForDeal,
@@ -83,6 +87,9 @@ export default function PropertyDetailPage() {
 
   const canUpdate = hasPermission(PermissionModule.PROPERTIES, PermissionAction.UPDATE);
   const canDelete = hasPermission(PermissionModule.PROPERTIES, PermissionAction.DELETE);
+  const canCopy = hasPermission(PermissionModule.PROPERTIES, PermissionAction.COPY);
+  const canDownload = hasPermission(PermissionModule.PROPERTIES, PermissionAction.DOWNLOAD);
+  const canPrint = hasPermission(PermissionModule.PROPERTIES, PermissionAction.PRINT);
   const canCreateDeal = hasPermission(PermissionModule.DEALS, PermissionAction.CREATE);
 
   const [property, setProperty] = React.useState<Property | null>(null);
@@ -91,6 +98,8 @@ export default function PropertyDetailPage() {
   const [loading, setLoading] = React.useState(true);
   const [notFound, setNotFound] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [divarOpen, setDivarOpen] = React.useState(false);
+  const [downloadingImages, setDownloadingImages] = React.useState(false);
 
   const loadProperty = React.useCallback(async () => {
     setLoading(true);
@@ -149,6 +158,21 @@ export default function PropertyDetailPage() {
     () => users.find((u) => u.id === property?.consultantId),
     [users, property],
   );
+
+  const handleDownloadImages = async () => {
+    if (!property) return;
+    setDownloadingImages(true);
+    try {
+      await propertyService.downloadPropertyImagesZip(property.id, property.code);
+      toast.success("عکس‌های فایل دانلود شد");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "دانلود عکس‌ها ناموفق بود",
+      );
+    } finally {
+      setDownloadingImages(false);
+    }
+  };
 
   const handleDelete = async () => {
     try {
@@ -234,6 +258,40 @@ export default function PropertyDetailPage() {
               >
                 <HandshakeIcon />
                 ایجاد معامله
+              </Button>
+            ) : null}
+            {canCopy && property.canFullManage ? (
+              <Button
+                variant="outline"
+                className="w-full sm:w-auto"
+                onClick={() => setDivarOpen(true)}
+              >
+                <MegaphoneIcon />
+                کپی آگهی دیوار
+              </Button>
+            ) : null}
+            {canDownload &&
+            property.canFullManage &&
+            (property.images?.length ?? 0) > 0 ? (
+              <Button
+                variant="outline"
+                className="w-full sm:w-auto"
+                disabled={downloadingImages}
+                onClick={() => void handleDownloadImages()}
+              >
+                <ImagesIcon />
+                دانلود عکس‌ها
+              </Button>
+            ) : null}
+            {canPrint && property.canFullManage ? (
+              <Button
+                variant="outline"
+                className="w-full sm:w-auto"
+                nativeButton={false}
+                render={<Link href={`/properties/${property.id}/sheet`} />}
+              >
+                <PrinterIcon />
+                برگه PDF
               </Button>
             ) : null}
             {canUpdate && property.canManage ? (
@@ -631,6 +689,11 @@ export default function PropertyDetailPage() {
         confirmText="حذف"
         onCancel={() => setDeleteOpen(false)}
         onConfirm={handleDelete}
+      />
+      <DivarAdDialog
+        property={property}
+        open={divarOpen}
+        onOpenChange={setDivarOpen}
       />
     </div>
   );

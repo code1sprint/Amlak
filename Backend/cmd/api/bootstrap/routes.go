@@ -102,8 +102,11 @@ func (a *App) registerRoutes() {
 
 	properties := protected.Group("/properties")
 	properties.GET("", a.PropertyHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))
+	properties.GET("/export", a.PropertyHandler.Export, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionExport))
+	properties.GET("/images.zip", a.PropertyHandler.DownloadImagesBulk, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionDownload))
 	properties.POST("/images", a.PropertyHandler.UploadImages, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionCreate))
 	properties.GET("/check-code", a.PropertyHandler.CheckCode, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))
+	properties.GET("/:id/images.zip", a.PropertyHandler.DownloadImages, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionDownload))
 	properties.GET("/:id", a.PropertyHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))
 	properties.POST("", a.PropertyHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionCreate))
 	properties.PUT("/:id", a.PropertyHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionUpdate))

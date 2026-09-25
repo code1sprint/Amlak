@@ -184,6 +184,12 @@ type ListPropertiesQuery struct {
 	Elevator        *bool
 	Warehouse       *bool
 
+	// IDs restricts the result to these publicIds (export / selected rows).
+	IDs []string
+
+	// MaxLimit raises the repository page-size cap (List is 100; export uses 2000).
+	MaxLimit int
+
 	// ViewerID / ViewerRole drive confidential-file visibility filtering.
 	// Managers see all; others only see confidential listings they own.
 	ViewerID   string

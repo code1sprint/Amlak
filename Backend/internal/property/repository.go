@@ -22,6 +22,7 @@ type Repository interface {
 	BackfillUsageTypes(ctx context.Context) (int, error)
 	Create(ctx context.Context, p *Property) error
 	FindByID(ctx context.Context, id string) (*Property, error)
+	FindByIDs(ctx context.Context, ids []string) ([]*Property, error)
 	FindByIDIncludingDeleted(ctx context.Context, id string) (*Property, error)
 	FindByCode(ctx context.Context, code string) (*Property, error)
 	Update(ctx context.Context, p *Property) error
@@ -304,6 +305,40 @@ func (r *mongoRepository) FindByID(ctx context.Context, id string) (*Property, e
 		return nil, err
 	}
 	return fromDoc(&doc), nil
+}
+
+func (r *mongoRepository) FindByIDs(ctx context.Context, ids []string) ([]*Property, error) {
+	if r.col == nil {
+		return nil, errormap.ErrInternal
+	}
+	ids = normalizeIDs(ids, 0)
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	cur, err := r.col.Find(ctx, bson.M{"publicId": bson.M{"$in": ids}, "deletedAt": nil})
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+	byID := make(map[string]*Property, len(ids))
+	for cur.Next(ctx) {
+		var doc propertyDoc
+		if err := cur.Decode(&doc); err != nil {
+			return nil, err
+		}
+		p := fromDoc(&doc)
+		byID[p.ID] = p
+	}
+	if err := cur.Err(); err != nil {
+		return nil, err
+	}
+	out := make([]*Property, 0, len(ids))
+	for _, id := range ids {
+		if p := byID[id]; p != nil {
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }
 
 func (r *mongoRepository) FindByIDIncludingDeleted(ctx context.Context, id string) (*Property, error) {
@@ -663,6 +698,9 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 	if q.ConsultantID != "" {
 		filter["consultantId"] = q.ConsultantID
 	}
+	if len(q.IDs) > 0 {
+		filter["publicId"] = bson.M{"$in": q.IDs}
+	}
 	if q.City != "" {
 		filter["city"] = q.City
 	}
@@ -743,8 +781,12 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 	if limit < 1 {
 		limit = 10
 	}
-	if limit > 100 {
-		limit = 100
+	capLimit := 100
+	if q.MaxLimit > capLimit {
+		capLimit = q.MaxLimit
+	}
+	if limit > capLimit {
+		limit = capLimit
 	}
 	skip := int64((page - 1) * limit)
 

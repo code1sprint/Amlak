@@ -39,40 +39,49 @@ func (h *Handler) Create(c echo.Context) error {
 }
 
 func (h *Handler) List(c echo.Context) error {
-	rooms, roomsMin := parseRoomsFilter(c.QueryParam("rooms"))
-	q := ListPropertiesQuery{
-		Page:            parseIntDefault(c.QueryParam("page"), 1),
-		Limit:           parseIntDefault(c.QueryParam("limit"), 10),
-		Search:          strings.TrimSpace(c.QueryParam("search")),
-		SortBy:          strings.TrimSpace(c.QueryParam("sortBy")),
-		SortOrder:       strings.TrimSpace(c.QueryParam("sortOrder")),
-		Status:          strings.TrimSpace(c.QueryParam("status")),
-		DealType:        strings.TrimSpace(c.QueryParam("dealType")),
-		PropertyType:    strings.TrimSpace(c.QueryParam("propertyType")),
-		UsageType:       strings.TrimSpace(c.QueryParam("usageType")),
-		UsageTypes:      parseCSV(c.QueryParam("usageTypes")),
-		SectionUsage:    strings.TrimSpace(c.QueryParam("sectionUsage")),
-		OwnerCustomerID: strings.TrimSpace(firstNonEmpty(c.QueryParam("ownerCustomerId"), c.QueryParam("ownerId"))),
-		ConsultantID:    strings.TrimSpace(c.QueryParam("consultantId")),
-		City:            strings.TrimSpace(c.QueryParam("city")),
-		Province:        strings.TrimSpace(c.QueryParam("province")),
-		District:        strings.TrimSpace(c.QueryParam("district")),
-		Code:            strings.TrimSpace(c.QueryParam("code")),
-		MinPrice:        parseOptionalFloat(c.QueryParam("minPrice")),
-		MaxPrice:        parseOptionalFloat(c.QueryParam("maxPrice")),
-		MinArea:         parseOptionalFloat(c.QueryParam("minArea")),
-		MaxArea:         parseOptionalFloat(c.QueryParam("maxArea")),
-		Rooms:           rooms,
-		RoomsMin:        roomsMin,
-		Parking:         parseOptionalBool(c.QueryParam("parking")),
-		Elevator:        parseOptionalBool(c.QueryParam("elevator")),
-		Warehouse:       parseOptionalBool(c.QueryParam("warehouse")),
-	}
-	res, err := h.service.List(c.Request().Context(), q)
+	res, err := h.service.List(c.Request().Context(), parseListQuery(c))
 	if err != nil {
 		return errormap.Map(err)
 	}
 	return c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) Export(c echo.Context) error {
+	includePhone := parseOptionalBool(c.QueryParam("includeOwnerPhone"))
+	data, err := h.service.ExportCSV(
+		c.Request().Context(),
+		parseListQuery(c),
+		includePhone != nil && *includePhone,
+	)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	c.Response().Header().Set("Content-Disposition", `attachment; filename="amlak-properties.csv"`)
+	return c.Blob(http.StatusOK, "text/csv; charset=utf-8", data)
+}
+
+func (h *Handler) DownloadImages(c echo.Context) error {
+	data, filename, err := h.service.DownloadImagesZip(c.Request().Context(), c.Param("id"))
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return writeZipAttachment(c, data, filename)
+}
+
+func (h *Handler) DownloadImagesBulk(c echo.Context) error {
+	data, filename, err := h.service.DownloadImagesZipMany(c.Request().Context(), parseCSV(c.QueryParam("ids")))
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return writeZipAttachment(c, data, filename)
+}
+
+func writeZipAttachment(c echo.Context, data []byte, filename string) error {
+	if filename == "" {
+		filename = "property-images.zip"
+	}
+	c.Response().Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
+	return c.Blob(http.StatusOK, "application/zip", data)
 }
 
 func (h *Handler) GetByID(c echo.Context) error {
@@ -162,6 +171,39 @@ func (h *Handler) UploadImages(c echo.Context) error {
 		return errormap.Map(err)
 	}
 	return c.JSON(http.StatusCreated, res)
+}
+
+func parseListQuery(c echo.Context) ListPropertiesQuery {
+	rooms, roomsMin := parseRoomsFilter(c.QueryParam("rooms"))
+	return ListPropertiesQuery{
+		Page:            parseIntDefault(c.QueryParam("page"), 1),
+		Limit:           parseIntDefault(c.QueryParam("limit"), 10),
+		Search:          strings.TrimSpace(c.QueryParam("search")),
+		SortBy:          strings.TrimSpace(c.QueryParam("sortBy")),
+		SortOrder:       strings.TrimSpace(c.QueryParam("sortOrder")),
+		Status:          strings.TrimSpace(c.QueryParam("status")),
+		DealType:        strings.TrimSpace(c.QueryParam("dealType")),
+		PropertyType:    strings.TrimSpace(c.QueryParam("propertyType")),
+		UsageType:       strings.TrimSpace(c.QueryParam("usageType")),
+		UsageTypes:      parseCSV(c.QueryParam("usageTypes")),
+		SectionUsage:    strings.TrimSpace(c.QueryParam("sectionUsage")),
+		OwnerCustomerID: strings.TrimSpace(firstNonEmpty(c.QueryParam("ownerCustomerId"), c.QueryParam("ownerId"))),
+		ConsultantID:    strings.TrimSpace(c.QueryParam("consultantId")),
+		City:            strings.TrimSpace(c.QueryParam("city")),
+		Province:        strings.TrimSpace(c.QueryParam("province")),
+		District:        strings.TrimSpace(c.QueryParam("district")),
+		Code:            strings.TrimSpace(c.QueryParam("code")),
+		MinPrice:        parseOptionalFloat(c.QueryParam("minPrice")),
+		MaxPrice:        parseOptionalFloat(c.QueryParam("maxPrice")),
+		MinArea:         parseOptionalFloat(c.QueryParam("minArea")),
+		MaxArea:         parseOptionalFloat(c.QueryParam("maxArea")),
+		Rooms:           rooms,
+		RoomsMin:        roomsMin,
+		Parking:         parseOptionalBool(c.QueryParam("parking")),
+		Elevator:        parseOptionalBool(c.QueryParam("elevator")),
+		Warehouse:       parseOptionalBool(c.QueryParam("warehouse")),
+		IDs:             parseCSV(c.QueryParam("ids")),
+	}
 }
 
 func parseIntDefault(raw string, fallback int) int {
