@@ -40,6 +40,7 @@ import {
 } from "@/types";
 import * as customerService from "@/services/customer-service";
 import * as dealService from "@/services/deal-service";
+import * as propertyService from "@/services/property-service";
 import { ApiError, openAuthenticatedMedia } from "@/services/http-client";
 import { usePermissionStore } from "@/store/permission-store";
 import { useUserStore } from "@/store/user-store";
@@ -63,6 +64,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { canOperateDealOnProperty } from "@/modules/deals/deal-entry";
 import { DealEditDialog } from "@/modules/deals/deal-edit-dialog";
 import { localizeDealApiError } from "@/modules/deals/deal-schema";
 import {
@@ -102,6 +104,7 @@ export default function DealDetailPage() {
   const activeRole = usePermissionStore((s) => s.activeRole);
 
   const [deal, setDeal] = React.useState<Deal | null>(null);
+  const [listingConsultantId, setListingConsultantId] = React.useState("");
   const [customers, setCustomers] = React.useState<Record<string, Customer>>(
     {},
   );
@@ -152,6 +155,16 @@ export default function DealDetailPage() {
     try {
       const d = await dealService.getDealById(id);
       setDeal(d);
+      if (d?.propertyId) {
+        try {
+          const prop = await propertyService.getPropertyById(d.propertyId);
+          setListingConsultantId(prop?.consultantId ?? "");
+        } catch {
+          setListingConsultantId("");
+        }
+      } else {
+        setListingConsultantId("");
+      }
       if (d?.parties?.length) {
         const map: Record<string, Customer> = {};
         await Promise.all(
@@ -170,6 +183,7 @@ export default function DealDetailPage() {
       }
     } catch (err) {
       setDeal(null);
+      setListingConsultantId("");
       if (err instanceof ApiError && err.status === 403) {
         setForbidden(true);
       }
@@ -190,7 +204,16 @@ export default function DealDetailPage() {
   }, [deal, users]);
 
   const terminal = deal ? isDealTerminal(deal.status) : false;
-  const nextStatuses = deal ? allowedDealTransitions(deal.status) : [];
+  const canCloseDeal = canOperateDealOnProperty(
+    listingConsultantId || undefined,
+    currentUser?.id,
+    currentUser?.role,
+  );
+  const nextStatuses = deal
+    ? allowedDealTransitions(deal.status).filter(
+        (st) => st !== DealStatus.CLOSED || canCloseDeal,
+      )
+    : [];
   const editable = canUpdate && deal && !terminal;
 
   async function runTransition(toStatus: DealStatus, reason?: string) {

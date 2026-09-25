@@ -327,6 +327,7 @@ CANCELLED → (پایان؛ در فاز بعد می‌توان reopen به DRAFT
 - تغییر `primaryConsultantId` فقط با `DEALS:REASSIGN`
 - تغییر `collaboratorIds`: مدیر یا مشاور primary (با `UPDATE`)
 - List/Stats برای غیرمدیر خودکار به کارتابل خود scoped می‌شود
+- ایجاد معامله با `propertyId` و بستن (`CLOSED`): فقط مشاور صاحب فایل (`property.consultantId`) یا مدیر. اعضای تیم فایل مجاز نیستند.
 
 ---
 

@@ -98,6 +98,7 @@ import { PropertyCard } from "@/modules/properties/property-card";
 import { DivarAdDialog } from "@/modules/properties/divar-ad-dialog";
 import {
   buildCreateDealHref,
+  canOperateDealOnProperty,
   isPropertyOpenForDeal,
 } from "@/modules/deals/deal-entry";
 
@@ -251,7 +252,13 @@ export default function PropertyDetailPage() {
   const hasAmenities = (property.amenities?.length ?? 0) > 0;
   const hasStory = hasNotes || hasAmenities || extraDetails.length > 0;
   const canDeal =
-    canCreateDeal && isPropertyOpenForDeal(property.status);
+    canCreateDeal &&
+    isPropertyOpenForDeal(property.status) &&
+    canOperateDealOnProperty(
+      property.consultantId,
+      currentUser?.id,
+      currentUser?.role,
+    );
   const canImages =
     canDownload &&
     property.canFullManage &&

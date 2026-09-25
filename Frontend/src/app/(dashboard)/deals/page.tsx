@@ -439,6 +439,8 @@ export default function DealsPage() {
           canUpdate={canUpdate}
           consultantNameById={userById}
           showCancelled={showCancelled}
+          currentUserId={currentUser?.id}
+          currentUserRole={currentUser?.role}
           onMoved={refreshStats}
         />
       ) : loading && deals.length === 0 ? (
@@ -563,6 +565,8 @@ export default function DealsPage() {
                 defaultCustomerId={prefill.customerId}
                 defaultType={prefill.type}
                 canReassign={canReassign}
+                currentUserId={currentUser?.id}
+                canPickAnyProperty={isManager}
                 onSuccess={(deal) => {
                   handleFormOpenChange(false);
                   refreshStats();

@@ -2,6 +2,7 @@
  * AMLAK CRM — Create-deal entry helpers (deep links into /deals)
  */
 
+import { isCrmManagerRole } from "@/lib/crm-access";
 import { DealType, LeadIntent, PropertyStatus } from "@/types";
 
 export type CreateDealPrefill = {
@@ -45,4 +46,16 @@ export function isPropertyOpenForDeal(status: PropertyStatus): boolean {
     status === PropertyStatus.AVAILABLE ||
     status === PropertyStatus.RESERVED
   );
+}
+
+/** Only the listing consultant (not agency teammates) or a manager. */
+export function canOperateDealOnProperty(
+  propertyConsultantId: string | undefined | null,
+  userId: string | undefined | null,
+  role: string | undefined | null,
+): boolean {
+  if (isCrmManagerRole(role)) return true;
+  const owner = propertyConsultantId?.trim();
+  const me = userId?.trim();
+  return Boolean(owner && me && owner === me);
 }
