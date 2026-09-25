@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/pkg/errormap"
@@ -30,12 +31,14 @@ type Service interface {
 	SetFirstEffectiveContactIfEmpty(ctx context.Context, id string, at time.Time) error
 	SetFirstVisitIfEmpty(ctx context.Context, id string, at time.Time) error
 	SetConvertedDealIfEmpty(ctx context.Context, id, dealID string) error
+	SetActivityRecorder(r ActivityRecorder)
 }
 
 type service struct {
 	repo      Repository
 	customers CustomerChecker
 	perms     PermissionChecker
+	alog      ActivityRecorder
 }
 
 func NewService(repo Repository, customers CustomerChecker, perms PermissionChecker) Service {
@@ -179,6 +182,16 @@ func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadRespo
 	if err := s.repo.Create(ctx, l); err != nil {
 		return nil, err
 	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionCreate,
+		Module:      activitylog.ModuleLeads,
+		EntityType:  activitylog.EntityLead,
+		EntityID:    l.ID,
+		Route:       "/leads",
+		Method:      "POST",
+		Description: "لید ایجاد شد",
+		Changes:     activitylog.SnapshotFields(leadAuditFields(l)),
+	})
 	return ToResponse(l), nil
 }
 
@@ -197,6 +210,7 @@ func (s *service) GetByID(ctx context.Context, id string) (*LeadResponse, error)
 	if cust.ContactRestricted {
 		return nil, errormap.New(403, "owner contact is restricted", errormap.ErrForbidden)
 	}
+	s.recordLeadRead(ctx, l)
 	return ToResponse(l), nil
 }
 
@@ -215,6 +229,10 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 	if cust.ContactRestricted {
 		return nil, errormap.New(403, "owner contact is restricted", errormap.ErrForbidden)
 	}
+
+	before := leadAuditFields(l)
+	prevStage := l.Stage
+	prevAssignee := l.AssignedConsultantID
 
 	if req.Intent != nil {
 		l.Intent = *req.Intent
@@ -289,6 +307,27 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 	if err := s.repo.Update(ctx, l); err != nil {
 		return nil, err
 	}
+
+	changes := activitylog.DiffMaps(before, leadAuditFields(l))
+	action := activitylog.ActionUpdate
+	desc := "لید به‌روزرسانی شد"
+	if prevStage != l.Stage {
+		action = activitylog.ActionStatusChange
+		desc = "مرحله قیف لید تغییر کرد"
+	} else if prevAssignee != l.AssignedConsultantID {
+		action = activitylog.ActionAssign
+		desc = "تخصیص لید تغییر کرد"
+	}
+	s.record(ctx, activitylog.Input{
+		Action:      action,
+		Module:      activitylog.ModuleLeads,
+		EntityType:  activitylog.EntityLead,
+		EntityID:    l.ID,
+		Route:       "/leads",
+		Method:      "PUT",
+		Description: desc,
+		Changes:     changes,
+	})
 	return ToResponse(l), nil
 }
 

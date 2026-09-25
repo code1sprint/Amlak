@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/imageproc"
 	"github.com/soheil/amlak/backend/pkg/storage"
@@ -18,6 +19,7 @@ type Service interface {
 	UploadMedia(ctx context.Context, kind, mediaID string, contentType string, r io.Reader) (*MediaUploadResponse, error)
 	EnsureIndexes(ctx context.Context) error
 	EnsureDefault(ctx context.Context) error
+	SetActivityRecorder(r ActivityRecorder)
 }
 
 type service struct {
@@ -25,6 +27,7 @@ type service struct {
 	store      storage.Store
 	properties PropertyFinder
 	users      UserFinder
+	alog       ActivityRecorder
 }
 
 func NewService(repo Repository, store storage.Store, properties PropertyFinder, users UserFinder) Service {
@@ -183,6 +186,14 @@ func (s *service) Update(ctx context.Context, req UpdateLandingRequest) (*Landin
 	if err := s.repo.Upsert(ctx, l); err != nil {
 		return nil, err
 	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionUpdate,
+		Module:      activitylog.ModuleSettings,
+		EntityType:  activitylog.EntityLanding,
+		Route:       "/settings",
+		Method:      "PUT",
+		Description: "تنظیمات صفحه فرود به‌روزرسانی شد",
+	})
 	s.resolveFeaturedItems(ctx, &l.Featured)
 	s.resolveAgentItems(ctx, &l.Agents)
 	return ToResponse(l), nil

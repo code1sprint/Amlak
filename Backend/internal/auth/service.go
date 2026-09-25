@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/internal/security"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/errormap"
@@ -27,16 +28,18 @@ type Service interface {
 	SessionActive(ctx context.Context, sessionID, userID string) (bool, error)
 	// ResolvePrincipal returns the live role/active flag from the user store (never trust JWT role alone).
 	ResolvePrincipal(ctx context.Context, userID string) (role string, active bool, err error)
+	SetActivityRecorder(r ActivityRecorder)
 }
 
 type service struct {
-	users    user.Service
-	sessions Repository
-	jwt      *jwt.Manager
-	policy   security.Service
-	notify   security.Notifier
-	pwLimit  *passwordAttemptLimiter
+	users      user.Service
+	sessions   Repository
+	jwt        *jwt.Manager
+	policy     security.Service
+	notify     security.Notifier
+	pwLimit    *passwordAttemptLimiter
 	loginLimit *loginAttemptLimiter
+	alog       ActivityRecorder
 }
 
 func NewService(
@@ -111,6 +114,20 @@ func (s *service) Login(ctx context.Context, req LoginRequest, meta SessionMeta)
 		})
 	}
 
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionLogin,
+		Module:      activitylog.ModuleAuth,
+		Route:       "/login",
+		Method:      "POST",
+		Description: "کاربر وارد شد",
+		UserID:      u.ID,
+		UserName:    u.Name,
+		UserRole:    u.Role,
+		Metadata: map[string]any{
+			"ip": meta.IP,
+		},
+	})
+
 	return ToTokenResponse(pair, user.ToResponse(u, pol)), nil
 }
 
@@ -182,7 +199,18 @@ func (s *service) Logout(ctx context.Context, refreshToken string) error {
 		}
 		return err
 	}
-	return s.sessions.DeleteSession(ctx, session.ID)
+	if err := s.sessions.DeleteSession(ctx, session.ID); err != nil {
+		return err
+	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionLogout,
+		Module:      activitylog.ModuleAuth,
+		Route:       "/login",
+		Method:      "POST",
+		Description: "کاربر خارج شد",
+		UserID:      session.UserID,
+	})
+	return nil
 }
 
 func (s *service) LogoutAll(ctx context.Context, userID string) error {

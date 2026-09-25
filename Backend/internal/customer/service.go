@@ -2,9 +2,11 @@ package customer
 
 import (
 	"context"
+	"net/mail"
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
@@ -12,6 +14,10 @@ import (
 
 type UserLookup interface {
 	FindEntityByID(ctx context.Context, id string) (*user.User, error)
+}
+
+type ActivityRecorder interface {
+	Record(ctx context.Context, in activitylog.Input)
 }
 
 type Service interface {
@@ -26,6 +32,7 @@ type Service interface {
 	EnsureRoles(ctx context.Context, id string, roles []string) error
 	SetOwnerLookup(lookup OwnerPropertyLookup)
 	SetUserLookup(lookup UserLookup)
+	SetActivityRecorder(r ActivityRecorder)
 	Repo() Repository
 }
 
@@ -33,6 +40,7 @@ type service struct {
 	repo        Repository
 	ownerLookup OwnerPropertyLookup
 	users       UserLookup
+	alog        ActivityRecorder
 }
 
 func NewService(repo Repository) Service {
@@ -45,6 +53,35 @@ func (s *service) SetOwnerLookup(lookup OwnerPropertyLookup) {
 
 func (s *service) SetUserLookup(lookup UserLookup) {
 	s.users = lookup
+}
+
+func (s *service) SetActivityRecorder(r ActivityRecorder) {
+	s.alog = r
+}
+
+func (s *service) record(ctx context.Context, in activitylog.Input) {
+	if s.alog == nil {
+		return
+	}
+	s.alog.Record(ctx, in)
+}
+
+func customerAuditFields(c *Customer) map[string]any {
+	if c == nil {
+		return nil
+	}
+	return map[string]any{
+		"name":                 c.Name,
+		"phone":                c.Phone,
+		"mobile":               c.Mobile,
+		"email":                c.Email,
+		"nationalCode":         c.NationalCode,
+		"roles":                c.Roles,
+		"notes":                c.Notes,
+		"assignedConsultantId": c.AssignedConsultantID,
+		"tags":                 c.Tags,
+		"isActive":             c.IsActive,
+	}
 }
 
 func (s *service) Repo() Repository {
@@ -97,6 +134,11 @@ func (s *service) Create(ctx context.Context, req CreateCustomerRequest) (*Custo
 		}
 	}
 
+	email, err := normalizeOptionalEmail(req.Email)
+	if err != nil {
+		return nil, err
+	}
+
 	roles := NormalizeRoles(req.Roles)
 	if len(roles) == 0 {
 		return nil, errormap.New(400, "at least one valid role is required", errormap.ErrValidation)
@@ -131,7 +173,7 @@ func (s *service) Create(ctx context.Context, req CreateCustomerRequest) (*Custo
 		Name:                 strings.TrimSpace(req.Name),
 		Phone:                strings.TrimSpace(req.Phone),
 		Mobile:               mobile,
-		Email:                strings.ToLower(strings.TrimSpace(req.Email)),
+		Email:                email,
 		NationalCode:         nationalCode,
 		Roles:                roles,
 		Notes:                strings.TrimSpace(req.Notes),
@@ -148,6 +190,16 @@ func (s *service) Create(ctx context.Context, req CreateCustomerRequest) (*Custo
 		}
 		return nil, err
 	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionCreate,
+		Module:      activitylog.ModuleCustomers,
+		EntityType:  activitylog.EntityCustomer,
+		EntityID:    c.ID,
+		Route:       "/customers",
+		Method:      "POST",
+		Description: "مشتری ایجاد شد",
+		Changes:     activitylog.SnapshotFields(customerAuditFields(c)),
+	})
 	return s.toPrivateResponse(ctx, c)
 }
 
@@ -155,6 +207,17 @@ func (s *service) GetByID(ctx context.Context, id string) (*CustomerResponse, er
 	c, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if requestctx.ActivityRead(ctx) {
+		s.record(ctx, activitylog.Input{
+			Action:      activitylog.ActionRead,
+			Module:      activitylog.ModuleCustomers,
+			EntityType:  activitylog.EntityCustomer,
+			EntityID:    c.ID,
+			Route:       "/customers",
+			Method:      "GET",
+			Description: "مشتری مشاهده شد",
+		})
 	}
 	return s.toPrivateResponse(ctx, c)
 }
@@ -189,6 +252,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdateCustomerReque
 		return nil, err
 	}
 
+	before := customerAuditFields(c)
+	prevAssignee := c.AssignedConsultantID
+
 	if req.Name != nil {
 		c.Name = strings.TrimSpace(*req.Name)
 	}
@@ -210,7 +276,11 @@ func (s *service) Update(ctx context.Context, id string, req UpdateCustomerReque
 		c.Mobile = mobile
 	}
 	if req.Email != nil {
-		c.Email = strings.ToLower(strings.TrimSpace(*req.Email))
+		email, err := normalizeOptionalEmail(*req.Email)
+		if err != nil {
+			return nil, err
+		}
+		c.Email = email
 	}
 	if req.NationalCode != nil {
 		code := strings.TrimSpace(*req.NationalCode)
@@ -263,6 +333,32 @@ func (s *service) Update(ctx context.Context, id string, req UpdateCustomerReque
 		}
 		return nil, err
 	}
+
+	changes := activitylog.DiffMaps(before, customerAuditFields(c))
+	action := activitylog.ActionUpdate
+	desc := "اطلاعات مشتری به‌روزرسانی شد"
+	if prevAssignee != c.AssignedConsultantID {
+		if c.AssignedConsultantID == "" {
+			action = activitylog.ActionUnassign
+			desc = "تخصیص مشتری برداشته شد"
+		} else {
+			action = activitylog.ActionAssign
+			desc = "تخصیص مشتری تغییر کرد"
+		}
+	} else if req.IsActive != nil && before["isActive"] != c.IsActive {
+		action = activitylog.ActionStatusChange
+		desc = "وضعیت مشتری به‌روزرسانی شد"
+	}
+	s.record(ctx, activitylog.Input{
+		Action:      action,
+		Module:      activitylog.ModuleCustomers,
+		EntityType:  activitylog.EntityCustomer,
+		EntityID:    c.ID,
+		Route:       "/customers",
+		Method:      "PUT",
+		Description: desc,
+		Changes:     changes,
+	})
 	return s.toPrivateResponse(ctx, c)
 }
 
@@ -274,10 +370,23 @@ func (s *service) UpdateStatus(ctx context.Context, id string, isActive bool) (*
 	if err := s.requireCanManage(ctx, c.ID); err != nil {
 		return nil, err
 	}
+	before := c.IsActive
 	c.IsActive = isActive
 	if err := s.repo.Update(ctx, c); err != nil {
 		return nil, err
 	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionStatusChange,
+		Module:      activitylog.ModuleCustomers,
+		EntityType:  activitylog.EntityCustomer,
+		EntityID:    c.ID,
+		Route:       "/customers",
+		Method:      "PATCH",
+		Description: "وضعیت مشتری به‌روزرسانی شد",
+		Changes: []activitylog.FieldChange{{
+			Field: "isActive", OldValue: before, NewValue: isActive,
+		}},
+	})
 	return s.toPrivateResponse(ctx, c)
 }
 
@@ -301,7 +410,23 @@ func (s *service) SoftDelete(ctx context.Context, id string) error {
 	if c.IsActive {
 		statusAtDelete = "active"
 	}
-	return s.repo.SoftDelete(ctx, id, deletedBy, deletedByName, deletedByRole, statusAtDelete)
+	if err := s.repo.SoftDelete(ctx, id, deletedBy, deletedByName, deletedByRole, statusAtDelete); err != nil {
+		return err
+	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionDelete,
+		Module:      activitylog.ModuleCustomers,
+		EntityType:  activitylog.EntityCustomer,
+		EntityID:    c.ID,
+		Route:       "/customers",
+		Method:      "DELETE",
+		Description: "مشتری حذف شد",
+		Changes: activitylog.SnapshotFields(map[string]any{
+			"name":   c.Name,
+			"mobile": c.Mobile,
+		}),
+	})
+	return nil
 }
 
 // EnsureRoles adds missing roles to a customer without removing existing ones.
@@ -370,4 +495,17 @@ func (s *service) List(ctx context.Context, q ListCustomersQuery) (*PaginatedCus
 		Data:       data,
 		Pagination: BuildPagination(page, limit, total),
 	}, nil
+}
+
+// normalizeOptionalEmail treats blank as empty (allowed). Non-empty values must be valid.
+func normalizeOptionalEmail(raw string) (string, error) {
+	email := strings.ToLower(strings.TrimSpace(raw))
+	if email == "" {
+		return "", nil
+	}
+	addr, err := mail.ParseAddress(email)
+	if err != nil {
+		return "", errormap.New(400, "invalid email", errormap.ErrValidation)
+	}
+	return strings.ToLower(addr.Address), nil
 }

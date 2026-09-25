@@ -9,10 +9,11 @@ import (
 type ctxKey string
 
 const (
-	UserIDKey           ctxKey = "user_id"
-	UserRoleKey         ctxKey = "user_role"
-	RequestIDKey        ctxKey = "request_id"
-	BypassOwnershipKey  ctxKey = "bypass_ownership"
+	UserIDKey          ctxKey = "user_id"
+	UserRoleKey        ctxKey = "user_role"
+	RequestIDKey       ctxKey = "request_id"
+	BypassOwnershipKey ctxKey = "bypass_ownership"
+	ActivityReadKey    ctxKey = "activity_read"
 )
 
 func WithUserID(ctx context.Context, userID string) context.Context {
@@ -56,6 +57,16 @@ func WithBypassOwnership(ctx context.Context) context.Context {
 
 func BypassOwnership(ctx context.Context) bool {
 	v, ok := ctx.Value(BypassOwnershipKey).(bool)
+	return ok && v
+}
+
+// WithActivityRead marks a direct HTTP entity read that should be audited.
+func WithActivityRead(ctx context.Context) context.Context {
+	return context.WithValue(ctx, ActivityReadKey, true)
+}
+
+func ActivityRead(ctx context.Context) bool {
+	v, ok := ctx.Value(ActivityReadKey).(bool)
 	return ok && v
 }
 

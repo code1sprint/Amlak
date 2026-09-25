@@ -87,7 +87,8 @@ func (h *Handler) Stats(c echo.Context) error {
 }
 
 func (h *Handler) GetByID(c echo.Context) error {
-	res, err := h.service.GetByID(c.Request().Context(), c.Param("id"))
+	ctx := requestctx.WithActivityRead(c.Request().Context())
+	res, err := h.service.GetByID(ctx, c.Param("id"))
 	if err != nil {
 		return errormap.Map(err)
 	}

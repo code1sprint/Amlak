@@ -8,6 +8,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/soheil/amlak/backend/internal/activity"
+	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/internal/agency"
 	"github.com/soheil/amlak/backend/internal/auth"
 	"github.com/soheil/amlak/backend/internal/customer"
@@ -66,6 +67,8 @@ type App struct {
 	SMSService        sms.Service
 	KPIHandler        *kpi.Handler
 	KPIService        kpi.Service
+	ActivityLogHandler *activitylog.Handler
+	ActivityLogService activitylog.Service
 
 	purgeCancel     context.CancelFunc
 	smsWorkerCancel context.CancelFunc
@@ -135,6 +138,10 @@ func NewApp(ctx context.Context) (*App, error) {
 	kpiService := kpi.NewService(kpiRepo)
 	kpiHandler := kpi.NewHandler(kpiService)
 
+	activityLogRepo := activitylog.NewRepository(mongoDB)
+	activityLogService := activitylog.NewService(activityLogRepo, activityActorAdapter{users: userService}, log)
+	activityLogHandler := activitylog.NewHandler(activityLogService)
+
 	propertyService.SetUserLookup(userService)
 	dealService.SetUserLookup(userService)
 	customerService.SetUserLookup(userService)
@@ -175,6 +182,17 @@ func NewApp(ctx context.Context) (*App, error) {
 		Path:   "/api/v1/auth",
 	})
 
+	customerService.SetActivityRecorder(activityLogService)
+	leadService.SetActivityRecorder(activityLogService)
+	dealService.SetActivityRecorder(activityLogService)
+	propertyService.SetActivityRecorder(activityLogService)
+	activityService.SetActivityRecorder(activityLogService)
+	agencyService.SetActivityRecorder(activityLogService)
+	landingService.SetActivityRecorder(activityLogService)
+	securityService.SetActivityRecorder(activityLogService)
+	smsService.SetActivityRecorder(activityLogService)
+	authService.SetActivityRecorder(activityLogService)
+
 	if mongoDB != nil {
 		if err := userService.EnsureIndexes(ctx); err != nil {
 			log.Warn("user indexes", zap.Error(err))
@@ -214,6 +232,9 @@ func NewApp(ctx context.Context) (*App, error) {
 		}
 		if err := smsService.EnsureIndexes(ctx); err != nil {
 			log.Warn("sms indexes", zap.Error(err))
+		}
+		if err := activityLogService.EnsureIndexes(ctx); err != nil {
+			log.Warn("activity log indexes", zap.Error(err))
 		}
 		if err := authRepo.EnsureIndexes(ctx); err != nil {
 			log.Warn("session indexes", zap.Error(err))
@@ -290,8 +311,10 @@ func NewApp(ctx context.Context) (*App, error) {
 		TrashService:      trashService,
 		SMSHandler:        smsHandler,
 		SMSService:        smsService,
-		KPIHandler:        kpiHandler,
-		KPIService:        kpiService,
+		KPIHandler:         kpiHandler,
+		KPIService:         kpiService,
+		ActivityLogHandler: activityLogHandler,
+		ActivityLogService: activityLogService,
 	}
 
 	app.registerMiddleware()
@@ -370,4 +393,19 @@ func (a *App) Close(ctx context.Context) error {
 	}
 
 	return firstErr
+}
+
+type activityActorAdapter struct {
+	users user.Service
+}
+
+func (a activityActorAdapter) FindActivityActor(ctx context.Context, id string) (*activitylog.UserInfo, error) {
+	u, err := a.users.FindEntityByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if u == nil {
+		return nil, nil
+	}
+	return &activitylog.UserInfo{Name: u.Name, Role: u.Role, Avatar: u.Avatar}, nil
 }

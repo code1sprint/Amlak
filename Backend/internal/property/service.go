@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/errormap"
@@ -41,6 +42,7 @@ type Service interface {
 	EnsureIndexes(ctx context.Context) error
 	ConsultantIDsForOwner(ctx context.Context, ownerCustomerID string) ([]string, error)
 	SetUserLookup(lookup UserLookup)
+	SetActivityRecorder(r ActivityRecorder)
 	Repo() Repository
 }
 
@@ -54,6 +56,7 @@ type service struct {
 	customers CustomerChecker
 	store     storage.Store
 	users     UserLookup
+	alog      ActivityRecorder
 }
 
 func NewService(repo Repository, customers CustomerChecker, store storage.Store) Service {
@@ -550,6 +553,16 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 
 	for attempt := 0; attempt < 5; attempt++ {
 		if err := s.repo.Create(ctx, p); err == nil {
+			s.record(ctx, activitylog.Input{
+				Action:      activitylog.ActionCreate,
+				Module:      activitylog.ModuleProperties,
+				EntityType:  activitylog.EntityProperty,
+				EntityID:    p.ID,
+				Route:       "/properties",
+				Method:      "POST",
+				Description: "ملک ایجاد شد",
+				Changes:     activitylog.SnapshotFields(propertyAuditFields(p)),
+			})
 			resp := ToResponse(p)
 			ApplyOwnerPhonePrivacyFromCtx(ctx, resp)
 			return resp, nil
@@ -577,6 +590,7 @@ func (s *service) GetByID(ctx context.Context, id string) (*PropertyResponse, er
 	if err := requireCanView(ctx, accessFromProperty(p)); err != nil {
 		return nil, err
 	}
+	s.maybeRecordRead(ctx, p)
 	resp := ToResponse(p)
 	ApplyOwnerPhonePrivacyFromCtx(ctx, resp)
 	stripOwnershipAuditUnlessSuperAdmin(ctx, resp)
@@ -674,7 +688,23 @@ func (s *service) Delete(ctx context.Context, id string) error {
 			deletedByName = u.Name
 		}
 	}
-	return s.repo.SoftDelete(ctx, id, deletedBy, deletedByName, deletedByRole, p.Status)
+	if err := s.repo.SoftDelete(ctx, id, deletedBy, deletedByName, deletedByRole, p.Status); err != nil {
+		return err
+	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionDelete,
+		Module:      activitylog.ModuleProperties,
+		EntityType:  activitylog.EntityProperty,
+		EntityID:    p.ID,
+		Route:       "/properties",
+		Method:      "DELETE",
+		Description: "ملک حذف شد",
+		Changes: activitylog.SnapshotFields(map[string]any{
+			"code":  p.Code,
+			"title": p.Title,
+		}),
+	})
+	return nil
 }
 
 func stripOwnershipAuditUnlessSuperAdmin(ctx context.Context, resp *PropertyResponse) {
@@ -720,6 +750,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	if err != nil {
 		return nil, err
 	}
+	before := propertyAuditFields(p)
+	prevStatus := p.Status
+	prevConsultant := p.ConsultantID
 	access := accessFromProperty(p)
 	if err := requireCanView(ctx, access); err != nil {
 		return nil, err
@@ -947,6 +980,26 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	if err := s.repo.Update(ctx, p); err != nil {
 		return nil, err
 	}
+	changes := activitylog.DiffMaps(before, propertyAuditFields(p))
+	action := activitylog.ActionUpdate
+	desc := "ملک به‌روزرسانی شد"
+	if prevStatus != p.Status {
+		action = activitylog.ActionStatusChange
+		desc = "وضعیت ملک تغییر کرد"
+	} else if prevConsultant != p.ConsultantID {
+		action = activitylog.ActionAssign
+		desc = "تخصیص ملک تغییر کرد"
+	}
+	s.record(ctx, activitylog.Input{
+		Action:      action,
+		Module:      activitylog.ModuleProperties,
+		EntityType:  activitylog.EntityProperty,
+		EntityID:    p.ID,
+		Route:       "/properties",
+		Method:      "PUT",
+		Description: desc,
+		Changes:     changes,
+	})
 	resp := ToResponse(p)
 	ApplyOwnerPhonePrivacyFromCtx(ctx, resp)
 	return resp, nil

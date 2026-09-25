@@ -49,6 +49,7 @@ const PATH_SEGMENT_LABELS: Record<string, string> = {
   search: "جستجو",
   archive: "آرشیو",
   reports: "گزارش‌ها",
+  "activity-log": "لاگ فعالیت‌ها",
   settings: "تنظیمات",
   support: "پشتیبانی",
   map: "نقشه",

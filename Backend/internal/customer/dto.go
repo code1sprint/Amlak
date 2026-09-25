@@ -17,7 +17,7 @@ type UpdateCustomerRequest struct {
 	Name                 *string  `json:"name" validate:"omitempty,min=2"`
 	Phone                *string  `json:"phone" validate:"omitempty"`
 	Mobile               *string  `json:"mobile" validate:"omitempty,min=11"`
-	Email                *string  `json:"email" validate:"omitempty,email"`
+	Email                *string  `json:"email"` // optional; empty string clears. Format checked in service.
 	NationalCode         *string  `json:"nationalCode" validate:"omitempty"`
 	Roles                []string `json:"roles" validate:"omitempty,min=1,dive,oneof=BUYER SELLER TENANT LANDLORD INVESTOR PARTICIPATION_PARTNER"`
 	Notes                *string  `json:"notes" validate:"omitempty"`
