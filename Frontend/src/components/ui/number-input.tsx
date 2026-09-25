@@ -14,6 +14,8 @@ export type NumberInputProps = Omit<
   allowDecimal?: boolean;
   /** Allow a leading minus (e.g. basement floor). */
   allowNegative?: boolean;
+  /** Display thousand separators while typing (e.g. 1,250,000). */
+  thousandSeparator?: boolean;
   onChange?: React.ChangeEventHandler<HTMLInputElement>;
 };
 
@@ -61,6 +63,38 @@ export function sanitizeNumericInput(
   return s;
 }
 
+/** Group integer digits by thousands (1,250,000). Keeps an optional decimal. */
+export function formatGroupedNumber(raw: string): string {
+  if (!raw || raw === "-") return raw;
+  const negative = raw.startsWith("-");
+  const body = negative ? raw.slice(1) : raw;
+  const dot = body.indexOf(".");
+  const intPart = dot === -1 ? body : body.slice(0, dot);
+  const decPart = dot === -1 ? null : body.slice(dot + 1);
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const result = decPart !== null ? `${grouped}.${decPart}` : grouped;
+  return negative ? `-${result}` : result;
+}
+
+function countDigitsBefore(value: string, caret: number): number {
+  let n = 0;
+  const limit = Math.min(Math.max(caret, 0), value.length);
+  for (let i = 0; i < limit; i++) {
+    if (/\d/.test(value[i]!)) n++;
+  }
+  return n;
+}
+
+function caretAfterDigits(display: string, digitsBefore: number): number {
+  let pos = 0;
+  let seen = 0;
+  while (pos < display.length && seen < digitsBefore) {
+    if (/\d/.test(display[pos]!)) seen++;
+    pos++;
+  }
+  return pos;
+}
+
 function isDigitKey(key: string): boolean {
   return /^[0-9۰-۹٠-٩]$/.test(key);
 }
@@ -101,13 +135,26 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     {
       allowDecimal = false,
       allowNegative = false,
+      thousandSeparator = false,
       onKeyDown,
       onChange,
       className,
+      value,
+      dir,
       ...props
     },
     ref,
   ) {
+    const displayValue =
+      thousandSeparator && value != null
+        ? formatGroupedNumber(
+            sanitizeNumericInput(String(value), {
+              allowDecimal,
+              allowNegative,
+            }),
+          )
+        : value;
+
     return (
       <Input
         {...props}
@@ -115,18 +162,29 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
         type="text"
         inputMode={allowDecimal ? "decimal" : "numeric"}
         autoComplete="off"
-        className={cn(className)}
+        dir={thousandSeparator ? "ltr" : dir}
+        {...(value !== undefined ? { value: displayValue } : {})}
+        className={cn(thousandSeparator && "text-left", className)}
         onKeyDown={(e) => {
           blockNonNumericKey(e, { allowDecimal, allowNegative });
           onKeyDown?.(e);
         }}
         onChange={(e) => {
+          const caret = e.target.selectionStart ?? e.target.value.length;
+          const digitsBefore = countDigitsBefore(e.target.value, caret);
           const next = sanitizeNumericInput(e.target.value, {
             allowDecimal,
             allowNegative,
           });
-          if (e.target.value !== next) {
-            e.target.value = next;
+          const display = thousandSeparator
+            ? formatGroupedNumber(next)
+            : next;
+          if (e.target.value !== display) {
+            e.target.value = display;
+          }
+          if (thousandSeparator) {
+            const pos = caretAfterDigits(display, digitsBefore);
+            e.target.setSelectionRange(pos, pos);
           }
           onChange?.(e);
         }}

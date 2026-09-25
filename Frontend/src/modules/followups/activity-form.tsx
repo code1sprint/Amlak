@@ -34,6 +34,7 @@ import {
   type DealListItem,
   type Lead,
   type User,
+  normalizeDealStatus,
 } from "@/types";
 import { canAssignStaffToOthers } from "@/lib/crm-access";
 import { useActivityStore } from "@/store/activity-store";
@@ -101,7 +102,7 @@ const TITLE_TEMPLATES: ReadonlyArray<{ title: string; type: ActivityType }> = [
 
 function formatDealShortLabel(deal: DealListItem): string {
   const typeLabel = DEAL_TYPE_LABELS[deal.type] ?? deal.type;
-  const statusLabel = DEAL_STATUS_LABELS[deal.status] ?? deal.status;
+  const statusLabel = DEAL_STATUS_LABELS[normalizeDealStatus(deal.status)] ?? deal.status;
   const title = deal.title?.trim();
   const head = title && title !== deal.code ? `${deal.code} · ${title}` : deal.code;
   return `${head} — ${typeLabel} (${statusLabel})`;
@@ -397,7 +398,7 @@ export function ActivityForm({
     const opts = customerDeals.map((d) => ({
       value: d.id,
       label: formatDealShortLabel(d),
-      keywords: `${d.code} ${d.title} ${DEAL_TYPE_LABELS[d.type] ?? ""} ${DEAL_STATUS_LABELS[d.status] ?? ""}`,
+      keywords: `${d.code} ${d.title} ${DEAL_TYPE_LABELS[d.type] ?? ""} ${DEAL_STATUS_LABELS[normalizeDealStatus(d.status)] ?? ""}`,
     }));
     return [{ value: "", label: "بدون معامله" }, ...opts];
   }, [customerDeals]);

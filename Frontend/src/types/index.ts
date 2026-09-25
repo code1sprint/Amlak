@@ -539,13 +539,24 @@ export interface KpiFollowUpOnTime {
 
 /** Formal transaction case status (Deal pipeline — separate from Lead.stage). */
 export enum DealStatus {
-  DRAFT = "DRAFT",
-  ACTIVE_NEGOTIATION = "ACTIVE_NEGOTIATION",
-  AGREED = "AGREED",
-  CONTRACT_PENDING = "CONTRACT_PENDING",
-  UNDER_CONTRACT = "UNDER_CONTRACT",
+  OPEN = "OPEN",
   CLOSED = "CLOSED",
   CANCELLED = "CANCELLED",
+}
+
+/** Mid-pipeline values migrated to OPEN. Accepted on read only. */
+export const LEGACY_DEAL_OPEN_STATUSES = [
+  "DRAFT",
+  "ACTIVE_NEGOTIATION",
+  "AGREED",
+  "CONTRACT_PENDING",
+  "UNDER_CONTRACT",
+] as const;
+
+export function normalizeDealStatus(status: string | undefined | null): DealStatus {
+  if (status === DealStatus.CLOSED) return DealStatus.CLOSED;
+  if (status === DealStatus.CANCELLED) return DealStatus.CANCELLED;
+  return DealStatus.OPEN;
 }
 
 /** Role of a party on a Deal. */

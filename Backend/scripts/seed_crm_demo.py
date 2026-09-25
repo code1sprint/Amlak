@@ -571,7 +571,7 @@ def main():
     else:
         d = post("/deals", {
             "type": "SALE",
-            "status": "ACTIVE_NEGOTIATION",
+            "status": "OPEN",
             "propertyId": props["P1"]["id"],
             "leadId": leads["L1"]["id"],
             "primaryConsultantId": C["araz"],
@@ -597,7 +597,6 @@ def main():
             "expectedCloseDate": "2026-09-20T00:00:00Z",
             "notes": note_d1,
         })
-        d = transition(d["id"], "AGREED", note="توافق روی ۱۲٫۲ میلیارد")
         put(f"/deals/{d['id']}", {
             "contract": {
                 "status": "SIGNED",
@@ -606,7 +605,6 @@ def main():
                 "signedAt": "2026-09-12T12:00:00Z",
             }
         })
-        d = transition(d["id"], "UNDER_CONTRACT", note="مبایعه‌نامه امضا شد")
         d = transition(d["id"], "CLOSED", note="سند زده شد؛ کلید تحویل گردید")
         put(f"/deals/{d['id']}", {
             "commission": {"settlementStatus": "SETTLED", "settledAt": "2026-09-13T10:00:00Z"}
@@ -621,7 +619,7 @@ def main():
     else:
         d = post("/deals", {
             "type": "RENT",
-            "status": "ACTIVE_NEGOTIATION",
+            "status": "OPEN",
             "propertyId": props["P2"]["id"],
             "leadId": leads["L2"]["id"],
             "primaryConsultantId": C["ainaz"],
@@ -650,7 +648,6 @@ def main():
             "expectedCloseDate": "2026-10-01T00:00:00Z",
             "notes": note_d2,
         })
-        d = transition(d["id"], "AGREED")
         put(f"/deals/{d['id']}", {
             "contract": {
                 "status": "SIGNED",
@@ -659,7 +656,6 @@ def main():
                 "signedAt": "2026-09-13T16:00:00Z",
             }
         })
-        d = transition(d["id"], "UNDER_CONTRACT", note="اجاره‌نامه امضا شد")
         deals["D2"] = d
         print("created D2", d["code"], d["status"])
 
@@ -670,7 +666,7 @@ def main():
     else:
         d = post("/deals", {
             "type": "SALE",
-            "status": "ACTIVE_NEGOTIATION",
+            "status": "OPEN",
             "propertyId": props["P6"]["id"],
             "leadId": leads["L3"]["id"],
             "primaryConsultantId": C["mahyar"],
@@ -697,7 +693,7 @@ def main():
     else:
         d = post("/deals", {
             "type": "PRE_SALE",
-            "status": "ACTIVE_NEGOTIATION",
+            "status": "OPEN",
             "propertyId": props["P4"]["id"],
             "leadId": leads["L4"]["id"],
             "primaryConsultantId": C["nazanin"],
@@ -720,7 +716,6 @@ def main():
             "contract": {"status": "DRAFT", "kind": "PRE_SALE"},
             "notes": note_d4,
         })
-        d = transition(d["id"], "AGREED", note="مبلغ ۸٫۸ میلیارد توافق شد")
         deals["D4"] = d
         print("created D4", d["code"], d["status"])
 
@@ -731,7 +726,7 @@ def main():
     else:
         d = post("/deals", {
             "type": "RENT",
-            "status": "ACTIVE_NEGOTIATION",
+            "status": "OPEN",
             "propertyId": props["P5"]["id"],
             "leadId": leads["L5"]["id"],
             "primaryConsultantId": C["reza"],
@@ -755,19 +750,18 @@ def main():
             "contract": {"status": "DRAFT", "kind": "LEASE"},
             "notes": note_d5,
         })
-        d = transition(d["id"], "AGREED")
-        d = transition(d["id"], "CONTRACT_PENDING", note="در صف تنظیم قرارداد بنگاه")
         deals["D5"] = d
         print("created D5", d["code"], d["status"])
 
-    note_d6 = "SEED-D6 پیش‌نویس معامله خرید آقای صادقی — هنوز فایل قطعی نشده"
+    note_d6 = "SEED-D6 معامله باز خرید آقای صادقی — شهرک غرب"
     if note_d6 in existing_notes:
         deals["D6"] = existing_notes[note_d6]
         print("reuse D6", deals["D6"]["status"])
     else:
         d = post("/deals", {
             "type": "SALE",
-            "status": "DRAFT",
+            "status": "OPEN",
+            "propertyId": props["P3"]["id"],
             "leadId": leads["L8"]["id"],
             "primaryConsultantId": C["mehran"],
             "parties": [
@@ -785,7 +779,7 @@ def main():
     else:
         d = post("/deals", {
             "type": "SALE",
-            "status": "ACTIVE_NEGOTIATION",
+            "status": "OPEN",
             "propertyId": props["P9"]["id"],
             "leadId": leads["L7"]["id"],
             "primaryConsultantId": C["afshin"],
@@ -809,24 +803,25 @@ def main():
         deals["D7"] = d
         print("created D7", d["code"], d["status"])
 
-    note_d8 = "SEED-D8 پیش‌نویس برای سطل زباله — حذف نرم"
+    note_d8 = "SEED-D8 معامله باز برای سطل زباله — حذف نرم"
     if note_d8 in existing_notes:
         deals["D8"] = existing_notes[note_d8]
         print("reuse D8", deals["D8"]["status"])
     else:
         trash_deals = get("/trash?entityType=deal&limit=50").get("data", [])
         found_trash = next(
-            (t for t in trash_deals if "SEED-D8" in (t.get("title") or "") or (t.get("statusAtDelete") == "DRAFT" and "سطل" in (t.get("title") or ""))),
+            (t for t in trash_deals if "SEED-D8" in (t.get("title") or "") or ("سطل" in (t.get("title") or ""))),
             None,
         )
         if found_trash:
-            deals["D8"] = {"id": found_trash["id"], "status": "DRAFT", "notes": note_d8, "code": found_trash.get("code")}
+            deals["D8"] = {"id": found_trash["id"], "status": "OPEN", "notes": note_d8, "code": found_trash.get("code")}
             print("reuse D8 from trash", found_trash.get("code"))
         else:
             d = post("/deals", {
                 "type": "SALE",
-                "status": "DRAFT",
-                "title": "SEED-D8 پیش‌نویس سطل زباله",
+                "status": "OPEN",
+                "title": "SEED-D8 معامله سطل زباله",
+                "propertyId": props["P9"]["id"],
                 "primaryConsultantId": C["araz"],
                 "parties": [
                     {"customerId": cust["C15"]["id"], "role": "BUYER", "isPrimary": True},

@@ -22,7 +22,7 @@
 |--------|-----------|
 | **تماس مؤثر** | فعالیت `type ∈ {CALL, MEETING}` و `status = COMPLETED` و `outcome ∈ {CONNECTED, INTERESTED}`. `NO_ANSWER` مؤثر نیست. |
 | **بازدید قیف** | فعالیت `type = VISIT` و `status = COMPLETED` و `outcome = VISIT_DONE` و `leadId` پر. بدون `leadId` در تبدیل لید→بازدید شمرده نمی‌شود. |
-| **معامله بسته‌شده** | `deals.status = CLOSED` و `deletedAt = null` و `closedAt` داخل بازه. |
+| **معامله بسته‌شده** | `deals.status = CLOSED` و `deletedAt = null` و `closedAt` داخل بازه. وضعیت مشاور معامله الان `OPEN` / `CLOSED` / `CANCELLED` است؛ KPI همچنان فقط `CLOSED` + `closedAt` را می‌شمارد. |
 | **ارزش ریالی** | `SALE` / `PRE_SALE` = `financials.agreedPrice`. `RENT` = `mortgageAmount + (rentAmount × rentDurationMonths)` (هر جزء خالی = ۰). `PARTICIPATION` **جدا** گزارش می‌شود؛ وارد حجم فروش نمی‌شود مگر `agreedPrice` داشته باشد — آنگاه فقط در ردیف مشارکت. |
 | **اولین تماس مؤثر** | کمینهٔ `completedAt` تماس‌های مؤثر همان لید → `leads.firstEffectiveContactAt`. |
 | **به‌موقع — پاسخ اول** | `firstEffectiveContactAt − createdAt ≤ ۲ ساعت کاری`. ساعت کاری قفل: `Asia/Tehran`، شنبه–پنج‌شنبه ۰۹:۰۰–۱۸:۰۰؛ جمعه و خارج این بازه شمرده نمی‌شود. تعطیلات رسمی نسخه ۱ نیست. |

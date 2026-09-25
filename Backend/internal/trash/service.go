@@ -408,7 +408,7 @@ func (s *service) recoverDeal(ctx context.Context, id, adminID string, keepOwner
 	}
 	now := time.Now().UTC()
 	if visibility == VisibilityDraft {
-		d.Status = deal.StatusDraft
+		d.Status = deal.StatusOpen
 	} else if statusAt != "" && deal.IsValidStatus(statusAt) {
 		d.Status = statusAt
 	}

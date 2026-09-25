@@ -12,32 +12,36 @@ const (
 var ValidTypes = []string{TypeSale, TypePreSale, TypeRent, TypeParticipation}
 
 const (
-	StatusDraft              = "DRAFT"
-	StatusActiveNegotiation  = "ACTIVE_NEGOTIATION"
-	StatusAgreed             = "AGREED"
-	StatusContractPending    = "CONTRACT_PENDING"
-	StatusUnderContract      = "UNDER_CONTRACT"
-	StatusClosed             = "CLOSED"
-	StatusCancelled          = "CANCELLED"
+	StatusOpen      = "OPEN"
+	StatusClosed    = "CLOSED"
+	StatusCancelled = "CANCELLED"
+)
+
+// Legacy mid-pipeline values. Accepted on read / list-filter; rejected on write after migrate.
+const (
+	StatusDraft             = "DRAFT"
+	StatusActiveNegotiation = "ACTIVE_NEGOTIATION"
+	StatusAgreed            = "AGREED"
+	StatusContractPending   = "CONTRACT_PENDING"
+	StatusUnderContract     = "UNDER_CONTRACT"
 )
 
 var ValidStatuses = []string{
+	StatusOpen,
+	StatusClosed,
+	StatusCancelled,
+}
+
+var LegacyOpenStatuses = []string{
 	StatusDraft,
 	StatusActiveNegotiation,
 	StatusAgreed,
 	StatusContractPending,
 	StatusUnderContract,
-	StatusClosed,
-	StatusCancelled,
 }
 
-// ActivePipelineStatuses cannot coexist for the same property.
-var ActivePipelineStatuses = []string{
-	StatusActiveNegotiation,
-	StatusAgreed,
-	StatusContractPending,
-	StatusUnderContract,
-}
+// ActivePipelineStatuses cannot coexist for the same property (OPEN + unmigrated mid-pipeline).
+var ActivePipelineStatuses = append([]string{StatusOpen}, LegacyOpenStatuses...)
 
 const (
 	PartyBuyer                = "BUYER"
@@ -143,14 +147,14 @@ type DealFinancials struct {
 }
 
 type DealCommission struct {
-	TotalAmount            *float64
-	FromDemandSide         *float64
-	FromSupplySide         *float64
-	ConsultantShareAmount  *float64
-	AgencyShareAmount      *float64
-	SettlementStatus       string
-	SettledAt              *time.Time
-	Notes                  string
+	TotalAmount           *float64
+	FromDemandSide        *float64
+	FromSupplySide        *float64
+	ConsultantShareAmount *float64
+	AgencyShareAmount     *float64
+	SettlementStatus      string
+	SettledAt             *time.Time
+	Notes                 string
 }
 
 type DealContract struct {
@@ -185,32 +189,32 @@ type ClosedSnapshot struct {
 }
 
 type Deal struct {
-	ID                   string
-	Code                 string
-	Title                string
-	Type                 string
-	Status               string
-	StatusChangedAt      time.Time
-	PropertyID           string
-	LeadID               string
-	PrimaryConsultantID  string
-	CollaboratorIDs      []string
-	Parties              []DealParty
-	Financials           DealFinancials
-	Commission           DealCommission
-	Contract             DealContract
-	Documents            []DealDocument
-	ClosedSnapshot       *ClosedSnapshot
-	ExpectedCloseDate    *time.Time
-	AgreedAt             *time.Time
-	ContractSignedAt     *time.Time
-	ClosedAt             *time.Time
-	CancelledAt          *time.Time
-	CancelReason         string
-	Notes                string
-	CreatedBy            string
-	CreatedAt            time.Time
-	UpdatedAt            time.Time
+	ID                  string
+	Code                string
+	Title               string
+	Type                string
+	Status              string
+	StatusChangedAt     time.Time
+	PropertyID          string
+	LeadID              string
+	PrimaryConsultantID string
+	CollaboratorIDs     []string
+	Parties             []DealParty
+	Financials          DealFinancials
+	Commission          DealCommission
+	Contract            DealContract
+	Documents           []DealDocument
+	ClosedSnapshot      *ClosedSnapshot
+	ExpectedCloseDate   *time.Time
+	AgreedAt            *time.Time
+	ContractSignedAt    *time.Time
+	ClosedAt            *time.Time
+	CancelledAt         *time.Time
+	CancelReason        string
+	Notes               string
+	CreatedBy           string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 
 	DeletedAt      *time.Time
 	DeletedBy      string
@@ -241,6 +245,56 @@ func IsValidStatus(v string) bool {
 		}
 	}
 	return false
+}
+
+func IsLegacyOpenStatus(v string) bool {
+	for _, x := range LegacyOpenStatuses {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// NormalizeStatus maps stored/legacy values to the consultant-facing trio.
+func NormalizeStatus(v string) string {
+	if IsLegacyOpenStatus(v) {
+		return StatusOpen
+	}
+	return v
+}
+
+func IsFilterableStatus(v string) bool {
+	return IsValidStatus(v) || IsLegacyOpenStatus(v)
+}
+
+func ExpandStatusFilter(statuses []string) []string {
+	if len(statuses) == 0 {
+		return statuses
+	}
+	seen := map[string]struct{}{}
+	out := make([]string, 0, len(statuses)+len(LegacyOpenStatuses))
+	add := func(s string) {
+		if s == "" {
+			return
+		}
+		if _, ok := seen[s]; ok {
+			return
+		}
+		seen[s] = struct{}{}
+		out = append(out, s)
+	}
+	for _, st := range statuses {
+		if NormalizeStatus(st) == StatusOpen {
+			add(StatusOpen)
+			for _, legacy := range LegacyOpenStatuses {
+				add(legacy)
+			}
+			continue
+		}
+		add(st)
+	}
+	return out
 }
 
 func IsValidPartyRole(v string) bool {

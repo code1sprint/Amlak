@@ -7,34 +7,15 @@ import (
 )
 
 var allowedTransitions = map[string][]string{
-	StatusDraft: {
-		StatusActiveNegotiation,
-		StatusCancelled,
-	},
-	StatusActiveNegotiation: {
-		StatusAgreed,
-		StatusCancelled,
-		StatusDraft,
-	},
-	StatusAgreed: {
-		StatusContractPending,
-		StatusUnderContract,
-		StatusCancelled,
-		StatusActiveNegotiation,
-	},
-	StatusContractPending: {
-		StatusUnderContract,
-		StatusAgreed,
-		StatusCancelled,
-	},
-	StatusUnderContract: {
+	StatusOpen: {
 		StatusClosed,
 		StatusCancelled,
-		StatusContractPending,
 	},
 }
 
 func CanTransition(from, to string) bool {
+	from = NormalizeStatus(from)
+	to = NormalizeStatus(to)
 	if from == to {
 		return true
 	}
@@ -63,18 +44,6 @@ func hasPartyRole(parties []DealParty, roles []string) bool {
 	return false
 }
 
-func hasContractEvidence(d *Deal) bool {
-	if d.Contract.Status == ContractSigned || d.Contract.Status == ContractRegistered {
-		return true
-	}
-	for _, doc := range d.Documents {
-		if doc.Type == DocContract && doc.FileURL != "" {
-			return true
-		}
-	}
-	return false
-}
-
 func hasAgreedAmount(d *Deal) bool {
 	switch d.Type {
 	case TypeSale, TypePreSale:
@@ -90,42 +59,38 @@ func hasAgreedAmount(d *Deal) bool {
 	}
 }
 
+func validateCloseGates(d *Deal) error {
+	if d.PropertyID == "" {
+		return errormap.New(400, "propertyId is required", errormap.ErrValidation)
+	}
+	if !hasPartyRole(d.Parties, DemandRolesForType(d.Type)) {
+		return errormap.New(400, "demand party is required", errormap.ErrValidation)
+	}
+	if d.Type != TypeParticipation && !hasPartyRole(d.Parties, SupplyRolesForType(d.Type)) {
+		return errormap.New(400, "supply party is required", errormap.ErrValidation)
+	}
+	if !hasAgreedAmount(d) {
+		return errormap.New(400, "agreed financial amount is required", errormap.ErrValidation)
+	}
+	return nil
+}
+
 // ValidateStatusGates checks prerequisites for being in / moving to a status.
 func ValidateStatusGates(d *Deal, toStatus string) error {
+	toStatus = NormalizeStatus(toStatus)
 	switch toStatus {
-	case StatusDraft:
+	case StatusOpen:
 		if d.Type == "" || d.PrimaryConsultantID == "" {
 			return errormap.New(400, "type and primaryConsultantId are required", errormap.ErrValidation)
 		}
-	case StatusActiveNegotiation:
 		if d.PropertyID == "" {
-			return errormap.New(400, "propertyId is required for active negotiation", errormap.ErrValidation)
+			return errormap.New(400, "propertyId is required for open deal", errormap.ErrValidation)
 		}
 		if !hasPartyRole(d.Parties, DemandRolesForType(d.Type)) {
-			return errormap.New(400, "demand party is required for active negotiation", errormap.ErrValidation)
-		}
-	case StatusAgreed, StatusContractPending:
-		if d.PropertyID == "" {
-			return errormap.New(400, "propertyId is required", errormap.ErrValidation)
-		}
-		if !hasPartyRole(d.Parties, DemandRolesForType(d.Type)) {
-			return errormap.New(400, "demand party is required", errormap.ErrValidation)
-		}
-		if d.Type != TypeParticipation && !hasPartyRole(d.Parties, SupplyRolesForType(d.Type)) {
-			return errormap.New(400, "supply party is required", errormap.ErrValidation)
-		}
-		if !hasAgreedAmount(d) {
-			return errormap.New(400, "agreed financial amount is required", errormap.ErrValidation)
-		}
-	case StatusUnderContract:
-		if err := ValidateStatusGates(d, StatusAgreed); err != nil {
-			return err
-		}
-		if !hasContractEvidence(d) {
-			return errormap.New(400, "signed contract or contract document is required", errormap.ErrValidation)
+			return errormap.New(400, "demand party is required for open deal", errormap.ErrValidation)
 		}
 	case StatusClosed:
-		if err := ValidateStatusGates(d, StatusAgreed); err != nil {
+		if err := validateCloseGates(d); err != nil {
 			return err
 		}
 	case StatusCancelled:

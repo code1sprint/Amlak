@@ -267,17 +267,16 @@ def main():
         print(f"  owner ready: {owner['name']}")
 
         ptitle = sc["property_title"]
+        q = urllib.parse.quote(ptitle)
+        listing = must(*req("GET", f"/properties?search={q}&limit=20", ctok), "properties search")
+        prop_row = next((p for p in listing.get("data", []) if p.get("title") == ptitle), None)
         if ptitle not in already:
-            q = urllib.parse.quote(ptitle)
-            listing = must(*req("GET", f"/properties?search={q}&limit=20", ctok), "properties search")
-            prop_row = next((p for p in listing.get("data", []) if p.get("title") == ptitle), None)
             if not prop_row:
                 body = property_body(
                     ptitle, owner, user["id"], sc["deal_type"], sc["district"], sc["coords"]
                 )
                 prop_row = must(*req("POST", "/properties", ctok, body), f"create property {ptitle}")
                 print(f"  created property {prop_row.get('code')}")
-            soft_delete(ctok, "properties", prop_row["id"], ptitle)
         else:
             print(f"  skip property: {ptitle}")
 
@@ -286,6 +285,8 @@ def main():
             deals = must(*req("GET", "/deals?limit=100", ctok), "deals list")
             deal_row = next((d for d in deals.get("data", []) if d.get("title") == dtitle), None)
             if not deal_row:
+                if not prop_row:
+                    raise SystemExit(f"missing property for deal {dtitle}")
                 party_role = "BUYER" if sc["deal_type"] == "SALE" else "TENANT"
                 deal_row = must(
                     *req(
@@ -294,9 +295,10 @@ def main():
                         ctok,
                         {
                             "type": sc["deal_type"],
-                            "status": "DRAFT",
+                            "status": "OPEN",
                             "code": sc["deal_code"],
                             "title": dtitle,
+                            "propertyId": prop_row["id"],
                             "primaryConsultantId": user["id"],
                             "parties": [
                                 {"customerId": owner["id"], "role": party_role, "isPrimary": True}
@@ -310,6 +312,9 @@ def main():
             soft_delete(ctok, "deals", deal_row["id"], dtitle)
         else:
             print(f"  skip deal: {dtitle}")
+
+        if ptitle not in already and prop_row:
+            soft_delete(ctok, "properties", prop_row["id"], ptitle)
 
         trash = must(*req("GET", "/trash?limit=50", ctok), "consultant trash")
         print(f"  trash count={trash.get('total', len(trash.get('data', [])))}")

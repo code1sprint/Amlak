@@ -231,21 +231,13 @@ export const DEAL_TYPE_LABELS: Record<DealType, string> = {
 };
 
 export const DEAL_STATUS_LABELS: Record<DealStatus, string> = {
-  [DealStatus.DRAFT]: "پیش‌نویس",
-  [DealStatus.ACTIVE_NEGOTIATION]: "مذاکره فعال",
-  [DealStatus.AGREED]: "توافق‌شده",
-  [DealStatus.CONTRACT_PENDING]: "در حال قرارداد",
-  [DealStatus.UNDER_CONTRACT]: "قرارداد در جریان",
-  [DealStatus.CLOSED]: "نهایی‌شده",
+  [DealStatus.OPEN]: "باز",
+  [DealStatus.CLOSED]: "موفق‌آمیز",
   [DealStatus.CANCELLED]: "لغوشده",
 };
 
 export const DEAL_STATUS_COLORS: Record<DealStatus, string> = {
-  [DealStatus.DRAFT]: "badge-neutral",
-  [DealStatus.ACTIVE_NEGOTIATION]: "badge-info",
-  [DealStatus.AGREED]: "badge-cyan",
-  [DealStatus.CONTRACT_PENDING]: "badge-warning",
-  [DealStatus.UNDER_CONTRACT]: "badge-violet",
+  [DealStatus.OPEN]: "badge-info",
   [DealStatus.CLOSED]: "badge-success",
   [DealStatus.CANCELLED]: "badge-destructive",
 };
@@ -294,11 +286,7 @@ export const DEAL_DOCUMENT_TYPE_LABELS: Record<DealDocumentType, string> = {
 
 /** Pipeline order for Kanban / filters (excluding CANCELLED as side column). */
 export const DEAL_STATUS_PIPELINE: DealStatus[] = [
-  DealStatus.DRAFT,
-  DealStatus.ACTIVE_NEGOTIATION,
-  DealStatus.AGREED,
-  DealStatus.CONTRACT_PENDING,
-  DealStatus.UNDER_CONTRACT,
+  DealStatus.OPEN,
   DealStatus.CLOSED,
 ];
 

@@ -18,6 +18,7 @@ const collectionName = "deals"
 
 type Repository interface {
 	EnsureIndexes(ctx context.Context) error
+	MigrateLegacyOpenStatuses(ctx context.Context) error
 	Create(ctx context.Context, d *Deal) error
 	FindByID(ctx context.Context, id string) (*Deal, error)
 	FindByIDIncludingDeleted(ctx context.Context, id string) (*Deal, error)
@@ -167,6 +168,18 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 		{Keys: bson.D{{Key: "deletedAt", Value: 1}}},
 		{Keys: bson.D{{Key: "deletedBy", Value: 1}}},
 		{Keys: bson.D{{Key: "userPurgedAt", Value: 1}}},
+	})
+	return err
+}
+
+func (r *mongoRepository) MigrateLegacyOpenStatuses(ctx context.Context) error {
+	if r.col == nil {
+		return nil
+	}
+	_, err := r.col.UpdateMany(ctx, bson.M{
+		"status": bson.M{"$in": LegacyOpenStatuses},
+	}, bson.M{
+		"$set": bson.M{"status": StatusOpen},
 	})
 	return err
 }
@@ -582,12 +595,13 @@ func (r *mongoRepository) Stats(ctx context.Context, primaryConsultantID, viewer
 		if err := cur.Decode(&row); err != nil {
 			return nil, err
 		}
-		byStatus[row.ID] = row.Count
-		switch row.ID {
+		canon := NormalizeStatus(row.ID)
+		byStatus[canon] += row.Count
+		switch canon {
 		case StatusClosed:
-			closed = row.Count
+			closed += row.Count
 		case StatusCancelled:
-			cancelled = row.Count
+			cancelled += row.Count
 		default:
 			open += row.Count
 		}
@@ -947,7 +961,7 @@ func fromDoc(doc *dealDoc) *Deal {
 		Code:                doc.Code,
 		Title:               doc.Title,
 		Type:                doc.Type,
-		Status:              doc.Status,
+		Status:              NormalizeStatus(doc.Status),
 		StatusChangedAt:     doc.StatusChangedAt,
 		PropertyID:          doc.PropertyID,
 		LeadID:              doc.LeadID,

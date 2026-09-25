@@ -49,17 +49,17 @@
 ### ۲.۲ `DealStatus` (`status`)
 | مقدار | گزارش‌پذیر به‌عنوان موفق؟ | معنی |
 |--------|---------------------------|------|
-| `DRAFT` | خیر | پیش‌نویس ناقص |
-| `ACTIVE_NEGOTIATION` | خیر | مذاکره جدی روی ترکیب مشخص |
-| `AGREED` | خیر | توافق مبلغ/شرایط اصلی |
-| `CONTRACT_PENDING` | خیر | در حال تنظیم/ثبت قرارداد |
-| `UNDER_CONTRACT` | خیر | قرارداد امضا/ثبت‌شده؛ در حال اجرا |
-| `CLOSED` | **بله** | نهایی موفق |
-| `CANCELLED` | خیر (ریزش) | لغو قبل از موفقیت |
+| `OPEN` | خیر | باز — پشت میز بستن؛ پرونده هست؛ هنوز نهایی نشده. عقب‌افتادن جلسه همین‌جا می‌ماند |
+| `CLOSED` | **بله** | موفق‌آمیز — معامله بسته شد (مقدار ذخیره‌شده برای KPI عوض نشده) |
+| `CANCELLED` | خیر (ریزش) | لغوشده — شکست / لغو قبل از موفقیت |
 
-ترتیب پیش‌فرض پایپ‌لاین (Kanban چپ→راست):  
-`DRAFT → ACTIVE_NEGOTIATION → AGREED → CONTRACT_PENDING → UNDER_CONTRACT → CLOSED`  
-و `CANCELLED` ستون/فیلتر جدا.
+تماس، جلسه و بازدید در Follow-ups (activities) می‌مانند و با `dealId` وصل می‌شوند — وضعیت معامله جدا برای آن‌ها نیست.
+
+ترتیب پیش‌فرض پایپ‌لاین (Kanban):  
+`OPEN → CLOSED`  
+و `CANCELLED` ستون/فیلتر جدا (اختیاری).
+
+مقادیر قدیمی میانی (`DRAFT`, `ACTIVE_NEGOTIATION`, `AGREED`, `CONTRACT_PENDING`, `UNDER_CONTRACT`) هنگام خواندن به `OPEN` نرمال می‌شوند و در bootstrap با `MigrateLegacyOpenStatuses` یک‌بار به `OPEN` نوشته می‌شوند. نوشتن این مقادیر دیگر `400 invalid status` است.
 
 ### ۲.۳ `DealPartyRole` (`parties[].role`)
 `BUYER` · `SELLER` · `TENANT` · `LANDLORD` · `PARTICIPATION_PARTNER` · `GUARANTOR` · `OTHER`
@@ -89,10 +89,10 @@ deals {
   code: string                    // یکتا، مثلاً D-0001
   title: string                   // نمایشی؛ می‌تواند خودکار ساخته شود
   type: DealType                  // الزامی
-  status: DealStatus              // الزامی؛ پیش‌فرض DRAFT یا ACTIVE_NEGOTIATION
+  status: DealStatus              // الزامی؛ پیش‌فرض OPEN
   statusChangedAt: datetime
 
-  propertyId: string              // الزامی از ACTIVE_NEGOTIATION به بعد
+  propertyId: string              // الزامی برای OPEN / CLOSED
   leadId: string?                 // اختیاری ولی توصیه‌شده برای تقاضامحور
   primaryConsultantId: string     // User.id — الزامی
   collaboratorIds: string[]       // User.id[]
@@ -193,7 +193,7 @@ deals {
 
 ### ۳.۳ قیود uniqueness منطقی (در Service)
 
-1. در هر لحظه حداکثر **یک** Deal با `propertyId=X` و `status ∈ {ACTIVE_NEGOTIATION, AGREED, CONTRACT_PENDING, UNDER_CONTRACT}`  
+1. در هر لحظه حداکثر **یک** Deal با `propertyId=X` و `status = OPEN` (به‌علاوه مقادیر قدیمی میانی تا migrate تمام شود)  
    → در غیر این صورت `409 property already has an active deal`
 2. اگر `leadId` ست شده: حداکثر یک Deal غیر`CANCELLED`/`CLOSED` برای همان لید  
    → `409 lead already has an open deal`  
@@ -215,7 +215,7 @@ deals {
 
 | `Deal.type` | `Property.dealType` مورد انتظار | نقش‌های حداقلی در `parties` |
 |-------------|----------------------------------|------------------------------|
-| `SALE` | `SALE` | حداقل یک `BUYER` + یک `SELLER` (از AGREED به بعد) |
+| `SALE` | `SALE` | حداقل یک `BUYER` برای OPEN؛ `SELLER` هم برای CLOSED |
 | `PRE_SALE` | `PRE_SALE` | `BUYER` + `SELLER` |
 | `RENT` | `RENT` | `TENANT` + `LANDLORD` |
 | `PARTICIPATION` | `PARTICIPATION` | حداقل یک `PARTICIPATION_PARTNER` |
@@ -235,15 +235,11 @@ deals {
 
 | Status هدف | پیش‌نیاز |
 |------------|----------|
-| `DRAFT` | `type` + `primaryConsultantId` (ملک/طرفین می‌تواند ناقص باشد) |
-| `ACTIVE_NEGOTIATION` | `propertyId` + حداقل یک party طرف تقاضا |
-| `AGREED` | طرفین حداقلی جدول ۴.۱ + مبلغ مرتبط با type |
-| `CONTRACT_PENDING` | همان AGREED |
-| `UNDER_CONTRACT` | `contract.status ∈ {SIGNED, REGISTERED}` یا حداقل یک document از نوع `CONTRACT` |
-| `CLOSED` | پیش‌نیاز UNDER_CONTRACT یا AGREED (اجارهٔ سریع مجاز با تأیید مبلغ) + مبالغ نهایی |
-| `CANCELLED` | `cancelReason` غیرخالی |
+| `OPEN` | `type` + `primaryConsultantId` + `propertyId` + حداقل یک party طرف تقاضا |
+| `CLOSED` | ملک + طرف تقاضا + طرف عرضه (جز مشارکت) + مبلغ مرتبط با type (همان gateهای بستن قبلی) |
+| `CANCELLED` | `cancelReason` حداقل ۳ کاراکتر |
 
-**مبلغ مرتبط با type در AGREED+:**
+**مبلغ مرتبط با type در CLOSED:**
 
 - `SALE` / `PRE_SALE`: `financials.agreedPrice > 0`
 - `RENT`: حداقل یکی از `mortgageAmount` یا `rentAmount` > 0
@@ -252,13 +248,9 @@ deals {
 ### ۴.۳ انتقال وضعیت مجاز (State machine)
 
 ```text
-DRAFT → ACTIVE_NEGOTIATION | CANCELLED
-ACTIVE_NEGOTIATION → AGREED | CANCELLED | DRAFT
-AGREED → CONTRACT_PENDING | UNDER_CONTRACT | CANCELLED | ACTIVE_NEGOTIATION
-CONTRACT_PENDING → UNDER_CONTRACT | AGREED | CANCELLED
-UNDER_CONTRACT → CLOSED | CANCELLED | CONTRACT_PENDING
-CLOSED → (پایان؛ reopen فقط با endpoint جدا در فاز بعد)
-CANCELLED → (پایان؛ در فاز بعد می‌توان reopen به DRAFT داد)
+OPEN → CLOSED | CANCELLED
+CLOSED → (پایان؛ reopen نیست)
+CANCELLED → (پایان؛ reopen نیست)
 ```
 
 انتقال غیرمجاز → `400 invalid status transition`.
@@ -267,18 +259,17 @@ CANCELLED → (پایان؛ در فاز بعد می‌توان reopen به DRAFT
 
 | رسیدن به | فیلد زمانی |
 |----------|------------|
-| `AGREED` | `agreedAt` اگر خالی بود |
-| `UNDER_CONTRACT` | `contractSignedAt` اگر خالی بود |
+| `OPEN` | `agreedAt` اگر خالی بود (برای KPI اختیاری agreeLag) |
 | `CLOSED` | `closedAt` |
 | `CANCELLED` | `cancelledAt` |
 
-خروج از `CLOSED`/`CANCELLED` در MVP ممنوع است مگر endpoint آینده `POST /:id/reopen`.
+خروج از `CLOSED`/`CANCELLED` ممنوع است.
 
 ### ۴.۴ Side-effect روی Property
 
 | رویداد Deal | اثر روی Property.status |
 |-------------|-------------------------|
-| ورود به `AGREED` یا `CONTRACT_PENDING` یا `UNDER_CONTRACT` | اگر الان `AVAILABLE` → `RESERVED` |
+| ورود به `OPEN` | اگر الان `AVAILABLE` → `RESERVED` |
 | ورود به `CLOSED` و type∈{SALE,PRE_SALE} | → `SOLD` |
 | ورود به `CLOSED` و type=`RENT` | → `RENTED` |
 | ورود به `CLOSED` و type=`PARTICIPATION` | → `RESERVED` یا نگه؛ **پیشنهاد MVP:** `RESERVED` (فروش قطعی نیست) |
@@ -315,7 +306,7 @@ CANCELLED → (پایان؛ در فاز بعد می‌توان reopen به DRAFT
 | ASSISTANT | ✓ | ✓ | ✓ | — | — | — |
 
 > حذف سخت (`DELETE`) فقط برای مدیر؛ مشاور معمولاً `CANCELLED` می‌کند نه پاک کردن.  
-> در MVP می‌توان `DELETE` را soft-delete نکرد و فقط برای DRAFT/CANCELLED فیزیکی مجاز دانست.
+> حذف نرم فقط برای `OPEN` یا `CANCELLED`.
 
 ### ۵.۳ Visibility (row-level)
 
@@ -363,7 +354,7 @@ Pagination لیست‌ها همان ساختار فاز ۱.
 | `sortBy` | `updatedAt` | `updatedAt` \| `createdAt` \| `expectedCloseDate` \| `status` \| `code` |
 | `sortOrder` | `desc` | |
 | `type` | `SALE` | |
-| `status` | `UNDER_CONTRACT` | یک مقدار؛ یا `statuses=A,B` چندتایی |
+| `status` | `OPEN` | یک مقدار؛ یا `statuses=A,B` چندتایی. فیلتر `OPEN` مقادیر قدیمی میانی را هم شامل می‌شود |
 | `propertyId` | | |
 | `leadId` | | |
 | `customerId` | | هر party |
@@ -387,7 +378,7 @@ Pagination لیست‌ها همان ساختار فاز ۱.
   "code": "D-0012",
   "title": "فروش — آپارتمان سعادت‌آباد — علی رضایی",
   "type": "SALE",
-  "status": "AGREED",
+  "status": "OPEN",
   "propertyId": "aa11...",
   "leadId": "bb22...",
   "primaryConsultantId": "cc33...",
@@ -425,7 +416,7 @@ Pagination لیست‌ها همان ساختار فاز ۱.
 ```json
 {
   "type": "SALE",
-  "status": "ACTIVE_NEGOTIATION",
+  "status": "OPEN",
   "title": "",
   "propertyId": "<propertyId>",
   "leadId": "<leadId>",
@@ -462,10 +453,10 @@ Pagination لیست‌ها همان ساختار فاز ۱.
 |------|--------|--------|
 | `type` | بله | enum |
 | `primaryConsultantId` | بله | User موجود |
-| `status` | خیر | پیش‌فرض: اگر `propertyId` دارد → `ACTIVE_NEGOTIATION` وگرنه `DRAFT` |
-| `propertyId` | شرطی | برای غیر`DRAFT` الزامی؛ باید وجود داشته باشد |
+| `status` | خیر | پیش‌فرض: `OPEN` |
+| `propertyId` | بله | برای `OPEN` الزامی |
 | `leadId` | خیر | در صورت وجود باید متعلق به طرف تقاضا باشد (توصیه) |
-| `parties` | شرطی | برای غیر`DRAFT` حداقل طرف تقاضا |
+| `parties` | بله | حداقل طرف تقاضا |
 | `financials` / `commission` / `contract` | خیر | |
 | `code` / `title` | خیر | تولید خودکار |
 
@@ -491,7 +482,7 @@ Pagination لیست‌ها همان ساختار فاز ۱.
 برای وضوح بهتر، تغییر وضعیت ترجیحاً از endpoint جدا (۶.۵) انجام شود؛ اگر در PUT هم `status` آمد، همان state machine اعمال شود.
 
 فیلدهای قابل ویرایش:  
-`title`, `type` (فقط قبل از AGREED), `propertyId` (فقط DRAFT/ACTIVE_NEGOTIATION), `leadId`, `primaryConsultantId`, `collaboratorIds`, `parties`, `financials`, `commission`, `contract`, `expectedCloseDate`, `notes`, `status`, `cancelReason`
+`title`, `type` (فقط وقتی `OPEN`), `propertyId` (فقط وقتی `OPEN`), `leadId`, `primaryConsultantId`, `collaboratorIds`, `parties`, `financials`, `commission`, `contract`, `expectedCloseDate`, `notes`, `status`, `cancelReason`
 
 `code`, `createdBy`, `createdAt`, `closedSnapshot` از کلاینت قابل تغییر نیستند.
 
@@ -556,8 +547,8 @@ Pagination لیست‌ها همان ساختار فاز ۱.
 
 ### ۶.۸ `DELETE /api/v1/deals/:id`
 مجوز: `DEALS:DELETE`  
-فقط اگر `status ∈ {DRAFT, CANCELLED}` → حذف فیزیکی.  
-وگرنه `400 only draft or cancelled deals can be deleted` (باید transition به CANCELLED).
+فقط اگر `status ∈ {OPEN, CANCELLED}` → حذف نرم.  
+وگرنه `400 only open or cancelled deals can be deleted` (باید transition به CANCELLED).
 
 ---
 
@@ -569,11 +560,7 @@ Query اختیاری: `from`, `to`, `primaryConsultantId`
 ```json
 {
   "byStatus": {
-    "DRAFT": 2,
-    "ACTIVE_NEGOTIATION": 8,
-    "AGREED": 3,
-    "CONTRACT_PENDING": 2,
-    "UNDER_CONTRACT": 4,
+    "OPEN": 19,
     "CLOSED": 15,
     "CANCELLED": 5
   },
@@ -598,7 +585,7 @@ Query اختیاری: `from`, `to`, `primaryConsultantId`
   "code": "D-0012",
   "title": "فروش — آپارتمان سعادت‌آباد — علی رضایی",
   "type": "SALE",
-  "status": "UNDER_CONTRACT",
+  "status": "OPEN",
   "statusChangedAt": "2026-09-13T18:00:00Z",
   "propertyId": "aa11...",
   "leadId": "bb22...",

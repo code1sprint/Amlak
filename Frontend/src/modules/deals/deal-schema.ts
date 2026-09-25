@@ -1,6 +1,6 @@
 /**
  * AMLAK CRM — Deal Form Schema (Zod)
- * Step 2: create-form validation aligned with Backend gates.
+ * Create-form validation aligned with Backend OPEN gates.
  */
 
 import { z } from "zod";
@@ -15,23 +15,24 @@ import {
   type Lead,
   type Property,
 } from "@/types";
+import { toLatinDigits } from "@/utils/phone";
 
 const DEAL_TYPE_VALUES = Object.values(DealType) as [DealType, ...DealType[]];
-const CREATE_STATUS_VALUES = [
-  DealStatus.DRAFT,
-  DealStatus.ACTIVE_NEGOTIATION,
-] as const;
 
-/** Empty input → undefined; otherwise non-negative number. */
+/** Empty input → undefined; otherwise non-negative number. Accepts grouped digits. */
 const optionalMoney = z.preprocess((value) => {
   if (value === "" || value === null || value === undefined) return undefined;
+  if (typeof value === "string") {
+    const digits = toLatinDigits(value).replace(/[^\d.]/g, "");
+    if (!digits) return undefined;
+    return digits;
+  }
   return value;
 }, z.coerce.number().min(0, "مبلغ نمی‌تواند منفی باشد").optional());
 
 export const dealSchema = z
   .object({
     type: z.enum(DEAL_TYPE_VALUES, { message: "نوع معامله الزامی است" }),
-    status: z.enum(CREATE_STATUS_VALUES).default(DealStatus.ACTIVE_NEGOTIATION),
     title: z.string().trim().optional(),
     propertyId: z.string().trim().optional().default(""),
     leadId: z.string().trim().optional().default(""),
@@ -45,17 +46,15 @@ export const dealSchema = z
     notes: z.string().trim().optional().default(""),
   })
   .superRefine((val, ctx) => {
-    const isDraft = val.status === DealStatus.DRAFT;
-
-    if (!isDraft && !val.propertyId) {
+    if (!val.propertyId) {
       ctx.addIssue({
         code: "custom",
         path: ["propertyId"],
-        message: "برای مذاکره فعال، انتخاب ملک الزامی است",
+        message: "برای معامله باز، انتخاب ملک الزامی است",
       });
     }
 
-    if (!isDraft && !val.demandCustomerId) {
+    if (!val.demandCustomerId) {
       ctx.addIssue({
         code: "custom",
         path: ["demandCustomerId"],
@@ -73,7 +72,6 @@ export type DealFormValues = z.infer<typeof dealSchema>;
 
 export const dealDefaultValues: DealFormValues = {
   type: DealType.SALE,
-  status: DealStatus.ACTIVE_NEGOTIATION,
   title: "",
   propertyId: "",
   leadId: "",
@@ -157,7 +155,7 @@ export function formValuesToCreateDealInput(
 
   return {
     type: values.type,
-    status: values.status ?? DealStatus.ACTIVE_NEGOTIATION,
+    status: DealStatus.OPEN,
     title: values.title?.trim() || undefined,
     propertyId,
     leadId,
@@ -181,13 +179,16 @@ export function localizeDealApiError(message: string): string {
     "property dealType mismatch": "نوع معامله با نوع فایل ملک هم‌خوان نیست",
     "lead intent mismatch": "قصد لید با نوع معامله هم‌خوان نیست",
     "property already has an active deal":
-      "این ملک هم‌اکنون یک معامله فعال دارد",
+      "این ملک هم‌اکنون یک معامله باز دارد",
     "lead already has an open deal": "این لید هم‌اکنون یک معامله باز دارد",
     "party customer not found": "یکی از طرفین معامله در سیستم یافت نشد",
+    "demand party is required for open deal":
+      "برای معامله باز، طرف تقاضا الزامی است",
+    "propertyId is required for open deal": "برای معامله باز، ملک الزامی است",
     "demand party is required for active negotiation":
-      "برای مذاکره فعال، طرف تقاضا الزامی است",
+      "برای معامله باز، طرف تقاضا الزامی است",
     "propertyId is required for active negotiation":
-      "برای مذاکره فعال، ملک الزامی است",
+      "برای معامله باز، ملک الزامی است",
     "propertyId is required": "انتخاب ملک الزامی است",
     "demand party is required": "طرف تقاضا الزامی است",
     "supply party is required": "طرف عرضه (مالک/فروشنده/موجر) الزامی است",
@@ -200,14 +201,22 @@ export function localizeDealApiError(message: string): string {
     "invalid status": "وضعیت نامعتبر است",
     "invalid status transition": "این تغییر وضعیت مجاز نیست",
     "invalid type": "نوع معامله نامعتبر است",
+    "type can only change while OPEN":
+      "تغییر نوع فقط وقتی معامله باز است مجاز است",
     "type can only change before AGREED":
-      "تغییر نوع فقط قبل از توافق مجاز است",
+      "تغییر نوع فقط وقتی معامله باز است مجاز است",
+    "propertyId can only change while OPEN":
+      "تغییر ملک فقط وقتی معامله باز است مجاز است",
     "propertyId can only change in DRAFT or ACTIVE_NEGOTIATION":
-      "تغییر ملک فقط در پیش‌نویس یا مذاکره فعال مجاز است",
+      "تغییر ملک فقط وقتی معامله باز است مجاز است",
     "type and primaryConsultantId are required":
       "نوع معامله و مشاور الزامی است",
+    "only open or cancelled deals can be deleted":
+      "حذف فقط برای معامله باز یا لغوشده مجاز است",
+    "only draft or cancelled deals can be deleted":
+      "حذف فقط برای معامله باز یا لغوشده مجاز است",
     "deal can only be deleted in DRAFT or CANCELLED":
-      "حذف فقط برای پیش‌نویس یا لغوشده مجاز است",
+      "حذف فقط برای معامله باز یا لغوشده مجاز است",
     "only the listing consultant can create or close a deal on this property":
       "فقط مشاور صاحب این فایل می‌تواند روی آن معامله بسازد یا ببندد",
   };

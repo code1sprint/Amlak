@@ -42,7 +42,7 @@ type DealContractInput struct {
 
 type CreateDealRequest struct {
 	Type                string               `json:"type" validate:"required,oneof=SALE PRE_SALE RENT PARTICIPATION"`
-	Status              string               `json:"status" validate:"omitempty,oneof=DRAFT ACTIVE_NEGOTIATION AGREED CONTRACT_PENDING UNDER_CONTRACT CLOSED CANCELLED"`
+	Status              string               `json:"status" validate:"omitempty,oneof=OPEN CLOSED CANCELLED"`
 	Title               string               `json:"title" validate:"omitempty"`
 	Code                string               `json:"code" validate:"omitempty"`
 	PropertyID          string               `json:"propertyId" validate:"omitempty"`
@@ -61,7 +61,7 @@ type CreateDealRequest struct {
 
 type UpdateDealRequest struct {
 	Type                *string              `json:"type" validate:"omitempty,oneof=SALE PRE_SALE RENT PARTICIPATION"`
-	Status              *string              `json:"status" validate:"omitempty,oneof=DRAFT ACTIVE_NEGOTIATION AGREED CONTRACT_PENDING UNDER_CONTRACT CLOSED CANCELLED"`
+	Status              *string              `json:"status" validate:"omitempty,oneof=OPEN CLOSED CANCELLED"`
 	Title               *string              `json:"title" validate:"omitempty"`
 	PropertyID          *string              `json:"propertyId" validate:"omitempty"`
 	LeadID              *string              `json:"leadId" validate:"omitempty"`
@@ -77,30 +77,30 @@ type UpdateDealRequest struct {
 }
 
 type TransitionDealRequest struct {
-	ToStatus     string `json:"toStatus" validate:"required,oneof=DRAFT ACTIVE_NEGOTIATION AGREED CONTRACT_PENDING UNDER_CONTRACT CLOSED CANCELLED"`
+	ToStatus     string `json:"toStatus" validate:"required,oneof=OPEN CLOSED CANCELLED"`
 	CancelReason string `json:"cancelReason" validate:"omitempty"`
 	LeadOutcome  string `json:"leadOutcome" validate:"omitempty,oneof=KEEP LOST NEGOTIATION"`
 	Note         string `json:"note" validate:"omitempty"`
 }
 
 type ListDealsQuery struct {
-	Page                 int
-	Limit                int
-	Search               string
-	SortBy               string
-	SortOrder            string
-	Type                 string
-	Status               string
-	Statuses             []string
-	PropertyID           string
-	LeadID               string
-	CustomerID           string
-	PrimaryConsultantID  string
-	SettlementStatus     string
-	ClosedFrom           string
-	ClosedTo             string
-	CreatedFrom          string
-	CreatedTo            string
+	Page                int
+	Limit               int
+	Search              string
+	SortBy              string
+	SortOrder           string
+	Type                string
+	Status              string
+	Statuses            []string
+	PropertyID          string
+	LeadID              string
+	CustomerID          string
+	PrimaryConsultantID string
+	SettlementStatus    string
+	ClosedFrom          string
+	ClosedTo            string
+	CreatedFrom         string
+	CreatedTo           string
 	// ViewerID when set scopes list to primary OR collaborator (non-manager cartable).
 	ViewerID string
 }

@@ -433,7 +433,7 @@ export default function DealDetailPage() {
 
   const canDeleteNow =
     canDelete &&
-    (deal.status === DealStatus.DRAFT ||
+    (deal.status === DealStatus.OPEN ||
       deal.status === DealStatus.CANCELLED);
 
   return (

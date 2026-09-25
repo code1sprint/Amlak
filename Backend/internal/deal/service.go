@@ -93,7 +93,10 @@ func (s *service) Repo() Repository {
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
-	return s.repo.EnsureIndexes(ctx)
+	if err := s.repo.EnsureIndexes(ctx); err != nil {
+		return err
+	}
+	return s.repo.MigrateLegacyOpenStatuses(ctx)
 }
 
 func (s *service) requireAccess(ctx context.Context, d *Deal) error {
@@ -184,11 +187,10 @@ func (s *service) Create(ctx context.Context, req CreateDealRequest) (*DealRespo
 
 	status := strings.TrimSpace(req.Status)
 	if status == "" {
-		if strings.TrimSpace(req.PropertyID) != "" {
-			status = StatusActiveNegotiation
-		} else {
-			status = StatusDraft
-		}
+		status = StatusOpen
+	}
+	if IsLegacyOpenStatus(status) {
+		return nil, errormap.New(400, "invalid status", errormap.ErrValidation)
 	}
 	if !IsValidStatus(status) {
 		return nil, errormap.New(400, "invalid status", errormap.ErrValidation)
@@ -315,8 +317,8 @@ func (s *service) Update(ctx context.Context, id string, req UpdateDealRequest) 
 	prevStatus := d.Status
 
 	if req.Type != nil {
-		if d.Status != StatusDraft && d.Status != StatusActiveNegotiation {
-			return nil, errormap.New(400, "type can only change before AGREED", errormap.ErrValidation)
+		if NormalizeStatus(d.Status) != StatusOpen {
+			return nil, errormap.New(400, "type can only change while OPEN", errormap.ErrValidation)
 		}
 		if !IsValidType(*req.Type) {
 			return nil, errormap.New(400, "invalid type", errormap.ErrValidation)
@@ -327,8 +329,8 @@ func (s *service) Update(ctx context.Context, id string, req UpdateDealRequest) 
 		d.Title = strings.TrimSpace(*req.Title)
 	}
 	if req.PropertyID != nil {
-		if d.Status != StatusDraft && d.Status != StatusActiveNegotiation {
-			return nil, errormap.New(400, "propertyId can only change in DRAFT or ACTIVE_NEGOTIATION", errormap.ErrValidation)
+		if NormalizeStatus(d.Status) != StatusOpen {
+			return nil, errormap.New(400, "propertyId can only change while OPEN", errormap.ErrValidation)
 		}
 		d.PropertyID = strings.TrimSpace(*req.PropertyID)
 		if err := s.assertListingConsultant(ctx, d.PropertyID); err != nil {
@@ -402,7 +404,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdateDealRequest) 
 	targetStatus := d.Status
 	if req.Status != nil {
 		targetStatus = strings.TrimSpace(*req.Status)
-		if !IsValidStatus(targetStatus) {
+		if IsLegacyOpenStatus(targetStatus) || !IsValidStatus(targetStatus) {
 			return nil, errormap.New(400, "invalid status", errormap.ErrValidation)
 		}
 		if !CanTransition(d.Status, targetStatus) {
@@ -448,7 +450,7 @@ func (s *service) Transition(ctx context.Context, id string, req TransitionDealR
 	}
 	prevStatus := d.Status
 	toStatus := strings.TrimSpace(req.ToStatus)
-	if !IsValidStatus(toStatus) {
+	if IsLegacyOpenStatus(toStatus) || !IsValidStatus(toStatus) {
 		return nil, errormap.New(400, "invalid status", errormap.ErrValidation)
 	}
 	if !CanTransition(d.Status, toStatus) {
@@ -512,8 +514,8 @@ func (s *service) Delete(ctx context.Context, id string) error {
 	if err := s.requireAccess(ctx, d); err != nil {
 		return err
 	}
-	if d.Status != StatusDraft && d.Status != StatusCancelled {
-		return errormap.New(400, "only draft or cancelled deals can be deleted", errormap.ErrValidation)
+	if NormalizeStatus(d.Status) != StatusOpen && d.Status != StatusCancelled {
+		return errormap.New(400, "only open or cancelled deals can be deleted", errormap.ErrValidation)
 	}
 	deletedBy := requestctx.UserID(ctx)
 	deletedByRole := requestctx.UserRole(ctx)
@@ -530,16 +532,27 @@ func (s *service) List(ctx context.Context, q ListDealsQuery) (*PaginatedDealsRe
 	if q.Type != "" && !IsValidType(q.Type) {
 		return nil, errormap.New(400, "invalid type filter", errormap.ErrValidation)
 	}
-	if q.Status != "" && !IsValidStatus(q.Status) {
+	if q.Status != "" && !IsFilterableStatus(q.Status) {
 		return nil, errormap.New(400, "invalid status filter", errormap.ErrValidation)
 	}
 	for _, st := range q.Statuses {
-		if !IsValidStatus(st) {
+		if !IsFilterableStatus(st) {
 			return nil, errormap.New(400, "invalid statuses filter", errormap.ErrValidation)
 		}
 	}
 	if q.SettlementStatus != "" && !IsValidSettlementStatus(q.SettlementStatus) {
 		return nil, errormap.New(400, "invalid settlementStatus filter", errormap.ErrValidation)
+	}
+	if len(q.Statuses) > 0 {
+		q.Statuses = ExpandStatusFilter(q.Statuses)
+	} else if q.Status != "" {
+		expanded := ExpandStatusFilter([]string{q.Status})
+		if len(expanded) == 1 {
+			q.Status = expanded[0]
+		} else {
+			q.Statuses = expanded
+			q.Status = ""
+		}
 	}
 
 	page := q.Page
@@ -776,20 +789,10 @@ func (s *service) assertUniqueness(ctx context.Context, d *Deal, excludeID strin
 }
 
 func (s *service) applyStatusTimestamps(d *Deal, status string, now time.Time) {
-	switch status {
-	case StatusAgreed:
+	switch NormalizeStatus(status) {
+	case StatusOpen:
 		if d.AgreedAt == nil {
 			d.AgreedAt = &now
-		}
-	case StatusUnderContract:
-		if d.ContractSignedAt == nil {
-			d.ContractSignedAt = &now
-		}
-		if d.Contract.Status == ContractNone || d.Contract.Status == ContractDraft {
-			d.Contract.Status = ContractSigned
-		}
-		if d.Contract.SignedAt == nil {
-			d.Contract.SignedAt = &now
 		}
 	case StatusClosed:
 		d.ClosedAt = &now
@@ -842,8 +845,8 @@ func (s *service) syncPropertyStatus(ctx context.Context, d *Deal, prevStatus, n
 		return err
 	}
 	var next *string
-	switch newStatus {
-	case StatusAgreed, StatusContractPending, StatusUnderContract:
+	switch NormalizeStatus(newStatus) {
+	case StatusOpen:
 		if prop.Status == property.StatusAvailable {
 			v := property.StatusReserved
 			next = &v
@@ -886,8 +889,8 @@ func (s *service) syncLeadStatus(ctx context.Context, d *Deal, newStatus, leadOu
 		return err
 	}
 	var stage *string
-	switch newStatus {
-	case StatusActiveNegotiation, StatusAgreed, StatusContractPending, StatusUnderContract:
+	switch NormalizeStatus(newStatus) {
+	case StatusOpen:
 		if ld.Stage == lead.StageNew || ld.Stage == lead.StageContacted || ld.Stage == lead.StageInterested {
 			v := lead.StageNegotiation
 			stage = &v

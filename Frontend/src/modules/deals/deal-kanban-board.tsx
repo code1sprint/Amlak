@@ -14,7 +14,12 @@ import {
   DEAL_STATUS_LABELS,
   DEAL_STATUS_PIPELINE,
 } from "@/constants";
-import { DealStatus, DealType, type DealListItem } from "@/types";
+import {
+  DealStatus,
+  DealType,
+  normalizeDealStatus,
+  type DealListItem,
+} from "@/types";
 import * as dealService from "@/services/deal-service";
 import { ApiError } from "@/services/http-client";
 import { EmptyState, ListSkeleton } from "@/components/shared";
@@ -134,7 +139,7 @@ export function DealKanbanBoard({
     const map = new Map<DealStatus, DealListItem[]>();
     for (const status of columns) map.set(status, []);
     for (const deal of items) {
-      const bucket = map.get(deal.status);
+      const bucket = map.get(normalizeDealStatus(deal.status));
       if (bucket) bucket.push(deal);
     }
     return map;

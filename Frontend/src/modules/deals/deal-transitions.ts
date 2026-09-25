@@ -1,46 +1,25 @@
 import {
-  DealContractStatus,
-  DealDocumentType,
   DealPartyRole,
   DealStatus,
   DealType,
+  normalizeDealStatus,
   type Deal,
 } from "@/types";
 
 /** Allowed Deal status transitions (mirrors Backend state machine). */
 export const DEAL_TRANSITIONS: Record<DealStatus, DealStatus[]> = {
-  [DealStatus.DRAFT]: [DealStatus.ACTIVE_NEGOTIATION, DealStatus.CANCELLED],
-  [DealStatus.ACTIVE_NEGOTIATION]: [
-    DealStatus.AGREED,
-    DealStatus.CANCELLED,
-    DealStatus.DRAFT,
-  ],
-  [DealStatus.AGREED]: [
-    DealStatus.CONTRACT_PENDING,
-    DealStatus.UNDER_CONTRACT,
-    DealStatus.CANCELLED,
-    DealStatus.ACTIVE_NEGOTIATION,
-  ],
-  [DealStatus.CONTRACT_PENDING]: [
-    DealStatus.UNDER_CONTRACT,
-    DealStatus.AGREED,
-    DealStatus.CANCELLED,
-  ],
-  [DealStatus.UNDER_CONTRACT]: [
-    DealStatus.CLOSED,
-    DealStatus.CANCELLED,
-    DealStatus.CONTRACT_PENDING,
-  ],
+  [DealStatus.OPEN]: [DealStatus.CLOSED, DealStatus.CANCELLED],
   [DealStatus.CLOSED]: [],
   [DealStatus.CANCELLED]: [],
 };
 
-export function allowedDealTransitions(from: DealStatus): DealStatus[] {
-  return DEAL_TRANSITIONS[from] ?? [];
+export function allowedDealTransitions(from: DealStatus | string): DealStatus[] {
+  return DEAL_TRANSITIONS[normalizeDealStatus(from)] ?? [];
 }
 
-export function isDealTerminal(status: DealStatus): boolean {
-  return status === DealStatus.CLOSED || status === DealStatus.CANCELLED;
+export function isDealTerminal(status: DealStatus | string): boolean {
+  const s = normalizeDealStatus(status);
+  return s === DealStatus.CLOSED || s === DealStatus.CANCELLED;
 }
 
 function hasRole(deal: Deal, roles: DealPartyRole[]): boolean {
@@ -74,32 +53,15 @@ function hasAgreedAmount(deal: Deal): boolean {
   return (deal.financials.agreedPrice ?? 0) > 0;
 }
 
-function hasContractEvidence(deal: Deal): boolean {
-  if (
-    deal.contract.status === DealContractStatus.SIGNED ||
-    deal.contract.status === DealContractStatus.REGISTERED
-  ) {
-    return true;
-  }
-  return deal.documents.some(
-    (d) => d.type === DealDocumentType.CONTRACT && Boolean(d.fileUrl),
-  );
-}
-
 /** Soft UX checklist before calling transition (Backend is source of truth). */
 export function transitionBlockers(
   deal: Deal,
   toStatus: DealStatus,
 ): string[] {
   const blockers: string[] = [];
+  const target = normalizeDealStatus(toStatus);
 
-  const needsCore =
-    toStatus === DealStatus.AGREED ||
-    toStatus === DealStatus.CONTRACT_PENDING ||
-    toStatus === DealStatus.UNDER_CONTRACT ||
-    toStatus === DealStatus.CLOSED;
-
-  if (needsCore) {
+  if (target === DealStatus.CLOSED) {
     if (!deal.propertyId) blockers.push("ملک انتخاب نشده است");
     if (!hasRole(deal, demandRoles(deal.type))) {
       blockers.push("طرف تقاضا ثبت نشده است");
@@ -119,14 +81,7 @@ export function transitionBlockers(
     }
   }
 
-  if (
-    toStatus === DealStatus.UNDER_CONTRACT &&
-    !hasContractEvidence(deal)
-  ) {
-    blockers.push("وضعیت قرارداد را امضا‌شده کنید یا فایل قرارداد پیوست کنید");
-  }
-
-  if (toStatus === DealStatus.ACTIVE_NEGOTIATION) {
+  if (target === DealStatus.OPEN) {
     if (!deal.propertyId) blockers.push("ملک انتخاب نشده است");
     if (!hasRole(deal, demandRoles(deal.type))) {
       blockers.push("طرف تقاضا ثبت نشده است");

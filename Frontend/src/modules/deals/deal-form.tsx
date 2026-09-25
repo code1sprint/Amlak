@@ -16,13 +16,11 @@ import { Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
 
 import {
-  DEAL_STATUS_LABELS,
   DEAL_TYPE_LABELS,
   LEAD_INTENT_LABELS,
   USER_ROLE_LABELS,
 } from "@/constants";
 import {
-  DealStatus,
   DealType,
   type Customer,
   type Deal,
@@ -155,10 +153,8 @@ export function DealForm({
   });
 
   const type = watch("type");
-  const status = watch("status");
   const leadId = watch("leadId");
   const propertyId = watch("propertyId");
-  const isDraft = status === DealStatus.DRAFT;
   const isRent = type === DealType.RENT;
 
   const scopedProperties = React.useMemo(() => {
@@ -234,15 +230,10 @@ export function DealForm({
     }
   });
 
-  const propertyItems = [
-    ...(isDraft
-      ? [{ value: NONE, label: "بدون ملک (فقط پیش‌نویس)" }]
-      : []),
-    ...availableProperties.map((p) => ({
-      value: p.id,
-      label: `${p.code ? `${p.code} — ` : ""}${p.title}`,
-    })),
-  ];
+  const propertyItems = availableProperties.map((p) => ({
+    value: p.id,
+    label: `${p.code ? `${p.code} — ` : ""}${p.title}`,
+  }));
 
   const leadItems = [
     { value: NONE, label: "بدون لید" },
@@ -270,7 +261,8 @@ export function DealForm({
 
   const canSubmit =
     consultantPool.length > 0 &&
-    (isDraft || (availableProperties.length > 0 && customers.length > 0));
+    availableProperties.length > 0 &&
+    customers.length > 0;
 
   return (
     <form onSubmit={onSubmit} className={cn("space-y-4", className)}>
@@ -306,54 +298,6 @@ export function DealForm({
           )}
         />
 
-        <Controller
-          control={control}
-          name="status"
-          render={({ field }) => (
-            <Field
-              label="وضعیت اولیه"
-              error={errors.status?.message}
-              hint={
-                isDraft
-                  ? "پیش‌نویس می‌تواند بدون ملک/طرف کامل ذخیره شود"
-                  : "برای مذاکره فعال، ملک و طرف تقاضا لازم است"
-              }
-            >
-              <Select
-                value={field.value ?? DealStatus.ACTIVE_NEGOTIATION}
-                onValueChange={(v) => {
-                  const next = safeSelectValue(
-                    v,
-                    DealStatus.ACTIVE_NEGOTIATION,
-                  );
-                  field.onChange(next);
-                }}
-                items={[
-                  {
-                    value: DealStatus.DRAFT,
-                    label: DEAL_STATUS_LABELS[DealStatus.DRAFT],
-                  },
-                  {
-                    value: DealStatus.ACTIVE_NEGOTIATION,
-                    label: DEAL_STATUS_LABELS[DealStatus.ACTIVE_NEGOTIATION],
-                  },
-                ]}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={DealStatus.DRAFT}>
-                    {DEAL_STATUS_LABELS[DealStatus.DRAFT]}
-                  </SelectItem>
-                  <SelectItem value={DealStatus.ACTIVE_NEGOTIATION}>
-                    {DEAL_STATUS_LABELS[DealStatus.ACTIVE_NEGOTIATION]}
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </Field>
-          )}
-        />
       </div>
 
       <Controller
@@ -362,7 +306,7 @@ export function DealForm({
         render={({ field }) => (
           <Field
             label="ملک"
-            required={!isDraft}
+            required
             error={errors.propertyId?.message}
             hint={
               availableProperties.length === 0
@@ -375,21 +319,18 @@ export function DealForm({
             }
           >
             <Select
-              value={field.value || (isDraft ? NONE : "")}
+              value={field.value || ""}
               onValueChange={(v) => {
                 const next = safeSelectValue(v, NONE);
                 field.onChange(next === NONE ? "" : next);
               }}
               items={propertyItems}
-              disabled={availableProperties.length === 0 && !isDraft}
+              disabled={availableProperties.length === 0}
             >
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="انتخاب ملک" />
               </SelectTrigger>
               <SelectContent>
-                {isDraft ? (
-                  <SelectItem value={NONE}>بدون ملک (فقط پیش‌نویس)</SelectItem>
-                ) : null}
                 {availableProperties.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
                     {p.code ? `${p.code} — ` : ""}
@@ -451,7 +392,7 @@ export function DealForm({
           render={({ field }) => (
             <Field
               label={demandPartyLabel(type)}
-              required={!isDraft}
+              required
               error={errors.demandCustomerId?.message}
               hint={
                 customers.length === 0
@@ -541,6 +482,7 @@ export function DealForm({
           >
             <NumberInput
               placeholder="اختیاری"
+              thousandSeparator
               {...register("agreedPrice")}
             />
           </Field>
@@ -552,6 +494,7 @@ export function DealForm({
           >
             <NumberInput
               placeholder="اختیاری"
+              thousandSeparator
               {...register("agreedPrice")}
             />
           </Field>
@@ -559,6 +502,7 @@ export function DealForm({
         <Field label="کمیسیون کل (تومان)" error={errors.commissionTotal?.message}>
           <NumberInput
             placeholder="اختیاری"
+            thousandSeparator
             {...register("commissionTotal")}
           />
         </Field>

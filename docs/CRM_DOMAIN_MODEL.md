@@ -155,8 +155,7 @@
 Deal
   id, code (D-####), title
   type: SALE | PRE_SALE | RENT | PARTICIPATION
-  status: DRAFT → ACTIVE_NEGOTIATION → AGREED → CONTRACT_PENDING
-          → UNDER_CONTRACT → CLOSED | CANCELLED
+  status: OPEN → CLOSED | CANCELLED
   propertyId, leadId?, primaryConsultantId
   parties[]: { customerId, role, isPrimary }
   financials, commission, contract, documents[]

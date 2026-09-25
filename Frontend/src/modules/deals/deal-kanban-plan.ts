@@ -2,7 +2,7 @@
  * Deal Kanban — planning notes (Phases A–D)
  *
  * ## Phase A — Initial plan
- * - Board columns = DEAL_STATUS_PIPELINE (RTL: first status on the right).
+ * - Board columns = DEAL_STATUS_PIPELINE (OPEN + CLOSED; RTL: first status on the right).
  * - CANCELLED as optional collapsed side column / toggle (not in main pipeline).
  * - Cards: code, title, displayAmount, consultant name, type badge.
  * - Move: drag between columns OR explicit move control → POST /deals/:id/transition.

@@ -14,6 +14,7 @@ import { getCustomers } from "@/services/customer-service";
 import { getDeals } from "@/services/deal-service";
 import { getLeads } from "@/services/lead-service";
 import { getProperties } from "@/services/property-service";
+import { normalizeDealStatus } from "@/types";
 
 export type GlobalSearchResultType =
   | "property"
@@ -143,7 +144,8 @@ export async function searchGlobal(
   if (dealsSettled.status === "fulfilled" && dealsSettled.value) {
     for (const d of dealsSettled.value.data ?? []) {
       const typeLabel = DEAL_TYPE_LABELS[d.type] ?? d.type;
-      const statusLabel = DEAL_STATUS_LABELS[d.status] ?? d.status;
+      const statusLabel =
+        DEAL_STATUS_LABELS[normalizeDealStatus(d.status)] ?? d.status;
       deals.push({
         type: "deal",
         id: d.id,
