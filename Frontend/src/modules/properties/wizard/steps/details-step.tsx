@@ -12,8 +12,13 @@ import {
   PARKING_TYPE_LABELS,
   PROPERTY_CONDITION_LABELS,
   UNIT_POSITION_LABELS,
+  VILLA_POSITION_LABELS,
+  VILLA_STRUCTURE_TYPE_LABELS,
   allowedConditionsForPropertyType,
   isConditionAllowedForPropertyType,
+  isHouseOrVilla,
+  villaShowsElevator,
+  villaShowsGuard,
 } from "@/constants";
 import {
   ArchitectureStyle,
@@ -24,6 +29,8 @@ import {
   ParkingType,
   PropertyCondition,
   UnitPosition,
+  VillaPosition,
+  VillaStructureType,
 } from "@/types";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -55,7 +62,11 @@ export function DetailsStep({
   } = form;
   const hasElevator = watch("elevator");
   const propertyType = watch("propertyType");
+  const villaStructureType = watch("villaStructureType");
   const propertyCondition = watch("propertyCondition");
+  const houseOrVilla = isHouseOrVilla(propertyType);
+  const showElevator = !houseOrVilla || villaShowsElevator(villaStructureType);
+  const showGuard = !houseOrVilla || villaShowsGuard(villaStructureType);
 
   const conditionOptions = React.useMemo(() => {
     const allowed = allowedConditionsForPropertyType(propertyType);
@@ -76,10 +87,77 @@ export function DetailsStep({
     if (current && !isConditionAllowedForPropertyType(propertyType, current)) {
       setValue("propertyCondition", "", { shouldDirty: true, shouldValidate: true });
     }
+    if (isHouseOrVilla(propertyType)) {
+      setValue("unitPosition", "", { shouldDirty: true });
+    }
   }, [getValues, propertyType, setValue]);
+
+  React.useEffect(() => {
+    if (!houseOrVilla) return;
+    if (!showElevator && getValues("elevator")) {
+      setValue("elevator", false, { shouldDirty: true });
+      setValue("elevatorType", "", { shouldDirty: true });
+    }
+    if (!showGuard && (getValues("guardName") || getValues("guardPhone"))) {
+      setValue("guardName", "", { shouldDirty: true });
+      setValue("guardPhone", "", { shouldDirty: true });
+    }
+  }, [getValues, houseOrVilla, setValue, showElevator, showGuard]);
 
   return (
     <div className="space-y-6">
+      {houseOrVilla ? (
+        <>
+          <SectionTitle title="نوع ویلا و موقعیت ملک" />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field
+              label="نوع ویلا / سازه"
+              required
+              error={errors.villaStructureType?.message}
+            >
+              <Controller
+                control={control}
+                name="villaStructureType"
+                render={({ field }) => (
+                  <RHFSelect
+                    value={field.value || (SENTINEL as never)}
+                    onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                    placeholder="انتخاب"
+                    options={[
+                      { value: SENTINEL, label: "—" },
+                      ...Object.values(VillaStructureType).map((v) => ({
+                        value: v,
+                        label: VILLA_STRUCTURE_TYPE_LABELS[v],
+                      })),
+                    ]}
+                  />
+                )}
+              />
+            </Field>
+            <Field label="موقعیت ملک" required error={errors.villaPosition?.message}>
+              <Controller
+                control={control}
+                name="villaPosition"
+                render={({ field }) => (
+                  <RHFSelect
+                    value={field.value || (SENTINEL as never)}
+                    onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                    placeholder="انتخاب"
+                    options={[
+                      { value: SENTINEL, label: "—" },
+                      ...Object.values(VillaPosition).map((v) => ({
+                        value: v,
+                        label: VILLA_POSITION_LABELS[v],
+                      })),
+                    ]}
+                  />
+                )}
+              />
+            </Field>
+          </div>
+        </>
+      ) : null}
+
       <SectionTitle title="دیزاین داخلی و پارکینگ" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -145,27 +223,29 @@ export function DetailsStep({
             )}
           />
         </Field>
-        <Field label="آسانسور" error={errors.elevator?.message}>
-          <Controller
-            control={control}
-            name="elevator"
-            render={({ field }) => (
-              <RHFSelect
-                value={field.value ? "true" : "false"}
-                onChange={(v) => {
-                  const next = v === "true";
-                  field.onChange(next);
-                  if (!next) {
-                    setValue("elevatorType", "", { shouldDirty: true, shouldValidate: true });
-                  }
-                }}
-                placeholder="انتخاب"
-                options={[...YES_NO_OPTIONS]}
-              />
-            )}
-          />
-        </Field>
-        {hasElevator ? (
+        {showElevator ? (
+          <Field label="آسانسور" error={errors.elevator?.message}>
+            <Controller
+              control={control}
+              name="elevator"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value ? "true" : "false"}
+                  onChange={(v) => {
+                    const next = v === "true";
+                    field.onChange(next);
+                    if (!next) {
+                      setValue("elevatorType", "", { shouldDirty: true, shouldValidate: true });
+                    }
+                  }}
+                  placeholder="انتخاب"
+                  options={[...YES_NO_OPTIONS]}
+                />
+              )}
+            />
+          </Field>
+        ) : null}
+        {showElevator && hasElevator ? (
           <Field label="نوع آسانسور" required error={errors.elevatorType?.message}>
             <Controller
               control={control}
@@ -254,31 +334,41 @@ export function DetailsStep({
         </Field>
       </div>
 
-      <SectionTitle title="اطلاعات نگهبان و موقعیت ملک" />
+      <SectionTitle
+        title={
+          houseOrVilla && !showGuard
+            ? "وضعیت کلی ملک"
+            : "اطلاعات نگهبان و موقعیت ملک"
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="نام نگهبان" htmlFor="guardName" error={errors.guardName?.message}>
-          <Input id="guardName" {...register("guardName")} />
-        </Field>
-        <Field
-          label="شماره تماس نگهبان"
-          htmlFor="guardPhone"
-          error={errors.guardPhone?.message}
-        >
-          <Controller
-            control={control}
-            name="guardPhone"
-            render={({ field }) => (
-              <PhoneInput
-                id="guardPhone"
-                value={field.value}
-                onChange={field.onChange}
-                onBlur={field.onBlur}
-                name={field.name}
+        {showGuard ? (
+          <>
+            <Field label="نام نگهبان" htmlFor="guardName" error={errors.guardName?.message}>
+              <Input id="guardName" {...register("guardName")} />
+            </Field>
+            <Field
+              label="شماره تماس نگهبان"
+              htmlFor="guardPhone"
+              error={errors.guardPhone?.message}
+            >
+              <Controller
+                control={control}
+                name="guardPhone"
+                render={({ field }) => (
+                  <PhoneInput
+                    id="guardPhone"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    name={field.name}
+                  />
+                )}
               />
-            )}
-          />
-        </Field>
+            </Field>
+          </>
+        ) : null}
         <Field label="وضعیت کلی ملک" required error={errors.propertyCondition?.message}>
           <Controller
             control={control}
@@ -299,26 +389,28 @@ export function DetailsStep({
             )}
           />
         </Field>
-        <Field label="موقعیت واحد" required error={errors.unitPosition?.message}>
-          <Controller
-            control={control}
-            name="unitPosition"
-            render={({ field }) => (
-              <RHFSelect
-                value={field.value || (SENTINEL as never)}
-                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-                placeholder="انتخاب"
-                options={[
-                  { value: SENTINEL, label: "—" },
-                  ...Object.values(UnitPosition).map((v) => ({
-                    value: v,
-                    label: UNIT_POSITION_LABELS[v],
-                  })),
-                ]}
-              />
-            )}
-          />
-        </Field>
+        {!houseOrVilla ? (
+          <Field label="موقعیت واحد" required error={errors.unitPosition?.message}>
+            <Controller
+              control={control}
+              name="unitPosition"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...Object.values(UnitPosition).map((v) => ({
+                      value: v,
+                      label: UNIT_POSITION_LABELS[v],
+                    })),
+                  ]}
+                />
+              )}
+            />
+          </Field>
+        ) : null}
       </div>
     </div>
   );

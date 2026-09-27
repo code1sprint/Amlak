@@ -1,12 +1,13 @@
 "use client";
 
+import * as React from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 
 import {
-  AMENITY_GROUPS,
   DEED_STATUS_FORM_VALUES,
   DEED_STATUS_LABELS,
   DELIVERY_STATUS_LABELS,
+  amenityGroupsForPropertyType,
 } from "@/constants";
 import { DeedStatus, DeliveryStatus } from "@/types";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -28,10 +29,28 @@ export function AmenitiesStep({
     control,
     watch,
     setValue,
+    getValues,
     formState: { errors },
   } = form;
+  const propertyType = watch("propertyType");
+  const amenityGroups = React.useMemo(
+    () => amenityGroupsForPropertyType(propertyType),
+    [propertyType],
+  );
+  const allowedAmenityItems = React.useMemo(
+    () => new Set(amenityGroups.flatMap((group) => group.items)),
+    [amenityGroups],
+  );
   const deedStatuses = watch("deedStatuses") ?? [];
   const amenities = watch("amenities") ?? [];
+
+  React.useEffect(() => {
+    const current = getValues("amenities") ?? [];
+    const next = current.filter((item) => allowedAmenityItems.has(item));
+    if (next.length !== current.length) {
+      setValue("amenities", next, { shouldDirty: true, shouldValidate: true });
+    }
+  }, [allowedAmenityItems, getValues, setValue]);
   const deedOptions = [
     ...DEED_STATUS_FORM_VALUES,
     ...deedStatuses.filter((status) => !DEED_STATUS_FORM_VALUES.includes(status)),
@@ -112,7 +131,7 @@ export function AmenitiesStep({
       </p>
 
       <div className="space-y-5">
-        {AMENITY_GROUPS.map((group) => (
+        {amenityGroups.map((group) => (
           <div key={group.title} className="space-y-2">
             <p className="text-sm font-medium text-foreground">{group.title}</p>
             <div className="flex flex-wrap gap-2">

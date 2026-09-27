@@ -18,6 +18,9 @@ import {
   PROPERTY_CONDITION_LABELS,
   PROPERTY_TYPE_LABELS,
   UNIT_POSITION_LABELS,
+  VILLA_POSITION_LABELS,
+  VILLA_STRUCTURE_TYPE_LABELS,
+  isHouseOrVilla,
 } from "@/constants";
 import { formatRoomsBreakdown } from "@/lib/property-rooms";
 import { formatUsageLabel } from "@/lib/property-usage";
@@ -39,6 +42,8 @@ import {
   UnitPosition,
   type AgencyProfile,
   type Property,
+  type VillaPosition,
+  type VillaStructureType,
 } from "@/types";
 
 export type PropertySheetSpec = {
@@ -158,15 +163,24 @@ export function buildPropertySheetModel(property: Property): PropertySheetModel 
       ? property.participation!.landArea
       : property.area;
   if ((area ?? 0) > 0) {
-    specs.push({ label: "متراژ", value: `${toPersianDigits(Math.round(area))} متر` });
+    specs.push({
+      label: isHouseOrVilla(property.propertyType) ? "متراژ بنا" : "متراژ",
+      value: `${toPersianDigits(Math.round(area))} متر`,
+    });
+  }
+  if (isHouseOrVilla(property.propertyType) && (property.landArea ?? 0) > 0) {
+    specs.push({
+      label: "متراژ زمین",
+      value: `${toPersianDigits(Math.round(property.landArea!))} متر`,
+    });
   }
   if (deal !== DealType.PARTICIPATION && (property.rooms ?? 0) > 0) {
     specs.push({
-      label: "خواب",
+      label: isHouseOrVilla(property.propertyType) ? "اتاق" : "خواب",
       value: formatRoomsBreakdown(property.rooms, property.masterRooms),
     });
   }
-  if ((property.floor ?? 0) > 0) {
+  if (!isHouseOrVilla(property.propertyType) && (property.floor ?? 0) > 0) {
     specs.push({ label: "طبقه", value: toPersianDigits(property.floor) });
   }
   const age = buildingAgeLabel(property.buildingAge);
@@ -181,16 +195,29 @@ export function buildPropertySheetModel(property: Property): PropertySheetModel 
     const usage = labeled(USAGE_TYPE_LABELS, section.usage);
     if (name && usage) pushSpec(details, name, usage);
   }
-  const buildingFloors = property.buildingFloors ?? 0;
-  if (buildingFloors > 0) {
-    pushSpec(details, "تعداد طبقات", toPersianDigits(buildingFloors));
+  if (isHouseOrVilla(property.propertyType)) {
+    pushSpec(
+      details,
+      "نوع سازه",
+      labeled(VILLA_STRUCTURE_TYPE_LABELS, property.villaStructureType as VillaStructureType),
+    );
+    pushSpec(
+      details,
+      "موقعیت ملک",
+      labeled(VILLA_POSITION_LABELS, property.villaPosition as VillaPosition),
+    );
+  } else {
+    const buildingFloors = property.buildingFloors ?? 0;
+    if (buildingFloors > 0) {
+      pushSpec(details, "تعداد طبقات", toPersianDigits(buildingFloors));
+    }
+    pushSpec(details, "واحد در طبقه", nonEmpty(property.unitsPerFloor));
+    pushSpec(
+      details,
+      "جهت واحد",
+      labeled(UNIT_POSITION_LABELS, property.unitPosition as UnitPosition),
+    );
   }
-  pushSpec(details, "واحد در طبقه", nonEmpty(property.unitsPerFloor));
-  pushSpec(
-    details,
-    "جهت واحد",
-    labeled(UNIT_POSITION_LABELS, property.unitPosition as UnitPosition),
-  );
   pushSpec(
     details,
     "وضعیت",

@@ -94,31 +94,34 @@ type ParticipationDetails struct {
 
 // Property is the listing / supply file (full wizard fields).
 type Property struct {
-	ID              string
-	Code            string
-	Title           string
-	Address         string
-	City            string
-	District        string
-	Area            float64
-	Price           float64
-	Mortgage        float64
-	Rent            float64
-	PropertyType    string
-	Rooms           int
-	MasterRooms     int
-	Floor           int
-	Parking         bool
-	Elevator        bool
-	ElevatorType    string
-	Warehouse       bool
-	Images          []string
-	Coordinates     Coordinates
-	Status          string
-	OwnerCustomerID string
-	ConsultantID    string
-	Description     string
-	DealType        string
+	ID                 string
+	Code               string
+	Title              string
+	Address            string
+	City               string
+	District           string
+	Area               float64
+	LandArea           float64
+	VillaStructureType string
+	VillaPosition      string
+	Price              float64
+	Mortgage           float64
+	Rent               float64
+	PropertyType       string
+	Rooms              int
+	MasterRooms        int
+	Floor              int
+	Parking            bool
+	Elevator           bool
+	ElevatorType       string
+	Warehouse          bool
+	Images             []string
+	Coordinates        Coordinates
+	Status             string
+	OwnerCustomerID    string
+	ConsultantID       string
+	Description        string
+	DealType           string
 
 	UsageType      string
 	UsageTypes     []string

@@ -29,6 +29,8 @@ import {
   PropertyType,
   UnitPosition,
   UsageType,
+  VillaPosition,
+  VillaStructureType,
   type CreatePropertyInput,
   type ParticipationDetails,
   type ParticipationOwner,
@@ -41,7 +43,9 @@ import {
 import {
   BUILDING_YEAR_SPAN,
   isConditionAllowedForPropertyType,
+  isHouseOrVilla,
   isUsageAllowedForPropertyType,
+  villaShowsElevator,
 } from "@/constants";
 import { isValidBuildingYear } from "@/lib/jalali";
 import {
@@ -188,6 +192,9 @@ export const propertyWizardSchema = z
       .min(3, "عنوان باید حداقل ۳ کاراکتر باشد"),
     propertyType: emptyableEnum(PROPERTY_TYPE_VALUES),
     area: optionalNumber((n) => n >= 0, "متراژ نمی‌تواند منفی باشد"),
+    landArea: optionalNumber((n) => n >= 0, "متراژ زمین نمی‌تواند منفی باشد"),
+    villaStructureType: emptyableEnum(Object.values(VillaStructureType)),
+    villaPosition: emptyableEnum(Object.values(VillaPosition)),
     rooms: optionalNumber((n) => n >= 0, "تعداد خواب نمی‌تواند منفی باشد"),
     masterRooms: optionalNumber((n) => n >= 0, "تعداد خواب مستر نمی‌تواند منفی باشد"),
     usageType: emptyableEnum(Object.values(UsageType)),
@@ -531,8 +538,32 @@ export const propertyWizardSchema = z
         });
       }
     });
-    requireDefinedNumber(data.area, ctx, ["area"], "متراژ الزامی است", { allowZero: false });
-    requireDefinedNumber(data.rooms, ctx, ["rooms"], "تعداد خواب الزامی است");
+    const houseOrVilla = isHouseOrVilla(data.propertyType);
+    requireDefinedNumber(
+      data.area,
+      ctx,
+      ["area"],
+      houseOrVilla ? "متراژ بنا الزامی است" : "متراژ الزامی است",
+      { allowZero: false },
+    );
+    if (houseOrVilla) {
+      requireDefinedNumber(data.landArea, ctx, ["landArea"], "متراژ زمین الزامی است", {
+        allowZero: false,
+      });
+      requireEnum(
+        data.villaStructureType,
+        ctx,
+        ["villaStructureType"],
+        "نوع ویلا / سازه الزامی است",
+      );
+      requireEnum(data.villaPosition, ctx, ["villaPosition"], "موقعیت ملک الزامی است");
+    }
+    requireDefinedNumber(
+      data.rooms,
+      ctx,
+      ["rooms"],
+      houseOrVilla ? "تعداد اتاق الزامی است" : "تعداد خواب الزامی است",
+    );
     const rooms = data.rooms ?? 0;
     if (rooms > 0) {
       if (data.masterRooms === undefined || data.masterRooms === null || Number.isNaN(Number(data.masterRooms))) {
@@ -556,16 +587,18 @@ export const propertyWizardSchema = z
     requireTrimmed(data.street, ctx, ["street"], "خیابان الزامی است");
     requireTrimmed(data.alley, ctx, ["alley"], "کوچه الزامی است");
     requireTrimmed(data.plaque, ctx, ["plaque"], "پلاک الزامی است");
-    requireTrimmed(data.unitNumber, ctx, ["unitNumber"], "شماره واحد الزامی است");
-    requireDefinedNumber(
-      data.buildingFloors,
-      ctx,
-      ["buildingFloors"],
-      "تعداد طبقات ساختمان الزامی است",
-    );
-    requireTrimmed(data.unitsPerFloor, ctx, ["unitsPerFloor"], "واحد در هر طبقه الزامی است");
-    if (data.floor === undefined || data.floor === null || Number.isNaN(data.floor)) {
-      ctx.addIssue({ code: "custom", message: "طبقه الزامی است", path: ["floor"] });
+    if (!houseOrVilla) {
+      requireTrimmed(data.unitNumber, ctx, ["unitNumber"], "شماره واحد الزامی است");
+      requireDefinedNumber(
+        data.buildingFloors,
+        ctx,
+        ["buildingFloors"],
+        "تعداد طبقات ساختمان الزامی است",
+      );
+      requireTrimmed(data.unitsPerFloor, ctx, ["unitsPerFloor"], "واحد در هر طبقه الزامی است");
+      if (data.floor === undefined || data.floor === null || Number.isNaN(data.floor)) {
+        ctx.addIssue({ code: "custom", message: "طبقه الزامی است", path: ["floor"] });
+      }
     }
     if (!data.buildingAge?.trim()) {
       ctx.addIssue({ code: "custom", message: "سال ساخت الزامی است", path: ["buildingAge"] });
@@ -612,7 +645,8 @@ export const propertyWizardSchema = z
 
     requireEnum(data.architectureStyle, ctx, ["architectureStyle"], "دیزاین داخلی الزامی است");
     requireEnum(data.parkingType, ctx, ["parkingType"], "نوع پارکینگ الزامی است");
-    if (data.elevator) {
+    const showElevator = !houseOrVilla || villaShowsElevator(data.villaStructureType);
+    if (showElevator && data.elevator) {
       requireEnum(data.elevatorType, ctx, ["elevatorType"], "نوع آسانسور الزامی است");
     }
     requireEnum(data.facadeMaterial, ctx, ["facadeMaterial"], "متریال نما الزامی است");
@@ -630,7 +664,9 @@ export const propertyWizardSchema = z
         path: ["propertyCondition"],
       });
     }
-    requireEnum(data.unitPosition, ctx, ["unitPosition"], "موقعیت واحد الزامی است");
+    if (!houseOrVilla) {
+      requireEnum(data.unitPosition, ctx, ["unitPosition"], "موقعیت واحد الزامی است");
+    }
 
     if (!data.deedStatuses?.length) {
       ctx.addIssue({
@@ -691,6 +727,7 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
     "propertyType",
     "code",
     "area",
+    "landArea",
     "rooms",
     "masterRooms",
     "usageType",
@@ -737,6 +774,8 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
     "guardPhone",
     "propertyCondition",
     "unitPosition",
+    "villaStructureType",
+    "villaPosition",
   ],
   ["deedStatuses", "deliveryStatus", "amenities"],
   [
@@ -799,6 +838,29 @@ export const PARTICIPATION_STEP_FIELDS: string[][] = [
     "images",
   ],
 ];
+
+export function standardStep0Fields(
+  isParticipation: boolean,
+  houseOrVilla: boolean,
+): (keyof PropertyFormValues)[] {
+  if (isParticipation) return ["dealType", "title", "code"];
+  const fields: (keyof PropertyFormValues)[] = [
+    "dealType",
+    "title",
+    "code",
+    "propertyType",
+    "usageType",
+    "additionalUsageTypes",
+    "usageSections",
+    "area",
+    "rooms",
+    "masterRooms",
+  ];
+  if (houseOrVilla) {
+    fields.push("landArea", "buildingAge");
+  }
+  return fields;
+}
 
 export const STANDARD_STEP_LABELS = [
   "اطلاعات پایه",
@@ -864,6 +926,9 @@ export const propertyDefaultValues: PropertyFormValues = {
   title: "",
   propertyType: "",
   area: undefined,
+  landArea: undefined,
+  villaStructureType: "",
+  villaPosition: "",
   rooms: undefined,
   masterRooms: undefined,
   usageType: UsageType.RESIDENTIAL,
@@ -940,6 +1005,9 @@ export function propertyToFormValues(
     title: property.title ?? "",
     propertyType: property.propertyType ?? "",
     area: property.area,
+    landArea: property.landArea,
+    villaStructureType: property.villaStructureType ?? "",
+    villaPosition: property.villaPosition ?? "",
     rooms: property.rooms,
     masterRooms:
       property.rooms && property.rooms > 0 ? (property.masterRooms ?? 0) : 0,
@@ -1121,7 +1189,13 @@ export function formValuesToCreateInput(
     address: buildAddress(values),
     city: values.city,
     district: values.district,
-    area,    price: price ?? 0,
+    area,
+    landArea: isHouseOrVilla(values.propertyType) ? (values.landArea ?? 0) : 0,
+    villaStructureType: isHouseOrVilla(values.propertyType)
+      ? values.villaStructureType
+      : "",
+    villaPosition: isHouseOrVilla(values.propertyType) ? values.villaPosition : "",
+    price: price ?? 0,
     mortgage: values.mortgage ?? 0,
     rent: values.rent ?? 0,
     propertyType: isParticipation
@@ -1131,8 +1205,16 @@ export function formValuesToCreateInput(
     masterRooms: values.rooms ? (values.masterRooms ?? 0) : 0,
     floor: values.floor ?? 0,
     parking: hasParking,
-    elevator: values.elevator,
-    elevatorType: values.elevator ? values.elevatorType : "",
+    elevator:
+      isHouseOrVilla(values.propertyType) && !villaShowsElevator(values.villaStructureType)
+        ? false
+        : values.elevator,
+    elevatorType:
+      values.elevator &&
+      (!isHouseOrVilla(values.propertyType) ||
+        villaShowsElevator(values.villaStructureType))
+        ? values.elevatorType
+        : "",
     warehouse: values.warehouse,
     images: values.images,
     coordinates: values.coordinates ?? { lat: 0, lng: 0 },
@@ -1175,7 +1257,7 @@ export function formValuesToCreateInput(
     guardName: values.guardName,
     guardPhone,
     propertyCondition: values.propertyCondition,
-    unitPosition: values.unitPosition,
+    unitPosition: isHouseOrVilla(values.propertyType) ? "" : values.unitPosition,
     deedStatuses: values.deedStatuses,
     deliveryStatus: values.deliveryStatus,
     amenities: values.amenities,

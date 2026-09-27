@@ -204,6 +204,22 @@ export enum UnitPosition {
   CENTER = "CENTER",
 }
 
+/** Villa / house structure form. */
+export enum VillaStructureType {
+  INDEPENDENT = "INDEPENDENT",
+  TOWNHOUSE = "TOWNHOUSE",
+  DUPLEX = "DUPLEX",
+  TRIPLEX = "TRIPLEX",
+  APARTMENT_STYLE = "APARTMENT_STYLE",
+}
+
+/** Street-facing position of a villa / house lot. */
+export enum VillaPosition {
+  TWO_FRONT = "TWO_FRONT",
+  TWO_CORNER = "TWO_CORNER",
+  THREE_CORNER = "THREE_CORNER",
+}
+
 /** When the property is ready for delivery / occupancy. */
 export enum DeliveryStatus {
   IMMEDIATE = "IMMEDIATE",
@@ -705,6 +721,10 @@ export interface Property {
   buildingFloors?: number;
   unitsPerFloor?: string;
   buildingAge?: string;
+  /** Land area in m² — house / villa. */
+  landArea?: number;
+  villaStructureType?: VillaStructureType | "";
+  villaPosition?: VillaPosition | "";
   fullAddress?: string;
   pricePerMeter?: number;
   priceNegotiable?: boolean;
@@ -1059,6 +1079,7 @@ export interface LandingFeaturedProperty {
   rooms: number;
   baths: number;
   img: string;
+  images?: string[];
   gallery: number;
   accent: string;
   featured?: boolean;
@@ -1073,6 +1094,29 @@ export interface LandingFeaturedProperty {
   warehouse?: boolean;
   hasGuard?: boolean;
   amenities?: string[];
+  /** Safe CRM specs for the public detail page (labels, not raw enums). */
+  masterRooms?: number;
+  floor?: number;
+  buildingFloors?: number;
+  buildingAge?: string;
+  usage?: string;
+  parkingType?: string;
+  elevatorType?: string;
+  architectureStyle?: string;
+  facadeMaterial?: string;
+  flooringType?: string;
+  cabinetType?: string;
+  propertyCondition?: string;
+  unitPosition?: string;
+  landArea?: number;
+  villaStructureType?: string;
+  villaPosition?: string;
+  deliveryStatus?: string;
+  deedStatuses?: string[];
+  priceNegotiable?: boolean;
+  paymentCash?: boolean;
+  paymentInstallment?: boolean;
+  paymentBarter?: boolean;
 }
 
 export interface LandingFeaturedFilter {

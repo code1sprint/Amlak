@@ -310,6 +310,9 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	if err := requirePositive(req.Area, "area"); err != nil {
 		return err
 	}
+	if err := validateVillaFields(req.PropertyType, req.VillaStructureType, req.VillaPosition, req.LandArea); err != nil {
+		return err
+	}
 	if req.Rooms < 0 {
 		return errormap.New(400, "rooms cannot be negative", errormap.ErrValidation)
 	}
@@ -335,14 +338,18 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	if err := requireTrimmed(req.Plaque, "plaque"); err != nil {
 		return err
 	}
-	if err := requireTrimmed(req.UnitNumber, "unitNumber"); err != nil {
-		return err
-	}
-	if req.BuildingFloors < 0 {
+	if !IsHouseOrVilla(req.PropertyType) {
+		if err := requireTrimmed(req.UnitNumber, "unitNumber"); err != nil {
+			return err
+		}
+		if req.BuildingFloors < 0 {
+			return errormap.New(400, "buildingFloors cannot be negative", errormap.ErrValidation)
+		}
+		if err := requireTrimmed(req.UnitsPerFloor, "unitsPerFloor"); err != nil {
+			return err
+		}
+	} else if req.BuildingFloors < 0 {
 		return errormap.New(400, "buildingFloors cannot be negative", errormap.ErrValidation)
-	}
-	if err := requireTrimmed(req.UnitsPerFloor, "unitsPerFloor"); err != nil {
-		return err
 	}
 	if err := requireTrimmed(req.BuildingAge, "buildingAge"); err != nil {
 		return err
@@ -382,7 +389,7 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	if err := requireTrimmed(req.ParkingType, "parkingType"); err != nil {
 		return err
 	}
-	if req.Elevator {
+	if req.Elevator && (!IsHouseOrVilla(req.PropertyType) || VillaShowsElevator(req.VillaStructureType)) {
 		if err := requireTrimmed(req.ElevatorType, "elevatorType"); err != nil {
 			return err
 		}
@@ -402,8 +409,10 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	if err := ValidatePropertyCondition(req.PropertyType, req.PropertyCondition); err != nil {
 		return err
 	}
-	if err := requireTrimmed(req.UnitPosition, "unitPosition"); err != nil {
-		return err
+	if !IsHouseOrVilla(req.PropertyType) {
+		if err := requireTrimmed(req.UnitPosition, "unitPosition"); err != nil {
+			return err
+		}
 	}
 
 	if len(req.DeedStatuses) == 0 {
@@ -544,6 +553,9 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		City:                   strings.TrimSpace(req.City),
 		District:               strings.TrimSpace(req.District),
 		Area:                   req.Area,
+		LandArea:               req.LandArea,
+		VillaStructureType:     strings.TrimSpace(req.VillaStructureType),
+		VillaPosition:          strings.TrimSpace(req.VillaPosition),
 		Price:                  req.Price,
 		Mortgage:               req.Mortgage,
 		Rent:                   req.Rent,
@@ -833,6 +845,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	setStr(&p.City, req.City)
 	setStr(&p.District, req.District)
 	setFloat(&p.Area, req.Area)
+	setFloat(&p.LandArea, req.LandArea)
+	setStr(&p.VillaStructureType, req.VillaStructureType)
+	setStr(&p.VillaPosition, req.VillaPosition)
 	setFloat(&p.Price, req.Price)
 	setFloat(&p.Mortgage, req.Mortgage)
 	setFloat(&p.Rent, req.Rent)

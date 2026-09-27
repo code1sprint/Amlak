@@ -19,6 +19,9 @@ export type DivarAdProperty = {
   district?: string;
   street?: string;
   area?: number;
+  landArea?: number;
+  villaStructureType?: string;
+  villaPosition?: string;
   rooms?: number;
   masterRooms?: number;
   floor?: number;
@@ -195,13 +198,33 @@ export function buildDivarAdBody(property: DivarAdProperty): string {
   if (street) lines.push(`خیابان: ${street}`);
 
   const area = listingArea(property);
-  if (area > 0) lines.push(`متراژ: ${toPersianDigits(Math.round(area))} متر`);
-
-  if (property.propertyType !== "LAND" && (property.rooms ?? 0) > 0) {
-    lines.push(`خواب: ${formatRooms(property.rooms, property.masterRooms)}`);
+  if (area > 0) {
+    const areaLabel =
+      property.propertyType === "VILLA" || property.propertyType === "HOUSE"
+        ? "متراژ بنا"
+        : "متراژ";
+    lines.push(`${areaLabel}: ${toPersianDigits(Math.round(area))} متر`);
+  }
+  if (
+    (property.propertyType === "VILLA" || property.propertyType === "HOUSE") &&
+    (property.landArea ?? 0) > 0
+  ) {
+    lines.push(`متراژ زمین: ${toPersianDigits(Math.round(property.landArea!))} متر`);
   }
 
-  if ((property.floor ?? 0) > 0) {
+  if (property.propertyType !== "LAND" && (property.rooms ?? 0) > 0) {
+    const roomLabel =
+      property.propertyType === "VILLA" || property.propertyType === "HOUSE"
+        ? "اتاق"
+        : "خواب";
+    lines.push(`${roomLabel}: ${formatRooms(property.rooms, property.masterRooms)}`);
+  }
+
+  if (
+    property.propertyType !== "VILLA" &&
+    property.propertyType !== "HOUSE" &&
+    (property.floor ?? 0) > 0
+  ) {
     lines.push(`طبقه: ${toPersianDigits(property.floor ?? 0)}`);
   }
 

@@ -5,16 +5,18 @@ import { Controller, useFieldArray, type UseFormReturn } from "react-hook-form";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 
 import {
+  BUILDING_YEAR_SPAN,
   DEAL_TYPE_LABELS,
   PROPERTY_TYPE_LABELS,
   USAGE_TYPE_LABELS,
   allowedUsagesForPropertyType,
+  isHouseOrVilla,
 } from "@/constants";
 import { DealType, PropertyType, UsageType } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
-import { toPersianDigits } from "@/lib/jalali";
+import { buildingYearOptions, toPersianDigits } from "@/lib/jalali";
 import { formatRoomsBreakdown, regularRooms } from "@/lib/property-rooms";
 import { formatPropertyUsagePreview } from "@/lib/property-usage";
 import {
@@ -79,6 +81,7 @@ export function BasicInfoStep({
   } = form;
   const dealType = watch("dealType");
   const propertyType = watch("propertyType");
+  const houseOrVilla = isHouseOrVilla(propertyType);
   const rooms = watch("rooms");
   const masterRooms = watch("masterRooms");
   const usageType = watch("usageType");
@@ -148,6 +151,11 @@ export function BasicInfoStep({
     );
     if (nextSections.some((section, index) => section.usage !== sections[index]?.usage)) {
       setValue("usageSections", nextSections, { shouldDirty: true });
+    }
+    if (!isHouseOrVilla(propertyType)) {
+      setValue("landArea", undefined, { shouldDirty: true });
+      setValue("villaStructureType", "", { shouldDirty: true });
+      setValue("villaPosition", "", { shouldDirty: true });
     }
   }, [
     allowedUsages,
@@ -397,67 +405,184 @@ export function BasicInfoStep({
             </Button>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="متراژ (متر مربع)" htmlFor="area" required error={errors.area?.message}>
-              <NumberInput
-                id="area"
-                allowDecimal
-                placeholder="0"
-                {...register("area")}
+          {houseOrVilla ? (
+            <>
+              <SectionTitle
+                title="مشخصات ابعاد و متراژ"
+                description="متراژ زمین و بنا، تعداد اتاق و سال ساخت را وارد کنید."
               />
-            </Field>
-            <Field label="تعداد خواب" htmlFor="rooms" required error={errors.rooms?.message}>
-              <Controller
-                control={control}
-                name="rooms"
-                render={({ field }) => (
-                  <RHFSelect
-                    ariaLabel="تعداد خواب"
-                    value={
-                      field.value === undefined ||
-                      field.value === null ||
-                      Number.isNaN(Number(field.value))
-                        ? SENTINEL
-                        : String(field.value)
-                    }
-                    onChange={(v) => {
-                      const next = v === SENTINEL ? undefined : Number(v);
-                      field.onChange(next);
-                      const currentMaster = getValues("masterRooms");
-                      if (!next) {
-                        setValue("masterRooms", 0, {
-                          shouldDirty: true,
-                          shouldValidate: true,
-                        });
-                        return;
-                      }
-                      if (
-                        currentMaster === undefined ||
-                        currentMaster === null ||
-                        Number.isNaN(Number(currentMaster)) ||
-                        currentMaster > next
-                      ) {
-                        setValue("masterRooms", undefined, {
-                          shouldDirty: true,
-                          shouldValidate: true,
-                        });
-                      }
-                    }}
-                    placeholder="انتخاب"
-                    options={[
-                      { value: SENTINEL, label: "—" },
-                      ...roomCountOptions(
-                        typeof field.value === "number" ? field.value : undefined,
-                      ).map((n) => ({
-                        value: String(n),
-                        label: roomCountLabel(n),
-                      })),
-                    ]}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field
+                  label="متراژ زمین (متر مربع)"
+                  htmlFor="landArea"
+                  required
+                  error={errors.landArea?.message}
+                >
+                  <NumberInput
+                    id="landArea"
+                    allowDecimal
+                    placeholder="0"
+                    {...register("landArea")}
                   />
-                )}
-              />
-            </Field>
-          </div>
+                </Field>
+                <Field
+                  label="متراژ بنا (متر مربع)"
+                  htmlFor="area"
+                  required
+                  error={errors.area?.message}
+                >
+                  <NumberInput
+                    id="area"
+                    allowDecimal
+                    placeholder="0"
+                    {...register("area")}
+                  />
+                </Field>
+                <Field
+                  label="تعداد اتاق"
+                  htmlFor="rooms"
+                  required
+                  error={errors.rooms?.message}
+                >
+                  <Controller
+                    control={control}
+                    name="rooms"
+                    render={({ field }) => (
+                      <RHFSelect
+                        ariaLabel="تعداد اتاق"
+                        value={
+                          field.value === undefined ||
+                          field.value === null ||
+                          Number.isNaN(Number(field.value))
+                            ? SENTINEL
+                            : String(field.value)
+                        }
+                        onChange={(v) => {
+                          const next = v === SENTINEL ? undefined : Number(v);
+                          field.onChange(next);
+                          const currentMaster = getValues("masterRooms");
+                          if (!next) {
+                            setValue("masterRooms", 0, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            });
+                            return;
+                          }
+                          if (
+                            currentMaster === undefined ||
+                            currentMaster === null ||
+                            Number.isNaN(Number(currentMaster)) ||
+                            currentMaster > next
+                          ) {
+                            setValue("masterRooms", undefined, {
+                              shouldDirty: true,
+                              shouldValidate: true,
+                            });
+                          }
+                        }}
+                        placeholder="انتخاب"
+                        options={[
+                          { value: SENTINEL, label: "—" },
+                          ...roomCountOptions(
+                            typeof field.value === "number" ? field.value : undefined,
+                          ).map((n) => ({
+                            value: String(n),
+                            label: roomCountLabel(n),
+                          })),
+                        ]}
+                      />
+                    )}
+                  />
+                </Field>
+                <Field
+                  label="سال ساخت"
+                  required
+                  error={errors.buildingAge?.message}
+                >
+                  <Controller
+                    control={control}
+                    name="buildingAge"
+                    render={({ field }) => (
+                      <RHFSelect
+                        value={field.value || (SENTINEL as never)}
+                        onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                        placeholder="انتخاب سال ساخت"
+                        options={[
+                          { value: SENTINEL, label: "—" },
+                          ...buildingYearOptions(BUILDING_YEAR_SPAN).map((year) => ({
+                            value: year,
+                            label: toPersianDigits(year),
+                          })),
+                        ]}
+                      />
+                    )}
+                  />
+                </Field>
+              </div>
+            </>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="متراژ (متر مربع)" htmlFor="area" required error={errors.area?.message}>
+                <NumberInput
+                  id="area"
+                  allowDecimal
+                  placeholder="0"
+                  {...register("area")}
+                />
+              </Field>
+              <Field label="تعداد خواب" htmlFor="rooms" required error={errors.rooms?.message}>
+                <Controller
+                  control={control}
+                  name="rooms"
+                  render={({ field }) => (
+                    <RHFSelect
+                      ariaLabel="تعداد خواب"
+                      value={
+                        field.value === undefined ||
+                        field.value === null ||
+                        Number.isNaN(Number(field.value))
+                          ? SENTINEL
+                          : String(field.value)
+                      }
+                      onChange={(v) => {
+                        const next = v === SENTINEL ? undefined : Number(v);
+                        field.onChange(next);
+                        const currentMaster = getValues("masterRooms");
+                        if (!next) {
+                          setValue("masterRooms", 0, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          });
+                          return;
+                        }
+                        if (
+                          currentMaster === undefined ||
+                          currentMaster === null ||
+                          Number.isNaN(Number(currentMaster)) ||
+                          currentMaster > next
+                        ) {
+                          setValue("masterRooms", undefined, {
+                            shouldDirty: true,
+                            shouldValidate: true,
+                          });
+                        }
+                      }}
+                      placeholder="انتخاب"
+                      options={[
+                        { value: SENTINEL, label: "—" },
+                        ...roomCountOptions(
+                          typeof field.value === "number" ? field.value : undefined,
+                        ).map((n) => ({
+                          value: String(n),
+                          label: roomCountLabel(n),
+                        })),
+                      ]}
+                    />
+                  )}
+                />
+              </Field>
+            </div>
+          )}
 
           {typeof rooms === "number" && rooms > 0 ? (
             <div className="space-y-3 rounded-lg border border-border/60 p-3">

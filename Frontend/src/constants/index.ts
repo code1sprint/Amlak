@@ -46,6 +46,8 @@ import {
   UnitPosition,
   UsageType,
   UserRole,
+  VillaPosition,
+  VillaStructureType,
 } from "@/types";
 import iranCitiesMap from "@/constants/iran-cities.json";
 
@@ -90,6 +92,8 @@ export {
   UnitPosition,
   UsageType,
   UserRole,
+  VillaPosition,
+  VillaStructureType,
 };
 
 /* ============================================================================
@@ -392,6 +396,28 @@ export function isUsageAllowedForPropertyType(
   return allowedUsagesForPropertyType(propertyType).includes(usage);
 }
 
+export function isHouseOrVilla(
+  propertyType: PropertyType | "" | undefined,
+): boolean {
+  return propertyType === PropertyType.HOUSE || propertyType === PropertyType.VILLA;
+}
+
+export function villaShowsElevator(
+  structure: VillaStructureType | "" | undefined,
+): boolean {
+  return (
+    structure === VillaStructureType.DUPLEX ||
+    structure === VillaStructureType.TRIPLEX ||
+    structure === VillaStructureType.APARTMENT_STYLE
+  );
+}
+
+export function villaShowsGuard(
+  structure: VillaStructureType | "" | undefined,
+): boolean {
+  return structure === VillaStructureType.TOWNHOUSE;
+}
+
 export const BUILDING_YEAR_SPAN = 20;
 
 /** @deprecated Prefer Jalali construction year strings via `buildingYearOptions`. */
@@ -542,6 +568,20 @@ export const UNIT_POSITION_LABELS: Record<UnitPosition, string> = {
   [UnitPosition.WEST]: "غربی",
   [UnitPosition.CORNER]: "نبش",
   [UnitPosition.CENTER]: "میانی",
+};
+
+export const VILLA_STRUCTURE_TYPE_LABELS: Record<VillaStructureType, string> = {
+  [VillaStructureType.INDEPENDENT]: "ویلایی مستقل",
+  [VillaStructureType.TOWNHOUSE]: "شهرکی",
+  [VillaStructureType.DUPLEX]: "دوبلکس",
+  [VillaStructureType.TRIPLEX]: "تریبلکس",
+  [VillaStructureType.APARTMENT_STYLE]: "آپارتمانی",
+};
+
+export const VILLA_POSITION_LABELS: Record<VillaPosition, string> = {
+  [VillaPosition.TWO_FRONT]: "دوکله",
+  [VillaPosition.TWO_CORNER]: "دونبش",
+  [VillaPosition.THREE_CORNER]: "سه نبش",
 };
 
 export const DELIVERY_STATUS_LABELS: Record<DeliveryStatus, string> = {
@@ -722,6 +762,47 @@ export const AMENITY_GROUPS: { title: string; items: string[] }[] = [
     ],
   },
 ];
+
+const HVAC_AMENITY_GROUP = AMENITY_GROUPS[2];
+const KITCHEN_AMENITY_GROUP = AMENITY_GROUPS[3];
+
+/** Amenities typical of Iranian house / villa listings. */
+export const VILLA_AMENITY_GROUPS: { title: string; items: string[] }[] = [
+  {
+    title: "محوطه و فضای باز",
+    items: [
+      "استخر اختصاصی",
+      "جکوزی فضای باز",
+      "آلاچیق",
+      "باربیکیو",
+      "باغ",
+      "فضای سبز",
+      "حیاط خلوت",
+      "سیستم آبیاری",
+      "روف‌گاردن",
+    ],
+  },
+  {
+    title: "امنیت و تاسیسات محوطه",
+    items: [
+      "نگهبانی شهرک",
+      "درب ریموت",
+      "دوربین مداربسته",
+      "دیوارکشی",
+      "چاه آب",
+      "موتورخانه",
+      "فیبر نوری",
+    ],
+  },
+  HVAC_AMENITY_GROUP,
+  KITCHEN_AMENITY_GROUP,
+];
+
+export function amenityGroupsForPropertyType(
+  propertyType: PropertyType | "" | undefined,
+): { title: string; items: string[] }[] {
+  return isHouseOrVilla(propertyType) ? VILLA_AMENITY_GROUPS : AMENITY_GROUPS;
+}
 
 export const CUSTOMER_ROLE_LABELS: Record<CustomerRole, string> = {
   [CustomerRole.BUYER]: "خریدار",

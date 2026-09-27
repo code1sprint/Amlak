@@ -11,6 +11,7 @@ import {
   TEHRAN_DISTRICTS,
   UNITS_PER_FLOOR_OPTIONS,
   getCitiesForProvince,
+  isHouseOrVilla,
 } from "@/constants";
 import {
   getMapZoomForLocation,
@@ -61,6 +62,7 @@ export function LocationStep({
   const province = watch("province");
   const city = watch("city");
   const coordinates = watch("coordinates");
+  const houseOrVilla = isHouseOrVilla(watch("propertyType"));
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const cities = React.useMemo(
     () => getCitiesForProvince(province || ""),
@@ -198,7 +200,13 @@ export function LocationStep({
 
       <SectionTitle title="آدرس و پلاک" />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        className={
+          houseOrVilla
+            ? "grid grid-cols-1 gap-4 sm:grid-cols-3"
+            : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        }
+      >
         <Field label="خیابان" htmlFor="street" required error={errors.street?.message}>
           <Input id="street" {...register("street")} />
         </Field>
@@ -208,90 +216,96 @@ export function LocationStep({
         <Field label="پلاک" htmlFor="plaque" required error={errors.plaque?.message}>
           <NumberInput id="plaque" {...register("plaque")} />
         </Field>
-        <Field label="شماره واحد" htmlFor="unitNumber" required error={errors.unitNumber?.message}>
-          <NumberInput id="unitNumber" {...register("unitNumber")} />
-        </Field>
+        {!houseOrVilla ? (
+          <Field label="شماره واحد" htmlFor="unitNumber" required error={errors.unitNumber?.message}>
+            <NumberInput id="unitNumber" {...register("unitNumber")} />
+          </Field>
+        ) : null}
       </div>
 
-      <SectionTitle title="جزئیات ساختمان و واحد" />
+      {!houseOrVilla ? (
+        <>
+          <SectionTitle title="جزئیات ساختمان و واحد" />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field
-          label="تعداد طبقات ساختمان"
-          htmlFor="buildingFloors"
-          required
-          error={errors.buildingFloors?.message}
-        >
-          <NumberInput
-            id="buildingFloors"
-            {...register("buildingFloors")}
-          />
-        </Field>
-        <Field label="واحد در هر طبقه" required error={errors.unitsPerFloor?.message}>
-          <Controller
-            control={control}
-            name="unitsPerFloor"
-            render={({ field }) => (
-              <RHFSelect
-                value={field.value || (SENTINEL as never)}
-                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-                placeholder="انتخاب"
-                options={[
-                  { value: SENTINEL, label: "—" },
-                  ...UNITS_PER_FLOOR_OPTIONS.map((o) => ({ value: o, label: o })),
-                ]}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Field
+              label="تعداد طبقات ساختمان"
+              htmlFor="buildingFloors"
+              required
+              error={errors.buildingFloors?.message}
+            >
+              <NumberInput
+                id="buildingFloors"
+                {...register("buildingFloors")}
               />
-            )}
-          />
-        </Field>
-        <Field label="طبقه این واحد" htmlFor="floor" required error={errors.floor?.message}>
-          <div className="space-y-2">
-            <NumberInput id="floor" allowNegative {...register("floor")} />
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  setValue("floor", 0, { shouldDirty: true, shouldValidate: true })
-                }
-              >
-                همکف
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  setValue("floor", -1, { shouldDirty: true, shouldValidate: true })
-                }
-              >
-                منفی یک
-              </Button>
-            </div>
+            </Field>
+            <Field label="واحد در هر طبقه" required error={errors.unitsPerFloor?.message}>
+              <Controller
+                control={control}
+                name="unitsPerFloor"
+                render={({ field }) => (
+                  <RHFSelect
+                    value={field.value || (SENTINEL as never)}
+                    onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                    placeholder="انتخاب"
+                    options={[
+                      { value: SENTINEL, label: "—" },
+                      ...UNITS_PER_FLOOR_OPTIONS.map((o) => ({ value: o, label: o })),
+                    ]}
+                  />
+                )}
+              />
+            </Field>
+            <Field label="طبقه این واحد" htmlFor="floor" required error={errors.floor?.message}>
+              <div className="space-y-2">
+                <NumberInput id="floor" allowNegative {...register("floor")} />
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setValue("floor", 0, { shouldDirty: true, shouldValidate: true })
+                    }
+                  >
+                    همکف
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setValue("floor", -1, { shouldDirty: true, shouldValidate: true })
+                    }
+                  >
+                    منفی یک
+                  </Button>
+                </div>
+              </div>
+            </Field>
+            <Field label="سن بنا (سال ساخت)" required error={errors.buildingAge?.message}>
+              <Controller
+                control={control}
+                name="buildingAge"
+                render={({ field }) => (
+                  <RHFSelect
+                    value={field.value || (SENTINEL as never)}
+                    onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                    placeholder="انتخاب سال ساخت"
+                    options={[
+                      { value: SENTINEL, label: "—" },
+                      ...buildingYearOptions(BUILDING_YEAR_SPAN).map((year) => ({
+                        value: year,
+                        label: toPersianDigits(year),
+                      })),
+                    ]}
+                  />
+                )}
+              />
+            </Field>
           </div>
-        </Field>
-        <Field label="سن بنا (سال ساخت)" required error={errors.buildingAge?.message}>
-          <Controller
-            control={control}
-            name="buildingAge"
-            render={({ field }) => (
-              <RHFSelect
-                value={field.value || (SENTINEL as never)}
-                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-                placeholder="انتخاب سال ساخت"
-                options={[
-                  { value: SENTINEL, label: "—" },
-                  ...buildingYearOptions(BUILDING_YEAR_SPAN).map((year) => ({
-                    value: year,
-                    label: toPersianDigits(year),
-                  })),
-                ]}
-              />
-            )}
-          />
-        </Field>
-      </div>
+        </>
+      ) : null}
 
       <SectionTitle title="آدرس کامل و نقشه" />
 

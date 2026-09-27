@@ -47,6 +47,10 @@ import {
   UNIT_POSITION_LABELS,
   USAGE_TYPE_LABELS,
   USER_ROLE_LABELS,
+  VILLA_POSITION_LABELS,
+  VILLA_STRUCTURE_TYPE_LABELS,
+  isHouseOrVilla,
+  villaShowsElevator,
 } from "@/constants";
 import { toPersianDigits } from "@/lib/jalali";
 import { formatRoomsBreakdown } from "@/lib/property-rooms";
@@ -69,6 +73,8 @@ import {
   type PropertyCondition,
   type UnitPosition,
   type User,
+  type VillaPosition,
+  type VillaStructureType,
 } from "@/types";
 import * as propertyService from "@/services/property-service";
 import * as customerService from "@/services/customer-service";
@@ -526,17 +532,31 @@ export default function PropertyDetailPage() {
 
             <div className="grid grid-cols-2 gap-2">
               <StatTile
-                label="متراژ"
+                label={isHouseOrVilla(property.propertyType) ? "متراژ بنا" : "متراژ"}
                 value={`${toPersianDigits(property.area)} متر`}
               />
-              <StatTile
-                label="اتاق"
-                value={formatRoomsBreakdown(property.rooms, property.masterRooms)}
-              />
-              <StatTile
-                label="طبقه"
-                value={toPersianDigits(property.floor ?? 0)}
-              />
+              {isHouseOrVilla(property.propertyType) && (property.landArea ?? 0) > 0 ? (
+                <StatTile
+                  label="متراژ زمین"
+                  value={`${toPersianDigits(property.landArea ?? 0)} متر`}
+                />
+              ) : (
+                <StatTile
+                  label="اتاق"
+                  value={formatRoomsBreakdown(property.rooms, property.masterRooms)}
+                />
+              )}
+              {isHouseOrVilla(property.propertyType) ? (
+                <StatTile
+                  label="اتاق"
+                  value={formatRoomsBreakdown(property.rooms, property.masterRooms)}
+                />
+              ) : (
+                <StatTile
+                  label="طبقه"
+                  value={toPersianDigits(property.floor ?? 0)}
+                />
+              )}
               <StatTile
                 label="کاربری"
                 value={formatUsageLabel(property) || "—"}
@@ -582,18 +602,21 @@ export default function PropertyDetailPage() {
                       : "ندارد"
                 }
               />
-              <SpecRow
-                icon={ZapIcon}
-                label="آسانسور"
-                value={
-                  property.elevator
-                    ? property.elevatorType
-                      ? ELEVATOR_TYPE_LABELS[property.elevatorType] ??
-                        property.elevatorType
-                      : "دارد"
-                    : "ندارد"
-                }
-              />
+              {!isHouseOrVilla(property.propertyType) ||
+              villaShowsElevator(property.villaStructureType) ? (
+                <SpecRow
+                  icon={ZapIcon}
+                  label="آسانسور"
+                  value={
+                    property.elevator
+                      ? property.elevatorType
+                        ? ELEVATOR_TYPE_LABELS[property.elevatorType] ??
+                          property.elevatorType
+                        : "دارد"
+                      : "ندارد"
+                  }
+                />
+              ) : null}
               <SpecRow
                 icon={WarehouseIcon}
                 label="انباری"
@@ -904,13 +927,27 @@ function collectExtraDetails(property: Property): {
 
   push("استان", property.province);
   push("سال ساخت", buildingAgeText(property.buildingAge));
-  push(
-    "طبقات ساختمان",
-    property.buildingFloors != null
-      ? toPersianDigits(property.buildingFloors)
-      : undefined,
-  );
-  push("واحد در طبقه", property.unitsPerFloor);
+  if (isHouseOrVilla(property.propertyType)) {
+    push(
+      "نوع سازه",
+      labeledEnum(
+        property.villaStructureType as VillaStructureType,
+        VILLA_STRUCTURE_TYPE_LABELS,
+      ),
+    );
+    push(
+      "موقعیت ملک",
+      labeledEnum(property.villaPosition as VillaPosition, VILLA_POSITION_LABELS),
+    );
+  } else {
+    push(
+      "طبقات ساختمان",
+      property.buildingFloors != null
+        ? toPersianDigits(property.buildingFloors)
+        : undefined,
+    );
+    push("واحد در طبقه", property.unitsPerFloor);
+  }
   push(
     "سبک معماری",
     labeledEnum(property.architectureStyle as ArchitectureStyle, ARCHITECTURE_STYLE_LABELS),
@@ -931,10 +968,12 @@ function collectExtraDetails(property: Property): {
     "وضعیت",
     labeledEnum(property.propertyCondition as PropertyCondition, PROPERTY_CONDITION_LABELS),
   );
-  push(
-    "جهت واحد",
-    labeledEnum(property.unitPosition as UnitPosition, UNIT_POSITION_LABELS),
-  );
+  if (!isHouseOrVilla(property.propertyType)) {
+    push(
+      "جهت واحد",
+      labeledEnum(property.unitPosition as UnitPosition, UNIT_POSITION_LABELS),
+    );
+  }
   push(
     "تحویل",
     labeledEnum(property.deliveryStatus as DeliveryStatus, DELIVERY_STATUS_LABELS),

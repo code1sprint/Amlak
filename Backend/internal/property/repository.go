@@ -45,32 +45,35 @@ type mongoRepository struct {
 }
 
 type propertyDoc struct {
-	OID             primitive.ObjectID `bson:"_id,omitempty"`
-	PublicID        string             `bson:"publicId"`
-	Code            string             `bson:"code"`
-	Title           string             `bson:"title"`
-	Address         string             `bson:"address"`
-	City            string             `bson:"city"`
-	District        string             `bson:"district"`
-	Area            float64            `bson:"area"`
-	Price           float64            `bson:"price"`
-	Mortgage        float64            `bson:"mortgage"`
-	Rent            float64            `bson:"rent"`
-	PropertyType    string             `bson:"propertyType"`
-	Rooms           int                `bson:"rooms"`
-	MasterRooms     int                `bson:"masterRooms"`
-	Floor           int                `bson:"floor"`
-	Parking         bool               `bson:"parking"`
-	Elevator        bool               `bson:"elevator"`
-	ElevatorType    string             `bson:"elevatorType"`
-	Warehouse       bool               `bson:"warehouse"`
-	Images          []string           `bson:"images"`
-	Coordinates     Coordinates        `bson:"coordinates"`
-	Status          string             `bson:"status"`
-	OwnerCustomerID string             `bson:"ownerCustomerId"`
-	ConsultantID    string             `bson:"consultantId"`
-	Description     string             `bson:"description"`
-	DealType        string             `bson:"dealType"`
+	OID                primitive.ObjectID `bson:"_id,omitempty"`
+	PublicID           string             `bson:"publicId"`
+	Code               string             `bson:"code"`
+	Title              string             `bson:"title"`
+	Address            string             `bson:"address"`
+	City               string             `bson:"city"`
+	District           string             `bson:"district"`
+	Area               float64            `bson:"area"`
+	LandArea           float64            `bson:"landArea"`
+	VillaStructureType string             `bson:"villaStructureType"`
+	VillaPosition      string             `bson:"villaPosition"`
+	Price              float64            `bson:"price"`
+	Mortgage           float64            `bson:"mortgage"`
+	Rent               float64            `bson:"rent"`
+	PropertyType       string             `bson:"propertyType"`
+	Rooms              int                `bson:"rooms"`
+	MasterRooms        int                `bson:"masterRooms"`
+	Floor              int                `bson:"floor"`
+	Parking            bool               `bson:"parking"`
+	Elevator           bool               `bson:"elevator"`
+	ElevatorType       string             `bson:"elevatorType"`
+	Warehouse          bool               `bson:"warehouse"`
+	Images             []string           `bson:"images"`
+	Coordinates        Coordinates        `bson:"coordinates"`
+	Status             string             `bson:"status"`
+	OwnerCustomerID    string             `bson:"ownerCustomerId"`
+	ConsultantID       string             `bson:"consultantId"`
+	Description        string             `bson:"description"`
+	DealType           string             `bson:"dealType"`
 
 	UsageType      string         `bson:"usageType"`
 	UsageTypes     []string       `bson:"usageTypes"`
@@ -816,6 +819,9 @@ func toDoc(p *Property) *propertyDoc {
 		City:                   strings.TrimSpace(p.City),
 		District:               strings.TrimSpace(p.District),
 		Area:                   p.Area,
+		LandArea:               p.LandArea,
+		VillaStructureType:     strings.TrimSpace(p.VillaStructureType),
+		VillaPosition:          strings.TrimSpace(p.VillaPosition),
 		Price:                  p.Price,
 		Mortgage:               p.Mortgage,
 		Rent:                   p.Rent,
@@ -903,6 +909,9 @@ func fromDoc(doc *propertyDoc) *Property {
 		City:                   doc.City,
 		District:               doc.District,
 		Area:                   doc.Area,
+		LandArea:               doc.LandArea,
+		VillaStructureType:     doc.VillaStructureType,
+		VillaPosition:          doc.VillaPosition,
 		Price:                  doc.Price,
 		Mortgage:               doc.Mortgage,
 		Rent:                   doc.Rent,

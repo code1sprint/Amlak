@@ -49,8 +49,10 @@ import {
   propertyDefaultValues,
   propertyToFormValues,
   propertyWizardSchema,
+  standardStep0Fields,
   type PropertyFormValues,
 } from "@/modules/properties/property-schema";
+import { isHouseOrVilla } from "@/constants";
 import {
   clearWizardDraft,
   isMeaningfulDraft,
@@ -84,6 +86,9 @@ const FIELD_LABELS: Partial<Record<string, string>> = {
   additionalUsageTypes: "کاربری‌های دیگر",
   usageSections: "جزئیات کاربری بخش‌ها",
   area: "متراژ",
+  landArea: "متراژ زمین",
+  villaStructureType: "نوع ویلا / سازه",
+  villaPosition: "موقعیت ملک",
   rooms: "تعداد خواب",
   masterRooms: "نوع خواب",
   province: "استان",
@@ -498,20 +503,9 @@ export function PropertyWizard({
     const fields = (stepFields[step] ?? []) as Path<PropertyFormValues>[];
 
     if (step === 0) {
-      const stepFieldsList = (
-        isParticipation
-          ? (["dealType", "title", "code"] as const)
-          : ([
-              "dealType",
-              "title",
-              "code",
-              "propertyType",
-              "usageType",
-              "additionalUsageTypes",
-              "usageSections",
-              "area",
-              "rooms",
-            ] as const)
+      const stepFieldsList = standardStep0Fields(
+        isParticipation,
+        isHouseOrVilla(watch("propertyType")),
       ) as Path<PropertyFormValues>[];
       const ok = await trigger(stepFieldsList);
       const missing = ok ? [] : collectMissing(stepFieldsList);
@@ -764,7 +758,15 @@ export function PropertyWizard({
           toastRequiredFields(labelsFromErrors(formErrors));
           // Jump toward first failing standard step when possible
           if (!isParticipation) {
-            if (formErrors.dealType || formErrors.title || formErrors.code || formErrors.propertyType) setStep(0);
+            if (
+              formErrors.dealType ||
+              formErrors.title ||
+              formErrors.code ||
+              formErrors.propertyType ||
+              formErrors.landArea ||
+              (formErrors.buildingAge && isHouseOrVilla(getValues("propertyType")))
+            )
+              setStep(0);
             else if (
               formErrors.province ||
               formErrors.city ||
@@ -773,6 +775,8 @@ export function PropertyWizard({
             )
               setStep(1);
             else if (formErrors.price) setStep(2);
+            else if (formErrors.villaStructureType || formErrors.villaPosition)
+              setStep(3);
             else if (formErrors.ownerName || formErrors.ownerMobile) setStep(5);
           }
         })}
