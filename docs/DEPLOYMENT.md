@@ -37,6 +37,30 @@ docker version
 docker compose version
 ```
 
+### Docker Hub mirror (required on Iranian IPs)
+
+Docker Hub (`registry-1.docker.io`) returns **403** from this VPS (export-control block). `registry-mirrors` in the **host** daemon applies to `docker pull` / `FROM` images (`golang`, `node`, `alpine`, `nginx`, …). It does **not** reliably apply to `# syntax=docker/dockerfile:1`, which is why the app Dockerfiles omit that line.
+
+```bash
+# Merge into /etc/docker/daemon.json if the file already has other keys.
+sudo tee /etc/docker/daemon.json >/dev/null <<'EOF'
+{
+  "registry-mirrors": [
+    "https://docker.arvancloud.ir",
+    "https://mirror.gcr.io"
+  ]
+}
+EOF
+
+sudo systemctl restart docker
+docker info | grep -A5 'Registry Mirrors'
+docker pull alpine:3.21
+```
+
+Restarting `docker` briefly interrupts Compose unless `live-restore` is enabled. After this, `./deploy/deploy.sh` and `docker compose build` use the mirror without login to Hub.
+
+**Do not** add `insecure-registries` for these HTTPS mirrors.
+
 ---
 
 ## 3. Repository deployment
