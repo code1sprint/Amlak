@@ -93,6 +93,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { formatCurrency, formatDate, getInitials } from "@/utils/format";
+import { resolveStaffUser } from "@/lib/resolve-staff-user";
 import { PropertyGallery } from "@/modules/properties/property-gallery";
 import { PropertyCard } from "@/modules/properties/property-card";
 import { DivarAdDialog } from "@/modules/properties/divar-ad-dialog";
@@ -108,8 +109,9 @@ export default function PropertyDetailPage() {
 
   const deleteProperty = usePropertyStore((s) => s.deleteProperty);
 
-  const users = useUserStore((s) => s.users);
-  const fetchUsers = useUserStore((s) => s.fetchUsers);
+  const assignees = useUserStore((s) => s.assignees);
+  const fetchAssignees = useUserStore((s) => s.fetchAssignees);
+  const getUserById = useUserStore((s) => s.getUserById);
   const currentUser = useUserStore((s) => s.currentUser);
   const fetchPermissions = usePermissionStore((s) => s.fetchPermissions);
   const setRole = usePermissionStore((s) => s.setRole);
@@ -125,6 +127,9 @@ export default function PropertyDetailPage() {
   const [property, setProperty] = React.useState<Property | null>(null);
   const [owner, setOwner] = React.useState<Customer | null>(null);
   const [related, setRelated] = React.useState<Property[]>([]);
+  const [resolvedConsultant, setResolvedConsultant] = React.useState<User | null>(
+    null,
+  );
   const [loading, setLoading] = React.useState(true);
   const [notFound, setNotFound] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
@@ -175,19 +180,49 @@ export default function PropertyDetailPage() {
   }, [id]);
 
   React.useEffect(() => {
-    void fetchUsers();
+    void fetchAssignees();
     void fetchPermissions();
     void loadProperty();
-  }, [fetchUsers, fetchPermissions, loadProperty]);
+  }, [fetchAssignees, fetchPermissions, loadProperty]);
 
   React.useEffect(() => {
     if (currentUser) setRole(currentUser.role);
   }, [currentUser, setRole]);
 
-  const consultant = React.useMemo<User | undefined>(
-    () => users.find((u) => u.id === property?.consultantId),
-    [users, property],
-  );
+  const consultant = React.useMemo<User | undefined>(() => {
+    const fromList = resolveStaffUser(
+      assignees,
+      property?.consultantId,
+      currentUser,
+    );
+    if (fromList) return fromList;
+    if (
+      resolvedConsultant &&
+      resolvedConsultant.id === property?.consultantId
+    ) {
+      return resolvedConsultant;
+    }
+    return undefined;
+  }, [assignees, property?.consultantId, currentUser, resolvedConsultant]);
+
+  React.useEffect(() => {
+    const consultantId = property?.consultantId?.trim();
+    if (!consultantId) {
+      setResolvedConsultant(null);
+      return;
+    }
+    if (resolveStaffUser(assignees, consultantId, currentUser)) {
+      setResolvedConsultant(null);
+      return;
+    }
+    let cancelled = false;
+    void getUserById(consultantId).then((user) => {
+      if (!cancelled) setResolvedConsultant(user);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [property?.consultantId, assignees, currentUser, getUserById]);
 
   const handleDownloadImages = async () => {
     if (!property) return;
@@ -585,7 +620,11 @@ export default function PropertyDetailPage() {
               (property.followerIds?.length ?? 0) > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
                   {property.followerIds!.map((fid) => {
-                    const member = users.find((u) => u.id === fid);
+                    const member = resolveStaffUser(
+                      assignees,
+                      fid,
+                      currentUser,
+                    );
                     return (
                       <Badge key={fid} variant="secondary">
                         {member?.name ?? fid}

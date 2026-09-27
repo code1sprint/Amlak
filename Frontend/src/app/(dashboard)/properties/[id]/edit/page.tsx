@@ -22,8 +22,8 @@ export default function EditPropertyPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
 
-  const users = useUserStore((s) => s.users);
-  const fetchUsers = useUserStore((s) => s.fetchUsers);
+  const users = useUserStore((s) => s.assignees);
+  const fetchUsers = useUserStore((s) => s.fetchAssignees);
   const currentUser = useUserStore((s) => s.currentUser);
   const customers = useCustomerStore((s) => s.customers);
   const fetchCustomers = useCustomerStore((s) => s.fetchCustomers);

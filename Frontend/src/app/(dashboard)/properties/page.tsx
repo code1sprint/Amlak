@@ -101,8 +101,8 @@ export default function PropertiesPage() {
   const setViewMode = usePropertyStore((s) => s.setViewMode);
   const deleteProperty = usePropertyStore((s) => s.deleteProperty);
 
-  const users = useUserStore((s) => s.users);
-  const fetchUsers = useUserStore((s) => s.fetchUsers);
+  const users = useUserStore((s) => s.assignees);
+  const fetchUsers = useUserStore((s) => s.fetchAssignees);
   const currentUser = useUserStore((s) => s.currentUser);
   const fetchPermissions = usePermissionStore((s) => s.fetchPermissions);
   const setRole = usePermissionStore((s) => s.setRole);
@@ -137,8 +137,9 @@ export default function PropertiesPage() {
   const userById = React.useMemo(() => {
     const map = new Map<string, string>();
     users.forEach((u) => map.set(u.id, u.name));
+    if (currentUser) map.set(currentUser.id, currentUser.name);
     return map;
-  }, [users]);
+  }, [users, currentUser]);
 
   // --- Search box (local + debounce via store) --------------------------
   const [searchBox, setSearchBox] = React.useState(search);
@@ -789,9 +790,11 @@ export default function PropertiesPage() {
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {properties.map((property, index) => {
-                const consultant = users.find(
-                  (u) => u.id === property.consultantId,
-                );
+                const consultant =
+                  users.find((u) => u.id === property.consultantId) ??
+                  (currentUser?.id === property.consultantId
+                    ? currentUser
+                    : undefined);
                 return (
                   <Link key={property.id} href={`/properties/${property.id}`}>
                     <PropertyCard

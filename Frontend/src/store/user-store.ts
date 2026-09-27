@@ -20,6 +20,8 @@ import { usePermissionStore } from "@/store/permission-store";
 
 interface UserState {
   users: User[];
+  /** Active staff from GET /users/active — for consultants / assignees (not paginated). */
+  assignees: User[];
   currentUser: User | null;
   isAuthenticated: boolean;
   authLoading: boolean;
@@ -37,6 +39,8 @@ interface UserState {
   loggingOut: boolean;
 
   fetchUsers: () => Promise<void>;
+  /** Load full active staff list for property consultant display / pickers. */
+  fetchAssignees: () => Promise<void>;
   getUserById: (id: string) => Promise<User | null>;
   createUser: (data: CreateUserInput) => Promise<User>;
   updateUser: (id: string, data: UpdateUserInput) => Promise<User>;
@@ -137,6 +141,7 @@ export const useUserStore = create<UserState>((set, get) => {
 
   return {
     users: [],
+    assignees: [],
     currentUser: null,
     isAuthenticated: false,
     authLoading: false,
@@ -159,6 +164,18 @@ export const useUserStore = create<UserState>((set, get) => {
         set({
           loading: false,
           error: mapApiError(err, "بارگذاری کاربران ناموفق بود"),
+        });
+      }
+    },
+
+    async fetchAssignees() {
+      try {
+        const data = await userService.getActiveUsers();
+        set({ assignees: data.filter((u) => u.isActive) });
+      } catch (err) {
+        set({
+          assignees: [],
+          error: mapApiError(err, "بارگذاری مشاوران ناموفق بود"),
         });
       }
     },
@@ -330,6 +347,7 @@ export const useUserStore = create<UserState>((set, get) => {
           currentUser: null,
           isAuthenticated: false,
           users: [],
+          assignees: [],
           pagination: initialPagination,
           search: "",
           page: 1,
@@ -350,6 +368,7 @@ export const useUserStore = create<UserState>((set, get) => {
           currentUser: null,
           isAuthenticated: false,
           users: [],
+          assignees: [],
           pagination: initialPagination,
           search: "",
           page: 1,
