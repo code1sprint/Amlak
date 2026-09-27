@@ -13,8 +13,8 @@ import { PageHeader } from "@/components/shared";
 import { PropertyWizard } from "@/modules/properties/wizard/property-wizard";
 
 export default function NewPropertyPage() {
-  const users = useUserStore((s) => s.users);
-  const fetchUsers = useUserStore((s) => s.fetchUsers);
+  const users = useUserStore((s) => s.assignees);
+  const fetchUsers = useUserStore((s) => s.fetchAssignees);
   const currentUser = useUserStore((s) => s.currentUser);
   const customers = useCustomerStore((s) => s.customers);
   const fetchCustomers = useCustomerStore((s) => s.fetchCustomers);
