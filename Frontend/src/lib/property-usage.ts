@@ -1,12 +1,19 @@
-import { PROPERTY_TYPE_LABELS, USAGE_TYPE_LABELS } from "@/constants";
+import {
+  LAND_USE_TYPE_LABELS,
+  PROPERTY_TYPE_LABELS,
+  USAGE_TYPE_LABELS,
+  isLand,
+} from "@/constants";
 import {
   UsageType,
+  type LandUseType,
   type Property,
   type PropertyType,
   type PropertyUsageSection,
 } from "@/types";
 
-type UsageSource = Pick<Property, "usageType" | "usageTypes" | "usageSections">;
+type UsageSource = Pick<Property, "usageType" | "usageTypes" | "usageSections"> &
+  Partial<Pick<Property, "propertyType" | "landUseType">>;
 
 function uniqueUsages(values: Array<UsageType | "" | undefined>): UsageType[] {
   const out: UsageType[] = [];
@@ -45,16 +52,18 @@ export function formatPropertyUsagePreview(
 }
 
 export function formatUsageLabel(property: UsageSource): string {
+  // Land listings show zoning (landUseType), not primary/secondary usage.
+  if (isLand(property.propertyType) && property.landUseType) {
+    return (
+      LAND_USE_TYPE_LABELS[property.landUseType as LandUseType] ??
+      property.landUseType
+    );
+  }
   const usages = resolveUsageTypes(property).filter((usage) => usage !== UsageType.MIXED);
   if (usages.length === 0) {
     return property.usageType === UsageType.MIXED ? USAGE_TYPE_LABELS[UsageType.MIXED] : "";
   }
   return usages.map((usage) => USAGE_TYPE_LABELS[usage] ?? usage).join(" + ");
-}
-
-export function isMixedUsage(property: UsageSource): boolean {
-  const real = resolveUsageTypes(property).filter((usage) => usage !== UsageType.MIXED);
-  return real.length > 1 || property.usageType === UsageType.MIXED;
 }
 
 export function additionalUsageTypesFromProperty(property: UsageSource): UsageType[] {

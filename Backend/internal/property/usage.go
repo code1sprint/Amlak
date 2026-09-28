@@ -313,6 +313,10 @@ func UsageFilterClauses(usageType string, usageAll []string, sectionUsage string
 }
 
 func applyUsageFields(propertyType, primary string, usages []string, sections []UsageSection, required bool) (string, []string, []UsageSection, error) {
+	// Land listings use landUseType only; never store primary/secondary usage or sections.
+	if propertyType == TypeLand {
+		return "", []string{}, []UsageSection{}, nil
+	}
 	n, err := NormalizeUsageInput(primary, usages, sections)
 	if err != nil {
 		return "", nil, nil, err

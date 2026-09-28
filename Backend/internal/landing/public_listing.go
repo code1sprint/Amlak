@@ -20,6 +20,7 @@ type publicCard struct {
 	Area       int
 	Rooms      int
 	Img        string
+	Images     []string
 	Gallery    int
 }
 
@@ -191,15 +192,64 @@ func coverImage(p *property.Property) string {
 	if idx < 0 || idx >= len(p.Images) {
 		idx = 0
 	}
-	return p.Images[idx]
+	return strings.TrimSpace(p.Images[idx])
+}
+
+// publicImages returns the full CRM gallery with the cover first.
+// Exact address / owner data is never included — only media URLs.
+func publicImages(p *property.Property) []string {
+	if p == nil || len(p.Images) == 0 {
+		return nil
+	}
+	cover := coverImage(p)
+	out := make([]string, 0, len(p.Images))
+	seen := map[string]struct{}{}
+	if cover != "" {
+		out = append(out, cover)
+		seen[cover] = struct{}{}
+	}
+	for _, raw := range p.Images {
+		img := strings.TrimSpace(raw)
+		if img == "" {
+			continue
+		}
+		if _, ok := seen[img]; ok {
+			continue
+		}
+		seen[img] = struct{}{}
+		out = append(out, img)
+	}
+	return out
+}
+
+func withCoverFirst(cover string, rest []string) []string {
+	cover = strings.TrimSpace(cover)
+	out := make([]string, 0, len(rest)+1)
+	seen := map[string]struct{}{}
+	if cover != "" {
+		out = append(out, cover)
+		seen[cover] = struct{}{}
+	}
+	for _, raw := range rest {
+		img := strings.TrimSpace(raw)
+		if img == "" {
+			continue
+		}
+		if _, ok := seen[img]; ok {
+			continue
+		}
+		seen[img] = struct{}{}
+		out = append(out, img)
+	}
+	return out
 }
 
 func publicDefaults(p *property.Property) publicCard {
 	price, sub, value := defaultPublicPrice(p)
-	img := coverImage(p)
-	gallery := 0
-	if img != "" {
-		gallery = 1
+	images := publicImages(p)
+	img := ""
+	if len(images) > 0 {
+		img = images[0]
 	}
 	return publicCard{
 		Title:      defaultPublicTitle(p),
@@ -210,7 +260,8 @@ func publicDefaults(p *property.Property) publicCard {
 		Area:       roundPublicArea(p.Area),
 		Rooms:      p.Rooms,
 		Img:        img,
-		Gallery:    gallery,
+		Images:     images,
+		Gallery:    len(images),
 	}
 }
 
@@ -251,10 +302,13 @@ func applyOverlay(base publicCard, o FeaturedListingOverlay, dealType string) pu
 	}
 	if o.HideImages {
 		base.Img = ""
+		base.Images = nil
 		base.Gallery = 0
 	} else if o.Image != "" {
+		// Alternate cover replaces the lead photo; the rest of the gallery stays.
+		base.Images = withCoverFirst(o.Image, base.Images)
 		base.Img = o.Image
-		base.Gallery = 1
+		base.Gallery = len(base.Images)
 	}
 	return base
 }

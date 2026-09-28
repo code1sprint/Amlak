@@ -10,11 +10,12 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { FilterXIcon } from "lucide-react";
+import { FilterXIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
 
 import {
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
+  SELECTABLE_PROPERTY_TYPES,
   USAGE_TYPE_LABELS,
   USER_ROLE_LABELS,
   IRAN_PROVINCE_NAMES,
@@ -28,8 +29,10 @@ import {
 } from "@/types";
 import type { PropertySearchFilters } from "@/services/property-service";
 import { usePropertyStore } from "@/store/property-store";
+import { formatCompact } from "@/utils/format";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Switch } from "@/components/ui/switch";
@@ -85,17 +88,43 @@ export function PropertyFilters({
     setAdvancedFilters(cleared);
   };
 
+  const hasDraftChanges = React.useMemo(
+    () => JSON.stringify(draft) !== JSON.stringify(storeFilters),
+    [draft, storeFilters],
+  );
+
+  if (!open) return null;
+
   return (
     <AnimatePresence initial={false}>
-      {open ? (
-        <motion.div
-          initial={{ height: 0, opacity: 0 }}
-          animate={{ height: "auto", opacity: 1 }}
-          exit={{ height: 0, opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          className="overflow-hidden"
-        >
-          <div className="grid grid-cols-1 gap-4 rounded-xl bg-card p-4 ring-1 ring-foreground/10 md:grid-cols-3 lg:grid-cols-4">
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.15 }}
+        className="space-y-4 border-t border-border/60 bg-muted/20 px-4 py-4"
+      >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-2">
+            <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <SlidersHorizontalIcon className="size-4" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-foreground">فیلتر پیشرفته</p>
+              <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted-foreground">
+                شرایط را انتخاب کنید و «اعمال فیلترها» را بزنید تا لیست به‌روز شود.
+                تا آن لحظه فقط پیش‌نویس است و روی جدول تأثیر نمی‌گذارد.
+              </p>
+            </div>
+          </div>
+          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+            <XIcon />
+            بستن
+          </Button>
+        </div>
+
+        <FilterSection title="موقعیت">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <FilterField label="استان">
               <Select
                 value={draft.province ?? SENTINEL}
@@ -170,7 +199,11 @@ export function PropertyFilters({
                 }
               />
             </FilterField>
+          </div>
+        </FilterSection>
 
+        <FilterSection title="مشخصات ملک">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
             <FilterField label="نوع ملک">
               <Select
                 value={draft.propertyType ?? SENTINEL}
@@ -182,7 +215,7 @@ export function PropertyFilters({
                 }
                 items={[
                   { value: SENTINEL, label: "همه انواع" },
-                  ...Object.values(PropertyType).map((t) => ({
+                  ...SELECTABLE_PROPERTY_TYPES.map((t) => ({
                     value: t,
                     label: PROPERTY_TYPE_LABELS[t],
                   })),
@@ -193,7 +226,7 @@ export function PropertyFilters({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={SENTINEL}>همه انواع</SelectItem>
-                  {Object.values(PropertyType).map((t) => (
+                  {SELECTABLE_PROPERTY_TYPES.map((t) => (
                     <SelectItem key={t} value={t}>
                       {PROPERTY_TYPE_LABELS[t]}
                     </SelectItem>
@@ -264,6 +297,20 @@ export function PropertyFilters({
               </Select>
             </FilterField>
 
+            <FilterField label="پیش‌فروش">
+              <div className="flex h-9 items-center justify-between gap-3 rounded-md border border-input bg-transparent px-3">
+                <span className="text-sm text-muted-foreground">فقط پیش‌فروش</span>
+                <Switch
+                  checked={draft.dealType === "PRE_SALE"}
+                  onCheckedChange={(checked) =>
+                    update({
+                      dealType: checked ? "PRE_SALE" : undefined,
+                    })
+                  }
+                />
+              </div>
+            </FilterField>
+
             <FilterField label="تعداد اتاق">
               <Select
                 value={
@@ -330,7 +377,11 @@ export function PropertyFilters({
                 </SelectContent>
               </Select>
             </FilterField>
+          </div>
+        </FilterSection>
 
+        <FilterSection title="قیمت و متراژ">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <FilterField label="حداقل قیمت">
               <NumberInput
                 allowDecimal
@@ -355,7 +406,6 @@ export function PropertyFilters({
                 }
               />
             </FilterField>
-
             <FilterField label="حداقل متراژ (م²)">
               <NumberInput
                 allowDecimal
@@ -380,52 +430,133 @@ export function PropertyFilters({
                 }
               />
             </FilterField>
-
-            {/* Amenity toggles */}
-            <div className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-1.5">
-              <span className="text-xs font-medium text-muted-foreground">پارکینگ</span>
-              <Switch
-                size="sm"
-                checked={Boolean(draft.parking)}
-                onCheckedChange={(c) =>
-                  update({ parking: c ? true : undefined })
+            <FilterField label="حداقل رهن">
+              <NumberInput
+                allowDecimal
+                placeholder="0"
+                value={draft.minMortgage ?? ""}
+                onChange={(e) =>
+                  update({
+                    minMortgage:
+                      e.target.value === "" ? undefined : Number(e.target.value),
+                  })
                 }
               />
-            </div>
-            <div className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-1.5">
-              <span className="text-xs font-medium text-muted-foreground">آسانسور</span>
-              <Switch
-                size="sm"
-                checked={Boolean(draft.elevator)}
-                onCheckedChange={(c) =>
-                  update({ elevator: c ? true : undefined })
+            </FilterField>
+            <FilterField label="حداکثر رهن">
+              <NumberInput
+                allowDecimal
+                placeholder="∞"
+                value={draft.maxMortgage ?? ""}
+                onChange={(e) =>
+                  update({
+                    maxMortgage:
+                      e.target.value === "" ? undefined : Number(e.target.value),
+                  })
                 }
               />
-            </div>
-            <div className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-1.5">
-              <span className="text-xs font-medium text-muted-foreground">انباری</span>
-              <Switch
-                size="sm"
-                checked={Boolean(draft.warehouse)}
-                onCheckedChange={(c) =>
-                  update({ warehouse: c ? true : undefined })
+            </FilterField>
+            <FilterField label="حداقل اجاره">
+              <NumberInput
+                allowDecimal
+                placeholder="0"
+                value={draft.minRent ?? ""}
+                onChange={(e) =>
+                  update({
+                    minRent: e.target.value === "" ? undefined : Number(e.target.value),
+                  })
                 }
               />
-            </div>
-
-            <div className="col-span-full flex items-end justify-end gap-2">
-              <Button type="button" variant="outline" onClick={handleReset}>
-                <FilterXIcon />
-                بازنشانی فیلترها
-              </Button>
-              <Button type="button" onClick={handleApply}>
-                اعمال فیلترها
-              </Button>
-            </div>
+            </FilterField>
+            <FilterField label="حداکثر اجاره">
+              <NumberInput
+                allowDecimal
+                placeholder="∞"
+                value={draft.maxRent ?? ""}
+                onChange={(e) =>
+                  update({
+                    maxRent: e.target.value === "" ? undefined : Number(e.target.value),
+                  })
+                }
+              />
+            </FilterField>
           </div>
-        </motion.div>
-      ) : null}
+        </FilterSection>
+
+        <FilterSection title="امکانات">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <AmenityToggle
+              label="پارکینگ"
+              checked={Boolean(draft.parking)}
+              onCheckedChange={(c) => update({ parking: c ? true : undefined })}
+            />
+            <AmenityToggle
+              label="آسانسور"
+              checked={Boolean(draft.elevator)}
+              onCheckedChange={(c) => update({ elevator: c ? true : undefined })}
+            />
+            <AmenityToggle
+              label="انباری"
+              checked={Boolean(draft.warehouse)}
+              onCheckedChange={(c) => update({ warehouse: c ? true : undefined })}
+            />
+          </div>
+        </FilterSection>
+
+        <Separator />
+
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+          {hasDraftChanges ? (
+            <p className="text-xs text-amber-700 dark:text-amber-400">
+              تغییرات ذخیره نشده — برای اعمال روی لیست «اعمال فیلترها» را بزنید.
+            </p>
+          ) : (
+            <span className="hidden sm:block" aria-hidden />
+          )}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button type="button" variant="outline" onClick={handleReset}>
+              <FilterXIcon />
+              پاک کردن همه
+            </Button>
+            <Button type="button" onClick={handleApply}>
+              اعمال فیلترها
+            </Button>
+          </div>
+        </div>
+      </motion.div>
     </AnimatePresence>
+  );
+}
+
+function FilterSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-3">
+      <h3 className="text-xs font-semibold text-muted-foreground">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function AmenityToggle({
+  label,
+  checked,
+  onCheckedChange,
+}: {
+  label: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between rounded-lg border border-border/60 bg-card px-3 py-2.5">
+      <span className="text-sm font-medium text-foreground">{label}</span>
+      <Switch size="sm" checked={checked} onCheckedChange={onCheckedChange} />
+    </div>
   );
 }
 
@@ -463,8 +594,197 @@ export function countActivePropertyFilters(
 export function ActivePropertyFilterBadge({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
-    <Badge variant="secondary" className="ml-1">
+    <Badge variant="secondary" className="ms-1">
       {count}
     </Badge>
+  );
+}
+
+export type PropertyFilterChip = {
+  field: keyof PropertySearchFilters;
+  label: string;
+};
+
+export function getPropertyFilterChips(
+  filters: PropertySearchFilters,
+  consultants: User[],
+): PropertyFilterChip[] {
+  const chips: PropertyFilterChip[] = [];
+  const consultantName = (id: string) =>
+    consultants.find((u) => u.id === id)?.name ?? "مشاور";
+
+  if (filters.province) {
+    chips.push({ field: "province", label: `استان: ${filters.province}` });
+  }
+  if (filters.city) {
+    chips.push({ field: "city", label: `شهر: ${filters.city}` });
+  }
+  if (filters.district) {
+    chips.push({ field: "district", label: `منطقه: ${filters.district}` });
+  }
+  if (filters.propertyType) {
+    chips.push({
+      field: "propertyType",
+      label: `نوع: ${PROPERTY_TYPE_LABELS[filters.propertyType]}`,
+    });
+  }
+  if (filters.usageType) {
+    chips.push({
+      field: "usageType",
+      label: `کاربری: ${USAGE_TYPE_LABELS[filters.usageType]}`,
+    });
+  }
+  if (filters.status) {
+    chips.push({
+      field: "status",
+      label: `وضعیت: ${PROPERTY_STATUS_LABELS[filters.status]}`,
+    });
+  }
+  if (filters.dealType === "PRE_SALE") {
+    chips.push({ field: "dealType", label: "فقط پیش‌فروش" });
+  }
+  if (filters.rooms !== undefined) {
+    chips.push({
+      field: "rooms",
+      label:
+        filters.rooms === 4 ? "اتاق: ۴ به بالا" : `اتاق: ${filters.rooms}`,
+    });
+  }
+  if (filters.consultantId) {
+    chips.push({
+      field: "consultantId",
+      label: `مشاور: ${consultantName(filters.consultantId)}`,
+    });
+  }
+  if (filters.minPrice !== undefined) {
+    chips.push({
+      field: "minPrice",
+      label: `حداقل قیمت: ${formatCompact(filters.minPrice)}`,
+    });
+  }
+  if (filters.maxPrice !== undefined) {
+    chips.push({
+      field: "maxPrice",
+      label: `حداکثر قیمت: ${formatCompact(filters.maxPrice)}`,
+    });
+  }
+  if (filters.minMortgage !== undefined) {
+    chips.push({
+      field: "minMortgage",
+      label: `حداقل رهن: ${formatCompact(filters.minMortgage)}`,
+    });
+  }
+  if (filters.maxMortgage !== undefined) {
+    chips.push({
+      field: "maxMortgage",
+      label: `حداکثر رهن: ${formatCompact(filters.maxMortgage)}`,
+    });
+  }
+  if (filters.minRent !== undefined) {
+    chips.push({
+      field: "minRent",
+      label: `حداقل اجاره: ${formatCompact(filters.minRent)}`,
+    });
+  }
+  if (filters.maxRent !== undefined) {
+    chips.push({
+      field: "maxRent",
+      label: `حداکثر اجاره: ${formatCompact(filters.maxRent)}`,
+    });
+  }
+  if (filters.minArea !== undefined) {
+    chips.push({
+      field: "minArea",
+      label: `حداقل متراژ: ${formatCompact(filters.minArea)} m²`,
+    });
+  }
+  if (filters.maxArea !== undefined) {
+    chips.push({
+      field: "maxArea",
+      label: `حداکثر متراژ: ${formatCompact(filters.maxArea)} m²`,
+    });
+  }
+  if (filters.parking) {
+    chips.push({ field: "parking", label: "پارکینگ" });
+  }
+  if (filters.elevator) {
+    chips.push({ field: "elevator", label: "آسانسور" });
+  }
+  if (filters.warehouse) {
+    chips.push({ field: "warehouse", label: "انباری" });
+  }
+  return chips;
+}
+
+export interface PropertyActiveFilterChipsProps {
+  filters: PropertySearchFilters;
+  consultants: User[];
+  search?: string;
+  onUpdateFilters: (next: PropertySearchFilters) => void;
+  onClearSearch?: () => void;
+}
+
+/** Removable chips for filters (and optional search) applied to the list. */
+export function PropertyActiveFilterChips({
+  filters,
+  consultants,
+  search,
+  onUpdateFilters,
+  onClearSearch,
+}: PropertyActiveFilterChipsProps) {
+  const chips = getPropertyFilterChips(filters, consultants);
+  const hasSearch = Boolean(search?.trim());
+  if (chips.length === 0 && !hasSearch) return null;
+
+  const removeChip = (field: keyof PropertySearchFilters) => {
+    const next = { ...filters };
+    delete next[field];
+    if (field === "province") delete next.city;
+    onUpdateFilters(next);
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
+      <span className="text-xs font-medium text-muted-foreground">فیلتر فعال:</span>
+      {hasSearch ? (
+        <Badge variant="secondary" className="gap-1 pe-1 font-normal">
+          جستجو: «{search}»
+          {onClearSearch ? (
+            <button
+              type="button"
+              className="rounded-sm p-0.5 hover:bg-muted"
+              aria-label="حذف جستجو"
+              onClick={onClearSearch}
+            >
+              <XIcon className="size-3" />
+            </button>
+          ) : null}
+        </Badge>
+      ) : null}
+      {chips.map((chip) => (
+        <Badge key={chip.field} variant="secondary" className="gap-1 pe-1 font-normal">
+          {chip.label}
+          <button
+            type="button"
+            className="rounded-sm p-0.5 hover:bg-muted"
+            aria-label={`حذف ${chip.label}`}
+            onClick={() => removeChip(chip.field)}
+          >
+            <XIcon className="size-3" />
+          </button>
+        </Badge>
+      ))}
+      {chips.length > 0 ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-7 text-xs"
+          onClick={() => onUpdateFilters({})}
+        >
+          پاک کردن همه فیلترها
+        </Button>
+      ) : null}
+    </div>
   );
 }

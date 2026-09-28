@@ -61,6 +61,8 @@ type RequestOptions = {
   headers?: Record<string, string>;
   /** Send cookies (refresh HttpOnly). Default true. */
   credentials?: RequestCredentials;
+  /** Optional AbortSignal for cancellable requests (e.g. search). */
+  signal?: AbortSignal;
 };
 
 function buildUrl(path: string, query?: RequestOptions["query"]): string {
@@ -174,6 +176,7 @@ export async function apiRequest<T>(
     query,
     headers: extraHeaders,
     credentials = "include",
+    signal,
   } = options;
 
   const headers: Record<string, string> = {
@@ -193,6 +196,7 @@ export async function apiRequest<T>(
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
     credentials,
+    signal,
   });
 
   if (res.status === 401 && auth && !skipRefresh) {

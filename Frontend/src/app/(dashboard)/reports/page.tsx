@@ -29,7 +29,7 @@ import {
   CUSTOMER_ROLE_LABELS,
   CustomerRole,
   PROPERTY_TYPE_LABELS,
-  PropertyType,
+  SELECTABLE_PROPERTY_TYPES,
   UserRole,
 } from "@/constants";
 import { getCustomers } from "@/services/customer-service";
@@ -158,14 +158,14 @@ export default function ReportsPage() {
   // Persian labels stay on the category axis; ASCII `value` key keeps CSS vars valid.
   const propertyTypeData = React.useMemo(
     () =>
-      Object.values(PropertyType).map((t, i) => ({
+      SELECTABLE_PROPERTY_TYPES.map((t, i) => ({
         name: PROPERTY_TYPE_LABELS[t],
         value: 8 + ((i * 5) % 21),
       })),
     [],
   );
   const propertyTypeColors = React.useMemo(
-    () => Object.values(PropertyType).map((_, i) => PALETTE[i % PALETTE.length]),
+    () => SELECTABLE_PROPERTY_TYPES.map((_, i) => PALETTE[i % PALETTE.length]),
     [],
   );
 

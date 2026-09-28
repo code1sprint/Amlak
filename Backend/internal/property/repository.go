@@ -45,45 +45,97 @@ type mongoRepository struct {
 }
 
 type propertyDoc struct {
-	OID             primitive.ObjectID `bson:"_id,omitempty"`
-	PublicID        string             `bson:"publicId"`
-	Code            string             `bson:"code"`
-	Title           string             `bson:"title"`
-	Address         string             `bson:"address"`
-	City            string             `bson:"city"`
-	District        string             `bson:"district"`
-	Area            float64            `bson:"area"`
-	Price           float64            `bson:"price"`
-	Mortgage        float64            `bson:"mortgage"`
-	Rent            float64            `bson:"rent"`
-	PropertyType    string             `bson:"propertyType"`
-	Rooms           int                `bson:"rooms"`
-	MasterRooms     int                `bson:"masterRooms"`
-	Floor           int                `bson:"floor"`
-	Parking         bool               `bson:"parking"`
-	Elevator        bool               `bson:"elevator"`
-	ElevatorType    string             `bson:"elevatorType"`
-	Warehouse       bool               `bson:"warehouse"`
-	Images          []string           `bson:"images"`
-	Coordinates     Coordinates        `bson:"coordinates"`
-	Status          string             `bson:"status"`
-	OwnerCustomerID string             `bson:"ownerCustomerId"`
-	ConsultantID    string             `bson:"consultantId"`
-	Description     string             `bson:"description"`
-	DealType        string             `bson:"dealType"`
+	OID                     primitive.ObjectID `bson:"_id,omitempty"`
+	PublicID                string             `bson:"publicId"`
+	Code                    string             `bson:"code"`
+	Title                   string             `bson:"title"`
+	Address                 string             `bson:"address"`
+	City                    string             `bson:"city"`
+	District                string             `bson:"district"`
+	Area                    float64            `bson:"area"`
+	LandArea                float64            `bson:"landArea"`
+	VillaStructureType      string             `bson:"villaStructureType"`
+	VillaPosition           string             `bson:"villaPosition"`
+	LandWidth               float64            `bson:"landWidth"`
+	LandDepth               float64            `bson:"landDepth"`
+	PassageWidth            float64            `bson:"passageWidth"`
+	BuildingDensity         float64            `bson:"buildingDensity"`
+	OccupancyRatio          float64            `bson:"occupancyRatio"`
+	AllowedFloors           int                `bson:"allowedFloors"`
+	LandPlacement           string             `bson:"landPlacement"`
+	LandUseType             string             `bson:"landUseType"`
+	HasDilapidatedBuilding  bool               `bson:"hasDilapidatedBuilding"`
+	ExistingBuildingArea    float64            `bson:"existingBuildingArea"`
+	HasMunicipalCorrection  bool               `bson:"hasMunicipalCorrection"`
+	MunicipalCorrectionArea float64            `bson:"municipalCorrectionArea"`
+	Exchangeable            bool               `bson:"exchangeable"`
+	LandSuitabilities       []string           `bson:"landSuitabilities"`
+	ConstructionPermit      string             `bson:"constructionPermit"`
+	HasThreePhasePower      bool               `bson:"hasThreePhasePower"`
+	CommercialGroundFloor   bool               `bson:"commercialGroundFloor"`
+	RequiredParkingCount    int                `bson:"requiredParkingCount"`
+	ShopFrontage            float64            `bson:"shopFrontage"`
+	ShopFloor               string             `bson:"shopFloor"`
+	ShopPlacement           string             `bson:"shopPlacement"`
+	ShopTenure              string             `bson:"shopTenure"`
+	ShopOccupancy           string             `bson:"shopOccupancy"`
+	Price                   float64            `bson:"price"`
+	Mortgage                float64            `bson:"mortgage"`
+	Rent                    float64            `bson:"rent"`
+	RentContractType        string             `bson:"rentContractType"`
+	VacancyStatus           string             `bson:"vacancyStatus"`
+	LeaseDuration           string             `bson:"leaseDuration"`
+	Furnishing              string             `bson:"furnishing"`
+	RentConvertible         bool               `bson:"rentConvertible"`
+	ConversionRate          float64            `bson:"conversionRate"`
+	MonthlyCharge           float64            `bson:"monthlyCharge"`
+	RentPaymentDue          string             `bson:"rentPaymentDue"`
+	PetsAllowed             string             `bson:"petsAllowed"`
+	UtilitiesPayer          string             `bson:"utilitiesPayer"`
+	CommercialRentSubject   string             `bson:"commercialRentSubject"`
+	PropertyType            string             `bson:"propertyType"`
+	Rooms                   int                `bson:"rooms"`
+	MasterRooms             int                `bson:"masterRooms"`
+	Floor                   int                `bson:"floor"`
+	Parking                 bool               `bson:"parking"`
+	Elevator                bool               `bson:"elevator"`
+	ElevatorType            string             `bson:"elevatorType"`
+	Warehouse               bool               `bson:"warehouse"`
+	Images                  []string           `bson:"images"`
+	Coordinates             Coordinates        `bson:"coordinates"`
+	Status                  string             `bson:"status"`
+	OwnerCustomerID         string             `bson:"ownerCustomerId"`
+	ConsultantID            string             `bson:"consultantId"`
+	Description             string             `bson:"description"`
+	DealType                string             `bson:"dealType"`
+	ListingMode             string             `bson:"listingMode"`
+	UsageType               string             `bson:"usageType"`
+	UsageTypes              []string           `bson:"usageTypes"`
+	UsageSections           []UsageSection     `bson:"usageSections"`
+	Province                string             `bson:"province"`
+	Street                  string             `bson:"street"`
+	Alley                   string             `bson:"alley"`
+	Plaque                  string             `bson:"plaque"`
+	UnitNumber              string             `bson:"unitNumber"`
+	BuildingFloors          int                `bson:"buildingFloors"`
+	UnitsPerFloor           string             `bson:"unitsPerFloor"`
+	BuildingAge             string             `bson:"buildingAge"`
+	FullAddress             string             `bson:"fullAddress"`
 
-	UsageType      string         `bson:"usageType"`
-	UsageTypes     []string       `bson:"usageTypes"`
-	UsageSections  []UsageSection `bson:"usageSections"`
-	Province       string         `bson:"province"`
-	Street         string         `bson:"street"`
-	Alley          string         `bson:"alley"`
-	Plaque         string         `bson:"plaque"`
-	UnitNumber     string         `bson:"unitNumber"`
-	BuildingFloors int            `bson:"buildingFloors"`
-	UnitsPerFloor  string         `bson:"unitsPerFloor"`
-	BuildingAge    string         `bson:"buildingAge"`
-	FullAddress    string         `bson:"fullAddress"`
+	ProjectName            string  `bson:"projectName"`
+	DeveloperName          string  `bson:"developerName"`
+	ProjectPhase           string  `bson:"projectPhase"`
+	UnitUnassigned         bool    `bson:"unitUnassigned"`
+	ExpectedDeliveryJalali string  `bson:"expectedDeliveryJalali"`
+	ExpectedDeliverySeason string  `bson:"expectedDeliverySeason"`
+	ConstructionProgress   string  `bson:"constructionProgress"`
+	ProgressPercent        int     `bson:"progressPercent"`
+	DownPayment            float64 `bson:"downPayment"`
+	InstallmentCount       int     `bson:"installmentCount"`
+	InstallmentAmount      float64 `bson:"installmentAmount"`
+	DeliveryPayment        float64 `bson:"deliveryPayment"`
+	PreSaleContractStatus  string  `bson:"preSaleContractStatus"`
+	HasBuildingPermit      bool    `bson:"hasBuildingPermit"`
 
 	PricePerMeter      float64 `bson:"pricePerMeter"`
 	PriceNegotiable    bool    `bson:"priceNegotiable"`
@@ -684,10 +736,25 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 		filter["status"] = bson.M{"$ne": StatusDraft}
 	}
 	if q.DealType != "" {
-		filter["dealType"] = q.DealType
+		if q.DealType == DealPreSale {
+			// Match source-of-truth dealType and legacy/synced listingMode badges.
+			filter = mergeAndFilter(filter, bson.M{
+				"$or": []bson.M{
+					{"dealType": DealPreSale},
+					{"listingMode": ListingModePreSale},
+				},
+			})
+		} else {
+			filter["dealType"] = q.DealType
+		}
 	}
 	if q.PropertyType != "" {
-		filter["propertyType"] = q.PropertyType
+		types := PropertyTypesForFilter(q.PropertyType)
+		if len(types) == 1 {
+			filter["propertyType"] = types[0]
+		} else if len(types) > 1 {
+			filter["propertyType"] = bson.M{"$in": types}
+		}
 	}
 	for _, clause := range UsageFilterClauses(q.UsageType, q.UsageTypes, q.SectionUsage) {
 		filter = mergeAndFilter(filter, clause)
@@ -723,6 +790,28 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 	}
 	if len(priceFilter) > 0 {
 		filter["price"] = priceFilter
+	}
+
+	mortgageFilter := bson.M{}
+	if q.MinMortgage != nil {
+		mortgageFilter["$gte"] = *q.MinMortgage
+	}
+	if q.MaxMortgage != nil {
+		mortgageFilter["$lte"] = *q.MaxMortgage
+	}
+	if len(mortgageFilter) > 0 {
+		filter["mortgage"] = mortgageFilter
+	}
+
+	rentFilter := bson.M{}
+	if q.MinRent != nil {
+		rentFilter["$gte"] = *q.MinRent
+	}
+	if q.MaxRent != nil {
+		rentFilter["$lte"] = *q.MaxRent
+	}
+	if len(rentFilter) > 0 {
+		filter["rent"] = rentFilter
 	}
 
 	areaFilter := bson.M{}
@@ -809,86 +898,138 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 
 func toDoc(p *Property) *propertyDoc {
 	doc := &propertyDoc{
-		PublicID:               strings.TrimSpace(p.ID),
-		Code:                   strings.TrimSpace(p.Code),
-		Title:                  strings.TrimSpace(p.Title),
-		Address:                strings.TrimSpace(p.Address),
-		City:                   strings.TrimSpace(p.City),
-		District:               strings.TrimSpace(p.District),
-		Area:                   p.Area,
-		Price:                  p.Price,
-		Mortgage:               p.Mortgage,
-		Rent:                   p.Rent,
-		PropertyType:           p.PropertyType,
-		Rooms:                  p.Rooms,
-		MasterRooms:            p.MasterRooms,
-		Floor:                  p.Floor,
-		Parking:                p.Parking,
-		Elevator:               p.Elevator,
-		ElevatorType:           strings.TrimSpace(p.ElevatorType),
-		Warehouse:              p.Warehouse,
-		Images:                 stringSlicesOrEmpty(p.Images),
-		Coordinates:            p.Coordinates,
-		Status:                 p.Status,
-		OwnerCustomerID:        strings.TrimSpace(p.OwnerCustomerID),
-		ConsultantID:           strings.TrimSpace(p.ConsultantID),
-		Description:            p.Description,
-		DealType:               p.DealType,
-		UsageType:              strings.TrimSpace(p.UsageType),
-		UsageTypes:             stringSlicesOrEmpty(p.UsageTypes),
-		UsageSections:          cloneUsageSections(p.UsageSections),
-		Province:               strings.TrimSpace(p.Province),
-		Street:                 strings.TrimSpace(p.Street),
-		Alley:                  strings.TrimSpace(p.Alley),
-		Plaque:                 strings.TrimSpace(p.Plaque),
-		UnitNumber:             strings.TrimSpace(p.UnitNumber),
-		BuildingFloors:         p.BuildingFloors,
-		UnitsPerFloor:          strings.TrimSpace(p.UnitsPerFloor),
-		BuildingAge:            strings.TrimSpace(p.BuildingAge),
-		FullAddress:            strings.TrimSpace(p.FullAddress),
-		PricePerMeter:          p.PricePerMeter,
-		PriceNegotiable:        p.PriceNegotiable,
-		PaymentCash:            p.PaymentCash,
-		PaymentInstallment:     p.PaymentInstallment,
-		PaymentBarter:          p.PaymentBarter,
-		PriceNotes:             p.PriceNotes,
-		ArchitectureStyle:      strings.TrimSpace(p.ArchitectureStyle),
-		ParkingType:            strings.TrimSpace(p.ParkingType),
-		FacadeMaterial:         strings.TrimSpace(p.FacadeMaterial),
-		FlooringType:           strings.TrimSpace(p.FlooringType),
-		CabinetType:            strings.TrimSpace(p.CabinetType),
-		GuardName:              strings.TrimSpace(p.GuardName),
-		GuardPhone:             strings.TrimSpace(p.GuardPhone),
-		PropertyCondition:      strings.TrimSpace(p.PropertyCondition),
-		UnitPosition:           strings.TrimSpace(p.UnitPosition),
-		DeedStatuses:           stringSlicesOrEmpty(p.DeedStatuses),
-		DeliveryStatus:         strings.TrimSpace(p.DeliveryStatus),
-		Amenities:              stringSlicesOrEmpty(p.Amenities),
-		OwnerName:              strings.TrimSpace(p.OwnerName),
-		OwnerMobile:            strings.TrimSpace(p.OwnerMobile),
-		IntroductionMethod:     strings.TrimSpace(p.IntroductionMethod),
-		HideOwnerPhone:         p.HideOwnerPhone,
-		FileOwnership:          strings.TrimSpace(p.FileOwnership),
-		FileScope:              strings.TrimSpace(p.FileScope),
-		PublishNationalNetwork: p.PublishNationalNetwork,
-		IsConfidential:         p.IsConfidential,
-		FollowerIDs:            stringSlicesOrEmpty(p.FollowerIDs),
-		PrivateNotes:           p.PrivateNotes,
-		PublicNotes:            p.PublicNotes,
-		CoverImageIndex:        p.CoverImageIndex,
-		Participation:          cloneParticipation(p.Participation),
-		CreatedAt:              p.CreatedAt,
-		UpdatedAt:              p.UpdatedAt,
-		DeletedAt:              p.DeletedAt,
-		DeletedBy:              p.DeletedBy,
-		DeletedByName:          p.DeletedByName,
-		DeletedByRole:          p.DeletedByRole,
-		UserPurgedAt:           p.UserPurgedAt,
-		StatusAtDelete:         p.StatusAtDelete,
-		OriginalConsultantID:   p.OriginalConsultantID,
-		OriginalConsultantName: p.OriginalConsultantName,
-		OwnershipTransferredAt: p.OwnershipTransferredAt,
-		OwnershipTransferredBy: p.OwnershipTransferredBy,
+		PublicID:                strings.TrimSpace(p.ID),
+		Code:                    strings.TrimSpace(p.Code),
+		Title:                   strings.TrimSpace(p.Title),
+		Address:                 strings.TrimSpace(p.Address),
+		City:                    strings.TrimSpace(p.City),
+		District:                strings.TrimSpace(p.District),
+		Area:                    p.Area,
+		LandArea:                p.LandArea,
+		VillaStructureType:      strings.TrimSpace(p.VillaStructureType),
+		VillaPosition:           strings.TrimSpace(p.VillaPosition),
+		LandWidth:               p.LandWidth,
+		LandDepth:               p.LandDepth,
+		PassageWidth:            p.PassageWidth,
+		BuildingDensity:         p.BuildingDensity,
+		OccupancyRatio:          p.OccupancyRatio,
+		AllowedFloors:           p.AllowedFloors,
+		LandPlacement:           strings.TrimSpace(p.LandPlacement),
+		LandUseType:             strings.TrimSpace(p.LandUseType),
+		HasDilapidatedBuilding:  p.HasDilapidatedBuilding,
+		ExistingBuildingArea:    p.ExistingBuildingArea,
+		HasMunicipalCorrection:  p.HasMunicipalCorrection,
+		MunicipalCorrectionArea: p.MunicipalCorrectionArea,
+		Exchangeable:            p.Exchangeable,
+		LandSuitabilities:       stringSlicesOrEmpty(p.LandSuitabilities),
+		ConstructionPermit:      strings.TrimSpace(p.ConstructionPermit),
+		HasThreePhasePower:      p.HasThreePhasePower,
+		CommercialGroundFloor:   p.CommercialGroundFloor,
+		RequiredParkingCount:    p.RequiredParkingCount,
+		ShopFrontage:            p.ShopFrontage,
+		ShopFloor:               strings.TrimSpace(p.ShopFloor),
+		ShopPlacement:           strings.TrimSpace(p.ShopPlacement),
+		ShopTenure:              strings.TrimSpace(p.ShopTenure),
+		ShopOccupancy:           strings.TrimSpace(p.ShopOccupancy),
+		Price:                   p.Price,
+		Mortgage:                p.Mortgage,
+		Rent:                    p.Rent,
+		RentContractType:        strings.TrimSpace(p.RentContractType),
+		VacancyStatus:           strings.TrimSpace(p.VacancyStatus),
+		LeaseDuration:           strings.TrimSpace(p.LeaseDuration),
+		Furnishing:              strings.TrimSpace(p.Furnishing),
+		RentConvertible:         p.RentConvertible,
+		ConversionRate:          p.ConversionRate,
+		MonthlyCharge:           p.MonthlyCharge,
+		RentPaymentDue:          strings.TrimSpace(p.RentPaymentDue),
+		PetsAllowed:             strings.TrimSpace(p.PetsAllowed),
+		UtilitiesPayer:          strings.TrimSpace(p.UtilitiesPayer),
+		CommercialRentSubject:   strings.TrimSpace(p.CommercialRentSubject),
+		PropertyType:            p.PropertyType,
+		Rooms:                   p.Rooms,
+		MasterRooms:             p.MasterRooms,
+		Floor:                   p.Floor,
+		Parking:                 p.Parking,
+		Elevator:                p.Elevator,
+		ElevatorType:            strings.TrimSpace(p.ElevatorType),
+		Warehouse:               p.Warehouse,
+		Images:                  stringSlicesOrEmpty(p.Images),
+		Coordinates:             p.Coordinates,
+		Status:                  p.Status,
+		OwnerCustomerID:         strings.TrimSpace(p.OwnerCustomerID),
+		ConsultantID:            strings.TrimSpace(p.ConsultantID),
+		Description:             p.Description,
+		DealType:                p.DealType,
+		ListingMode:             strings.TrimSpace(p.ListingMode),
+		UsageType:               strings.TrimSpace(p.UsageType),
+		UsageTypes:              stringSlicesOrEmpty(p.UsageTypes),
+		UsageSections:           cloneUsageSections(p.UsageSections),
+		Province:                strings.TrimSpace(p.Province),
+		Street:                  strings.TrimSpace(p.Street),
+		Alley:                   strings.TrimSpace(p.Alley),
+		Plaque:                  strings.TrimSpace(p.Plaque),
+		UnitNumber:              strings.TrimSpace(p.UnitNumber),
+		BuildingFloors:          p.BuildingFloors,
+		UnitsPerFloor:           strings.TrimSpace(p.UnitsPerFloor),
+		BuildingAge:             strings.TrimSpace(p.BuildingAge),
+		FullAddress:             strings.TrimSpace(p.FullAddress),
+		ProjectName:             strings.TrimSpace(p.ProjectName),
+		DeveloperName:           strings.TrimSpace(p.DeveloperName),
+		ProjectPhase:            strings.TrimSpace(p.ProjectPhase),
+		UnitUnassigned:          p.UnitUnassigned,
+		ExpectedDeliveryJalali:  strings.TrimSpace(p.ExpectedDeliveryJalali),
+		ExpectedDeliverySeason:  strings.TrimSpace(p.ExpectedDeliverySeason),
+		ConstructionProgress:    strings.TrimSpace(p.ConstructionProgress),
+		ProgressPercent:         p.ProgressPercent,
+		DownPayment:             p.DownPayment,
+		InstallmentCount:        p.InstallmentCount,
+		InstallmentAmount:       p.InstallmentAmount,
+		DeliveryPayment:         p.DeliveryPayment,
+		PreSaleContractStatus:   strings.TrimSpace(p.PreSaleContractStatus),
+		HasBuildingPermit:       p.HasBuildingPermit,
+		PricePerMeter:           p.PricePerMeter,
+		PriceNegotiable:         p.PriceNegotiable,
+		PaymentCash:             p.PaymentCash,
+		PaymentInstallment:      p.PaymentInstallment,
+		PaymentBarter:           p.PaymentBarter,
+		PriceNotes:              p.PriceNotes,
+		ArchitectureStyle:       strings.TrimSpace(p.ArchitectureStyle),
+		ParkingType:             strings.TrimSpace(p.ParkingType),
+		FacadeMaterial:          strings.TrimSpace(p.FacadeMaterial),
+		FlooringType:            strings.TrimSpace(p.FlooringType),
+		CabinetType:             strings.TrimSpace(p.CabinetType),
+		GuardName:               strings.TrimSpace(p.GuardName),
+		GuardPhone:              strings.TrimSpace(p.GuardPhone),
+		PropertyCondition:       strings.TrimSpace(p.PropertyCondition),
+		UnitPosition:            strings.TrimSpace(p.UnitPosition),
+		DeedStatuses:            stringSlicesOrEmpty(p.DeedStatuses),
+		DeliveryStatus:          strings.TrimSpace(p.DeliveryStatus),
+		Amenities:               stringSlicesOrEmpty(p.Amenities),
+		OwnerName:               strings.TrimSpace(p.OwnerName),
+		OwnerMobile:             strings.TrimSpace(p.OwnerMobile),
+		IntroductionMethod:      strings.TrimSpace(p.IntroductionMethod),
+		HideOwnerPhone:          p.HideOwnerPhone,
+		FileOwnership:           strings.TrimSpace(p.FileOwnership),
+		FileScope:               strings.TrimSpace(p.FileScope),
+		PublishNationalNetwork:  p.PublishNationalNetwork,
+		IsConfidential:          p.IsConfidential,
+		FollowerIDs:             stringSlicesOrEmpty(p.FollowerIDs),
+		PrivateNotes:            p.PrivateNotes,
+		PublicNotes:             p.PublicNotes,
+		CoverImageIndex:         p.CoverImageIndex,
+		Participation:           cloneParticipation(p.Participation),
+		CreatedAt:               p.CreatedAt,
+		UpdatedAt:               p.UpdatedAt,
+		DeletedAt:               p.DeletedAt,
+		DeletedBy:               p.DeletedBy,
+		DeletedByName:           p.DeletedByName,
+		DeletedByRole:           p.DeletedByRole,
+		UserPurgedAt:            p.UserPurgedAt,
+		StatusAtDelete:          p.StatusAtDelete,
+		OriginalConsultantID:    p.OriginalConsultantID,
+		OriginalConsultantName:  p.OriginalConsultantName,
+		OwnershipTransferredAt:  p.OwnershipTransferredAt,
+		OwnershipTransferredBy:  p.OwnershipTransferredBy,
 	}
 	return doc
 }
@@ -896,86 +1037,138 @@ func toDoc(p *Property) *propertyDoc {
 func fromDoc(doc *propertyDoc) *Property {
 	primary, usages, sections := HydrateUsage(doc.UsageType, doc.UsageTypes, doc.UsageSections)
 	return &Property{
-		ID:                     doc.PublicID,
-		Code:                   doc.Code,
-		Title:                  doc.Title,
-		Address:                doc.Address,
-		City:                   doc.City,
-		District:               doc.District,
-		Area:                   doc.Area,
-		Price:                  doc.Price,
-		Mortgage:               doc.Mortgage,
-		Rent:                   doc.Rent,
-		PropertyType:           doc.PropertyType,
-		Rooms:                  doc.Rooms,
-		MasterRooms:            doc.MasterRooms,
-		Floor:                  doc.Floor,
-		Parking:                doc.Parking,
-		Elevator:               doc.Elevator,
-		ElevatorType:           doc.ElevatorType,
-		Warehouse:              doc.Warehouse,
-		Images:                 stringSlicesOrEmpty(doc.Images),
-		Coordinates:            doc.Coordinates,
-		Status:                 doc.Status,
-		OwnerCustomerID:        doc.OwnerCustomerID,
-		ConsultantID:           doc.ConsultantID,
-		Description:            doc.Description,
-		DealType:               doc.DealType,
-		UsageType:              primary,
-		UsageTypes:             usages,
-		UsageSections:          sections,
-		Province:               doc.Province,
-		Street:                 doc.Street,
-		Alley:                  doc.Alley,
-		Plaque:                 doc.Plaque,
-		UnitNumber:             doc.UnitNumber,
-		BuildingFloors:         doc.BuildingFloors,
-		UnitsPerFloor:          doc.UnitsPerFloor,
-		BuildingAge:            doc.BuildingAge,
-		FullAddress:            doc.FullAddress,
-		PricePerMeter:          doc.PricePerMeter,
-		PriceNegotiable:        doc.PriceNegotiable,
-		PaymentCash:            doc.PaymentCash,
-		PaymentInstallment:     doc.PaymentInstallment,
-		PaymentBarter:          doc.PaymentBarter,
-		PriceNotes:             doc.PriceNotes,
-		ArchitectureStyle:      doc.ArchitectureStyle,
-		ParkingType:            doc.ParkingType,
-		FacadeMaterial:         doc.FacadeMaterial,
-		FlooringType:           doc.FlooringType,
-		CabinetType:            doc.CabinetType,
-		GuardName:              doc.GuardName,
-		GuardPhone:             doc.GuardPhone,
-		PropertyCondition:      doc.PropertyCondition,
-		UnitPosition:           doc.UnitPosition,
-		DeedStatuses:           stringSlicesOrEmpty(doc.DeedStatuses),
-		DeliveryStatus:         doc.DeliveryStatus,
-		Amenities:              stringSlicesOrEmpty(doc.Amenities),
-		OwnerName:              doc.OwnerName,
-		OwnerMobile:            doc.OwnerMobile,
-		IntroductionMethod:     doc.IntroductionMethod,
-		HideOwnerPhone:         doc.HideOwnerPhone,
-		FileOwnership:          doc.FileOwnership,
-		FileScope:              doc.FileScope,
-		PublishNationalNetwork: doc.PublishNationalNetwork,
-		IsConfidential:         doc.IsConfidential,
-		FollowerIDs:            stringSlicesOrEmpty(doc.FollowerIDs),
-		PrivateNotes:           doc.PrivateNotes,
-		PublicNotes:            doc.PublicNotes,
-		CoverImageIndex:        doc.CoverImageIndex,
-		Participation:          cloneParticipation(doc.Participation),
-		CreatedAt:              doc.CreatedAt,
-		UpdatedAt:              doc.UpdatedAt,
-		DeletedAt:              doc.DeletedAt,
-		DeletedBy:              doc.DeletedBy,
-		DeletedByName:          doc.DeletedByName,
-		DeletedByRole:          doc.DeletedByRole,
-		UserPurgedAt:           doc.UserPurgedAt,
-		StatusAtDelete:         doc.StatusAtDelete,
-		OriginalConsultantID:   doc.OriginalConsultantID,
-		OriginalConsultantName: doc.OriginalConsultantName,
-		OwnershipTransferredAt: doc.OwnershipTransferredAt,
-		OwnershipTransferredBy: doc.OwnershipTransferredBy,
+		ID:                      doc.PublicID,
+		Code:                    doc.Code,
+		Title:                   doc.Title,
+		Address:                 doc.Address,
+		City:                    doc.City,
+		District:                doc.District,
+		Area:                    doc.Area,
+		LandArea:                doc.LandArea,
+		VillaStructureType:      doc.VillaStructureType,
+		VillaPosition:           doc.VillaPosition,
+		LandWidth:               doc.LandWidth,
+		LandDepth:               doc.LandDepth,
+		PassageWidth:            doc.PassageWidth,
+		BuildingDensity:         doc.BuildingDensity,
+		OccupancyRatio:          doc.OccupancyRatio,
+		AllowedFloors:           doc.AllowedFloors,
+		LandPlacement:           doc.LandPlacement,
+		LandUseType:             doc.LandUseType,
+		HasDilapidatedBuilding:  doc.HasDilapidatedBuilding,
+		ExistingBuildingArea:    doc.ExistingBuildingArea,
+		HasMunicipalCorrection:  doc.HasMunicipalCorrection,
+		MunicipalCorrectionArea: doc.MunicipalCorrectionArea,
+		Exchangeable:            doc.Exchangeable,
+		LandSuitabilities:       stringSlicesOrEmpty(doc.LandSuitabilities),
+		ConstructionPermit:      doc.ConstructionPermit,
+		HasThreePhasePower:      doc.HasThreePhasePower,
+		CommercialGroundFloor:   doc.CommercialGroundFloor,
+		RequiredParkingCount:    doc.RequiredParkingCount,
+		ShopFrontage:            doc.ShopFrontage,
+		ShopFloor:               doc.ShopFloor,
+		ShopPlacement:           doc.ShopPlacement,
+		ShopTenure:              doc.ShopTenure,
+		ShopOccupancy:           doc.ShopOccupancy,
+		Price:                   doc.Price,
+		Mortgage:                doc.Mortgage,
+		Rent:                    doc.Rent,
+		RentContractType:        doc.RentContractType,
+		VacancyStatus:           doc.VacancyStatus,
+		LeaseDuration:           doc.LeaseDuration,
+		Furnishing:              doc.Furnishing,
+		RentConvertible:         doc.RentConvertible,
+		ConversionRate:          doc.ConversionRate,
+		MonthlyCharge:           doc.MonthlyCharge,
+		RentPaymentDue:          doc.RentPaymentDue,
+		PetsAllowed:             doc.PetsAllowed,
+		UtilitiesPayer:          doc.UtilitiesPayer,
+		CommercialRentSubject:   doc.CommercialRentSubject,
+		PropertyType:            doc.PropertyType,
+		Rooms:                   doc.Rooms,
+		MasterRooms:             doc.MasterRooms,
+		Floor:                   doc.Floor,
+		Parking:                 doc.Parking,
+		Elevator:                doc.Elevator,
+		ElevatorType:            doc.ElevatorType,
+		Warehouse:               doc.Warehouse,
+		Images:                  stringSlicesOrEmpty(doc.Images),
+		Coordinates:             doc.Coordinates,
+		Status:                  doc.Status,
+		OwnerCustomerID:         doc.OwnerCustomerID,
+		ConsultantID:            doc.ConsultantID,
+		Description:             doc.Description,
+		DealType:                doc.DealType,
+		ListingMode:             doc.ListingMode,
+		UsageType:               primary,
+		UsageTypes:              usages,
+		UsageSections:           sections,
+		Province:                doc.Province,
+		Street:                  doc.Street,
+		Alley:                   doc.Alley,
+		Plaque:                  doc.Plaque,
+		UnitNumber:              doc.UnitNumber,
+		BuildingFloors:          doc.BuildingFloors,
+		UnitsPerFloor:           doc.UnitsPerFloor,
+		BuildingAge:             doc.BuildingAge,
+		FullAddress:             doc.FullAddress,
+		ProjectName:             doc.ProjectName,
+		DeveloperName:           doc.DeveloperName,
+		ProjectPhase:            doc.ProjectPhase,
+		UnitUnassigned:          doc.UnitUnassigned,
+		ExpectedDeliveryJalali:  doc.ExpectedDeliveryJalali,
+		ExpectedDeliverySeason:  doc.ExpectedDeliverySeason,
+		ConstructionProgress:    doc.ConstructionProgress,
+		ProgressPercent:         doc.ProgressPercent,
+		DownPayment:             doc.DownPayment,
+		InstallmentCount:        doc.InstallmentCount,
+		InstallmentAmount:       doc.InstallmentAmount,
+		DeliveryPayment:         doc.DeliveryPayment,
+		PreSaleContractStatus:   doc.PreSaleContractStatus,
+		HasBuildingPermit:       doc.HasBuildingPermit,
+		PricePerMeter:           doc.PricePerMeter,
+		PriceNegotiable:         doc.PriceNegotiable,
+		PaymentCash:             doc.PaymentCash,
+		PaymentInstallment:      doc.PaymentInstallment,
+		PaymentBarter:           doc.PaymentBarter,
+		PriceNotes:              doc.PriceNotes,
+		ArchitectureStyle:       doc.ArchitectureStyle,
+		ParkingType:             doc.ParkingType,
+		FacadeMaterial:          doc.FacadeMaterial,
+		FlooringType:            doc.FlooringType,
+		CabinetType:             doc.CabinetType,
+		GuardName:               doc.GuardName,
+		GuardPhone:              doc.GuardPhone,
+		PropertyCondition:       doc.PropertyCondition,
+		UnitPosition:            doc.UnitPosition,
+		DeedStatuses:            stringSlicesOrEmpty(doc.DeedStatuses),
+		DeliveryStatus:          doc.DeliveryStatus,
+		Amenities:               stringSlicesOrEmpty(doc.Amenities),
+		OwnerName:               doc.OwnerName,
+		OwnerMobile:             doc.OwnerMobile,
+		IntroductionMethod:      doc.IntroductionMethod,
+		HideOwnerPhone:          doc.HideOwnerPhone,
+		FileOwnership:           doc.FileOwnership,
+		FileScope:               doc.FileScope,
+		PublishNationalNetwork:  doc.PublishNationalNetwork,
+		IsConfidential:          doc.IsConfidential,
+		FollowerIDs:             stringSlicesOrEmpty(doc.FollowerIDs),
+		PrivateNotes:            doc.PrivateNotes,
+		PublicNotes:             doc.PublicNotes,
+		CoverImageIndex:         doc.CoverImageIndex,
+		Participation:           cloneParticipation(doc.Participation),
+		CreatedAt:               doc.CreatedAt,
+		UpdatedAt:               doc.UpdatedAt,
+		DeletedAt:               doc.DeletedAt,
+		DeletedBy:               doc.DeletedBy,
+		DeletedByName:           doc.DeletedByName,
+		DeletedByRole:           doc.DeletedByRole,
+		UserPurgedAt:            doc.UserPurgedAt,
+		StatusAtDelete:          doc.StatusAtDelete,
+		OriginalConsultantID:    doc.OriginalConsultantID,
+		OriginalConsultantName:  doc.OriginalConsultantName,
+		OwnershipTransferredAt:  doc.OwnershipTransferredAt,
+		OwnershipTransferredBy:  doc.OwnershipTransferredBy,
 	}
 }
 

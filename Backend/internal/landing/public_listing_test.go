@@ -110,8 +110,14 @@ func TestPropertyToFeaturedItemUsesPrivacyDefaults(t *testing.T) {
 	if item.Img != "/uploads/b.webp" {
 		t.Fatalf("cover img=%q", item.Img)
 	}
-	if item.Gallery != 1 {
-		t.Fatalf("gallery should not expose full count, got %d", item.Gallery)
+	if item.Gallery != 2 || len(item.Images) != 2 {
+		t.Fatalf("gallery should include all photos, got count=%d images=%v", item.Gallery, item.Images)
+	}
+	if item.Images[0] != "/uploads/b.webp" || item.Images[1] != "/uploads/a.webp" {
+		t.Fatalf("cover should lead gallery: %v", item.Images)
+	}
+	if strings.Contains(item.Place, "گلستان") || strings.Contains(item.Title, "پلاک") {
+		t.Fatalf("leaked address: title=%q place=%q", item.Title, item.Place)
 	}
 }
 
@@ -148,8 +154,22 @@ func TestOverlayOverridesDefaults(t *testing.T) {
 	if item.Area != 140 || item.Rooms != 3 {
 		t.Fatalf("area=%d rooms=%d", item.Area, item.Rooms)
 	}
-	if item.Img != "" || item.Gallery != 0 {
-		t.Fatalf("images should be hidden: img=%q gallery=%d", item.Img, item.Gallery)
+	if item.Img != "" || item.Gallery != 0 || len(item.Images) != 0 {
+		t.Fatalf("images should be hidden: img=%q gallery=%d images=%v", item.Img, item.Gallery, item.Images)
+	}
+}
+
+func TestAlternateCoverKeepsGallery(t *testing.T) {
+	p := sampleSaleProperty()
+	item := propertyToFeaturedItem(p, FeaturedListing{
+		PropertyID: p.ID,
+		Overlay:    FeaturedListingOverlay{Image: "/landing/alt.webp"},
+	}, 0)
+	if item.Img != "/landing/alt.webp" {
+		t.Fatalf("img=%q", item.Img)
+	}
+	if item.Gallery != 3 || item.Images[0] != "/landing/alt.webp" {
+		t.Fatalf("gallery=%d images=%v", item.Gallery, item.Images)
 	}
 }
 

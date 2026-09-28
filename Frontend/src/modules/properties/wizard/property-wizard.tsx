@@ -49,8 +49,12 @@ import {
   propertyDefaultValues,
   propertyToFormValues,
   propertyWizardSchema,
+  standardStep0Fields,
+  standardStep3Fields,
+  standardStep4Fields,
   type PropertyFormValues,
 } from "@/modules/properties/property-schema";
+import { deedStatusesFieldLabel, isHouseOrVilla, isShop } from "@/constants";
 import {
   clearWizardDraft,
   isMeaningfulDraft,
@@ -77,6 +81,7 @@ import {
 
 const FIELD_LABELS: Partial<Record<string, string>> = {
   dealType: "نوع معامله",
+  listingMode: "وضعیت فایل",
   title: "عنوان ملک",
   code: "کد ملک",
   propertyType: "نوع ملک",
@@ -84,6 +89,28 @@ const FIELD_LABELS: Partial<Record<string, string>> = {
   additionalUsageTypes: "کاربری‌های دیگر",
   usageSections: "جزئیات کاربری بخش‌ها",
   area: "متراژ",
+  landArea: "متراژ زمین",
+  shopFrontage: "عرض دهنه",
+  shopFloor: "طبقه مغازه",
+  shopPlacement: "موقعیت مغازه",
+  villaStructureType: "نوع ویلا / سازه",
+  villaPosition: "موقعیت ملک",
+  landWidth: "عرض ملک",
+  landDepth: "طول / عمق ملک",
+  passageWidth: "عرض گذر",
+  buildingDensity: "تراکم ساخت",
+  occupancyRatio: "سطح اشغال",
+  allowedFloors: "طبقات مجاز ساخت",
+  landPlacement: "موقعیت قرارگیری",
+  landUseType: "کاربری طبق طرح",
+  landSuitabilities: "مناسب برای",
+  constructionPermit: "وضعیت مجوز ساخت",
+  existingBuildingArea: "متراژ بنای موجود",
+  municipalCorrectionArea: "متراژ اصلاحی",
+  hasMunicipalCorrection: "اصلاحی شهرداری",
+  hasThreePhasePower: "برق سه‌فاز",
+  commercialGroundFloor: "همکف تجاری",
+  requiredParkingCount: "تعداد پارکینگ مورد نیاز",
   rooms: "تعداد خواب",
   masterRooms: "نوع خواب",
   province: "استان",
@@ -99,10 +126,34 @@ const FIELD_LABELS: Partial<Record<string, string>> = {
   buildingAge: "سال ساخت",
   fullAddress: "آدرس کامل",
   coordinates: "موقعیت روی نقشه",
+  projectName: "نام پروژه",
+  developerName: "سازنده",
+  projectPhase: "فاز / بلوک",
+  unitUnassigned: "واحد تخصیص‌نیافته",
+  expectedDeliveryJalali: "سال تحویل تقریبی",
+  expectedDeliverySeason: "فصل تحویل",
+  constructionProgress: "مرحله ساخت",
+  progressPercent: "درصد پیشرفت",
+  downPayment: "بیعانه",
+  installmentCount: "تعداد اقساط",
+  installmentAmount: "مبلغ هر قسط",
+  deliveryPayment: "مبلغ زمان تحویل",
+  preSaleContractStatus: "وضعیت قرارداد پیش‌فروش",
+  hasBuildingPermit: "پروانه ساخت",
   price: "قیمت کل",
   pricePerMeter: "قیمت هر متر",
   mortgage: "رهن",
   rent: "اجاره ماهانه",
+  rentContractType: "نوع قرارداد اجاره",
+  vacancyStatus: "وضعیت تخلیه",
+  leaseDuration: "مدت قرارداد",
+  furnishing: "مبله",
+  rentConvertible: "قابلیت تبدیل رهن و اجاره",
+  conversionRate: "نرخ تبدیل رهن و اجاره",
+  monthlyCharge: "شارژ ماهانه",
+  rentPaymentDue: "موعد پرداخت اجاره",
+  petsAllowed: "حیوان خانگی",
+  utilitiesPayer: "پرداخت‌کننده قبوض",
   paymentCash: "روش پرداخت",
   priceNotes: "توضیح قیمت",
   architectureStyle: "دیزاین داخلی",
@@ -115,6 +166,9 @@ const FIELD_LABELS: Partial<Record<string, string>> = {
   guardPhone: "شماره تماس نگهبان",
   propertyCondition: "وضعیت کلی ملک",
   unitPosition: "موقعیت واحد",
+  shopTenure: "نوع حق",
+  shopOccupancy: "وضعیت کسب",
+  commercialRentSubject: "موضوع اجاره",
   deedStatuses: "وضعیت سند",
   deliveryStatus: "وضعیت تحویل",
   amenities: "امکانات",
@@ -124,6 +178,27 @@ const FIELD_LABELS: Partial<Record<string, string>> = {
   publicNotes: "توضیحات عمومی",
   images: "تصاویر ملک",
 };
+
+function resolveFieldLabel(
+  key: string,
+  propertyType?: PropertyFormValues["propertyType"],
+): string {
+  if (key === "deedStatuses") return deedStatusesFieldLabel(propertyType);
+  return FIELD_LABELS[key] ?? key;
+}
+
+function mapPropertySaveError(err: unknown): string {
+  const message = err instanceof Error ? err.message : "";
+  const map: Record<string, string> = {
+    "owner mobile does not match":
+      "شماره واردشده با شماره ثبت‌شده مالک هم‌خوان نیست",
+    "ownerMobile is required": "شماره موبایل مالک الزامی است",
+    "owner customer not found": "مالک انتخاب‌شده یافت نشد",
+    "invalid mobile number": "شماره موبایل معتبر نیست",
+  };
+  if (message && map[message]) return map[message];
+  return message || "ذخیره ملک ناموفق بود";
+}
 
 function toastRequiredFields(labels: string[]) {
   const unique = [...new Set(labels.filter(Boolean))];
@@ -171,12 +246,15 @@ function finalizeGalleryUrls(
   };
 }
 
-function labelsFromErrors(errors: FieldErrors<PropertyFormValues>): string[] {
+function labelsFromErrors(
+  errors: FieldErrors<PropertyFormValues>,
+  propertyType?: PropertyFormValues["propertyType"],
+): string[] {
   const labels: string[] = [];
   for (const key of Object.keys(FIELD_LABELS)) {
     const err = errors[key as keyof FieldErrors<PropertyFormValues>];
     if (err && typeof err === "object" && "message" in err && err.message) {
-      labels.push(FIELD_LABELS[key]!);
+      labels.push(resolveFieldLabel(key, propertyType));
     }
   }
   return labels;
@@ -222,11 +300,57 @@ export function PropertyWizard({
   const draftTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const quotaWarnedRef = React.useRef(false);
   const imagesWarnedRef = React.useRef(false);
+  const advancingRef = React.useRef(false);
+  const skipStepScrollRef = React.useRef(true);
+  const wizardTopRef = React.useRef<HTMLDivElement>(null);
   const [restoringDraft, setRestoringDraft] = React.useState(false);
 
   React.useEffect(() => {
     setOwners(initialOwners);
   }, [initialOwners]);
+
+  // Reset scroll when the step changes so mobile users see the start of the new step.
+  // Dashboard shell may scroll on `main`, `window`, or another overflow ancestor — reset all.
+  React.useLayoutEffect(() => {
+    if (skipStepScrollRef.current) {
+      skipStepScrollRef.current = false;
+      return;
+    }
+
+    const resetScroll = () => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement) active.blur();
+
+      const anchor = wizardTopRef.current;
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+
+      let node: HTMLElement | null = anchor;
+      while (node) {
+        if (node.scrollTop) node.scrollTop = 0;
+        node = node.parentElement;
+      }
+
+      document.querySelectorAll("main").forEach((el) => {
+        if (el instanceof HTMLElement) el.scrollTop = 0;
+      });
+
+      anchor?.scrollIntoView({ block: "start", behavior: "auto" });
+    };
+
+    resetScroll();
+    // Re-run after paint: new step height / focused "Next" button can re-scroll on mobile.
+    const raf = window.requestAnimationFrame(() => {
+      resetScroll();
+      window.requestAnimationFrame(resetScroll);
+    });
+    const timer = window.setTimeout(resetScroll, 50);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [step]);
 
   const resolver = zodResolver(
     propertyWizardSchema,
@@ -480,11 +604,12 @@ export function PropertyWizard({
   };
 
   const collectMissing = (fields: Path<PropertyFormValues>[]) => {
+    const propertyType = watch("propertyType");
     const missing: string[] = [];
     for (const field of fields) {
       const { error } = getFieldState(field, form.formState);
       if (error) {
-        missing.push(FIELD_LABELS[field] ?? field);
+        missing.push(resolveFieldLabel(field, propertyType));
       }
     }
     return missing;
@@ -495,23 +620,19 @@ export function PropertyWizard({
     missing: string[];
     duplicateCode?: boolean;
   }> => {
-    const fields = (stepFields[step] ?? []) as Path<PropertyFormValues>[];
+    const propertyType = watch("propertyType");
+    let fields = (stepFields[step] ?? []) as Path<PropertyFormValues>[];
+    if (!isParticipation && step === 3) {
+      fields = standardStep3Fields(propertyType) as Path<PropertyFormValues>[];
+    } else if (!isParticipation && step === 4) {
+      fields = standardStep4Fields(propertyType) as Path<PropertyFormValues>[];
+    }
 
     if (step === 0) {
-      const stepFieldsList = (
-        isParticipation
-          ? (["dealType", "title", "code"] as const)
-          : ([
-              "dealType",
-              "title",
-              "code",
-              "propertyType",
-              "usageType",
-              "additionalUsageTypes",
-              "usageSections",
-              "area",
-              "rooms",
-            ] as const)
+      const stepFieldsList = standardStep0Fields(
+        isParticipation,
+        propertyType,
+        dealType,
       ) as Path<PropertyFormValues>[];
       const ok = await trigger(stepFieldsList);
       const missing = ok ? [] : collectMissing(stepFieldsList);
@@ -609,25 +730,44 @@ export function PropertyWizard({
     const ok = await trigger(fields);
     const missing = ok ? [] : collectMissing(fields);
     if (!ok && missing.length === 0) {
-      missing.push(...labelsFromErrors(form.formState.errors));
+      missing.push(...labelsFromErrors(form.formState.errors, watch("propertyType")));
     }
     return { ok: missing.length === 0, missing };
   };
 
   const goNext = async () => {
-    const { ok, missing, duplicateCode } = await validateStep();
-    if (!ok) {
-      if (!duplicateCode) {
-        toastRequiredFields(missing);
+    // Click and an implicit form submit can both reach here in one gesture.
+    if (advancingRef.current) return;
+    advancingRef.current = true;
+    try {
+      const { ok, missing, duplicateCode } = await validateStep();
+      if (!ok) {
+        if (!duplicateCode) {
+          toastRequiredFields(missing);
+        }
+        return;
       }
-      return;
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      setStep((s) => Math.min(s + 1, stepLabels.length - 1));
+    } finally {
+      advancingRef.current = false;
     }
-    setStep((s) => Math.min(s + 1, stepLabels.length - 1));
   };
 
-  const goPrev = () => setStep((s) => Math.max(s - 1, 0));
+  const goPrev = () => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setStep((s) => Math.max(s - 1, 0));
+  };
 
   const onSubmit = async (values: PropertyFormValues) => {
+    // Edit mode is already complete, so a submit before the last step would
+    // save and leave. Owner/gallery (or participation finalize) must stay reachable.
+    if (step < stepLabels.length - 1) return;
+
     // Prefer freshly picked gallery files over stale form URLs.
     const syncedImages = imageMeta.map((i) => i.url).filter(Boolean);
     if (syncedImages.length === 0) {
@@ -716,7 +856,7 @@ export function PropertyWizard({
       onSuccess?.(saved);
       router.push(`/properties/${saved.id}`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "ذخیره ملک ناموفق بود");
+      toast.error(mapPropertySaveError(err));
     }
   };
 
@@ -724,7 +864,7 @@ export function PropertyWizard({
   const isLast = step === stepLabels.length - 1;
 
   return (
-    <div className={cn("space-y-6", className)}>
+    <div ref={wizardTopRef} className={cn("space-y-6", className)}>
       {draftDecision === "pending" && pendingDraft ? (
         <div className="flex flex-col gap-3 rounded-xl border border-violet-500/30 bg-violet-500/5 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
@@ -760,22 +900,78 @@ export function PropertyWizard({
       />
 
       <form
-        onSubmit={handleSubmit(onSubmit, (formErrors) => {
-          toastRequiredFields(labelsFromErrors(formErrors));
-          // Jump toward first failing standard step when possible
-          if (!isParticipation) {
-            if (formErrors.dealType || formErrors.title || formErrors.code || formErrors.propertyType) setStep(0);
-            else if (
-              formErrors.province ||
-              formErrors.city ||
-              formErrors.floor ||
-              formErrors.buildingAge
-            )
-              setStep(1);
-            else if (formErrors.price) setStep(2);
-            else if (formErrors.ownerName || formErrors.ownerMobile) setStep(5);
+        onSubmit={(event) => {
+          // Standard wizard: steps 0–4 advance. Participation: steps 0–3 advance.
+          // Save only when the visible stepper is on its last step.
+          if (step < stepLabels.length - 1) {
+            event.preventDefault();
+            void goNext();
+            return;
           }
-        })}
+          void handleSubmit(onSubmit, (formErrors) => {
+            toastRequiredFields(
+              labelsFromErrors(formErrors, getValues("propertyType")),
+            );
+            // Jump toward first failing standard step when possible
+            if (!isParticipation) {
+              if (
+                formErrors.dealType ||
+                formErrors.title ||
+                formErrors.code ||
+                formErrors.propertyType ||
+                formErrors.landArea ||
+                formErrors.landWidth ||
+                formErrors.landDepth ||
+                formErrors.passageWidth ||
+                formErrors.buildingDensity ||
+                formErrors.occupancyRatio ||
+                formErrors.landPlacement ||
+                formErrors.landUseType ||
+                formErrors.municipalCorrectionArea ||
+                formErrors.shopFrontage ||
+                formErrors.shopFloor ||
+                formErrors.shopPlacement ||
+                formErrors.area ||
+                (formErrors.buildingAge && isHouseOrVilla(getValues("propertyType")))
+              )
+                setStep(0);
+              else if (
+                formErrors.province ||
+                formErrors.city ||
+                formErrors.floor ||
+                formErrors.unitNumber ||
+                formErrors.buildingAge
+              )
+                setStep(1);
+              else if (formErrors.price) setStep(2);
+              else if (
+                formErrors.villaStructureType ||
+                formErrors.villaPosition ||
+                formErrors.landSuitabilities ||
+                formErrors.constructionPermit ||
+                formErrors.existingBuildingArea ||
+                formErrors.allowedFloors ||
+                formErrors.requiredParkingCount ||
+                formErrors.shopTenure ||
+                formErrors.shopOccupancy ||
+                formErrors.commercialRentSubject ||
+                formErrors.facadeMaterial ||
+                formErrors.flooringType ||
+                (formErrors.deedStatuses &&
+                  isShop(getValues("propertyType")))
+              )
+                setStep(3);
+              else if (
+                formErrors.deliveryStatus ||
+                formErrors.amenities ||
+                (formErrors.deedStatuses &&
+                  !isShop(getValues("propertyType")))
+              )
+                setStep(4);
+              else if (formErrors.ownerName || formErrors.ownerMobile) setStep(5);
+            }
+          })(event);
+        }}
         className="rounded-xl border border-border/60 bg-card p-4 sm:p-6"
         noValidate
       >
@@ -863,7 +1059,14 @@ export function PropertyWizard({
               </span>
             ) : null}
             {!isLast ? (
-              <Button type="button" onClick={() => void goNext()} disabled={busy}>
+              <Button
+                type="button"
+                onClick={(event) => {
+                  event.preventDefault();
+                  void goNext();
+                }}
+                disabled={busy}
+              >
                 {checkingCode ? <Loader2Icon className="animate-spin" /> : null}
                 بعدی
                 <ArrowLeftIcon />

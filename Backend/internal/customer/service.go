@@ -17,7 +17,7 @@ type UserLookup interface {
 type Service interface {
 	Create(ctx context.Context, req CreateCustomerRequest) (*CustomerResponse, error)
 	GetByID(ctx context.Context, id string) (*CustomerResponse, error)
-	GetOwnerContact(ctx context.Context, id string) (name, mobile string, err error)
+	GetOwnerContact(ctx context.Context, id string) (name, mobile, assignedConsultantID string, err error)
 	Update(ctx context.Context, id string, req UpdateCustomerRequest) (*CustomerResponse, error)
 	UpdateStatus(ctx context.Context, id string, isActive bool) (*CustomerResponse, error)
 	SoftDelete(ctx context.Context, id string) error
@@ -159,21 +159,26 @@ func (s *service) GetByID(ctx context.Context, id string) (*CustomerResponse, er
 	return s.toPrivateResponse(ctx, c)
 }
 
-// GetOwnerContact returns unredacted name/mobile for internal property linking.
-func (s *service) GetOwnerContact(ctx context.Context, id string) (name, mobile string, err error) {
+// GetOwnerContact returns unredacted name, mobile, and assignee for internal
+// property linking. Callers use mobile only to compare a typed proof; they must
+// not copy it onto a client response.
+func (s *service) GetOwnerContact(ctx context.Context, id string) (name, mobile, assignedConsultantID string, err error) {
 	c, err := s.repo.FindByID(ctx, id)
 	if err != nil {
-		return "", "", err
+		return "", "", "", err
 	}
-	return c.Name, c.Mobile, nil
+	return c.Name, c.Mobile, c.AssignedConsultantID, nil
 }
 
-func (s *service) requireCanManage(ctx context.Context, customerID string) error {
-	ids, err := s.consultantIDsForOwner(ctx, customerID)
+func (s *service) requireCanManage(ctx context.Context, c *Customer) error {
+	if c == nil {
+		return restrictedErr()
+	}
+	ids, err := s.consultantIDsForOwner(ctx, c.ID)
 	if err != nil {
 		return err
 	}
-	if !canViewFromCtx(ctx, ids) {
+	if !canViewFromCtx(ctx, c.AssignedConsultantID, ids) {
 		return restrictedErr()
 	}
 	return nil
@@ -185,7 +190,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdateCustomerReque
 		return nil, err
 	}
 
-	if err := s.requireCanManage(ctx, c.ID); err != nil {
+	if err := s.requireCanManage(ctx, c); err != nil {
 		return nil, err
 	}
 
@@ -271,7 +276,7 @@ func (s *service) UpdateStatus(ctx context.Context, id string, isActive bool) (*
 	if err != nil {
 		return nil, err
 	}
-	if err := s.requireCanManage(ctx, c.ID); err != nil {
+	if err := s.requireCanManage(ctx, c); err != nil {
 		return nil, err
 	}
 	c.IsActive = isActive
@@ -286,7 +291,7 @@ func (s *service) SoftDelete(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.requireCanManage(ctx, c.ID); err != nil {
+	if err := s.requireCanManage(ctx, c); err != nil {
 		return err
 	}
 	deletedBy := requestctx.UserID(ctx)

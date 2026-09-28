@@ -19,6 +19,31 @@ export type DivarAdProperty = {
   district?: string;
   street?: string;
   area?: number;
+  landArea?: number;
+  landWidth?: number;
+  landDepth?: number;
+  passageWidth?: number;
+  buildingDensity?: number;
+  occupancyRatio?: number;
+  allowedFloors?: number;
+  landPlacement?: string;
+  landUseType?: string;
+  hasDilapidatedBuilding?: boolean;
+  existingBuildingArea?: number;
+  hasMunicipalCorrection?: boolean;
+  municipalCorrectionArea?: number;
+  exchangeable?: boolean;
+  constructionPermit?: string;
+  hasThreePhasePower?: boolean;
+  commercialGroundFloor?: boolean;
+  requiredParkingCount?: number;
+  shopFrontage?: number;
+  shopFloor?: string;
+  shopPlacement?: string;
+  shopTenure?: string;
+  shopOccupancy?: string;
+  villaStructureType?: string;
+  villaPosition?: string;
   rooms?: number;
   masterRooms?: number;
   floor?: number;
@@ -27,9 +52,29 @@ export type DivarAdProperty = {
   warehouse?: boolean;
   amenities?: string[];
   buildingAge?: string;
+  listingMode?: string;
+  projectName?: string;
+  developerName?: string;
+  projectPhase?: string;
+  expectedDeliveryJalali?: string;
+  expectedDeliverySeason?: string;
+  constructionProgress?: string;
+  downPayment?: number;
+  installmentCount?: number;
   price?: number;
   mortgage?: number;
   rent?: number;
+  rentContractType?: string;
+  vacancyStatus?: string;
+  leaseDuration?: string;
+  furnishing?: string;
+  rentConvertible?: boolean;
+  conversionRate?: number;
+  monthlyCharge?: number;
+  rentPaymentDue?: string;
+  petsAllowed?: string;
+  utilitiesPayer?: string;
+  commercialRentSubject?: string;
   priceNegotiable?: boolean;
   publicNotes?: string;
   description?: string;
@@ -58,13 +103,47 @@ const DEAL_LABELS: Record<string, string> = {
   PARTICIPATION: "مشارکت",
 };
 
+const CONSTRUCTION_STAGE_LABELS: Record<string, string> = {
+  FOUNDATION: "فونداسیون",
+  STRUCTURE: "اسکلت",
+  ROUGH: "سفت‌کاری",
+  FINISHING: "نازک‌کاری",
+  FINAL: "تکمیل",
+};
+
+const DELIVERY_SEASON_LABELS: Record<string, string> = {
+  SPRING: "بهار",
+  SUMMER: "تابستان",
+  FALL: "پاییز",
+  WINTER: "زمستان",
+};
+
 const TYPE_LABELS: Record<string, string> = {
   APARTMENT: "آپارتمان",
-  HOUSE: "خانه",
+  HOUSE: "ویلا",
   VILLA: "ویلا",
   OFFICE: "اداری",
   SHOP: "مغازه",
   LAND: "زمین",
+};
+
+const SHOP_FLOOR_LABELS: Record<string, string> = {
+  GROUND: "همکف",
+  BASEMENT: "زیرزمین",
+  MEZZANINE: "نیم‌طبقه",
+  UPPER: "طبقه بالا",
+};
+
+const SHOP_TENURE_LABELS: Record<string, string> = {
+  OWNERSHIP: "ملکی",
+  GOODWILL: "سرقفلی",
+  BUSINESS_RIGHT: "حق کسب و پیشه",
+};
+
+const SHOP_OCCUPANCY_LABELS: Record<string, string> = {
+  VACANT: "تخلیه",
+  TENANTED: "دارای مستأجر",
+  OPERATING: "در حال فعالیت",
 };
 
 const BUILDING_AGE_LABELS: Record<string, string> = {
@@ -143,6 +222,53 @@ function amenityLine(property: DivarAdProperty): string | null {
   return `امکانات: ${flags.join("، ")}`;
 }
 
+const RENT_CONTRACT_LABELS: Record<string, string> = {
+  MORTGAGE_ONLY: "رهن کامل",
+  MORTGAGE_AND_RENT: "رهن و اجاره",
+  RENT_ONLY: "اجاره خالی",
+};
+
+const COMMERCIAL_RENT_SUBJECT_LABELS: Record<string, string> = {
+  PROPERTY: "اجاره ملک",
+  GOODWILL: "سرقفلی / حق کسب",
+  PROPERTY_AND_GOODWILL: "اجاره ملک + سرقفلی",
+};
+
+const VACANCY_LABELS: Record<string, string> = {
+  VACANT: "تخلیه",
+  TENANTED: "در اختیار مستأجر فعلی",
+};
+
+const LEASE_DURATION_LABELS: Record<string, string> = {
+  SIX_MONTHS: "۶ ماه",
+  ONE_YEAR: "۱ سال",
+  TWO_YEARS: "۲ سال",
+  NEGOTIABLE: "توافقی",
+};
+
+const FURNISHING_LABELS: Record<string, string> = {
+  EMPTY: "خالی",
+  SEMI: "نیمه‌مبله",
+  FULL: "مبله کامل",
+};
+
+const RENT_PAYMENT_DUE_LABELS: Record<string, string> = {
+  MONTH_START: "اول ماه",
+  MONTH_MID: "وسط ماه",
+  MONTH_END: "آخر ماه",
+};
+
+const PETS_LABELS: Record<string, string> = {
+  ALLOWED: "مجاز",
+  NOT_ALLOWED: "غیرمجاز",
+};
+
+const UTILITIES_PAYER_LABELS: Record<string, string> = {
+  TENANT: "مستأجر",
+  LANDLORD: "موجر",
+  SHARED: "توافقی / مشترک",
+};
+
 function priceLines(property: DivarAdProperty): string[] {
   const lines: string[] = [];
   const isRent =
@@ -150,11 +276,28 @@ function priceLines(property: DivarAdProperty): string[] {
     (property.mortgage ?? 0) > 0 ||
     (property.rent ?? 0) > 0;
   if (isRent && property.dealType !== "SALE" && property.dealType !== "PRE_SALE") {
-    if ((property.mortgage ?? 0) > 0) {
-      lines.push(`رهن: ${formatToman(property.mortgage ?? 0)}`);
+    const contract = RENT_CONTRACT_LABELS[property.rentContractType ?? ""];
+    if (contract) lines.push(`نوع قرارداد: ${contract}`);
+    const subject = COMMERCIAL_RENT_SUBJECT_LABELS[property.commercialRentSubject ?? ""];
+    if (subject) lines.push(`موضوع اجاره: ${subject}`);
+    const goodwill =
+      property.commercialRentSubject === "GOODWILL" ||
+      property.commercialRentSubject === "PROPERTY_AND_GOODWILL";
+    const mortgage = property.mortgage ?? 0;
+    const rent = property.rent ?? 0;
+    if (mortgage > 0 && rent <= 0) {
+      lines.push(`${goodwill ? "رهن سرقفلی" : "رهن کامل"}: ${formatToman(mortgage)}`);
+    } else {
+      if (mortgage > 0) lines.push(`${goodwill ? "رهن سرقفلی" : "رهن"}: ${formatToman(mortgage)}`);
+      if (rent > 0) lines.push(`${goodwill ? "اجاره سرقفلی" : "اجاره"}: ${formatToman(rent)}`);
     }
-    if ((property.rent ?? 0) > 0) {
-      lines.push(`اجاره: ${formatToman(property.rent ?? 0)}`);
+    if ((property.monthlyCharge ?? 0) > 0) {
+      lines.push(`شارژ ماهانه: ${formatToman(property.monthlyCharge ?? 0)}`);
+    }
+    if (property.rentConvertible && (property.conversionRate ?? 0) > 0) {
+      lines.push(
+        `قابلیت تبدیل: هر ۱۰۰ میلیون رهن ≈ ${formatToman(property.conversionRate ?? 0)} اجاره`,
+      );
     }
   } else if ((property.price ?? 0) > 0) {
     lines.push(`قیمت: ${formatToman(property.price ?? 0)}`);
@@ -188,6 +331,23 @@ export function buildDivarAdBody(property: DivarAdProperty): string {
   const typeLabel = TYPE_LABELS[property.propertyType];
   if (typeLabel) lines.push(`نوع ملک: ${typeLabel}`);
 
+  if (deal === "RENT") {
+    const vacancy = VACANCY_LABELS[property.vacancyStatus ?? ""];
+    if (vacancy) lines.push(`وضعیت تخلیه: ${vacancy}`);
+    const subject = COMMERCIAL_RENT_SUBJECT_LABELS[property.commercialRentSubject ?? ""];
+    if (subject) lines.push(`موضوع اجاره: ${subject}`);
+    const lease = LEASE_DURATION_LABELS[property.leaseDuration ?? ""];
+    if (lease) lines.push(`مدت قرارداد: ${lease}`);
+    const furnish = FURNISHING_LABELS[property.furnishing ?? ""];
+    if (furnish) lines.push(`مبله: ${furnish}`);
+    const due = RENT_PAYMENT_DUE_LABELS[property.rentPaymentDue ?? ""];
+    if (due) lines.push(`موعد پرداخت اجاره: ${due}`);
+    const pets = PETS_LABELS[property.petsAllowed ?? ""];
+    if (pets) lines.push(`حیوان خانگی: ${pets}`);
+    const utilities = UTILITIES_PAYER_LABELS[property.utilitiesPayer ?? ""];
+    if (utilities) lines.push(`پرداخت‌کننده قبوض: ${utilities}`);
+  }
+
   const place = neighborhood(property);
   if (place) lines.push(`محله: ${place}`);
 
@@ -195,18 +355,127 @@ export function buildDivarAdBody(property: DivarAdProperty): string {
   if (street) lines.push(`خیابان: ${street}`);
 
   const area = listingArea(property);
-  if (area > 0) lines.push(`متراژ: ${toPersianDigits(Math.round(area))} متر`);
-
-  if (property.propertyType !== "LAND" && (property.rooms ?? 0) > 0) {
-    lines.push(`خواب: ${formatRooms(property.rooms, property.masterRooms)}`);
+  if (area > 0) {
+    const areaLabel =
+      property.propertyType === "VILLA" || property.propertyType === "HOUSE"
+        ? "متراژ بنا"
+        : property.propertyType === "SHOP"
+          ? "متراژ مفید"
+          : "متراژ";
+    lines.push(`${areaLabel}: ${toPersianDigits(Math.round(area))} متر`);
+  }
+  if (property.propertyType === "SHOP") {
+    if ((property.shopFrontage ?? 0) > 0) {
+      lines.push(`عرض دهنه: ${toPersianDigits(property.shopFrontage ?? 0)} متر`);
+    }
+    const tenure = SHOP_TENURE_LABELS[property.shopTenure ?? ""];
+    if (tenure) lines.push(`نوع حق: ${tenure}`);
+    const occupancy = SHOP_OCCUPANCY_LABELS[property.shopOccupancy ?? ""];
+    if (occupancy) lines.push(`وضعیت کسب: ${occupancy}`);
+    const shopFloor = SHOP_FLOOR_LABELS[property.shopFloor ?? ""];
+    if (shopFloor) lines.push(`طبقه: ${shopFloor}`);
+  }
+  if (
+    (property.propertyType === "VILLA" || property.propertyType === "HOUSE") &&
+    (property.landArea ?? 0) > 0
+  ) {
+    lines.push(`متراژ زمین: ${toPersianDigits(Math.round(property.landArea!))} متر`);
+  }
+  if (property.propertyType === "LAND") {
+    if ((property.landWidth ?? 0) > 0) {
+      lines.push(`عرض ملک: ${toPersianDigits(property.landWidth!)} متر`);
+    }
+    if ((property.landDepth ?? 0) > 0) {
+      lines.push(`طول / عمق: ${toPersianDigits(property.landDepth!)} متر`);
+    }
+    if ((property.passageWidth ?? 0) > 0) {
+      lines.push(`عرض گذر: ${toPersianDigits(property.passageWidth!)} متر`);
+    }
+    if ((property.buildingDensity ?? 0) > 0) {
+      lines.push(`تراکم: ${toPersianDigits(property.buildingDensity!)} درصد`);
+    }
+    if ((property.occupancyRatio ?? 0) > 0) {
+      lines.push(`سطح اشغال: ${toPersianDigits(property.occupancyRatio!)} درصد`);
+    }
+    if ((property.allowedFloors ?? 0) > 0) {
+      lines.push(`طبقات مجاز: ${toPersianDigits(property.allowedFloors!)}`);
+    }
+    if (property.hasDilapidatedBuilding) {
+      lines.push(
+        (property.existingBuildingArea ?? 0) > 0
+          ? `بنای کلنگی: ${toPersianDigits(property.existingBuildingArea!)} متر`
+          : "دارای بنای کلنگی",
+      );
+    }
+    if (property.hasMunicipalCorrection) {
+      lines.push(
+        (property.municipalCorrectionArea ?? 0) > 0
+          ? `اصلاحی شهرداری: ${toPersianDigits(property.municipalCorrectionArea!)} متر`
+          : "دارای اصلاحی شهرداری",
+      );
+    }
+    if (property.hasThreePhasePower) lines.push("برق سه‌فاز");
+    if (property.commercialGroundFloor) lines.push("همکف تجاری");
+    if (property.exchangeable) lines.push("قابل معاوضه");
   }
 
-  if ((property.floor ?? 0) > 0) {
+  if (
+    property.propertyType !== "LAND" &&
+    property.propertyType !== "SHOP" &&
+    (property.rooms ?? 0) > 0
+  ) {
+    const roomLabel =
+      property.propertyType === "VILLA" || property.propertyType === "HOUSE"
+        ? "اتاق"
+        : "خواب";
+    lines.push(`${roomLabel}: ${formatRooms(property.rooms, property.masterRooms)}`);
+  }
+
+  if (
+    property.propertyType !== "VILLA" &&
+    property.propertyType !== "HOUSE" &&
+    property.propertyType !== "SHOP" &&
+    (property.floor ?? 0) > 0
+  ) {
     lines.push(`طبقه: ${toPersianDigits(property.floor ?? 0)}`);
   }
 
   const age = formatBuildingAge(property.buildingAge);
   if (age) lines.push(age);
+
+  if (
+    (property.dealType === "PRE_SALE" || property.listingMode === "PRE_SALE") &&
+    (property.propertyType === "APARTMENT" ||
+      property.propertyType === "VILLA" ||
+      property.propertyType === "HOUSE" ||
+      property.propertyType === "OFFICE")
+  ) {
+    lines.push("پیش‌فروش");
+    if (property.projectName?.trim()) {
+      lines.push(`پروژه: ${property.projectName.trim()}`);
+    }
+    if (property.developerName?.trim()) {
+      lines.push(`سازنده: ${property.developerName.trim()}`);
+    }
+    const stage = property.constructionProgress
+      ? CONSTRUCTION_STAGE_LABELS[property.constructionProgress]
+      : "";
+    if (stage) lines.push(`مرحله ساخت: ${stage}`);
+    const deliveryBits = [
+      property.expectedDeliveryJalali
+        ? toPersianDigits(property.expectedDeliveryJalali)
+        : "",
+      property.expectedDeliverySeason
+        ? DELIVERY_SEASON_LABELS[property.expectedDeliverySeason]
+        : "",
+    ].filter(Boolean);
+    if (deliveryBits.length) {
+      lines.push(`تحویل تقریبی: ${deliveryBits.join(" ")}`);
+    }
+    if ((property.downPayment ?? 0) > 0) {
+      lines.push(`بیعانه: ${formatToman(property.downPayment!)}`);
+    }
+  }
 
   const amenities = amenityLine(property);
   if (amenities) lines.push(amenities);

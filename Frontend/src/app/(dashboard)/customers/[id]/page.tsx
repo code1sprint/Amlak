@@ -206,7 +206,7 @@ export default function CustomerDetailPage() {
   }
 
   const restricted = Boolean(customer.contactRestricted);
-  const consultantLabel = consultant?.name ?? "مشاور فایل";
+  const consultantLabel = consultant?.name ?? "مشاور مسئول";
 
   return (
     <div className="space-y-6">
@@ -316,7 +316,7 @@ export default function CustomerDetailPage() {
                   <div className="space-y-2 rounded-lg border border-dashed bg-muted/40 px-3 py-3 text-sm text-muted-foreground">
                     <p>شماره و راه‌های تماس محفوظ است.</p>
                     <p>
-                      برای هماهنگی با مالک با{" "}
+                      برای هماهنگی با این مشتری با{" "}
                       <span className="font-medium text-foreground">
                         {consultantLabel}
                       </span>{" "}
@@ -360,12 +360,12 @@ export default function CustomerDetailPage() {
                 </p>
               ) : (
                 <p className="mt-3 text-xs text-muted-foreground">
-                  جزئیات پیگیری و قیف فقط برای مشاور فایل و مدیران قابل مشاهده است.
+                  جزئیات پیگیری و قیف فقط برای مشاور مسئول، مشاور فایل و مدیران قابل مشاهده است.
                 </p>
               )}
             </SectionCard>
 
-            <SectionCard title={restricted ? "مشاور فایل" : "مسئول پیگیری"}>
+            <SectionCard title={restricted ? "مشاور مسئول" : "مسئول پیگیری"}>
               {consultant ? (
                 <div className="flex items-center gap-3">
                   <Avatar>

@@ -33,20 +33,48 @@ import {
   ARCHITECTURE_STYLE_LABELS,
   BUILDING_AGE_LABELS,
   CABINET_TYPE_LABELS,
+  CONSTRUCTION_PERMIT_LABELS,
+  CONSTRUCTION_STAGE_LABELS,
   DEAL_TYPE_LABELS,
   DEED_STATUS_LABELS,
+  DELIVERY_SEASON_LABELS,
   DELIVERY_STATUS_LABELS,
   ELEVATOR_TYPE_LABELS,
   FACADE_MATERIAL_LABELS,
   FLOORING_TYPE_LABELS,
+  FURNISHING_LABELS,
+  LAND_PLACEMENT_LABELS,
+  LAND_SUITABILITY_LABELS,
+  LAND_USE_TYPE_LABELS,
+  LEASE_DURATION_LABELS,
   PARKING_TYPE_LABELS,
+  PETS_ALLOWED_LABELS,
+  PRE_SALE_CONTRACT_STATUS_LABELS,
   PROPERTY_CONDITION_LABELS,
   PROPERTY_STATUS_COLORS,
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
+  RENT_CONTRACT_TYPE_LABELS,
+  RENT_PAYMENT_DUE_LABELS,
+  COMMERCIAL_RENT_SUBJECT_LABELS,
+  SHOP_FLOOR_LABELS,
+  SHOP_OCCUPANCY_LABELS,
+  SHOP_PLACEMENT_LABELS,
+  SHOP_TENURE_LABELS,
   UNIT_POSITION_LABELS,
   USAGE_TYPE_LABELS,
   USER_ROLE_LABELS,
+  UTILITIES_PAYER_LABELS,
+  VACANCY_STATUS_LABELS,
+  VILLA_POSITION_LABELS,
+  VILLA_STRUCTURE_TYPE_LABELS,
+  commercialRentInvolvesGoodwill,
+  deedStatusesDisplayLabel,
+  isHouseOrVilla,
+  isLand,
+  isPreSaleListing,
+  isShop,
+  villaShowsElevator,
 } from "@/constants";
 import { toPersianDigits } from "@/lib/jalali";
 import { formatRoomsBreakdown } from "@/lib/property-rooms";
@@ -61,14 +89,37 @@ import {
   type CabinetType,
   type Customer,
   type DeedStatus,
+  type ConstructionPermitType,
+  type ConstructionStage,
+  type DeliverySeason,
   type DeliveryStatus,
   type FacadeMaterial,
+  type LandPlacement,
+  type LandSuitability,
+  type LandUseType,
   type FlooringType,
+  type Furnishing,
+  type LeaseDuration,
+  type ListingMode,
   type ParkingType,
+  type PetsAllowed,
+  type PreSaleContractStatus,
   type Property,
   type PropertyCondition,
+  type RentContractType,
+  type RentPaymentDue,
+  type CommercialRentSubject,
+  type ShopFloor,
+  type ShopOccupancy,
+  type ShopPlacement,
+  type ShopTenure,
   type UnitPosition,
   type User,
+  type UtilitiesPayer,
+  type VacancyStatus,
+  type VillaPosition,
+  type VillaStructureType,
+  DealType,
 } from "@/types";
 import * as propertyService from "@/services/property-service";
 import * as customerService from "@/services/customer-service";
@@ -280,7 +331,13 @@ export default function PropertyDetailPage() {
     );
   }
 
-  const hasRental = property.mortgage > 0 || property.rent > 0;
+  const hasRental =
+    property.dealType === DealType.RENT ||
+    property.mortgage > 0 ||
+    property.rent > 0;
+  const goodwillPricing = commercialRentInvolvesGoodwill(
+    property.commercialRentSubject,
+  );
   const locationLine = [property.city, property.district].filter(Boolean).join("، ");
   const extraDetails = collectExtraDetails(property);
   const hasNotes = Boolean(property.publicNotes || property.description || property.privateNotes);
@@ -350,6 +407,13 @@ export default function PropertyDetailPage() {
               ) : null}
               {property.dealType ? (
                 <span>{DEAL_TYPE_LABELS[property.dealType]}</span>
+              ) : null}
+              {isPreSaleListing(
+                property.propertyType,
+                property.dealType,
+                property.listingMode as ListingMode | undefined,
+              ) ? (
+                <Badge variant="secondary">پیش‌فروش</Badge>
               ) : null}
               {locationLine ? (
                 <span className="inline-flex items-center gap-1">
@@ -475,32 +539,60 @@ export default function PropertyDetailPage() {
           <div className="flex h-full flex-col gap-5 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
             <div className="space-y-2">
               <p className="text-xs text-muted-foreground">
-                {hasRental ? "اجاره ماهانه" : "قیمت کل"}
+                {hasRental
+                  ? property.mortgage > 0 && property.rent <= 0
+                    ? "رهن کامل"
+                    : property.mortgage > 0 && property.rent > 0
+                      ? "رهن و اجاره"
+                      : "اجاره ماهانه"
+                  : "قیمت کل"}
               </p>
               <p className="font-heading text-3xl font-semibold tracking-tight break-words">
-                {formatCurrency(hasRental ? property.rent : property.price)}
+                {hasRental
+                  ? property.mortgage > 0 && property.rent <= 0
+                    ? formatCurrency(property.mortgage)
+                    : property.rent > 0
+                      ? formatCurrency(property.rent)
+                      : formatCurrency(property.mortgage)
+                  : formatCurrency(property.price)}
               </p>
               {hasRental ? (
                 <div className="grid grid-cols-2 gap-2 pt-1">
-                  <div className="rounded-xl bg-muted/40 px-3 py-2">
-                    <p className="text-[11px] text-muted-foreground">ودیعه</p>
-                    <p className="text-sm font-medium break-words">
-                      {formatCurrency(property.mortgage)}
-                    </p>
-                  </div>
-                  <div className="rounded-xl bg-muted/40 px-3 py-2">
-                    <p className="text-[11px] text-muted-foreground">فروش</p>
-                    <p className="text-sm font-medium break-words">
-                      {formatCurrency(property.price)}
-                    </p>
-                  </div>
+                  {(property.mortgage ?? 0) > 0 ? (
+                    <div className="rounded-xl bg-muted/40 px-3 py-2">
+                      <p className="text-[11px] text-muted-foreground">
+                        {goodwillPricing ? "رهن سرقفلی" : "رهن / ودیعه"}
+                      </p>
+                      <p className="text-sm font-medium break-words">
+                        {formatCurrency(property.mortgage)}
+                      </p>
+                    </div>
+                  ) : null}
+                  {(property.rent ?? 0) > 0 ? (
+                    <div className="rounded-xl bg-muted/40 px-3 py-2">
+                      <p className="text-[11px] text-muted-foreground">
+                        {goodwillPricing ? "اجاره سرقفلی" : "اجاره ماهانه"}
+                      </p>
+                      <p className="text-sm font-medium break-words">
+                        {formatCurrency(property.rent)}
+                      </p>
+                    </div>
+                  ) : null}
+                  {(property.monthlyCharge ?? 0) > 0 ? (
+                    <div className="rounded-xl bg-muted/40 px-3 py-2">
+                      <p className="text-[11px] text-muted-foreground">شارژ ماهانه</p>
+                      <p className="text-sm font-medium break-words">
+                        {formatCurrency(property.monthlyCharge ?? 0)}
+                      </p>
+                    </div>
+                  ) : null}
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground">
                   {formatCurrency(property.price, false)}
                 </p>
               )}
-              {property.pricePerMeter ? (
+              {!hasRental && property.pricePerMeter ? (
                 <p className="text-xs text-muted-foreground">
                   هر متر {formatCurrency(property.pricePerMeter)}
                 </p>
@@ -526,17 +618,73 @@ export default function PropertyDetailPage() {
 
             <div className="grid grid-cols-2 gap-2">
               <StatTile
-                label="متراژ"
+                label={
+                  isShop(property.propertyType)
+                    ? "متراژ مفید"
+                    : isLand(property.propertyType)
+                      ? "متراژ کل"
+                      : isHouseOrVilla(property.propertyType)
+                        ? "متراژ بنا"
+                        : "متراژ"
+                }
                 value={`${toPersianDigits(property.area)} متر`}
               />
-              <StatTile
-                label="اتاق"
-                value={formatRoomsBreakdown(property.rooms, property.masterRooms)}
-              />
-              <StatTile
-                label="طبقه"
-                value={toPersianDigits(property.floor ?? 0)}
-              />
+              {isShop(property.propertyType) ? (
+                <StatTile
+                  label="عرض دهنه"
+                  value={
+                    (property.shopFrontage ?? 0) > 0
+                      ? `${toPersianDigits(property.shopFrontage ?? 0)} متر`
+                      : "—"
+                  }
+                />
+              ) : isLand(property.propertyType) ? (
+                <StatTile
+                  label="عرض ملک"
+                  value={
+                    (property.landWidth ?? 0) > 0
+                      ? `${toPersianDigits(property.landWidth ?? 0)} متر`
+                      : "—"
+                  }
+                />
+              ) : isHouseOrVilla(property.propertyType) && (property.landArea ?? 0) > 0 ? (
+                <StatTile
+                  label="متراژ زمین"
+                  value={`${toPersianDigits(property.landArea ?? 0)} متر`}
+                />
+              ) : (
+                <StatTile
+                  label="اتاق"
+                  value={formatRoomsBreakdown(property.rooms, property.masterRooms)}
+                />
+              )}
+              {isShop(property.propertyType) ? (
+                <StatTile
+                  label="طبقه"
+                  value={
+                    labeledEnum(property.shopFloor as ShopFloor, SHOP_FLOOR_LABELS) ?? "—"
+                  }
+                />
+              ) : isLand(property.propertyType) ? (
+                <StatTile
+                  label="تراکم"
+                  value={
+                    (property.buildingDensity ?? 0) > 0
+                      ? `${toPersianDigits(property.buildingDensity ?? 0)}٪`
+                      : "—"
+                  }
+                />
+              ) : isHouseOrVilla(property.propertyType) ? (
+                <StatTile
+                  label="اتاق"
+                  value={formatRoomsBreakdown(property.rooms, property.masterRooms)}
+                />
+              ) : (
+                <StatTile
+                  label="طبقه"
+                  value={toPersianDigits(property.floor ?? 0)}
+                />
+              )}
               <StatTile
                 label="کاربری"
                 value={formatUsageLabel(property) || "—"}
@@ -558,18 +706,22 @@ export default function PropertyDetailPage() {
                 label="نوع"
                 value={PROPERTY_TYPE_LABELS[property.propertyType]}
               />
-              {property.usageSections?.map((section) => (
-                <SpecRow
-                  key={`${section.name}-${section.usage}`}
-                  icon={LayersIcon}
-                  label={section.name || "بخش"}
-                  value={
-                    section.usage
-                      ? USAGE_TYPE_LABELS[section.usage] ?? section.usage
-                      : "—"
-                  }
-                />
-              ))}
+              {!isLand(property.propertyType)
+                ? property.usageSections?.map((section) => (
+                    <SpecRow
+                      key={`${section.name}-${section.usage}`}
+                      icon={LayersIcon}
+                      label={section.name || "بخش"}
+                      value={
+                        section.usage
+                          ? USAGE_TYPE_LABELS[section.usage] ?? section.usage
+                          : "—"
+                      }
+                    />
+                  ))
+                : null}
+              {!isLand(property.propertyType) && !isShop(property.propertyType) ? (
+              <>
               <SpecRow
                 icon={CarIcon}
                 label="پارکینگ"
@@ -582,23 +734,28 @@ export default function PropertyDetailPage() {
                       : "ندارد"
                 }
               />
-              <SpecRow
-                icon={ZapIcon}
-                label="آسانسور"
-                value={
-                  property.elevator
-                    ? property.elevatorType
-                      ? ELEVATOR_TYPE_LABELS[property.elevatorType] ??
-                        property.elevatorType
-                      : "دارد"
-                    : "ندارد"
-                }
-              />
+              {!isHouseOrVilla(property.propertyType) ||
+              villaShowsElevator(property.villaStructureType) ? (
+                <SpecRow
+                  icon={ZapIcon}
+                  label="آسانسور"
+                  value={
+                    property.elevator
+                      ? property.elevatorType
+                        ? ELEVATOR_TYPE_LABELS[property.elevatorType] ??
+                          property.elevatorType
+                        : "دارد"
+                      : "ندارد"
+                  }
+                />
+              ) : null}
               <SpecRow
                 icon={WarehouseIcon}
                 label="انباری"
                 value={property.warehouse ? "دارد" : "ندارد"}
               />
+              </>
+              ) : null}
             </dl>
 
             <div className="mt-auto space-y-3 border-t border-border/60 pt-4">
@@ -904,17 +1061,210 @@ function collectExtraDetails(property: Property): {
 
   push("استان", property.province);
   push("سال ساخت", buildingAgeText(property.buildingAge));
-  push(
-    "طبقات ساختمان",
-    property.buildingFloors != null
-      ? toPersianDigits(property.buildingFloors)
-      : undefined,
-  );
-  push("واحد در طبقه", property.unitsPerFloor);
-  push(
-    "سبک معماری",
-    labeledEnum(property.architectureStyle as ArchitectureStyle, ARCHITECTURE_STYLE_LABELS),
-  );
+  if (isPreSaleListing(property.propertyType, property.dealType, property.listingMode as ListingMode)) {
+    push("نام پروژه", property.projectName);
+    push("سازنده", property.developerName);
+    push("فاز / بلوک", property.projectPhase);
+    push(
+      "مرحله ساخت",
+      labeledEnum(
+        property.constructionProgress as ConstructionStage,
+        CONSTRUCTION_STAGE_LABELS,
+      ),
+    );
+    if ((property.progressPercent ?? 0) > 0) {
+      push("درصد پیشرفت", `${toPersianDigits(property.progressPercent ?? 0)}٪`);
+    }
+    const deliveryParts = [
+      property.expectedDeliveryJalali
+        ? toPersianDigits(property.expectedDeliveryJalali)
+        : "",
+      labeledEnum(
+        property.expectedDeliverySeason as DeliverySeason,
+        DELIVERY_SEASON_LABELS,
+      ),
+    ].filter(Boolean);
+    push("تحویل تقریبی", deliveryParts.join(" — ") || undefined);
+    if ((property.downPayment ?? 0) > 0) {
+      push("بیعانه", formatCurrency(property.downPayment ?? 0));
+    }
+    if ((property.installmentCount ?? 0) > 0) {
+      push("تعداد اقساط", toPersianDigits(property.installmentCount ?? 0));
+    }
+    push(
+      "وضعیت قرارداد",
+      labeledEnum(
+        property.preSaleContractStatus as PreSaleContractStatus,
+        PRE_SALE_CONTRACT_STATUS_LABELS,
+      ),
+    );
+    push(
+      "پروانه ساخت",
+      property.hasBuildingPermit === true
+        ? "دارد"
+        : property.hasBuildingPermit === false
+          ? "ندارد"
+          : undefined,
+    );
+  }
+  if (property.dealType === DealType.RENT) {
+    push(
+      "نوع قرارداد اجاره",
+      labeledEnum(
+        property.rentContractType as RentContractType,
+        RENT_CONTRACT_TYPE_LABELS,
+      ),
+    );
+    push(
+      "موضوع اجاره",
+      labeledEnum(
+        property.commercialRentSubject as CommercialRentSubject,
+        COMMERCIAL_RENT_SUBJECT_LABELS,
+      ),
+    );
+    push(
+      "وضعیت تخلیه",
+      labeledEnum(property.vacancyStatus as VacancyStatus, VACANCY_STATUS_LABELS),
+    );
+    push(
+      "مدت قرارداد",
+      labeledEnum(property.leaseDuration as LeaseDuration, LEASE_DURATION_LABELS),
+    );
+    push(
+      "مبله",
+      labeledEnum(property.furnishing as Furnishing, FURNISHING_LABELS),
+    );
+    if (property.rentConvertible) {
+      push("تبدیل رهن و اجاره", "دارد");
+      if ((property.conversionRate ?? 0) > 0) {
+        push(
+          "نرخ تبدیل",
+          `هر ۱۰۰ میلیون رهن ≈ ${formatCurrency(property.conversionRate ?? 0)} اجاره`,
+        );
+      }
+    }
+    if ((property.monthlyCharge ?? 0) > 0) {
+      push("شارژ ماهانه", formatCurrency(property.monthlyCharge ?? 0));
+    }
+    push(
+      "موعد پرداخت اجاره",
+      labeledEnum(property.rentPaymentDue as RentPaymentDue, RENT_PAYMENT_DUE_LABELS),
+    );
+    push(
+      "حیوان خانگی",
+      labeledEnum(property.petsAllowed as PetsAllowed, PETS_ALLOWED_LABELS),
+    );
+    push(
+      "پرداخت‌کننده قبوض",
+      labeledEnum(property.utilitiesPayer as UtilitiesPayer, UTILITIES_PAYER_LABELS),
+    );
+  }
+  if (isHouseOrVilla(property.propertyType)) {
+    push(
+      "نوع سازه",
+      labeledEnum(
+        property.villaStructureType as VillaStructureType,
+        VILLA_STRUCTURE_TYPE_LABELS,
+      ),
+    );
+    push(
+      "موقعیت ملک",
+      labeledEnum(property.villaPosition as VillaPosition, VILLA_POSITION_LABELS),
+    );
+  } else if (isShop(property.propertyType)) {
+    if ((property.shopFrontage ?? 0) > 0) {
+      push("عرض دهنه", `${toPersianDigits(property.shopFrontage ?? 0)} متر`);
+    }
+    push(
+      "طبقه",
+      labeledEnum(property.shopFloor as ShopFloor, SHOP_FLOOR_LABELS),
+    );
+    push(
+      "موقعیت",
+      labeledEnum(property.shopPlacement as ShopPlacement, SHOP_PLACEMENT_LABELS),
+    );
+    push("نوع حق", labeledEnum(property.shopTenure as ShopTenure, SHOP_TENURE_LABELS));
+    push(
+      "وضعیت کسب",
+      labeledEnum(property.shopOccupancy as ShopOccupancy, SHOP_OCCUPANCY_LABELS),
+    );
+    push("شماره واحد", property.unitNumber);
+  } else if (isLand(property.propertyType)) {
+    if ((property.landDepth ?? 0) > 0) {
+      push("طول / عمق", `${toPersianDigits(property.landDepth ?? 0)} متر`);
+    }
+    if ((property.passageWidth ?? 0) > 0) {
+      push("عرض گذر", `${toPersianDigits(property.passageWidth ?? 0)} متر`);
+    }
+    if ((property.occupancyRatio ?? 0) > 0) {
+      push("سطح اشغال", `${toPersianDigits(property.occupancyRatio ?? 0)}٪`);
+    }
+    if ((property.allowedFloors ?? 0) > 0) {
+      push("طبقات مجاز", toPersianDigits(property.allowedFloors ?? 0));
+    }
+    push(
+      "موقعیت قرارگیری",
+      labeledEnum(property.landPlacement as LandPlacement, LAND_PLACEMENT_LABELS),
+    );
+    push(
+      "کاربری طبق طرح",
+      labeledEnum(property.landUseType as LandUseType, LAND_USE_TYPE_LABELS),
+    );
+    if (property.hasMunicipalCorrection) {
+      push(
+        "اصلاحی شهرداری",
+        (property.municipalCorrectionArea ?? 0) > 0
+          ? `${toPersianDigits(property.municipalCorrectionArea ?? 0)} متر`
+          : "دارد",
+      );
+    }
+    if (property.hasDilapidatedBuilding) {
+      push(
+        "بنای کلنگی",
+        (property.existingBuildingArea ?? 0) > 0
+          ? `${toPersianDigits(property.existingBuildingArea ?? 0)} متر`
+          : "دارد",
+      );
+    }
+    if (property.exchangeable) push("قابل معاوضه", "بله");
+    if (property.hasThreePhasePower) push("برق سه‌فاز", "دارد");
+    if (property.commercialGroundFloor) push("همکف تجاری", "بله");
+    if (
+      property.landUseType === "OFFICE" &&
+      property.requiredParkingCount != null
+    ) {
+      push("پارکینگ مورد نیاز", toPersianDigits(property.requiredParkingCount));
+    }
+    if (property.landSuitabilities?.length) {
+      push(
+        "مناسب برای",
+        property.landSuitabilities
+          .map((item) => LAND_SUITABILITY_LABELS[item as LandSuitability] ?? item)
+          .join("، "),
+      );
+    }
+    push(
+      "پروانه ساخت",
+      labeledEnum(
+        property.constructionPermit as ConstructionPermitType,
+        CONSTRUCTION_PERMIT_LABELS,
+      ),
+    );
+  } else {
+    push(
+      "طبقات ساختمان",
+      property.buildingFloors != null
+        ? toPersianDigits(property.buildingFloors)
+        : undefined,
+    );
+    push("واحد در طبقه", property.unitsPerFloor);
+  }
+  if (!isShop(property.propertyType)) {
+    push(
+      "سبک معماری",
+      labeledEnum(property.architectureStyle as ArchitectureStyle, ARCHITECTURE_STYLE_LABELS),
+    );
+  }
   push(
     "نما",
     labeledEnum(property.facadeMaterial as FacadeMaterial, FACADE_MATERIAL_LABELS),
@@ -923,25 +1273,37 @@ function collectExtraDetails(property: Property): {
     "کف",
     labeledEnum(property.flooringType as FlooringType, FLOORING_TYPE_LABELS),
   );
+  if (!isShop(property.propertyType)) {
+    push(
+      "کابینت",
+      labeledEnum(property.cabinetType as CabinetType, CABINET_TYPE_LABELS),
+    );
+    push(
+      "وضعیت",
+      labeledEnum(property.propertyCondition as PropertyCondition, PROPERTY_CONDITION_LABELS),
+    );
+  }
+  if (
+    !isHouseOrVilla(property.propertyType) &&
+    !isLand(property.propertyType) &&
+    !isShop(property.propertyType)
+  ) {
+    push(
+      "جهت واحد",
+      labeledEnum(property.unitPosition as UnitPosition, UNIT_POSITION_LABELS),
+    );
+  }
   push(
-    "کابینت",
-    labeledEnum(property.cabinetType as CabinetType, CABINET_TYPE_LABELS),
-  );
-  push(
-    "وضعیت",
-    labeledEnum(property.propertyCondition as PropertyCondition, PROPERTY_CONDITION_LABELS),
-  );
-  push(
-    "جهت واحد",
-    labeledEnum(property.unitPosition as UnitPosition, UNIT_POSITION_LABELS),
-  );
-  push(
-    "تحویل",
+    property.dealType === DealType.RENT
+      ? "زمان تخلیه / تحویل به مستأجر"
+      : isShop(property.propertyType)
+        ? "زمان تخلیه / واگذاری"
+        : "تحویل",
     labeledEnum(property.deliveryStatus as DeliveryStatus, DELIVERY_STATUS_LABELS),
   );
   if (property.deedStatuses?.length) {
     push(
-      "سند",
+      deedStatusesDisplayLabel(property.propertyType),
       property.deedStatuses
         .map((status) => DEED_STATUS_LABELS[status as DeedStatus] ?? status)
         .join("، "),

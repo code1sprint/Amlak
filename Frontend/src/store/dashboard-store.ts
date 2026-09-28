@@ -212,7 +212,7 @@ const propertyStatusLabels: Record<string, string> = {
 
 const propertyTypeLabels: Record<string, string> = {
   [PropertyType.APARTMENT]: "آپارتمان",
-  [PropertyType.HOUSE]: "خانه",
+  [PropertyType.HOUSE]: "ویلا",
   [PropertyType.VILLA]: "ویلا",
   [PropertyType.OFFICE]: "اداری",
   [PropertyType.SHOP]: "مغازه",

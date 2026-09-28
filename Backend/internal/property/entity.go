@@ -94,31 +94,76 @@ type ParticipationDetails struct {
 
 // Property is the listing / supply file (full wizard fields).
 type Property struct {
-	ID              string
-	Code            string
-	Title           string
-	Address         string
-	City            string
-	District        string
-	Area            float64
-	Price           float64
-	Mortgage        float64
-	Rent            float64
-	PropertyType    string
-	Rooms           int
-	MasterRooms     int
-	Floor           int
-	Parking         bool
-	Elevator        bool
-	ElevatorType    string
-	Warehouse       bool
-	Images          []string
-	Coordinates     Coordinates
-	Status          string
-	OwnerCustomerID string
-	ConsultantID    string
-	Description     string
-	DealType        string
+	ID                      string
+	Code                    string
+	Title                   string
+	Address                 string
+	City                    string
+	District                string
+	Area                    float64
+	LandArea                float64
+	VillaStructureType      string
+	VillaPosition           string
+	LandWidth               float64
+	LandDepth               float64
+	PassageWidth            float64
+	BuildingDensity         float64
+	OccupancyRatio          float64
+	AllowedFloors           int
+	LandPlacement           string
+	LandUseType             string
+	HasDilapidatedBuilding  bool
+	ExistingBuildingArea    float64
+	HasMunicipalCorrection  bool
+	MunicipalCorrectionArea float64
+	Exchangeable            bool
+	LandSuitabilities       []string
+	ConstructionPermit      string
+	HasThreePhasePower      bool
+	CommercialGroundFloor   bool
+	RequiredParkingCount    int
+	ShopFrontage            float64
+	ShopFloor               string
+	ShopPlacement           string
+	ShopTenure              string
+	ShopOccupancy           string
+	Price                   float64
+	Mortgage                float64
+	Rent                    float64
+	// Rent Phase 1 metadata (cleared when dealType is not RENT on a supported type).
+	RentContractType string
+	VacancyStatus    string
+	LeaseDuration    string
+	Furnishing       string
+	// Rent Phase 2 (cleared when leaving RENT).
+	// RentConvertible: قابلیت تبدیل رهن و اجاره.
+	// ConversionRate: تومان اجاره به‌ازای هر ConversionDepositUnit (۱۰۰ میلیون) رهن; required when RentConvertible.
+	RentConvertible bool
+	ConversionRate  float64
+	MonthlyCharge   float64 // شارژ ماهانه ساختمان (optional ≥ 0)
+	RentPaymentDue  string  // MONTH_START|MONTH_MID|MONTH_END when monthly rent > 0
+	PetsAllowed     string  // ALLOWED|NOT_ALLOWED (residential optional)
+	UtilitiesPayer  string  // TENANT|LANDLORD|SHARED (optional)
+	// Rent Phase 3: SHOP/OFFICE — PROPERTY|GOODWILL|PROPERTY_AND_GOODWILL (cleared otherwise).
+	CommercialRentSubject string
+	PropertyType          string
+	Rooms                 int
+	MasterRooms           int
+	Floor                 int
+	Parking               bool
+	Elevator              bool
+	ElevatorType          string
+	Warehouse             bool
+	Images                []string
+	Coordinates           Coordinates
+	Status                string
+	OwnerCustomerID       string
+	ConsultantID          string
+	Description           string
+	DealType              string
+	// ListingMode is READY (default) or PRE_SALE. Synced from DealType on save
+	// (supported type + PRE_SALE deal → PRE_SALE; otherwise READY). Kept for badges/filters.
+	ListingMode string
 
 	UsageType      string
 	UsageTypes     []string
@@ -132,6 +177,22 @@ type Property struct {
 	UnitsPerFloor  string
 	BuildingAge    string
 	FullAddress    string
+
+	// Pre-sale block (cleared when not a PRE_SALE listing for a supported type).
+	ProjectName            string
+	DeveloperName          string
+	ProjectPhase           string
+	UnitUnassigned         bool
+	ExpectedDeliveryJalali string // Jalali year string, e.g. "1406" (same shape as buildingAge)
+	ExpectedDeliverySeason string // optional SPRING|SUMMER|FALL|WINTER
+	ConstructionProgress   string // stage enum FOUNDATION|STRUCTURE|ROUGH|FINISHING|FINAL
+	ProgressPercent        int    // optional 0–100
+	DownPayment            float64
+	InstallmentCount       int
+	InstallmentAmount      float64
+	DeliveryPayment        float64
+	PreSaleContractStatus  string
+	HasBuildingPermit      bool
 
 	PricePerMeter      float64
 	PriceNegotiable    bool

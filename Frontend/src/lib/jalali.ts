@@ -218,6 +218,19 @@ export function buildingYearOptions(span = 20, date: Date = new Date()): string[
   return Array.from({ length: span + 1 }, (_, i) => String(current - i))
 }
 
+/**
+ * Pre-sale expected-delivery years: current Jalali year through current+horizon
+ * (inclusive), plus previous year for near-term slippage.
+ */
+export function deliveryYearOptions(horizon = 15, date: Date = new Date()): string[] {
+  const current = currentJalaliYear(date)
+  const years: string[] = []
+  for (let y = current - 1; y <= current + horizon; y++) {
+    years.push(String(y))
+  }
+  return years
+}
+
 /** True when `value` is a 4-digit Jalali year within the allowed span. */
 export function isValidBuildingYear(
   value: string,
@@ -228,4 +241,16 @@ export function isValidBuildingYear(
   const year = Number(value)
   const current = currentJalaliYear(date)
   return year >= current - span && year <= current
+}
+
+/** True when value is a Jalali year in the pre-sale delivery window. */
+export function isValidDeliveryYear(
+  value: string,
+  horizon = 15,
+  date: Date = new Date(),
+): boolean {
+  if (!/^\d{4}$/.test(value)) return false
+  const year = Number(value)
+  const current = currentJalaliYear(date)
+  return year >= current - 1 && year <= current + horizon
 }

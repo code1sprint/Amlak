@@ -48,6 +48,7 @@ import { cn } from "@/lib/utils";
 import type { MapRef } from "@/components/map/Map";
 import { STATUS_COLORS } from "@/components/map/lib/map-config";
 import type { MapMarkerData } from "@/components/map/types/map";
+import { MapPlaceSearch } from "@/components/map/MapPlaceSearch";
 import {
   ActivePropertyFilterBadge,
 } from "@/modules/properties/property-filters";
@@ -58,6 +59,7 @@ import {
   countActiveMapFilters,
   type MapFilters,
 } from "@/modules/properties/map-filters-dialog";
+import type { PlaceSearchResult } from "@/services/property-service";
 
 // MapLibre touches `window`; load it client-side only.
 const PropertyMap = dynamic(
@@ -148,6 +150,30 @@ function matchesMapFilters(property: Property, filters: MapFilters): boolean {
   if (
     filters.maxPrice !== undefined &&
     property.price > filters.maxPrice
+  ) {
+    return false;
+  }
+  if (
+    filters.minMortgage !== undefined &&
+    (property.mortgage ?? 0) < filters.minMortgage
+  ) {
+    return false;
+  }
+  if (
+    filters.maxMortgage !== undefined &&
+    (property.mortgage ?? 0) > filters.maxMortgage
+  ) {
+    return false;
+  }
+  if (
+    filters.minRent !== undefined &&
+    (property.rent ?? 0) < filters.minRent
+  ) {
+    return false;
+  }
+  if (
+    filters.maxRent !== undefined &&
+    (property.rent ?? 0) > filters.maxRent
   ) {
     return false;
   }
@@ -370,6 +396,21 @@ export default function PropertyMapPage() {
   const mapRef = React.useRef<MapRef>(null);
   const activeFilterCount = countActiveMapFilters(filters);
 
+  const placeBiasProvince = !isAllFilter(filters.province)
+    ? filters.province
+    : undefined;
+  const placeBiasCity = !isAllFilter(filters.city) ? filters.city : undefined;
+
+  const handlePlaceSelect = React.useCallback((result: PlaceSearchResult) => {
+    mapRef.current?.flyToLocation(result.lng, result.lat, 16);
+    mapRef.current?.setPlacePin(result.lng, result.lat);
+    setSelected(null);
+  }, []);
+
+  const handlePlaceClear = React.useCallback(() => {
+    mapRef.current?.clearPlacePin();
+  }, []);
+
   const setProvince = (province: string) => {
     const next = isAllFilter(province) ? MAP_FILTER_ALL : province;
     setFilters((prev) => ({
@@ -517,21 +558,29 @@ export default function PropertyMapPage() {
             </div>
           ) : null}
           {!loading ? (
-            <PropertyMap
-              ref={mapRef}
-              markers={markers}
-              selectedId={selected?.id ?? null}
-              onMarkerClick={(id) =>
-                setSelected(visible.find((p) => p.id === id) ?? null)
-              }
-              onMapClick={() => setSelected(null)}
-              legendItems={legendItems}
-              showLegend={true}
-              showControls={true}
-              showPopup={true}
-              clustering={true}
-              resolvePopup={resolvePopup}
-            />
+            <>
+              <MapPlaceSearch
+                province={placeBiasProvince}
+                city={placeBiasCity}
+                onSelect={handlePlaceSelect}
+                onClear={handlePlaceClear}
+              />
+              <PropertyMap
+                ref={mapRef}
+                markers={markers}
+                selectedId={selected?.id ?? null}
+                onMarkerClick={(id) =>
+                  setSelected(visible.find((p) => p.id === id) ?? null)
+                }
+                onMapClick={() => setSelected(null)}
+                legendItems={legendItems}
+                showLegend={true}
+                showControls={true}
+                showPopup={true}
+                clustering={true}
+                resolvePopup={resolvePopup}
+              />
+            </>
           ) : null}
         </Card>
 
