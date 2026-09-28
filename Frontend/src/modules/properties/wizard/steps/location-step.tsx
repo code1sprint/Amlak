@@ -24,7 +24,8 @@ import {
   resolveMapCenterForLocation,
 } from "@/components/map/lib/iran-city-centers";
 import { DEFAULT_CENTER } from "@/components/map/lib/map-config";
-import { geocodeCity } from "@/services/property-service";
+import { MapPlaceSearch } from "@/components/map/MapPlaceSearch";
+import { geocodeCity, type PlaceSearchResult } from "@/services/property-service";
 import { buildingYearOptions, toPersianDigits } from "@/lib/jalali";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -145,6 +146,31 @@ export function LocationStep({
   const openPicker = () => {
     setPickerOpen(true);
   };
+
+  const handlePlaceSelect = React.useCallback(
+    (result: PlaceSearchResult) => {
+      setValue(
+        "coordinates",
+        { lat: result.lat, lng: result.lng },
+        { shouldDirty: true, shouldValidate: true },
+      );
+      setMapCenter([result.lng, result.lat]);
+      setMapReadyCenter(true);
+      setPickerOpen(true);
+
+      const currentStreet = getValues("street");
+      if (!currentStreet?.trim()) {
+        const shortName = result.displayName.split(",")[0]?.trim();
+        if (shortName) {
+          setValue("street", shortName, {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
+        }
+      }
+    },
+    [getValues, setValue],
+  );
 
   return (
     <div className="space-y-6">
@@ -348,30 +374,39 @@ export function LocationStep({
       </Field>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium">
             مکان روی نقشه <span className="text-destructive">*</span>
           </p>
-          <Button
-            type="button"
-            variant={pickerOpen ? "secondary" : "outline"}
-            size="sm"
-            disabled={!pickerOpen && Boolean(city?.trim()) && !mapReadyCenter}
-            onClick={() => {
-              if (pickerOpen) {
-                setPickerOpen(false);
-                return;
-              }
-              openPicker();
-            }}
-          >
-            <MapPinIcon />
-            {pickerOpen
-              ? "بستن نقشه"
-              : city?.trim() && !mapReadyCenter
-                ? "در حال یافتن موقعیت شهر…"
-                : "انتخاب موقعیت"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <MapPlaceSearch
+              variant="inline"
+              province={province || undefined}
+              city={city || undefined}
+              triggerLabel="جستجوی خیابان"
+              onSelect={handlePlaceSelect}
+            />
+            <Button
+              type="button"
+              variant={pickerOpen ? "secondary" : "outline"}
+              size="sm"
+              disabled={!pickerOpen && Boolean(city?.trim()) && !mapReadyCenter}
+              onClick={() => {
+                if (pickerOpen) {
+                  setPickerOpen(false);
+                  return;
+                }
+                openPicker();
+              }}
+            >
+              <MapPinIcon />
+              {pickerOpen
+                ? "بستن نقشه"
+                : city?.trim() && !mapReadyCenter
+                  ? "در حال یافتن موقعیت شهر…"
+                  : "انتخاب موقعیت"}
+            </Button>
+          </div>
         </div>
         {pickerOpen ? (
           <div className="h-72 w-full overflow-hidden rounded-lg border border-border/60">

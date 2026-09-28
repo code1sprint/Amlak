@@ -142,6 +142,17 @@ export function LocationPicker({
     } else {
       markerRef.current.setLngLat(lngLat);
     }
+
+    // Fly when the pin is far from the current view (e.g. place-search pick).
+    const center = mapInstance.getCenter();
+    const dist = Math.hypot(center.lng - value.lng, center.lat - value.lat);
+    if (dist > 0.002) {
+      mapInstance.flyTo({
+        center: lngLat,
+        zoom: Math.max(mapInstance.getZoom(), 16),
+        duration: ANIMATION.flyToFast,
+      });
+    }
   }, [value, ready, map]);
 
   // Remove the pin when the component unmounts.

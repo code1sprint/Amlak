@@ -301,11 +301,56 @@ export function PropertyWizard({
   const quotaWarnedRef = React.useRef(false);
   const imagesWarnedRef = React.useRef(false);
   const advancingRef = React.useRef(false);
+  const skipStepScrollRef = React.useRef(true);
+  const wizardTopRef = React.useRef<HTMLDivElement>(null);
   const [restoringDraft, setRestoringDraft] = React.useState(false);
 
   React.useEffect(() => {
     setOwners(initialOwners);
   }, [initialOwners]);
+
+  // Reset scroll when the step changes so mobile users see the start of the new step.
+  // Dashboard shell may scroll on `main`, `window`, or another overflow ancestor — reset all.
+  React.useLayoutEffect(() => {
+    if (skipStepScrollRef.current) {
+      skipStepScrollRef.current = false;
+      return;
+    }
+
+    const resetScroll = () => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement) active.blur();
+
+      const anchor = wizardTopRef.current;
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+
+      let node: HTMLElement | null = anchor;
+      while (node) {
+        if (node.scrollTop) node.scrollTop = 0;
+        node = node.parentElement;
+      }
+
+      document.querySelectorAll("main").forEach((el) => {
+        if (el instanceof HTMLElement) el.scrollTop = 0;
+      });
+
+      anchor?.scrollIntoView({ block: "start", behavior: "auto" });
+    };
+
+    resetScroll();
+    // Re-run after paint: new step height / focused "Next" button can re-scroll on mobile.
+    const raf = window.requestAnimationFrame(() => {
+      resetScroll();
+      window.requestAnimationFrame(resetScroll);
+    });
+    const timer = window.setTimeout(resetScroll, 50);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [step]);
 
   const resolver = zodResolver(
     propertyWizardSchema,
@@ -702,13 +747,21 @@ export function PropertyWizard({
         }
         return;
       }
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
       setStep((s) => Math.min(s + 1, stepLabels.length - 1));
     } finally {
       advancingRef.current = false;
     }
   };
 
-  const goPrev = () => setStep((s) => Math.max(s - 1, 0));
+  const goPrev = () => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setStep((s) => Math.max(s - 1, 0));
+  };
 
   const onSubmit = async (values: PropertyFormValues) => {
     // Edit mode is already complete, so a submit before the last step would
@@ -811,7 +864,7 @@ export function PropertyWizard({
   const isLast = step === stepLabels.length - 1;
 
   return (
-    <div className={cn("space-y-6", className)}>
+    <div ref={wizardTopRef} className={cn("space-y-6", className)}>
       {draftDecision === "pending" && pendingDraft ? (
         <div className="flex flex-col gap-3 rounded-xl border border-violet-500/30 bg-violet-500/5 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
