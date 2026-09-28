@@ -130,9 +130,7 @@ func propertyTypeLabel(t string) string {
 	switch strings.ToUpper(strings.TrimSpace(t)) {
 	case property.TypeApartment:
 		return "آپارتمان"
-	case property.TypeHouse:
-		return "خانه"
-	case property.TypeVilla:
+	case property.TypeHouse, property.TypeVilla:
 		return "ویلا"
 	case property.TypeOffice:
 		return "اداری"

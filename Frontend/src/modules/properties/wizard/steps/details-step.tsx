@@ -6,33 +6,70 @@ import { Controller, type UseFormReturn } from "react-hook-form";
 import {
   ARCHITECTURE_STYLE_LABELS,
   CABINET_TYPE_LABELS,
+  CONSTRUCTION_PERMIT_LABELS,
+  DEED_STATUS_FORM_VALUES,
+  DEED_STATUS_LABELS,
   ELEVATOR_TYPE_LABELS,
   FACADE_MATERIAL_LABELS,
   FLOORING_TYPE_LABELS,
+  LAND_SUITABILITIES_BY_USE,
+  LAND_SUITABILITY_LABELS,
   PARKING_TYPE_LABELS,
   PROPERTY_CONDITION_LABELS,
+  SHOP_OCCUPANCY_LABELS,
+  SHOP_TENURE_LABELS,
   UNIT_POSITION_LABELS,
   VILLA_POSITION_LABELS,
   VILLA_STRUCTURE_TYPE_LABELS,
   allowedConditionsForPropertyType,
+  deedStatusesFieldLabel,
   isConditionAllowedForPropertyType,
   isHouseOrVilla,
+  isLand,
+  isShop,
   villaShowsElevator,
   villaShowsGuard,
+  isPreSaleListing,
+  PRE_SALE_CONTRACT_STATUS_LABELS,
+  FURNISHING_LABELS,
+  LEASE_DURATION_LABELS,
+  PETS_ALLOWED_LABELS,
+  UTILITIES_PAYER_LABELS,
+  VACANCY_STATUS_LABELS,
+  COMMERCIAL_RENT_SUBJECT_LABELS,
+  requiresCommercialRentSubject,
+  requiresRentFurnishing,
+  showsRentPets,
 } from "@/constants";
 import {
   ArchitectureStyle,
   CabinetType,
+  CommercialRentSubject,
+  ConstructionPermitType,
+  DealType,
+  DeedStatus,
   ElevatorType,
   FacadeMaterial,
   FlooringType,
+  Furnishing,
+  LandSuitability,
+  LandUseType,
+  LeaseDuration,
   ParkingType,
+  PetsAllowed,
+  PreSaleContractStatus,
   PropertyCondition,
+  ShopOccupancy,
+  ShopTenure,
   UnitPosition,
+  UtilitiesPayer,
+  VacancyStatus,
   VillaPosition,
   VillaStructureType,
 } from "@/types";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import type { PropertyFormValues } from "@/modules/properties/property-schema";
 import {
@@ -65,8 +102,33 @@ export function DetailsStep({
   const villaStructureType = watch("villaStructureType");
   const propertyCondition = watch("propertyCondition");
   const houseOrVilla = isHouseOrVilla(propertyType);
+  const land = isLand(propertyType);
+  const shop = isShop(propertyType);
+  const dealType = watch("dealType");
+  const preSale = isPreSaleListing(propertyType, dealType);
+  const isRent = dealType === DealType.RENT;
+  const showFurnishing = isRent && requiresRentFurnishing(propertyType);
+  const showPets = isRent && showsRentPets(propertyType);
+  const showCommercialRentSubject = isRent && requiresCommercialRentSubject(propertyType);
+  const landSuitabilities = watch("landSuitabilities") ?? [];
+  const landUseType = watch("landUseType");
+  const hasDilapidatedBuilding = watch("hasDilapidatedBuilding");
+  const deedStatuses = watch("deedStatuses") ?? [];
   const showElevator = !houseOrVilla || villaShowsElevator(villaStructureType);
   const showGuard = !houseOrVilla || villaShowsGuard(villaStructureType);
+  const deedLabel = deedStatusesFieldLabel(propertyType);
+  const allowedLandSuitabilities = React.useMemo(() => {
+    if (!landUseType) return [] as LandSuitability[];
+    return LAND_SUITABILITIES_BY_USE[landUseType as LandUseType] ?? [];
+  }, [landUseType]);
+  const showThreePhase =
+    landUseType === LandUseType.COMMERCIAL || landUseType === LandUseType.MIXED;
+  const showCommercialGf = landUseType === LandUseType.MIXED;
+  const showParkingCount = landUseType === LandUseType.OFFICE;
+  const deedOptions = [
+    ...DEED_STATUS_FORM_VALUES,
+    ...deedStatuses.filter((status) => !DEED_STATUS_FORM_VALUES.includes(status)),
+  ];
 
   const conditionOptions = React.useMemo(() => {
     const allowed = allowedConditionsForPropertyType(propertyType);
@@ -104,8 +166,488 @@ export function DetailsStep({
     }
   }, [getValues, houseOrVilla, setValue, showElevator, showGuard]);
 
+  const toggleDeed = (status: DeedStatus) => {
+    const next = deedStatuses.includes(status)
+      ? deedStatuses.filter((s) => s !== status)
+      : [...deedStatuses, status];
+    setValue("deedStatuses", next, { shouldDirty: true, shouldValidate: true });
+  };
+
+  const toggleSuitability = (item: LandSuitability) => {
+    const next = landSuitabilities.includes(item)
+      ? landSuitabilities.filter((value) => value !== item)
+      : [...landSuitabilities, item];
+    setValue("landSuitabilities", next, { shouldDirty: true, shouldValidate: true });
+  };
+
+  React.useEffect(() => {
+    if (!isRent) return;
+    if (!showPets && getValues("petsAllowed")) {
+      setValue("petsAllowed", "", { shouldDirty: true });
+    }
+  }, [getValues, isRent, setValue, showPets]);
+
+  React.useEffect(() => {
+    if (!isRent) return;
+    if (!showCommercialRentSubject && getValues("commercialRentSubject")) {
+      setValue("commercialRentSubject", "", { shouldDirty: true });
+    }
+  }, [getValues, isRent, setValue, showCommercialRentSubject]);
+
+  React.useEffect(() => {
+    if (!showCommercialRentSubject) return;
+    if (!getValues("commercialRentSubject")) {
+      setValue("commercialRentSubject", CommercialRentSubject.PROPERTY, {
+        shouldDirty: true,
+      });
+    }
+  }, [getValues, setValue, showCommercialRentSubject]);
+
+  const rentTermsSection = isRent ? (
+    <div className="space-y-4 rounded-lg border border-border/60 p-4">
+      <SectionTitle
+        title="شرایط اجاره"
+        description={
+          shop
+            ? "وضعیت تخلیه برای قرارداد رهن و اجاره (جدا از وضعیت کسب مغازه)."
+            : "وضعیت تخلیه، مدت قرارداد و در صورت نیاز وضعیت مبله."
+        }
+      />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="وضعیت تخلیه" required error={errors.vacancyStatus?.message}>
+          <Controller
+            control={control}
+            name="vacancyStatus"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                placeholder="انتخاب"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...Object.values(VacancyStatus).map((v) => ({
+                    value: v,
+                    label: VACANCY_STATUS_LABELS[v],
+                  })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+        <Field label="مدت قرارداد" required error={errors.leaseDuration?.message}>
+          <Controller
+            control={control}
+            name="leaseDuration"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                placeholder="انتخاب"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...Object.values(LeaseDuration).map((v) => ({
+                    value: v,
+                    label: LEASE_DURATION_LABELS[v],
+                  })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+        {showFurnishing ? (
+          <Field label="مبله" required error={errors.furnishing?.message}>
+            <Controller
+              control={control}
+              name="furnishing"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...Object.values(Furnishing).map((v) => ({
+                      value: v,
+                      label: FURNISHING_LABELS[v],
+                    })),
+                  ]}
+                />
+              )}
+            />
+          </Field>
+        ) : null}
+        {showCommercialRentSubject ? (
+          <Field
+            label="موضوع اجاره"
+            required
+            error={errors.commercialRentSubject?.message}
+          >
+            <Controller
+              control={control}
+              name="commercialRentSubject"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...Object.values(CommercialRentSubject).map((v) => ({
+                      value: v,
+                      label: COMMERCIAL_RENT_SUBJECT_LABELS[v],
+                    })),
+                  ]}
+                />
+              )}
+            />
+          </Field>
+        ) : null}
+        {showCommercialRentSubject && shop ? (
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            جدا از «نوع حق» فایل فروش است؛ اینجا مشخص می‌کنید ملک اجاره می‌شود یا سرقفلی.
+          </p>
+        ) : null}
+        {showPets ? (
+          <Field label="حیوان خانگی" error={errors.petsAllowed?.message}>
+            <Controller
+              control={control}
+              name="petsAllowed"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...Object.values(PetsAllowed).map((v) => ({
+                      value: v,
+                      label: PETS_ALLOWED_LABELS[v],
+                    })),
+                  ]}
+                />
+              )}
+            />
+          </Field>
+        ) : null}
+        <Field label="پرداخت‌کننده قبوض" error={errors.utilitiesPayer?.message}>
+          <Controller
+            control={control}
+            name="utilitiesPayer"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                placeholder="انتخاب"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...Object.values(UtilitiesPayer).map((v) => ({
+                    value: v,
+                    label: UTILITIES_PAYER_LABELS[v],
+                  })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+      </div>
+    </div>
+  ) : null;
+
+  if (land) {
+    return (
+      <div className="space-y-6">
+        <SectionTitle
+          title="وضعیت ملک"
+          description="برای زمین شهری، بنای کلنگی و فایل قابل معاوضه."
+        />
+        <div className="space-y-2">
+          <label className="flex items-center gap-2 text-sm">
+            <Controller
+              control={control}
+              name="hasDilapidatedBuilding"
+              render={({ field }) => (
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={(checked) => {
+                    field.onChange(Boolean(checked));
+                    if (!checked) {
+                      setValue("existingBuildingArea", undefined, { shouldDirty: true });
+                    }
+                  }}
+                />
+              )}
+            />
+            <span>دارای بنای کلنگی</span>
+          </label>
+          {hasDilapidatedBuilding ? (
+            <Field
+              label="متراژ بنای موجود (متر)"
+              htmlFor="existingBuildingArea"
+              required
+              error={errors.existingBuildingArea?.message}
+              className="max-w-md"
+            >
+              <NumberInput
+                id="existingBuildingArea"
+                allowDecimal
+                placeholder="0"
+                {...register("existingBuildingArea")}
+              />
+            </Field>
+          ) : null}
+          <label className="flex items-center gap-2 text-sm">
+            <Controller
+              control={control}
+              name="exchangeable"
+              render={({ field }) => (
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                />
+              )}
+            />
+            <span>قابل معاوضه</span>
+          </label>
+        </div>
+
+        <Field
+          label="طبقات مجاز ساخت"
+          htmlFor="allowedFloors"
+          required
+          error={errors.allowedFloors?.message}
+          className="max-w-md"
+        >
+          <NumberInput
+            id="allowedFloors"
+            placeholder="0"
+            {...register("allowedFloors")}
+          />
+        </Field>
+
+        <div className="space-y-2">
+          <p className="text-sm font-medium">
+            مناسب برای <span className="text-destructive">*</span>
+          </p>
+          {!landUseType ? (
+            <p className="text-xs text-muted-foreground">
+              ابتدا در مرحله اول، کاربری طبق طرح را انتخاب کنید.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {allowedLandSuitabilities.map((item) => (
+                <label key={item} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={landSuitabilities.includes(item)}
+                    onCheckedChange={() => toggleSuitability(item)}
+                  />
+                  <span>{LAND_SUITABILITY_LABELS[item]}</span>
+                </label>
+              ))}
+            </div>
+          )}
+          {errors.landSuitabilities?.message ? (
+            <p className="text-xs font-medium text-destructive">
+              {errors.landSuitabilities.message}
+            </p>
+          ) : null}
+        </div>
+
+        {showThreePhase || showCommercialGf || showParkingCount ? (
+          <div className="space-y-3">
+            {showThreePhase ? (
+              <label className="flex items-center gap-2 text-sm">
+                <Controller
+                  control={control}
+                  name="hasThreePhasePower"
+                  render={({ field }) => (
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                    />
+                  )}
+                />
+                <span>برق سه‌فاز</span>
+              </label>
+            ) : null}
+            {showCommercialGf ? (
+              <label className="flex items-center gap-2 text-sm">
+                <Controller
+                  control={control}
+                  name="commercialGroundFloor"
+                  render={({ field }) => (
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={(checked) => field.onChange(Boolean(checked))}
+                    />
+                  )}
+                />
+                <span>همکف تجاری</span>
+              </label>
+            ) : null}
+            {showParkingCount ? (
+              <Field
+                label="تعداد پارکینگ مورد نیاز"
+                htmlFor="requiredParkingCount"
+                error={errors.requiredParkingCount?.message}
+                className="max-w-md"
+              >
+                <NumberInput
+                  id="requiredParkingCount"
+                  placeholder="0"
+                  {...register("requiredParkingCount")}
+                />
+              </Field>
+            ) : null}
+          </div>
+        ) : null}
+
+        <Field
+          label="وضعیت مجوز ساخت (پروانه)"
+          required
+          error={errors.constructionPermit?.message}
+          className="max-w-md"
+        >
+          <Controller
+            control={control}
+            name="constructionPermit"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                placeholder="انتخاب"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...Object.values(ConstructionPermitType).map((v) => ({
+                    value: v,
+                    label: CONSTRUCTION_PERMIT_LABELS[v],
+                  })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+      </div>
+    );
+  }
+
+  if (shop) {
+    return (
+      <div className="space-y-6">
+        {rentTermsSection}
+        <SectionTitle
+          title="اطلاعات تکمیلی مغازه"
+          description="نما، کف، نوع حق، وضعیت کسب و وضعیت سند / مدرک."
+        />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="متریال نما" required error={errors.facadeMaterial?.message}>
+            <Controller
+              control={control}
+              name="facadeMaterial"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...Object.values(FacadeMaterial).map((v) => ({
+                      value: v,
+                      label: FACADE_MATERIAL_LABELS[v],
+                    })),
+                  ]}
+                />
+              )}
+            />
+          </Field>
+          <Field label="کفپوش" required error={errors.flooringType?.message}>
+            <Controller
+              control={control}
+              name="flooringType"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...Object.values(FlooringType).map((v) => ({
+                      value: v,
+                      label: FLOORING_TYPE_LABELS[v],
+                    })),
+                  ]}
+                />
+              )}
+            />
+          </Field>
+          <Field label="نوع حق" required error={errors.shopTenure?.message}>
+            <Controller
+              control={control}
+              name="shopTenure"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...Object.values(ShopTenure).map((v) => ({
+                      value: v,
+                      label: SHOP_TENURE_LABELS[v],
+                    })),
+                  ]}
+                />
+              )}
+            />
+          </Field>
+          <Field label="وضعیت کسب" required error={errors.shopOccupancy?.message}>
+            <Controller
+              control={control}
+              name="shopOccupancy"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...Object.values(ShopOccupancy).map((v) => ({
+                      value: v,
+                      label: SHOP_OCCUPANCY_LABELS[v],
+                    })),
+                  ]}
+                />
+              )}
+            />
+          </Field>
+          <div className="space-y-2">
+            <p className="text-sm font-medium">
+              {deedLabel} <span className="text-destructive">*</span>
+            </p>
+            <div className="grid grid-cols-1 gap-2">
+              {deedOptions.map((status) => (
+                <label key={status} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={deedStatuses.includes(status)}
+                    onCheckedChange={() => toggleDeed(status)}
+                  />
+                  <span>{DEED_STATUS_LABELS[status]}</span>
+                </label>
+              ))}
+            </div>
+            {errors.deedStatuses?.message ? (
+              <p className="text-xs font-medium text-destructive">
+                {errors.deedStatuses.message}
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {rentTermsSection}
       {houseOrVilla ? (
         <>
           <SectionTitle title="نوع ویلا و موقعیت ملک" />
@@ -412,6 +954,72 @@ export function DetailsStep({
           </Field>
         ) : null}
       </div>
+
+      {preSale ? (
+        <div className="space-y-4 rounded-lg border border-border/60 p-4">
+          <SectionTitle
+            title="قرارداد و مجوز پیش‌فروش"
+            description="وضعیت قرارداد و پروانه ساخت پروژه."
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field
+              label="وضعیت قرارداد پیش‌فروش"
+              required
+              error={errors.preSaleContractStatus?.message}
+            >
+              <Controller
+                control={control}
+                name="preSaleContractStatus"
+                render={({ field }) => (
+                  <RHFSelect
+                    value={field.value || (SENTINEL as never)}
+                    onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                    placeholder="انتخاب"
+                    options={[
+                      { value: SENTINEL, label: "—" },
+                      ...Object.values(PreSaleContractStatus).map((v) => ({
+                        value: v,
+                        label: PRE_SALE_CONTRACT_STATUS_LABELS[v],
+                      })),
+                    ]}
+                  />
+                )}
+              />
+            </Field>
+            <Field
+              label="پروانه ساخت دارد؟"
+              required
+              error={errors.hasBuildingPermit?.message}
+            >
+              <Controller
+                control={control}
+                name="hasBuildingPermit"
+                render={({ field }) => (
+                  <RHFSelect
+                    value={
+                      field.value === undefined || field.value === null
+                        ? (SENTINEL as never)
+                        : field.value
+                          ? "true"
+                          : "false"
+                    }
+                    onChange={(v) => {
+                      if (v === SENTINEL) field.onChange(undefined);
+                      else field.onChange(v === "true");
+                    }}
+                    placeholder="انتخاب"
+                    options={[
+                      { value: SENTINEL, label: "—" },
+                      { value: "true", label: "بله" },
+                      { value: "false", label: "خیر" },
+                    ]}
+                  />
+                )}
+              />
+            </Field>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

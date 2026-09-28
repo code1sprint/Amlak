@@ -20,8 +20,9 @@ import (
 
 type CustomerChecker interface {
 	GetByID(ctx context.Context, id string) (*customer.CustomerResponse, error)
-	// GetOwnerContact returns unredacted name/mobile for internal property writes.
-	GetOwnerContact(ctx context.Context, id string) (name, mobile string, err error)
+	// GetOwnerContact returns unredacted name/mobile/assignee for internal property writes.
+	// Mobile is for proof comparison only and must not be written back to the client.
+	GetOwnerContact(ctx context.Context, id string) (name, mobile, assignedConsultantID string, err error)
 }
 
 type UserLookup interface {
@@ -94,7 +95,7 @@ func (s *service) resolveOwnerID(ctx context.Context, req CreatePropertyRequest)
 	if ownerID == "" {
 		return "", nil
 	}
-	if _, _, err := s.customers.GetOwnerContact(ctx, ownerID); err != nil {
+	if _, _, _, err := s.customers.GetOwnerContact(ctx, ownerID); err != nil {
 		if err == errormap.ErrNotFound {
 			return "", errormap.New(400, "owner customer not found", errormap.ErrValidation)
 		}
@@ -103,23 +104,82 @@ func (s *service) resolveOwnerID(ctx context.Context, req CreatePropertyRequest)
 	return ownerID, nil
 }
 
-// fillOwnerFromCustomer copies name/mobile from the linked customer when the client
-// omitted them (e.g. contact was redacted in the address book for another agent).
+// verifyOwnerMobileProof requires the entered mobile to match the stored owner
+// mobile after normalization. Does not include the real number in the error.
+func verifyOwnerMobileProof(entered, stored string) error {
+	entered = strings.TrimSpace(entered)
+	if entered == "" {
+		return errormap.New(400, "ownerMobile is required", errormap.ErrValidation)
+	}
+	enteredNorm, err := normalizeOptionalMobile(entered)
+	if err != nil {
+		return err
+	}
+	storedNorm := phone.NormalizeIranMobile(strings.TrimSpace(stored))
+	if storedNorm == "" || enteredNorm != storedNorm {
+		return errormap.New(400, "owner mobile does not match", errormap.ErrValidation)
+	}
+	return nil
+}
+
+// applyLinkedOwnerContact fills or verifies owner fields when linking a customer.
+// When canView is true, empty name/mobile are backfilled from the customer record.
+// When canView is false (contact-restricted), name may still be filled (already
+// visible in the directory) but mobile must be supplied by the client and must
+// match the stored number (proof of knowledge).
+func applyLinkedOwnerContact(canView bool, storedName, storedMobile string, req *CreatePropertyRequest) error {
+	if strings.TrimSpace(req.OwnerName) == "" {
+		req.OwnerName = storedName
+	}
+	if canView {
+		if strings.TrimSpace(req.OwnerMobile) == "" {
+			req.OwnerMobile = storedMobile
+		}
+		return nil
+	}
+	if err := verifyOwnerMobileProof(req.OwnerMobile, storedMobile); err != nil {
+		return err
+	}
+	norm, err := normalizeOptionalMobile(req.OwnerMobile)
+	if err != nil {
+		return err
+	}
+	req.OwnerMobile = norm
+	return nil
+}
+
+// fillOwnerFromCustomer applies owner contact fill / proof-of-knowledge rules
+// for create when the request links an existing customer as owner.
 func (s *service) fillOwnerFromCustomer(ctx context.Context, ownerID string, req *CreatePropertyRequest) error {
 	if ownerID == "" {
 		return nil
 	}
-	name, mobile, err := s.customers.GetOwnerContact(ctx, ownerID)
+	name, mobile, assignee, err := s.customers.GetOwnerContact(ctx, ownerID)
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(req.OwnerName) == "" {
-		req.OwnerName = name
+	consultantIDs, err := s.ConsultantIDsForOwner(ctx, ownerID)
+	if err != nil {
+		return err
 	}
-	if strings.TrimSpace(req.OwnerMobile) == "" {
-		req.OwnerMobile = mobile
+	canView := customer.CanViewOwnerContact(requestctx.UserID(ctx), requestctx.UserRole(ctx), assignee, consultantIDs)
+	return applyLinkedOwnerContact(canView, name, mobile, req)
+}
+
+// requireOwnerLinkProof enforces proof-of-knowledge when linking a restricted customer on update.
+func (s *service) requireOwnerLinkProof(ctx context.Context, ownerID, candidateMobile string) error {
+	_, storedMobile, assignee, err := s.customers.GetOwnerContact(ctx, ownerID)
+	if err != nil {
+		return err
 	}
-	return nil
+	consultantIDs, err := s.ConsultantIDsForOwner(ctx, ownerID)
+	if err != nil {
+		return err
+	}
+	if customer.CanViewOwnerContact(requestctx.UserID(ctx), requestctx.UserRole(ctx), assignee, consultantIDs) {
+		return nil
+	}
+	return verifyOwnerMobileProof(candidateMobile, storedMobile)
 }
 
 func normalizeOptionalMobile(raw string) (string, error) {
@@ -307,10 +367,60 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	if err := requireTrimmed(req.PropertyType, "propertyType"); err != nil {
 		return err
 	}
+	if req.DealType == DealPreSale && !SupportsPreSale(req.PropertyType) {
+		return errormap.New(400, "پیش‌فروش فقط برای آپارتمان، ویلا و اداری مجاز است", errormap.ErrValidation)
+	}
+	if req.DealType == DealRent && !SupportsRent(req.PropertyType) {
+		return errormap.New(400, "رهن و اجاره برای زمین مجاز نیست؛ آپارتمان، ویلا، اداری یا مغازه انتخاب کنید", errormap.ErrValidation)
+	}
 	if err := requirePositive(req.Area, "area"); err != nil {
 		return err
 	}
 	if err := validateVillaFields(req.PropertyType, req.VillaStructureType, req.VillaPosition, req.LandArea); err != nil {
+		return err
+	}
+	if err := validateUrbanLand(req.PropertyType, urbanLandFields{
+		LandWidth:               req.LandWidth,
+		LandDepth:               req.LandDepth,
+		PassageWidth:            req.PassageWidth,
+		BuildingDensity:         req.BuildingDensity,
+		OccupancyRatio:          req.OccupancyRatio,
+		AllowedFloors:           req.AllowedFloors,
+		LandPlacement:           req.LandPlacement,
+		LandUseType:             req.LandUseType,
+		ConstructionPermit:      req.ConstructionPermit,
+		HasDilapidatedBuilding:  req.HasDilapidatedBuilding,
+		ExistingBuildingArea:    req.ExistingBuildingArea,
+		HasMunicipalCorrection:  req.HasMunicipalCorrection,
+		MunicipalCorrectionArea: req.MunicipalCorrectionArea,
+		HasThreePhasePower:      req.HasThreePhasePower,
+		CommercialGroundFloor:   req.CommercialGroundFloor,
+		RequiredParkingCount:    req.RequiredParkingCount,
+		LandSuitabilities:       req.LandSuitabilities,
+	}); err != nil {
+		return err
+	}
+	if err := validateShopFields(req.PropertyType, req.ShopFrontage, req.ShopFloor, req.ShopPlacement, req.ShopTenure, req.ShopOccupancy); err != nil {
+		return err
+	}
+	if err := validatePreSaleFields(req.PropertyType, preSaleFields{
+		DealType:               req.DealType,
+		ProjectName:            req.ProjectName,
+		DeveloperName:          req.DeveloperName,
+		ProjectPhase:           req.ProjectPhase,
+		UnitUnassigned:         req.UnitUnassigned,
+		UnitNumber:             req.UnitNumber,
+		ExpectedDeliveryJalali: req.ExpectedDeliveryJalali,
+		ExpectedDeliverySeason: req.ExpectedDeliverySeason,
+		ConstructionProgress:   req.ConstructionProgress,
+		ProgressPercent:        req.ProgressPercent,
+		DownPayment:            req.DownPayment,
+		InstallmentCount:       req.InstallmentCount,
+		InstallmentAmount:      req.InstallmentAmount,
+		DeliveryPayment:        req.DeliveryPayment,
+		PreSaleContractStatus:  req.PreSaleContractStatus,
+		HasBuildingPermit:      req.HasBuildingPermit,
+	}); err != nil {
 		return err
 	}
 	if req.Rooms < 0 {
@@ -338,9 +448,18 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	if err := requireTrimmed(req.Plaque, "plaque"); err != nil {
 		return err
 	}
-	if !IsHouseOrVilla(req.PropertyType) {
-		if err := requireTrimmed(req.UnitNumber, "unitNumber"); err != nil {
-			return err
+	if req.PropertyType == TypeShop {
+		if req.ShopPlacement == ShopPlacementMall {
+			if err := requireTrimmed(req.UnitNumber, "unitNumber"); err != nil {
+				return err
+			}
+		}
+	} else if !IsHouseOrVilla(req.PropertyType) && req.PropertyType != TypeLand {
+		// Pre-sale apartments may leave unitNumber empty when unitUnassigned.
+		if !(IsPreSaleListing(req.PropertyType, req.DealType) && req.UnitUnassigned) {
+			if err := requireTrimmed(req.UnitNumber, "unitNumber"); err != nil {
+				return err
+			}
 		}
 		if req.BuildingFloors < 0 {
 			return errormap.New(400, "buildingFloors cannot be negative", errormap.ErrValidation)
@@ -351,11 +470,18 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	} else if req.BuildingFloors < 0 {
 		return errormap.New(400, "buildingFloors cannot be negative", errormap.ErrValidation)
 	}
-	if err := requireTrimmed(req.BuildingAge, "buildingAge"); err != nil {
-		return err
-	}
-	if err := validateBuildingAgeYear(req.BuildingAge); err != nil {
-		return err
+	// Pre-sale listings use expectedDeliveryJalali instead of buildingAge.
+	if req.PropertyType != TypeLand && req.PropertyType != TypeShop && !IsPreSaleListing(req.PropertyType, req.DealType) {
+		if err := requireTrimmed(req.BuildingAge, "buildingAge"); err != nil {
+			return err
+		}
+		if err := validateBuildingAgeYear(req.BuildingAge); err != nil {
+			return err
+		}
+	} else if strings.TrimSpace(req.BuildingAge) != "" {
+		if err := validateBuildingAgeYear(req.BuildingAge); err != nil {
+			return err
+		}
 	}
 	if err := requireTrimmed(req.FullAddress, "fullAddress"); err != nil {
 		return err
@@ -365,8 +491,23 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	}
 
 	if req.DealType == DealRent {
-		if req.Mortgage < 0 || req.Rent < 0 {
-			return errormap.New(400, "mortgage and rent are required", errormap.ErrValidation)
+		if err := validateRentFields(req.PropertyType, rentFields{
+			DealType:              req.DealType,
+			RentContractType:      req.RentContractType,
+			Mortgage:              req.Mortgage,
+			Rent:                  req.Rent,
+			VacancyStatus:         req.VacancyStatus,
+			LeaseDuration:         req.LeaseDuration,
+			Furnishing:            req.Furnishing,
+			RentConvertible:       req.RentConvertible,
+			ConversionRate:        req.ConversionRate,
+			MonthlyCharge:         req.MonthlyCharge,
+			RentPaymentDue:        req.RentPaymentDue,
+			PetsAllowed:           req.PetsAllowed,
+			UtilitiesPayer:        req.UtilitiesPayer,
+			CommercialRentSubject: req.CommercialRentSubject,
+		}); err != nil {
+			return err
 		}
 	} else if !req.PriceNegotiable {
 		if err := requirePositive(req.PricePerMeter, "pricePerMeter"); err != nil {
@@ -383,43 +524,54 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 		return err
 	}
 
-	if err := requireTrimmed(req.ArchitectureStyle, "architectureStyle"); err != nil {
-		return err
-	}
-	if err := requireTrimmed(req.ParkingType, "parkingType"); err != nil {
-		return err
-	}
-	if req.Elevator && (!IsHouseOrVilla(req.PropertyType) || VillaShowsElevator(req.VillaStructureType)) {
-		if err := requireTrimmed(req.ElevatorType, "elevatorType"); err != nil {
+	if req.PropertyType == TypeShop {
+		if err := requireTrimmed(req.FacadeMaterial, "facadeMaterial"); err != nil {
 			return err
 		}
-	}
-	if err := requireTrimmed(req.FacadeMaterial, "facadeMaterial"); err != nil {
-		return err
-	}
-	if err := requireTrimmed(req.FlooringType, "flooringType"); err != nil {
-		return err
-	}
-	if err := requireTrimmed(req.CabinetType, "cabinetType"); err != nil {
-		return err
-	}
-	if err := requireTrimmed(req.PropertyCondition, "propertyCondition"); err != nil {
-		return err
-	}
-	if err := ValidatePropertyCondition(req.PropertyType, req.PropertyCondition); err != nil {
-		return err
-	}
-	if !IsHouseOrVilla(req.PropertyType) {
-		if err := requireTrimmed(req.UnitPosition, "unitPosition"); err != nil {
+		if err := requireTrimmed(req.FlooringType, "flooringType"); err != nil {
 			return err
+		}
+	} else if req.PropertyType != TypeLand {
+		if err := requireTrimmed(req.ArchitectureStyle, "architectureStyle"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(req.ParkingType, "parkingType"); err != nil {
+			return err
+		}
+		if req.Elevator && (!IsHouseOrVilla(req.PropertyType) || VillaShowsElevator(req.VillaStructureType)) {
+			if err := requireTrimmed(req.ElevatorType, "elevatorType"); err != nil {
+				return err
+			}
+		}
+		if err := requireTrimmed(req.FacadeMaterial, "facadeMaterial"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(req.FlooringType, "flooringType"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(req.CabinetType, "cabinetType"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(req.PropertyCondition, "propertyCondition"); err != nil {
+			return err
+		}
+		if err := ValidatePropertyCondition(req.PropertyType, req.PropertyCondition); err != nil {
+			return err
+		}
+		if !IsHouseOrVilla(req.PropertyType) {
+			if err := requireTrimmed(req.UnitPosition, "unitPosition"); err != nil {
+				return err
+			}
 		}
 	}
 
-	if len(req.DeedStatuses) == 0 {
-		return errormap.New(400, "at least one deed status is required", errormap.ErrValidation)
-	}
-	if err := requireTrimmed(req.DeliveryStatus, "deliveryStatus"); err != nil {
-		return err
+	if !IsPreSaleListing(req.PropertyType, req.DealType) {
+		if len(req.DeedStatuses) == 0 {
+			return errormap.New(400, "at least one deed status is required", errormap.ErrValidation)
+		}
+		if err := requireTrimmed(req.DeliveryStatus, "deliveryStatus"); err != nil {
+			return err
+		}
 	}
 	if len(req.Amenities) == 0 {
 		return errormap.New(400, "at least one amenity is required", errormap.ErrValidation)
@@ -463,7 +615,7 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		return nil, err
 	}
 
-	usageRequired := req.DealType != DealParticipation
+	usageRequired := req.DealType != DealParticipation && req.PropertyType != TypeLand
 	usagePrimary, usageTypes, usageSections, err := applyUsageFields(
 		req.PropertyType,
 		req.UsageType,
@@ -546,80 +698,132 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		}
 	}
 	p := &Property{
-		ID:                     publicID,
-		Code:                   code,
-		Title:                  strings.TrimSpace(req.Title),
-		Address:                strings.TrimSpace(req.Address),
-		City:                   strings.TrimSpace(req.City),
-		District:               strings.TrimSpace(req.District),
-		Area:                   req.Area,
-		LandArea:               req.LandArea,
-		VillaStructureType:     strings.TrimSpace(req.VillaStructureType),
-		VillaPosition:          strings.TrimSpace(req.VillaPosition),
-		Price:                  req.Price,
-		Mortgage:               req.Mortgage,
-		Rent:                   req.Rent,
-		PropertyType:           req.PropertyType,
-		Rooms:                  req.Rooms,
-		MasterRooms:            normalizeMasterRooms(req.Rooms, req.MasterRooms),
-		Floor:                  req.Floor,
-		Parking:                req.Parking,
-		Elevator:               req.Elevator,
-		ElevatorType:           elevatorType,
-		Warehouse:              req.Warehouse,
-		Images:                 stringSlicesOrEmpty(req.Images),
-		Coordinates:            req.Coordinates,
-		Status:                 status,
-		OwnerCustomerID:        ownerID,
-		ConsultantID:           strings.TrimSpace(req.ConsultantID),
-		Description:            desc,
-		DealType:               req.DealType,
-		UsageType:              usagePrimary,
-		UsageTypes:             usageTypes,
-		UsageSections:          usageSections,
-		Province:               strings.TrimSpace(req.Province),
-		Street:                 strings.TrimSpace(req.Street),
-		Alley:                  strings.TrimSpace(req.Alley),
-		Plaque:                 strings.TrimSpace(req.Plaque),
-		UnitNumber:             strings.TrimSpace(req.UnitNumber),
-		BuildingFloors:         req.BuildingFloors,
-		UnitsPerFloor:          strings.TrimSpace(req.UnitsPerFloor),
-		BuildingAge:            strings.TrimSpace(req.BuildingAge),
-		FullAddress:            strings.TrimSpace(req.FullAddress),
-		PricePerMeter:          req.PricePerMeter,
-		PriceNegotiable:        req.PriceNegotiable,
-		PaymentCash:            req.PaymentCash,
-		PaymentInstallment:     req.PaymentInstallment,
-		PaymentBarter:          req.PaymentBarter,
-		PriceNotes:             strings.TrimSpace(req.PriceNotes),
-		ArchitectureStyle:      strings.TrimSpace(req.ArchitectureStyle),
-		ParkingType:            strings.TrimSpace(req.ParkingType),
-		FacadeMaterial:         strings.TrimSpace(req.FacadeMaterial),
-		FlooringType:           strings.TrimSpace(req.FlooringType),
-		CabinetType:            strings.TrimSpace(req.CabinetType),
-		GuardName:              strings.TrimSpace(req.GuardName),
-		GuardPhone:             strings.TrimSpace(req.GuardPhone),
-		PropertyCondition:      strings.TrimSpace(req.PropertyCondition),
-		UnitPosition:           strings.TrimSpace(req.UnitPosition),
-		DeedStatuses:           stringSlicesOrEmpty(req.DeedStatuses),
-		DeliveryStatus:         strings.TrimSpace(req.DeliveryStatus),
-		Amenities:              stringSlicesOrEmpty(req.Amenities),
-		OwnerName:              strings.TrimSpace(req.OwnerName),
-		OwnerMobile:            strings.TrimSpace(req.OwnerMobile),
-		IntroductionMethod:     strings.TrimSpace(req.IntroductionMethod),
-		HideOwnerPhone:         req.HideOwnerPhone,
-		FileOwnership:          fileOwnership,
-		FileScope:              strings.TrimSpace(req.FileScope),
-		PublishNationalNetwork: req.PublishNationalNetwork,
-		IsConfidential:         isConfidential,
-		FollowerIDs:            followerIDs,
-		PrivateNotes:           strings.TrimSpace(req.PrivateNotes),
-		PublicNotes:            strings.TrimSpace(req.PublicNotes),
-		CoverImageIndex:        req.CoverImageIndex,
-		Participation:          cloneParticipation(req.Participation),
-		CreatedAt:              now,
-		UpdatedAt:              now,
+		ID:                      publicID,
+		Code:                    code,
+		Title:                   strings.TrimSpace(req.Title),
+		Address:                 strings.TrimSpace(req.Address),
+		City:                    strings.TrimSpace(req.City),
+		District:                strings.TrimSpace(req.District),
+		Area:                    req.Area,
+		LandArea:                req.LandArea,
+		VillaStructureType:      strings.TrimSpace(req.VillaStructureType),
+		VillaPosition:           strings.TrimSpace(req.VillaPosition),
+		LandWidth:               req.LandWidth,
+		LandDepth:               req.LandDepth,
+		PassageWidth:            req.PassageWidth,
+		BuildingDensity:         req.BuildingDensity,
+		OccupancyRatio:          req.OccupancyRatio,
+		AllowedFloors:           req.AllowedFloors,
+		LandPlacement:           strings.TrimSpace(req.LandPlacement),
+		LandUseType:             strings.TrimSpace(req.LandUseType),
+		HasDilapidatedBuilding:  req.HasDilapidatedBuilding,
+		ExistingBuildingArea:    req.ExistingBuildingArea,
+		HasMunicipalCorrection:  req.HasMunicipalCorrection,
+		MunicipalCorrectionArea: req.MunicipalCorrectionArea,
+		Exchangeable:            req.Exchangeable,
+		LandSuitabilities:       stringSlicesOrEmpty(req.LandSuitabilities),
+		ConstructionPermit:      strings.TrimSpace(req.ConstructionPermit),
+		HasThreePhasePower:      req.HasThreePhasePower,
+		CommercialGroundFloor:   req.CommercialGroundFloor,
+		RequiredParkingCount:    req.RequiredParkingCount,
+		ShopFrontage:            req.ShopFrontage,
+		ShopFloor:               strings.TrimSpace(req.ShopFloor),
+		ShopPlacement:           strings.TrimSpace(req.ShopPlacement),
+		ShopTenure:              strings.TrimSpace(req.ShopTenure),
+		ShopOccupancy:           strings.TrimSpace(req.ShopOccupancy),
+		Price:                   req.Price,
+		Mortgage:                req.Mortgage,
+		Rent:                    req.Rent,
+		RentContractType:        strings.TrimSpace(req.RentContractType),
+		VacancyStatus:           strings.TrimSpace(req.VacancyStatus),
+		LeaseDuration:           strings.TrimSpace(req.LeaseDuration),
+		Furnishing:              strings.TrimSpace(req.Furnishing),
+		RentConvertible:         req.RentConvertible,
+		ConversionRate:          req.ConversionRate,
+		MonthlyCharge:           req.MonthlyCharge,
+		RentPaymentDue:          strings.TrimSpace(req.RentPaymentDue),
+		PetsAllowed:             strings.TrimSpace(req.PetsAllowed),
+		UtilitiesPayer:          strings.TrimSpace(req.UtilitiesPayer),
+		CommercialRentSubject:   strings.TrimSpace(req.CommercialRentSubject),
+		PropertyType:            req.PropertyType,
+		Rooms:                   req.Rooms,
+		MasterRooms:             normalizeMasterRooms(req.Rooms, req.MasterRooms),
+		Floor:                   req.Floor,
+		Parking:                 req.Parking,
+		Elevator:                req.Elevator,
+		ElevatorType:            elevatorType,
+		Warehouse:               req.Warehouse,
+		Images:                  stringSlicesOrEmpty(req.Images),
+		Coordinates:             req.Coordinates,
+		Status:                  status,
+		OwnerCustomerID:         ownerID,
+		ConsultantID:            strings.TrimSpace(req.ConsultantID),
+		Description:             desc,
+		DealType:                req.DealType,
+		ListingMode:             strings.TrimSpace(req.ListingMode),
+		UsageType:               usagePrimary,
+		UsageTypes:              usageTypes,
+		UsageSections:           usageSections,
+		Province:                strings.TrimSpace(req.Province),
+		Street:                  strings.TrimSpace(req.Street),
+		Alley:                   strings.TrimSpace(req.Alley),
+		Plaque:                  strings.TrimSpace(req.Plaque),
+		UnitNumber:              strings.TrimSpace(req.UnitNumber),
+		BuildingFloors:          req.BuildingFloors,
+		UnitsPerFloor:           strings.TrimSpace(req.UnitsPerFloor),
+		BuildingAge:             strings.TrimSpace(req.BuildingAge),
+		FullAddress:             strings.TrimSpace(req.FullAddress),
+		ProjectName:             strings.TrimSpace(req.ProjectName),
+		DeveloperName:           strings.TrimSpace(req.DeveloperName),
+		ProjectPhase:            strings.TrimSpace(req.ProjectPhase),
+		UnitUnassigned:          req.UnitUnassigned,
+		ExpectedDeliveryJalali:  strings.TrimSpace(req.ExpectedDeliveryJalali),
+		ExpectedDeliverySeason:  strings.TrimSpace(req.ExpectedDeliverySeason),
+		ConstructionProgress:    strings.TrimSpace(req.ConstructionProgress),
+		ProgressPercent:         req.ProgressPercent,
+		DownPayment:             req.DownPayment,
+		InstallmentCount:        req.InstallmentCount,
+		InstallmentAmount:       req.InstallmentAmount,
+		DeliveryPayment:         req.DeliveryPayment,
+		PreSaleContractStatus:   strings.TrimSpace(req.PreSaleContractStatus),
+		HasBuildingPermit:       req.HasBuildingPermit,
+		PricePerMeter:           req.PricePerMeter,
+		PriceNegotiable:         req.PriceNegotiable,
+		PaymentCash:             req.PaymentCash,
+		PaymentInstallment:      req.PaymentInstallment,
+		PaymentBarter:           req.PaymentBarter,
+		PriceNotes:              strings.TrimSpace(req.PriceNotes),
+		ArchitectureStyle:       strings.TrimSpace(req.ArchitectureStyle),
+		ParkingType:             strings.TrimSpace(req.ParkingType),
+		FacadeMaterial:          strings.TrimSpace(req.FacadeMaterial),
+		FlooringType:            strings.TrimSpace(req.FlooringType),
+		CabinetType:             strings.TrimSpace(req.CabinetType),
+		GuardName:               strings.TrimSpace(req.GuardName),
+		GuardPhone:              strings.TrimSpace(req.GuardPhone),
+		PropertyCondition:       strings.TrimSpace(req.PropertyCondition),
+		UnitPosition:            strings.TrimSpace(req.UnitPosition),
+		DeedStatuses:            stringSlicesOrEmpty(req.DeedStatuses),
+		DeliveryStatus:          strings.TrimSpace(req.DeliveryStatus),
+		Amenities:               stringSlicesOrEmpty(req.Amenities),
+		OwnerName:               strings.TrimSpace(req.OwnerName),
+		OwnerMobile:             strings.TrimSpace(req.OwnerMobile),
+		IntroductionMethod:      strings.TrimSpace(req.IntroductionMethod),
+		HideOwnerPhone:          req.HideOwnerPhone,
+		FileOwnership:           fileOwnership,
+		FileScope:               strings.TrimSpace(req.FileScope),
+		PublishNationalNetwork:  req.PublishNationalNetwork,
+		IsConfidential:          isConfidential,
+		FollowerIDs:             followerIDs,
+		PrivateNotes:            strings.TrimSpace(req.PrivateNotes),
+		PublicNotes:             strings.TrimSpace(req.PublicNotes),
+		CoverImageIndex:         req.CoverImageIndex,
+		Participation:           cloneParticipation(req.Participation),
+		CreatedAt:               now,
+		UpdatedAt:               now,
 	}
+	normalizeLandFields(p)
+	normalizePreSaleFields(p)
+	normalizeRentFields(p)
 
 	for attempt := 0; attempt < 5; attempt++ {
 		if err := s.repo.Create(ctx, p); err == nil {
@@ -848,9 +1052,45 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	setFloat(&p.LandArea, req.LandArea)
 	setStr(&p.VillaStructureType, req.VillaStructureType)
 	setStr(&p.VillaPosition, req.VillaPosition)
+	setFloat(&p.LandWidth, req.LandWidth)
+	setFloat(&p.LandDepth, req.LandDepth)
+	setFloat(&p.PassageWidth, req.PassageWidth)
+	setFloat(&p.BuildingDensity, req.BuildingDensity)
+	setFloat(&p.OccupancyRatio, req.OccupancyRatio)
+	setInt(&p.AllowedFloors, req.AllowedFloors)
+	setStr(&p.LandPlacement, req.LandPlacement)
+	setStr(&p.LandUseType, req.LandUseType)
+	setBool(&p.HasDilapidatedBuilding, req.HasDilapidatedBuilding)
+	setFloat(&p.ExistingBuildingArea, req.ExistingBuildingArea)
+	setBool(&p.HasMunicipalCorrection, req.HasMunicipalCorrection)
+	setFloat(&p.MunicipalCorrectionArea, req.MunicipalCorrectionArea)
+	setBool(&p.Exchangeable, req.Exchangeable)
+	if req.LandSuitabilities != nil {
+		p.LandSuitabilities = req.LandSuitabilities
+	}
+	setStr(&p.ConstructionPermit, req.ConstructionPermit)
+	setBool(&p.HasThreePhasePower, req.HasThreePhasePower)
+	setBool(&p.CommercialGroundFloor, req.CommercialGroundFloor)
+	setInt(&p.RequiredParkingCount, req.RequiredParkingCount)
+	setFloat(&p.ShopFrontage, req.ShopFrontage)
+	setStr(&p.ShopFloor, req.ShopFloor)
+	setStr(&p.ShopPlacement, req.ShopPlacement)
+	setStr(&p.ShopTenure, req.ShopTenure)
+	setStr(&p.ShopOccupancy, req.ShopOccupancy)
 	setFloat(&p.Price, req.Price)
 	setFloat(&p.Mortgage, req.Mortgage)
 	setFloat(&p.Rent, req.Rent)
+	setStr(&p.RentContractType, req.RentContractType)
+	setStr(&p.VacancyStatus, req.VacancyStatus)
+	setStr(&p.LeaseDuration, req.LeaseDuration)
+	setStr(&p.Furnishing, req.Furnishing)
+	setBool(&p.RentConvertible, req.RentConvertible)
+	setFloat(&p.ConversionRate, req.ConversionRate)
+	setFloat(&p.MonthlyCharge, req.MonthlyCharge)
+	setStr(&p.RentPaymentDue, req.RentPaymentDue)
+	setStr(&p.PetsAllowed, req.PetsAllowed)
+	setStr(&p.UtilitiesPayer, req.UtilitiesPayer)
+	setStr(&p.CommercialRentSubject, req.CommercialRentSubject)
 	setStr(&p.PropertyType, req.PropertyType)
 	setInt(&p.Rooms, req.Rooms)
 	setInt(&p.MasterRooms, req.MasterRooms)
@@ -904,6 +1144,15 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 				}
 				return nil, err
 			}
+			if ownerID != p.OwnerCustomerID {
+				candidateMobile := p.OwnerMobile
+				if req.OwnerMobile != nil {
+					candidateMobile = *req.OwnerMobile
+				}
+				if err := s.requireOwnerLinkProof(ctx, ownerID, candidateMobile); err != nil {
+					return nil, err
+				}
+			}
 		}
 		p.OwnerCustomerID = ownerID
 	}
@@ -913,6 +1162,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	}
 	setStr(&p.Description, req.Description)
 	setStr(&p.DealType, req.DealType)
+	setStr(&p.ListingMode, req.ListingMode)
 	usageTouched := req.UsageType != nil || req.UsageTypes != nil || req.UsageSections != nil || req.PropertyType != nil
 	if usageTouched {
 		primary := p.UsageType
@@ -927,7 +1177,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 		if req.UsageSections != nil {
 			sections = req.UsageSections
 		}
-		required := p.DealType != DealParticipation
+		required := p.DealType != DealParticipation && p.PropertyType != TypeLand
 		nextPrimary, nextUsages, nextSections, err := applyUsageFields(p.PropertyType, primary, usages, sections, required)
 		if err != nil {
 			return nil, err
@@ -955,6 +1205,20 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 		p.BuildingAge = age
 	}
 	setStr(&p.FullAddress, req.FullAddress)
+	setStr(&p.ProjectName, req.ProjectName)
+	setStr(&p.DeveloperName, req.DeveloperName)
+	setStr(&p.ProjectPhase, req.ProjectPhase)
+	setBool(&p.UnitUnassigned, req.UnitUnassigned)
+	setStr(&p.ExpectedDeliveryJalali, req.ExpectedDeliveryJalali)
+	setStr(&p.ExpectedDeliverySeason, req.ExpectedDeliverySeason)
+	setStr(&p.ConstructionProgress, req.ConstructionProgress)
+	setInt(&p.ProgressPercent, req.ProgressPercent)
+	setFloat(&p.DownPayment, req.DownPayment)
+	setInt(&p.InstallmentCount, req.InstallmentCount)
+	setFloat(&p.InstallmentAmount, req.InstallmentAmount)
+	setFloat(&p.DeliveryPayment, req.DeliveryPayment)
+	setStr(&p.PreSaleContractStatus, req.PreSaleContractStatus)
+	setBool(&p.HasBuildingPermit, req.HasBuildingPermit)
 	setFloat(&p.PricePerMeter, req.PricePerMeter)
 	setBool(&p.PriceNegotiable, req.PriceNegotiable)
 	setBool(&p.PaymentCash, req.PaymentCash)
@@ -1067,6 +1331,56 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 			return nil, err
 		}
 		p.GuardPhone = gp
+	}
+
+	if p.DealType == DealPreSale && !SupportsPreSale(p.PropertyType) {
+		return nil, errormap.New(400, "پیش‌فروش فقط برای آپارتمان، ویلا و اداری مجاز است", errormap.ErrValidation)
+	}
+	if p.DealType == DealRent && !SupportsRent(p.PropertyType) {
+		return nil, errormap.New(400, "رهن و اجاره برای زمین مجاز نیست؛ آپارتمان، ویلا، اداری یا مغازه انتخاب کنید", errormap.ErrValidation)
+	}
+	normalizeLandFields(p)
+	normalizePreSaleFields(p)
+	normalizeRentFields(p)
+	if p.DealType != DealParticipation {
+		if err := validatePreSaleFields(p.PropertyType, preSaleFields{
+			DealType:               p.DealType,
+			ProjectName:            p.ProjectName,
+			DeveloperName:          p.DeveloperName,
+			ProjectPhase:           p.ProjectPhase,
+			UnitUnassigned:         p.UnitUnassigned,
+			UnitNumber:             p.UnitNumber,
+			ExpectedDeliveryJalali: p.ExpectedDeliveryJalali,
+			ExpectedDeliverySeason: p.ExpectedDeliverySeason,
+			ConstructionProgress:   p.ConstructionProgress,
+			ProgressPercent:        p.ProgressPercent,
+			DownPayment:            p.DownPayment,
+			InstallmentCount:       p.InstallmentCount,
+			InstallmentAmount:      p.InstallmentAmount,
+			DeliveryPayment:        p.DeliveryPayment,
+			PreSaleContractStatus:  p.PreSaleContractStatus,
+			HasBuildingPermit:      p.HasBuildingPermit,
+		}); err != nil {
+			return nil, err
+		}
+		if err := validateRentFields(p.PropertyType, rentFields{
+			DealType:              p.DealType,
+			RentContractType:      p.RentContractType,
+			Mortgage:              p.Mortgage,
+			Rent:                  p.Rent,
+			VacancyStatus:         p.VacancyStatus,
+			LeaseDuration:         p.LeaseDuration,
+			Furnishing:            p.Furnishing,
+			RentConvertible:       p.RentConvertible,
+			ConversionRate:        p.ConversionRate,
+			MonthlyCharge:         p.MonthlyCharge,
+			RentPaymentDue:        p.RentPaymentDue,
+			PetsAllowed:           p.PetsAllowed,
+			UtilitiesPayer:        p.UtilitiesPayer,
+			CommercialRentSubject: p.CommercialRentSubject,
+		}); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := s.repo.Update(ctx, p); err != nil {

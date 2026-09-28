@@ -151,6 +151,30 @@ function matchesMapFilters(property: Property, filters: MapFilters): boolean {
   ) {
     return false;
   }
+  if (
+    filters.minMortgage !== undefined &&
+    (property.mortgage ?? 0) < filters.minMortgage
+  ) {
+    return false;
+  }
+  if (
+    filters.maxMortgage !== undefined &&
+    (property.mortgage ?? 0) > filters.maxMortgage
+  ) {
+    return false;
+  }
+  if (
+    filters.minRent !== undefined &&
+    (property.rent ?? 0) < filters.minRent
+  ) {
+    return false;
+  }
+  if (
+    filters.maxRent !== undefined &&
+    (property.rent ?? 0) > filters.maxRent
+  ) {
+    return false;
+  }
   if (filters.rooms !== undefined) {
     if (filters.rooms >= 4) {
       if (property.rooms < 4) return false;

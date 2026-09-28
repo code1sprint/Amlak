@@ -1,6 +1,15 @@
 package property
 
-import "testing"
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/soheil/amlak/backend/internal/customer"
+	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/requestctx"
+)
 
 func TestCanFullManageProperty(t *testing.T) {
 	const consultantID = "c-1"
@@ -106,11 +115,11 @@ func TestNormalizeOwnershipRules(t *testing.T) {
 
 func TestApplyOwnerPhonePrivacy_SetsCanManageFlags(t *testing.T) {
 	agency := &PropertyResponse{
-		ConsultantID:   "c-1",
-		FileOwnership:  FileOwnershipAgency,
-		FollowerIDs:    []string{"c-1", "c-2"},
-		PrivateNotes:   "secret",
-		OwnerMobile:    "09120000000",
+		ConsultantID:  "c-1",
+		FileOwnership: FileOwnershipAgency,
+		FollowerIDs:   []string{"c-1", "c-2"},
+		PrivateNotes:  "secret",
+		OwnerMobile:   "09120000000",
 	}
 	ApplyOwnerPhonePrivacy(agency, "c-2", "CONSULTANT")
 	if !agency.CanManage {
@@ -190,5 +199,334 @@ func TestLimitedUpdateForbiddenFields(t *testing.T) {
 	price := 1.0
 	if err := LimitedUpdateForbiddenFields(UpdatePropertyRequest{Price: &price}, existing); err != nil {
 		t.Fatalf("price update should be allowed: %v", err)
+	}
+}
+
+func TestVerifyOwnerMobileProof(t *testing.T) {
+	const stored = "09121112233"
+
+	t.Run("empty entered", func(t *testing.T) {
+		err := verifyOwnerMobileProof("", stored)
+		if err == nil {
+			t.Fatal("expected error")
+		}
+		var app *errormap.AppError
+		if !errors.As(err, &app) || app.Code != 400 {
+			t.Fatalf("want 400 AppError, got %v", err)
+		}
+		if !strings.Contains(app.Message, "ownerMobile is required") {
+			t.Fatalf("message=%q", app.Message)
+		}
+		if strings.Contains(app.Message, stored) {
+			t.Fatal("must not leak stored mobile")
+		}
+	})
+
+	t.Run("wrong mobile", func(t *testing.T) {
+		err := verifyOwnerMobileProof("09129998877", stored)
+		if err == nil {
+			t.Fatal("expected error")
+		}
+		var app *errormap.AppError
+		if !errors.As(err, &app) || app.Code != 400 {
+			t.Fatalf("want 400 AppError, got %v", err)
+		}
+		if app.Message != "owner mobile does not match" {
+			t.Fatalf("message=%q", app.Message)
+		}
+		if strings.Contains(app.Message, stored) {
+			t.Fatal("must not leak stored mobile")
+		}
+	})
+
+	t.Run("matching mobile normalized", func(t *testing.T) {
+		if err := verifyOwnerMobileProof("+98 912 111 2233", stored); err != nil {
+			t.Fatalf("expected match: %v", err)
+		}
+	})
+}
+
+func TestApplyLinkedOwnerContact_Restricted(t *testing.T) {
+	const storedMobile = "09121112233"
+
+	t.Run("empty mobile fails without backfill", func(t *testing.T) {
+		req := &CreatePropertyRequest{OwnerName: "Ali"}
+		err := applyLinkedOwnerContact(false, "Ali", storedMobile, req)
+		if err == nil {
+			t.Fatal("expected error")
+		}
+		if req.OwnerMobile == storedMobile {
+			t.Fatal("must not backfill restricted mobile")
+		}
+		if req.OwnerMobile != "" {
+			t.Fatalf("mobile should stay empty, got %q", req.OwnerMobile)
+		}
+	})
+
+	t.Run("wrong mobile fails", func(t *testing.T) {
+		req := &CreatePropertyRequest{OwnerMobile: "09120000000"}
+		err := applyLinkedOwnerContact(false, "Ali", storedMobile, req)
+		if err == nil {
+			t.Fatal("expected error")
+		}
+		var app *errormap.AppError
+		if !errors.As(err, &app) || app.Message != "owner mobile does not match" {
+			t.Fatalf("got %v", err)
+		}
+	})
+
+	t.Run("matching mobile succeeds and normalizes", func(t *testing.T) {
+		req := &CreatePropertyRequest{OwnerMobile: "9121112233"}
+		if err := applyLinkedOwnerContact(false, "Ali", storedMobile, req); err != nil {
+			t.Fatalf("expected success: %v", err)
+		}
+		if req.OwnerMobile != storedMobile {
+			t.Fatalf("got mobile %q want %q", req.OwnerMobile, storedMobile)
+		}
+		if req.OwnerName != "Ali" {
+			t.Fatalf("name should fill from customer when empty, got %q", req.OwnerName)
+		}
+	})
+
+	t.Run("fills name when restricted", func(t *testing.T) {
+		req := &CreatePropertyRequest{OwnerMobile: storedMobile}
+		if err := applyLinkedOwnerContact(false, "Owner Name", storedMobile, req); err != nil {
+			t.Fatal(err)
+		}
+		if req.OwnerName != "Owner Name" {
+			t.Fatalf("got name %q", req.OwnerName)
+		}
+	})
+}
+
+func TestApplyLinkedOwnerContact_Unrestricted(t *testing.T) {
+	const storedMobile = "09121112233"
+
+	t.Run("empty mobile backfills", func(t *testing.T) {
+		req := &CreatePropertyRequest{}
+		if err := applyLinkedOwnerContact(true, "Sara", storedMobile, req); err != nil {
+			t.Fatal(err)
+		}
+		if req.OwnerName != "Sara" || req.OwnerMobile != storedMobile {
+			t.Fatalf("got name=%q mobile=%q", req.OwnerName, req.OwnerMobile)
+		}
+	})
+
+	t.Run("provided mobile kept", func(t *testing.T) {
+		req := &CreatePropertyRequest{OwnerName: "X", OwnerMobile: "09123334455"}
+		if err := applyLinkedOwnerContact(true, "Sara", storedMobile, req); err != nil {
+			t.Fatal(err)
+		}
+		if req.OwnerName != "X" || req.OwnerMobile != "09123334455" {
+			t.Fatalf("got name=%q mobile=%q", req.OwnerName, req.OwnerMobile)
+		}
+	})
+}
+
+func TestApplyLinkedOwnerContact_ManagerUnrestrictedPath(t *testing.T) {
+	// Managers use canView=true via CanViewOwnerContact; exercise the fill path.
+	req := &CreatePropertyRequest{}
+	if err := applyLinkedOwnerContact(true, "Mgr Owner", "09124445566", req); err != nil {
+		t.Fatal(err)
+	}
+	if req.OwnerMobile != "09124445566" {
+		t.Fatalf("manager path should backfill, got %q", req.OwnerMobile)
+	}
+}
+
+type stubOwnerConsultants struct {
+	Repository
+	ids []string
+}
+
+func (s stubOwnerConsultants) DistinctConsultantIDsByOwner(context.Context, string) ([]string, error) {
+	if s.ids == nil {
+		return []string{}, nil
+	}
+	return append([]string(nil), s.ids...), nil
+}
+
+type stubOwnerContact struct {
+	name     string
+	mobile   string
+	assignee string
+}
+
+func (s stubOwnerContact) GetByID(context.Context, string) (*customer.CustomerResponse, error) {
+	return &customer.CustomerResponse{Name: s.name, AssignedConsultantID: s.assignee}, nil
+}
+
+func (s stubOwnerContact) GetOwnerContact(context.Context, string) (string, string, string, error) {
+	return s.name, s.mobile, s.assignee, nil
+}
+
+func consultantCtx(userID, role string) context.Context {
+	return requestctx.WithUserRole(requestctx.WithUserID(context.Background(), userID), role)
+}
+
+func assertNoMobileLeak(t *testing.T, err error, stored string) {
+	t.Helper()
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	var app *errormap.AppError
+	if !errors.As(err, &app) || app.Code != 400 {
+		t.Fatalf("want 400 AppError, got %v", err)
+	}
+	if strings.Contains(app.Message, stored) || strings.Contains(err.Error(), stored) {
+		t.Fatalf("error leaked stored mobile: message=%q err=%q", app.Message, err.Error())
+	}
+}
+
+func TestFillOwnerFromCustomer_RestrictedBuyer(t *testing.T) {
+	const stored = "09121112233"
+	svc := &service{
+		repo: stubOwnerConsultants{},
+		customers: stubOwnerContact{
+			name:     "Buyer",
+			mobile:   stored,
+			assignee: "consultant-x",
+		},
+	}
+	ctx := consultantCtx("consultant-y", "CONSULTANT")
+
+	t.Run("empty mobile fails without backfill", func(t *testing.T) {
+		req := &CreatePropertyRequest{OwnerName: "Buyer"}
+		err := svc.fillOwnerFromCustomer(ctx, "cust-1", req)
+		assertNoMobileLeak(t, err, stored)
+		if req.OwnerMobile != "" {
+			t.Fatalf("must not backfill, got %q", req.OwnerMobile)
+		}
+		var app *errormap.AppError
+		if !errors.As(err, &app) || !strings.Contains(app.Message, "ownerMobile is required") {
+			t.Fatalf("message=%v", err)
+		}
+	})
+
+	t.Run("wrong mobile fails", func(t *testing.T) {
+		req := &CreatePropertyRequest{OwnerMobile: "09120000000"}
+		err := svc.fillOwnerFromCustomer(ctx, "cust-1", req)
+		assertNoMobileLeak(t, err, stored)
+		var app *errormap.AppError
+		if !errors.As(err, &app) || app.Message != "owner mobile does not match" {
+			t.Fatalf("got %v", err)
+		}
+		if req.OwnerMobile == stored {
+			t.Fatal("must not replace typed mobile with the stored number")
+		}
+	})
+
+	t.Run("matching mobile succeeds", func(t *testing.T) {
+		req := &CreatePropertyRequest{OwnerMobile: "9121112233"}
+		if err := svc.fillOwnerFromCustomer(ctx, "cust-1", req); err != nil {
+			t.Fatal(err)
+		}
+		if req.OwnerMobile != stored {
+			t.Fatalf("got %q want normalized stored mobile", req.OwnerMobile)
+		}
+		if req.OwnerName != "Buyer" {
+			t.Fatalf("name=%q", req.OwnerName)
+		}
+	})
+}
+
+func TestFillOwnerFromCustomer_AssigneeBackfills(t *testing.T) {
+	const stored = "09121112233"
+	svc := &service{
+		repo: stubOwnerConsultants{},
+		customers: stubOwnerContact{
+			name:     "Buyer",
+			mobile:   stored,
+			assignee: "consultant-x",
+		},
+	}
+	req := &CreatePropertyRequest{}
+	if err := svc.fillOwnerFromCustomer(consultantCtx("consultant-x", "CONSULTANT"), "cust-1", req); err != nil {
+		t.Fatal(err)
+	}
+	if req.OwnerName != "Buyer" || req.OwnerMobile != stored {
+		t.Fatalf("assignee should backfill, got name=%q mobile=%q", req.OwnerName, req.OwnerMobile)
+	}
+}
+
+func TestFillOwnerFromCustomer_UnassignedConsultantNoBackfill(t *testing.T) {
+	const stored = "09123334455"
+	svc := &service{
+		repo:      stubOwnerConsultants{},
+		customers: stubOwnerContact{name: "Walk-in", mobile: stored, assignee: ""},
+	}
+	req := &CreatePropertyRequest{}
+	err := svc.fillOwnerFromCustomer(consultantCtx("consultant-y", "CONSULTANT"), "cust-1", req)
+	assertNoMobileLeak(t, err, stored)
+	if req.OwnerMobile != "" {
+		t.Fatalf("unassigned customer must not backfill for a consultant, got %q", req.OwnerMobile)
+	}
+}
+
+func TestFillOwnerFromCustomer_ManagerBackfillsUnassigned(t *testing.T) {
+	const stored = "09123334455"
+	svc := &service{
+		repo:      stubOwnerConsultants{},
+		customers: stubOwnerContact{name: "Walk-in", mobile: stored},
+	}
+	req := &CreatePropertyRequest{}
+	if err := svc.fillOwnerFromCustomer(consultantCtx("m-1", "MANAGER"), "cust-1", req); err != nil {
+		t.Fatal(err)
+	}
+	if req.OwnerMobile != stored {
+		t.Fatalf("manager should backfill, got %q", req.OwnerMobile)
+	}
+}
+
+func TestFillOwnerFromCustomer_ListingConsultantVsOther(t *testing.T) {
+	const stored = "09124445566"
+	svc := &service{
+		repo: stubOwnerConsultants{ids: []string{"consultant-x"}},
+		customers: stubOwnerContact{
+			name:     "Owner",
+			mobile:   stored,
+			assignee: "someone-else",
+		},
+	}
+
+	other := &CreatePropertyRequest{}
+	err := svc.fillOwnerFromCustomer(consultantCtx("consultant-y", "CONSULTANT"), "cust-1", other)
+	assertNoMobileLeak(t, err, stored)
+	if other.OwnerMobile != "" {
+		t.Fatalf("non-listing consultant must not backfill, got %q", other.OwnerMobile)
+	}
+
+	listed := &CreatePropertyRequest{}
+	if err := svc.fillOwnerFromCustomer(consultantCtx("consultant-x", "CONSULTANT"), "cust-1", listed); err != nil {
+		t.Fatal(err)
+	}
+	if listed.OwnerMobile != stored {
+		t.Fatalf("listing consultant should backfill, got %q", listed.OwnerMobile)
+	}
+}
+
+func TestRequireOwnerLinkProof_RestrictedBuyer(t *testing.T) {
+	const stored = "09121112233"
+	svc := &service{
+		repo: stubOwnerConsultants{},
+		customers: stubOwnerContact{
+			name:     "Buyer",
+			mobile:   stored,
+			assignee: "consultant-x",
+		},
+	}
+	ctx := consultantCtx("consultant-y", "CONSULTANT")
+
+	err := svc.requireOwnerLinkProof(ctx, "cust-1", "")
+	assertNoMobileLeak(t, err, stored)
+
+	err = svc.requireOwnerLinkProof(ctx, "cust-1", "09120000000")
+	assertNoMobileLeak(t, err, stored)
+
+	if err := svc.requireOwnerLinkProof(ctx, "cust-1", stored); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.requireOwnerLinkProof(consultantCtx("consultant-x", "CONSULTANT"), "cust-1", ""); err != nil {
+		t.Fatalf("assignee should skip proof: %v", err)
 	}
 }

@@ -226,6 +226,22 @@ func TestParticipationUsageOptional(t *testing.T) {
 	}
 }
 
+func TestApplyUsageFieldsClearsLand(t *testing.T) {
+	primary, usages, sections, err := applyUsageFields(
+		TypeLand,
+		UsageResidential,
+		[]string{UsageCommercial},
+		[]UsageSection{{Name: "همکف", Usage: UsageCommercial}},
+		true,
+	)
+	if err != nil {
+		t.Fatalf("land should ignore usage input: %v", err)
+	}
+	if primary != "" || len(usages) != 0 || len(sections) != 0 {
+		t.Fatalf("expected empty usage for land, got primary=%q usages=%v sections=%v", primary, usages, sections)
+	}
+}
+
 func TestPropertyHasUsageMatchesPrimaryTypesAndSections(t *testing.T) {
 	if !PropertyHasUsage(UsageResidential, []string{UsageResidential, UsageCommercial}, nil, UsageCommercial) {
 		t.Fatal("should match additional usage")

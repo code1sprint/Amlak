@@ -11,6 +11,7 @@ import {
   ArchitectureStyle,
   BuildingAge,
   CabinetType,
+  CommercialRentSubject,
   CommissionSettlementStatus,
   CustomerRole,
   CustomerType,
@@ -22,6 +23,7 @@ import {
   DealStatus,
   DealType,
   DeedStatus,
+  DeliverySeason,
   DeliveryStatus,
   ElevatorType,
   FacadeMaterial,
@@ -29,23 +31,41 @@ import {
   FileScope,
   FlooringType,
   FollowUpStatus,
+  Furnishing,
   GiftSuiteStatus,
   IntroductionMethod,
+  ConstructionStage,
   LandPosition,
+  LandPlacement,
+  LandSuitability,
+  LandUseType,
+  LeaseDuration,
+  ListingMode,
   OwnershipModel,
   ParkingType,
   ParticipationContractType,
   PermissionAction,
   PermissionModule,
   PermitStatus,
+  PetsAllowed,
+  PreSaleContractStatus,
   PropertyCondition,
   PropertyStatus,
   PropertyType,
+  RentContractType,
+  RentPaymentDue,
   SettingCategory,
   SettingType,
+  ShopFloor,
+  ShopOccupancy,
+  ShopPlacement,
+  ShopTenure,
+  ConstructionPermitType,
   UnitPosition,
   UsageType,
   UserRole,
+  UtilitiesPayer,
+  VacancyStatus,
   VillaPosition,
   VillaStructureType,
 } from "@/types";
@@ -57,6 +77,7 @@ export {
   ArchitectureStyle,
   BuildingAge,
   CabinetType,
+  CommercialRentSubject,
   CommissionSettlementStatus,
   CustomerRole,
   CustomerType,
@@ -68,6 +89,7 @@ export {
   DealStatus,
   DealType,
   DeedStatus,
+  DeliverySeason,
   DeliveryStatus,
   ElevatorType,
   FacadeMaterial,
@@ -75,23 +97,41 @@ export {
   FileScope,
   FlooringType,
   FollowUpStatus,
+  Furnishing,
   GiftSuiteStatus,
   IntroductionMethod,
+  ConstructionStage,
   LandPosition,
+  LandPlacement,
+  LandSuitability,
+  LandUseType,
+  LeaseDuration,
+  ListingMode,
   OwnershipModel,
   ParkingType,
   ParticipationContractType,
   PermissionAction,
   PermissionModule,
   PermitStatus,
+  PetsAllowed,
+  PreSaleContractStatus,
   PropertyCondition,
   PropertyStatus,
   PropertyType,
+  RentContractType,
+  RentPaymentDue,
   SettingCategory,
   SettingType,
+  ShopFloor,
+  ShopOccupancy,
+  ShopPlacement,
+  ShopTenure,
+  ConstructionPermitType,
   UnitPosition,
   UsageType,
   UserRole,
+  UtilitiesPayer,
+  VacancyStatus,
   VillaPosition,
   VillaStructureType,
 };
@@ -218,18 +258,110 @@ export const PROPERTY_STATUS_LABELS: Record<PropertyStatus, string> = {
 
 export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
   [PropertyType.APARTMENT]: "آپارتمان",
-  [PropertyType.HOUSE]: "خانه",
+  /** Legacy HOUSE records share the villa label; new listings use VILLA only. */
+  [PropertyType.HOUSE]: "ویلا",
   [PropertyType.VILLA]: "ویلا",
   [PropertyType.OFFICE]: "اداری",
   [PropertyType.SHOP]: "مغازه",
   [PropertyType.LAND]: "زمین",
 };
 
+/**
+ * Types offered in create/edit pickers and filters.
+ * HOUSE remains a valid stored value for legacy rows but is not selectable.
+ */
+export const SELECTABLE_PROPERTY_TYPES: PropertyType[] = Object.values(
+  PropertyType,
+).filter((t) => t !== PropertyType.HOUSE);
+
+/** Map legacy HOUSE to VILLA for controlled selects that omit HOUSE. */
+export function selectablePropertyTypeValue(
+  propertyType: PropertyType | "" | undefined,
+): PropertyType | "" {
+  if (!propertyType) return "";
+  if (propertyType === PropertyType.HOUSE) return PropertyType.VILLA;
+  return propertyType;
+}
+
 export const DEAL_TYPE_LABELS: Record<DealType, string> = {
   [DealType.SALE]: "فروش",
   [DealType.PRE_SALE]: "پیش‌فروش",
   [DealType.RENT]: "رهن و اجاره",
   [DealType.PARTICIPATION]: "مشارکت",
+};
+
+export const CONSTRUCTION_STAGE_LABELS: Record<ConstructionStage, string> = {
+  [ConstructionStage.FOUNDATION]: "فونداسیون",
+  [ConstructionStage.STRUCTURE]: "اسکلت",
+  [ConstructionStage.ROUGH]: "سفت‌کاری",
+  [ConstructionStage.FINISHING]: "نازک‌کاری",
+  [ConstructionStage.FINAL]: "تکمیل",
+};
+
+export const DELIVERY_SEASON_LABELS: Record<DeliverySeason, string> = {
+  [DeliverySeason.SPRING]: "بهار",
+  [DeliverySeason.SUMMER]: "تابستان",
+  [DeliverySeason.FALL]: "پاییز",
+  [DeliverySeason.WINTER]: "زمستان",
+};
+
+/** Horizon for expectedDeliveryJalali year select (current … current+N). */
+export const PRE_SALE_DELIVERY_YEAR_HORIZON = 15;
+
+export const PRE_SALE_CONTRACT_STATUS_LABELS: Record<PreSaleContractStatus, string> = {
+  [PreSaleContractStatus.NOTARIZED]: "ثبت‌شده در دفترخانه",
+  [PreSaleContractStatus.PROMISSORY]: "قولنامه‌ای",
+  [PreSaleContractStatus.IN_PROGRESS]: "در حال تنظیم",
+};
+
+export const RENT_CONTRACT_TYPE_LABELS: Record<RentContractType, string> = {
+  [RentContractType.MORTGAGE_ONLY]: "رهن کامل",
+  [RentContractType.MORTGAGE_AND_RENT]: "رهن و اجاره",
+  [RentContractType.RENT_ONLY]: "اجاره خالی",
+};
+
+export const VACANCY_STATUS_LABELS: Record<VacancyStatus, string> = {
+  [VacancyStatus.VACANT]: "تخلیه",
+  [VacancyStatus.TENANTED]: "در اختیار مستأجر فعلی",
+};
+
+export const LEASE_DURATION_LABELS: Record<LeaseDuration, string> = {
+  [LeaseDuration.SIX_MONTHS]: "۶ ماه",
+  [LeaseDuration.ONE_YEAR]: "۱ سال",
+  [LeaseDuration.TWO_YEARS]: "۲ سال",
+  [LeaseDuration.NEGOTIABLE]: "توافقی",
+};
+
+export const FURNISHING_LABELS: Record<Furnishing, string> = {
+  [Furnishing.EMPTY]: "خالی",
+  [Furnishing.SEMI]: "نیمه‌مبله",
+  [Furnishing.FULL]: "مبله کامل",
+};
+
+export const RENT_PAYMENT_DUE_LABELS: Record<RentPaymentDue, string> = {
+  [RentPaymentDue.MONTH_START]: "اول ماه",
+  [RentPaymentDue.MONTH_MID]: "وسط ماه",
+  [RentPaymentDue.MONTH_END]: "آخر ماه",
+};
+
+export const PETS_ALLOWED_LABELS: Record<PetsAllowed, string> = {
+  [PetsAllowed.ALLOWED]: "مجاز",
+  [PetsAllowed.NOT_ALLOWED]: "غیرمجاز",
+};
+
+export const UTILITIES_PAYER_LABELS: Record<UtilitiesPayer, string> = {
+  [UtilitiesPayer.TENANT]: "مستأجر",
+  [UtilitiesPayer.LANDLORD]: "موجر",
+  [UtilitiesPayer.SHARED]: "توافقی / مشترک",
+};
+
+export const COMMERCIAL_RENT_SUBJECT_LABELS: Record<
+  CommercialRentSubject,
+  string
+> = {
+  [CommercialRentSubject.PROPERTY]: "اجاره ملک",
+  [CommercialRentSubject.GOODWILL]: "سرقفلی / حق کسب",
+  [CommercialRentSubject.PROPERTY_AND_GOODWILL]: "اجاره ملک + سرقفلی",
 };
 
 export const DEAL_STATUS_LABELS: Record<DealStatus, string> = {
@@ -400,6 +532,133 @@ export function isHouseOrVilla(
   propertyType: PropertyType | "" | undefined,
 ): boolean {
   return propertyType === PropertyType.HOUSE || propertyType === PropertyType.VILLA;
+}
+
+/** True when a stored type matches a filter selection (VILLA also matches HOUSE). */
+export function propertyTypeMatchesFilter(
+  stored: PropertyType | "" | undefined,
+  selected: PropertyType | "" | undefined,
+): boolean {
+  if (!selected) return true;
+  if (selected === PropertyType.VILLA) return isHouseOrVilla(stored);
+  return stored === selected;
+}
+
+export function isLand(propertyType: PropertyType | "" | undefined): boolean {
+  return propertyType === PropertyType.LAND;
+}
+
+export function isShop(propertyType: PropertyType | "" | undefined): boolean {
+  return propertyType === PropertyType.SHOP;
+}
+
+/**
+ * Property types that may use dealType PRE_SALE
+ * (Phase 3: apartment, villa/house legacy, office). Land and shop are rejected.
+ */
+export function supportsPreSalePropertyType(
+  propertyType: PropertyType | "" | undefined,
+): boolean {
+  return (
+    propertyType === PropertyType.APARTMENT ||
+    isHouseOrVilla(propertyType) ||
+    propertyType === PropertyType.OFFICE
+  );
+}
+
+/** Selectable types offered when deal is PRE_SALE (HOUSE is legacy-only). */
+export const PRE_SALE_SELECTABLE_PROPERTY_TYPES: PropertyType[] =
+  SELECTABLE_PROPERTY_TYPES.filter(supportsPreSalePropertyType);
+
+/**
+ * Property types that may use dealType RENT
+ * (Phase 1: apartment, villa/house, office, shop). Land is rejected.
+ */
+export function supportsRentPropertyType(
+  propertyType: PropertyType | "" | undefined,
+): boolean {
+  return (
+    propertyType === PropertyType.APARTMENT ||
+    isHouseOrVilla(propertyType) ||
+    propertyType === PropertyType.OFFICE ||
+    propertyType === PropertyType.SHOP
+  );
+}
+
+/** Selectable types when deal is RENT (hide land). */
+export const RENT_SELECTABLE_PROPERTY_TYPES: PropertyType[] =
+  SELECTABLE_PROPERTY_TYPES.filter(supportsRentPropertyType);
+
+/** Residential rent: furnishing is required. */
+export function requiresRentFurnishing(
+  propertyType: PropertyType | "" | undefined,
+): boolean {
+  return (
+    propertyType === PropertyType.APARTMENT || isHouseOrVilla(propertyType)
+  );
+}
+
+/** Residential rent: pets select is shown (optional). Hidden for office/shop. */
+export function showsRentPets(
+  propertyType: PropertyType | "" | undefined,
+): boolean {
+  return requiresRentFurnishing(propertyType);
+}
+
+/**
+ * SHOP/OFFICE RENT: commercialRentSubject is required
+ * (اجاره ملک / سرقفلی / هر دو).
+ */
+export function requiresCommercialRentSubject(
+  propertyType: PropertyType | "" | undefined,
+): boolean {
+  return (
+    propertyType === PropertyType.SHOP || propertyType === PropertyType.OFFICE
+  );
+}
+
+/** Mortgage/rent amounts relate to سرقفلی when subject is GOODWILL or both. */
+export function commercialRentInvolvesGoodwill(
+  subject: CommercialRentSubject | "" | undefined,
+): boolean {
+  return (
+    subject === CommercialRentSubject.GOODWILL ||
+    subject === CommercialRentSubject.PROPERTY_AND_GOODWILL
+  );
+}
+
+/** True when rent contract shape includes a monthly rent amount. */
+export function rentContractHasMonthlyRent(
+  rentContractType: RentContractType | "" | undefined,
+): boolean {
+  return (
+    rentContractType === RentContractType.MORTGAGE_AND_RENT ||
+    rentContractType === RentContractType.RENT_ONLY
+  );
+}
+
+/** True when the type uses a unit stack (unit number / floors) under pre-sale. */
+export function preSaleUsesUnitStack(
+  propertyType: PropertyType | "" | undefined,
+): boolean {
+  return (
+    propertyType === PropertyType.APARTMENT ||
+    propertyType === PropertyType.OFFICE
+  );
+}
+
+/**
+ * Pre-sale listing: supported type + dealType PRE_SALE.
+ * listingMode is optional legacy/display fallback (synced from deal type on save).
+ */
+export function isPreSaleListing(
+  propertyType: PropertyType | "" | undefined,
+  dealType: DealType | "" | undefined,
+  listingMode?: ListingMode | "" | undefined,
+): boolean {
+  if (!supportsPreSalePropertyType(propertyType)) return false;
+  if (dealType === DealType.PRE_SALE) return true;
+  return listingMode === ListingMode.PRE_SALE;
 }
 
 export function villaShowsElevator(
@@ -584,6 +843,108 @@ export const VILLA_POSITION_LABELS: Record<VillaPosition, string> = {
   [VillaPosition.THREE_CORNER]: "سه نبش",
 };
 
+export const LAND_PLACEMENT_LABELS: Record<LandPlacement, string> = {
+  [LandPlacement.ONE_SIDE]: "یک‌بر",
+  [LandPlacement.TWO_FRONT]: "دوکله",
+  [LandPlacement.TWO_CORNER]: "دونبش",
+  [LandPlacement.THREE_CORNER]: "سه نبش",
+};
+
+export const LAND_USE_TYPE_LABELS: Record<LandUseType, string> = {
+  [LandUseType.RESIDENTIAL]: "مسکونی",
+  [LandUseType.COMMERCIAL]: "تجاری",
+  [LandUseType.OFFICE]: "اداری",
+  [LandUseType.MIXED]: "مختلط",
+  [LandUseType.GARDEN_RESIDENTIAL]: "باغ‌مسکونی",
+};
+
+export const LAND_SUITABILITY_LABELS: Record<LandSuitability, string> = {
+  [LandSuitability.APARTMENT_BUILD]: "ساخت آپارتمان",
+  [LandSuitability.VILLA_BUILD]: "ساخت ویلا",
+  [LandSuitability.INVESTMENT]: "سرمایه‌گذاری",
+  [LandSuitability.ADJACENT_MERGE]: "تجمیع با ملک مجاور",
+  [LandSuitability.SHOP_BUILD]: "ساخت مغازه",
+  [LandSuitability.COMMERCIAL_COMPLEX]: "مجتمع تجاری",
+  [LandSuitability.OFFICE_BUILD]: "ساخت ساختمان اداری",
+  [LandSuitability.CLINIC]: "کلینیک و مطب",
+  [LandSuitability.APT_COMMERCIAL_GF]: "آپارتمان با همکف تجاری",
+  [LandSuitability.MIXED_COMPLEX]: "مجتمع مختلط",
+  [LandSuitability.GARDEN_KEEP]: "نگهداری باغ",
+};
+
+/** Suitability options allowed for each land zoning use. */
+export const LAND_SUITABILITIES_BY_USE: Record<LandUseType, LandSuitability[]> = {
+  [LandUseType.RESIDENTIAL]: [
+    LandSuitability.APARTMENT_BUILD,
+    LandSuitability.VILLA_BUILD,
+    LandSuitability.INVESTMENT,
+    LandSuitability.ADJACENT_MERGE,
+  ],
+  [LandUseType.COMMERCIAL]: [
+    LandSuitability.SHOP_BUILD,
+    LandSuitability.COMMERCIAL_COMPLEX,
+    LandSuitability.INVESTMENT,
+    LandSuitability.ADJACENT_MERGE,
+  ],
+  [LandUseType.OFFICE]: [
+    LandSuitability.OFFICE_BUILD,
+    LandSuitability.CLINIC,
+    LandSuitability.INVESTMENT,
+    LandSuitability.ADJACENT_MERGE,
+  ],
+  [LandUseType.MIXED]: [
+    LandSuitability.APT_COMMERCIAL_GF,
+    LandSuitability.MIXED_COMPLEX,
+    LandSuitability.INVESTMENT,
+    LandSuitability.ADJACENT_MERGE,
+  ],
+  [LandUseType.GARDEN_RESIDENTIAL]: [
+    LandSuitability.VILLA_BUILD,
+    LandSuitability.GARDEN_KEEP,
+    LandSuitability.INVESTMENT,
+  ],
+};
+
+export const SHOP_FLOOR_LABELS: Record<ShopFloor, string> = {
+  [ShopFloor.GROUND]: "همکف",
+  [ShopFloor.BASEMENT]: "زیرزمین",
+  [ShopFloor.MEZZANINE]: "نیم‌طبقه",
+  [ShopFloor.UPPER]: "طبقه بالا",
+};
+
+export const SHOP_PLACEMENT_LABELS: Record<ShopPlacement, string> = {
+  [ShopPlacement.MAIN_STREET]: "بر خیابان اصلی",
+  [ShopPlacement.ALLEY]: "داخل کوچه",
+  [ShopPlacement.CORNER]: "نبش",
+  [ShopPlacement.TWO_CORNER]: "دونبش",
+  [ShopPlacement.MALL]: "داخل پاساژ یا مجتمع",
+};
+
+export const SHOP_TENURE_LABELS: Record<ShopTenure, string> = {
+  [ShopTenure.OWNERSHIP]: "ملکی",
+  [ShopTenure.GOODWILL]: "سرقفلی",
+  [ShopTenure.BUSINESS_RIGHT]: "حق کسب و پیشه",
+};
+
+export const SHOP_OCCUPANCY_LABELS: Record<ShopOccupancy, string> = {
+  [ShopOccupancy.VACANT]: "تخلیه",
+  [ShopOccupancy.TENANTED]: "دارای مستأجر",
+  [ShopOccupancy.OPERATING]: "در حال فعالیت",
+};
+
+export const CONSTRUCTION_PERMIT_LABELS: Record<ConstructionPermitType, string> = {
+  [ConstructionPermitType.NONE]: "بدون پروانه",
+  [ConstructionPermitType.BUILDING]: "پروانه ساختمانی",
+  [ConstructionPermitType.DEMOLITION_REBUILD]: "پروانه تخریب و بازسازی",
+  [ConstructionPermitType.EXTRA_STORY]: "پروانه اضافه اشکوب",
+  [ConstructionPermitType.CONVERSION]: "پروانه تبدیل",
+  [ConstructionPermitType.REPAIR]: "پروانه تغییرات تعمیرات",
+  [ConstructionPermitType.RENEWAL]: "پروانه تمدید",
+  [ConstructionPermitType.PLAN_CHANGE]: "پروانه تغییر نقشه",
+  [ConstructionPermitType.CANCELLATION]: "پروانه ابطال",
+  [ConstructionPermitType.ENGINEER_CHANGE]: "پروانه تعویض مهندس ناظر یا مجری",
+};
+
 export const DELIVERY_STATUS_LABELS: Record<DeliveryStatus, string> = {
   [DeliveryStatus.IMMEDIATE]: "فوری / آماده تحویل",
   [DeliveryStatus.WITHIN_1_MONTH]: "تا ۱ ماه",
@@ -602,21 +963,24 @@ export const DEED_STATUS_LABELS: Record<DeedStatus, string> = {
   [DeedStatus.UNDER_TRANSFER]: "در حال انتقال",
 };
 
+/** Wizard / validation label for deedStatuses. Shops clarify vs tenure (نوع حق). */
+export function deedStatusesFieldLabel(
+  propertyType: PropertyType | "" | undefined,
+): string {
+  return isShop(propertyType) ? "وضعیت سند / مدرک" : "وضعیت سند";
+}
+
+/** Detail / sheet row label for deedStatuses. */
+export function deedStatusesDisplayLabel(
+  propertyType: PropertyType | "" | undefined,
+): string {
+  return isShop(propertyType) ? "وضعیت سند / مدرک" : "سند";
+}
+
 /** Deed options shown in the wizard; ABSOLUTE is kept only for legacy records. */
 export const DEED_STATUS_FORM_VALUES: DeedStatus[] = Object.values(DeedStatus).filter(
   (status) => status !== DeedStatus.ABSOLUTE,
 );
-
-export const FILE_OWNERSHIP_LABELS: Record<FileOwnership, string> = {
-  [FileOwnership.AGENCY]: "این فایل مربوط به دفتر املاک است",
-  [FileOwnership.CONSULTANT]: "این فایل شخصی است و مربوط به مشاور است",
-};
-
-export const FILE_SCOPE_LABELS: Record<FileScope, string> = {
-  [FileScope.LOCAL]: "محلی",
-  [FileScope.REGIONAL]: "منطقه‌ای",
-  [FileScope.NATIONAL]: "سراسری",
-};
 
 export const INTRODUCTION_METHOD_LABELS: Record<IntroductionMethod, string> = {
   [IntroductionMethod.OWNER_WALK_IN]: "مراجعه حضوری مالک",
@@ -656,41 +1020,6 @@ export const GIFT_SUITE_LABELS: Record<GiftSuiteStatus, string> = {
   [GiftSuiteStatus.BUILDABLE]: "قابل ساخت",
   [GiftSuiteStatus.NOT_BUILDABLE]: "غیرقابل ساخت",
 };
-
-/** Iranian provinces for address forms. */
-export const IRANIAN_PROVINCES: string[] = [
-  "تهران",
-  "البرز",
-  "اصفهان",
-  "فارس",
-  "خراسان رضوی",
-  "آذربایجان شرقی",
-  "آذربایجان غربی",
-  "خوزستان",
-  "مازندران",
-  "گیلان",
-  "کرمان",
-  "یزد",
-  "قم",
-  "همدان",
-  "کرمانشاه",
-  "قزوین",
-  "مرکزی",
-  "گلستان",
-  "لرستان",
-  "هرمزگان",
-  "بوشهر",
-  "سیستان و بلوچستان",
-  "کردستان",
-  "زنجان",
-  "اردبیل",
-  "سمنان",
-  "چهارمحال و بختیاری",
-  "کهگیلویه و بویراحمد",
-  "ایلام",
-  "خراسان شمالی",
-  "خراسان جنوبی",
-];
 
 /** Province → cities map sourced from city.txt */
 export const IRAN_PROVINCE_CITIES: Record<string, string[]> =
@@ -798,10 +1127,64 @@ export const VILLA_AMENITY_GROUPS: { title: string; items: string[] }[] = [
   KITCHEN_AMENITY_GROUP,
 ];
 
+/** Core shop amenity labels used by SHOP_AMENITY_GROUPS. */
+export const SHOP_DETAIL_AMENITIES = [
+  "کرکره برقی",
+  "ویترین",
+  "انباری",
+  "سرویس بهداشتی",
+  "گاز",
+  "برق سه‌فاز",
+] as const;
+
+/** Amenities typical of shop listings. */
+export const SHOP_AMENITY_GROUPS: { title: string; items: string[] }[] = [
+  {
+    title: "ویژگی‌های مغازه",
+    items: [...SHOP_DETAIL_AMENITIES, "دوربین", "کولر"],
+  },
+];
+
+/** Utilities and lot features for urban land files. */
+export const LAND_AMENITY_GROUPS: { title: string; items: string[] }[] = [
+  {
+    title: "انشعابات",
+    items: ["آب", "برق", "گاز", "تلفن"],
+  },
+  {
+    title: "محوطه",
+    items: ["دیوارکشی", "درب ورودی", "چاه آب", "درخت و باغچه"],
+  },
+];
+
+const LAND_GARDEN_AMENITY_GROUPS: { title: string; items: string[] }[] = [
+  {
+    title: "انشعابات",
+    items: ["آب", "برق", "گاز", "تلفن"],
+  },
+  {
+    title: "محوطه",
+    items: ["دیوارکشی", "درب ورودی", "چاه آب", "قنات", "درخت و باغچه"],
+  },
+];
+
+export function landAmenityGroups(
+  landUseType?: LandUseType | "" | null,
+): { title: string; items: string[] }[] {
+  if (landUseType === LandUseType.GARDEN_RESIDENTIAL) {
+    return LAND_GARDEN_AMENITY_GROUPS;
+  }
+  return LAND_AMENITY_GROUPS;
+}
+
 export function amenityGroupsForPropertyType(
   propertyType: PropertyType | "" | undefined,
+  landUseType?: LandUseType | "" | null,
 ): { title: string; items: string[] }[] {
-  return isHouseOrVilla(propertyType) ? VILLA_AMENITY_GROUPS : AMENITY_GROUPS;
+  if (isShop(propertyType)) return SHOP_AMENITY_GROUPS;
+  if (isLand(propertyType)) return landAmenityGroups(landUseType);
+  if (isHouseOrVilla(propertyType)) return VILLA_AMENITY_GROUPS;
+  return AMENITY_GROUPS;
 }
 
 export const CUSTOMER_ROLE_LABELS: Record<CustomerRole, string> = {

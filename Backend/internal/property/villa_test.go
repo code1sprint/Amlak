@@ -11,6 +11,18 @@ func TestIsHouseOrVilla(t *testing.T) {
 	}
 }
 
+func TestPropertyTypesForFilter(t *testing.T) {
+	if got := PropertyTypesForFilter(TypeVilla); len(got) != 2 || got[0] != TypeHouse || got[1] != TypeVilla {
+		t.Fatalf("PropertyTypesForFilter(VILLA)=%v, want [HOUSE VILLA]", got)
+	}
+	if got := PropertyTypesForFilter(TypeApartment); len(got) != 1 || got[0] != TypeApartment {
+		t.Fatalf("PropertyTypesForFilter(APARTMENT)=%v, want [APARTMENT]", got)
+	}
+	if got := PropertyTypesForFilter(""); got != nil {
+		t.Fatalf("PropertyTypesForFilter(\"\")=%v, want nil", got)
+	}
+}
+
 func TestValidateVillaFields(t *testing.T) {
 	if err := validateVillaFields(TypeApartment, "", "", 0); err != nil {
 		t.Fatalf("apartment should skip villa fields: %v", err)

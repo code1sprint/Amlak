@@ -22,8 +22,9 @@ import {
   PROPERTY_STATUS_COLORS,
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
+  commercialRentInvolvesGoodwill,
 } from "@/constants";
-import type { Property, User } from "@/types";
+import { DealType, ListingMode, type Property, type User } from "@/types";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -62,11 +63,44 @@ export function PropertyCard({
   const cover =
     resolveMediaUrl(property.images[coverIndex] ?? property.images[0]) ??
     undefined;
-  const hasRental = property.mortgage > 0 || property.rent > 0;
+  const hasRental =
+    property.dealType === DealType.RENT ||
+    property.mortgage > 0 ||
+    property.rent > 0;
+  const isPreSale =
+    property.dealType === DealType.PRE_SALE ||
+    property.listingMode === ListingMode.PRE_SALE;
+  const isRentDeal = property.dealType === DealType.RENT;
 
   const location = [property.district, property.city]
     .filter(Boolean)
     .join("، ");
+
+  const rentPriceLine = (() => {
+    if (!hasRental) return null;
+    const mortgage = property.mortgage ?? 0;
+    const rent = property.rent ?? 0;
+    const goodwill = commercialRentInvolvesGoodwill(property.commercialRentSubject);
+    if (mortgage > 0 && rent <= 0) {
+      return {
+        primary: `${goodwill ? "رهن سرقفلی" : "رهن کامل"} ${formatCurrency(mortgage)}`,
+        secondary: null as string | null,
+      };
+    }
+    if (mortgage > 0 && rent > 0) {
+      return {
+        primary: `${goodwill ? "رهن سرقفلی" : "رهن"} ${formatCurrency(mortgage)}`,
+        secondary: `${goodwill ? "اجاره سرقفلی" : "اجاره"} ${formatCurrency(rent, false)}`,
+      };
+    }
+    if (rent > 0) {
+      return {
+        primary: `${goodwill ? "اجاره سرقفلی" : "اجاره"} ${formatCurrency(rent)}`,
+        secondary: null as string | null,
+      };
+    }
+    return { primary: "رهن و اجاره", secondary: null as string | null };
+  })();
 
   return (
     <motion.article
@@ -142,10 +176,22 @@ export function PropertyCard({
           {PROPERTY_STATUS_LABELS[property.status]}
         </span>
 
-        {/* Type chip */}
-        <span className="absolute bottom-2 left-2 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
-          {PROPERTY_TYPE_LABELS[property.propertyType]}
-        </span>
+        {/* Type + deal chips */}
+        <div className="absolute bottom-2 left-2 flex flex-wrap items-center gap-1">
+          <span className="rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+            {PROPERTY_TYPE_LABELS[property.propertyType]}
+          </span>
+          {isPreSale ? (
+            <span className="rounded-md bg-amber-500/90 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+              پیش‌فروش
+            </span>
+          ) : null}
+          {isRentDeal ? (
+            <span className="rounded-md bg-sky-600/90 px-1.5 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">
+              رهن و اجاره
+            </span>
+          ) : null}
+        </div>
       </div>
 
       {/* Body */}
@@ -169,14 +215,16 @@ export function PropertyCard({
 
         {/* Price */}
         <div className="mt-auto pt-2">
-          {hasRental ? (
+          {rentPriceLine ? (
             <div className="space-y-0.5">
               <p className="font-heading text-base font-bold text-foreground">
-                {formatCurrency(property.rent)}
+                {rentPriceLine.primary}
               </p>
-              <p className="text-[11px] text-muted-foreground">
-                Deposit: {formatCurrency(property.mortgage, false)}
-              </p>
+              {rentPriceLine.secondary ? (
+                <p className="text-[11px] text-muted-foreground">
+                  {rentPriceLine.secondary}
+                </p>
+              ) : null}
             </div>
           ) : (
             <p className="font-heading text-base font-bold text-foreground">

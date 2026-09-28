@@ -12,7 +12,11 @@ import {
   UNITS_PER_FLOOR_OPTIONS,
   getCitiesForProvince,
   isHouseOrVilla,
+  isLand,
+  isPreSaleListing,
+  isShop,
 } from "@/constants";
+import { ShopPlacement } from "@/types";
 import {
   getMapZoomForLocation,
   lookupCityCenter,
@@ -57,12 +61,29 @@ export function LocationStep({
     control,
     watch,
     setValue,
+    getValues,
     formState: { errors },
   } = form;
   const province = watch("province");
   const city = watch("city");
   const coordinates = watch("coordinates");
-  const houseOrVilla = isHouseOrVilla(watch("propertyType"));
+  const propertyType = watch("propertyType");
+  const dealType = watch("dealType");
+  const shopPlacement = watch("shopPlacement");
+  const unitUnassigned = watch("unitUnassigned");
+  const shop = isShop(propertyType);
+  const preSale = isPreSaleListing(propertyType, dealType);
+  const hideBuildingDetails = isHouseOrVilla(propertyType) || isLand(propertyType) || shop;
+  const showMallUnit = shop && shopPlacement === ShopPlacement.MALL;
+  const unitRequired = showMallUnit || (!hideBuildingDetails && !(preSale && unitUnassigned));
+  const showBuildingAge = !hideBuildingDetails && !preSale;
+
+  React.useEffect(() => {
+    if (!shop || showMallUnit) return;
+    if (getValues("unitNumber")) {
+      setValue("unitNumber", "", { shouldDirty: true });
+    }
+  }, [getValues, setValue, shop, showMallUnit]);
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const cities = React.useMemo(
     () => getCitiesForProvince(province || ""),
@@ -202,7 +223,7 @@ export function LocationStep({
 
       <div
         className={
-          houseOrVilla
+          hideBuildingDetails && !showMallUnit
             ? "grid grid-cols-1 gap-4 sm:grid-cols-3"
             : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
         }
@@ -216,14 +237,19 @@ export function LocationStep({
         <Field label="پلاک" htmlFor="plaque" required error={errors.plaque?.message}>
           <NumberInput id="plaque" {...register("plaque")} />
         </Field>
-        {!houseOrVilla ? (
-          <Field label="شماره واحد" htmlFor="unitNumber" required error={errors.unitNumber?.message}>
+        {!hideBuildingDetails || showMallUnit ? (
+          <Field
+            label="شماره واحد"
+            htmlFor="unitNumber"
+            required={unitRequired}
+            error={errors.unitNumber?.message}
+          >
             <NumberInput id="unitNumber" {...register("unitNumber")} />
           </Field>
         ) : null}
       </div>
 
-      {!houseOrVilla ? (
+      {!hideBuildingDetails ? (
         <>
           <SectionTitle title="جزئیات ساختمان و واحد" />
 
@@ -283,6 +309,7 @@ export function LocationStep({
                 </div>
               </div>
             </Field>
+            {showBuildingAge ? (
             <Field label="سن بنا (سال ساخت)" required error={errors.buildingAge?.message}>
               <Controller
                 control={control}
@@ -303,6 +330,13 @@ export function LocationStep({
                 )}
               />
             </Field>
+            ) : preSale ? (
+              <div className="flex items-end">
+                <p className="pb-2 text-xs text-muted-foreground">
+                  برای پیش‌فروش، زمان تحویل تقریبی در مرحله اطلاعات پایه ثبت می‌شود.
+                </p>
+              </div>
+            ) : null}
           </div>
         </>
       ) : null}

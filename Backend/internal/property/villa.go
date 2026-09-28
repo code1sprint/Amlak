@@ -43,6 +43,19 @@ func IsHouseOrVilla(propertyType string) bool {
 	}
 }
 
+// PropertyTypesForFilter expands a list filter value so VILLA also matches
+// legacy HOUSE documents. Empty input returns nil.
+func PropertyTypesForFilter(propertyType string) []string {
+	propertyType = strings.TrimSpace(propertyType)
+	if propertyType == "" {
+		return nil
+	}
+	if propertyType == TypeVilla {
+		return []string{TypeHouse, TypeVilla}
+	}
+	return []string{propertyType}
+}
+
 func IsValidVillaStructureType(v string) bool {
 	v = strings.TrimSpace(v)
 	for _, x := range ValidVillaStructureTypes {

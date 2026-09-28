@@ -26,6 +26,10 @@ export interface PropertySearchFilters {
   status?: PropertyStatus;
   minPrice?: number;
   maxPrice?: number;
+  minMortgage?: number;
+  maxMortgage?: number;
+  minRent?: number;
+  maxRent?: number;
   minArea?: number;
   maxArea?: number;
   rooms?: number;
@@ -216,6 +220,10 @@ export async function searchProperties(
       consultantId: filters.consultantId,
       minPrice: filters.minPrice,
       maxPrice: filters.maxPrice,
+      minMortgage: filters.minMortgage,
+      maxMortgage: filters.maxMortgage,
+      minRent: filters.minRent,
+      maxRent: filters.maxRent,
       minArea: filters.minArea,
       maxArea: filters.maxArea,
       rooms: filters.rooms,
@@ -259,6 +267,10 @@ export async function exportPropertiesCsv(
     consultantId: filters.consultantId,
     minPrice: filters.minPrice,
     maxPrice: filters.maxPrice,
+    minMortgage: filters.minMortgage,
+    maxMortgage: filters.maxMortgage,
+    minRent: filters.minRent,
+    maxRent: filters.maxRent,
     minArea: filters.minArea,
     maxArea: filters.maxArea,
     rooms: filters.rooms,

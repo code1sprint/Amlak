@@ -78,6 +78,105 @@ export enum DealType {
   PARTICIPATION = "PARTICIPATION",
 }
 
+/**
+ * Listing mode (derived / stored). Not a property type.
+ * READY = موجود / آماده تحویل; PRE_SALE = پیش‌فروش پروژه.
+ * Synced from dealType on save (supported type + PRE_SALE deal → PRE_SALE).
+ * Default READY for existing + non-pre-sale records.
+ */
+export enum ListingMode {
+  READY = "READY",
+  PRE_SALE = "PRE_SALE",
+}
+
+/** Construction stage for pre-sale listings (UX select). */
+export enum ConstructionStage {
+  FOUNDATION = "FOUNDATION",
+  STRUCTURE = "STRUCTURE",
+  ROUGH = "ROUGH",
+  FINISHING = "FINISHING",
+  FINAL = "FINAL",
+}
+
+/** Optional season paired with expectedDeliveryJalali (Jalali year string). */
+export enum DeliverySeason {
+  SPRING = "SPRING",
+  SUMMER = "SUMMER",
+  FALL = "FALL",
+  WINTER = "WINTER",
+}
+
+/** Pre-sale contract status (required when dealType PRE_SALE on supported types). */
+export enum PreSaleContractStatus {
+  NOTARIZED = "NOTARIZED",
+  PROMISSORY = "PROMISSORY",
+  IN_PROGRESS = "IN_PROGRESS",
+}
+
+/** Rent contract shape (required when dealType RENT on supported types). */
+export enum RentContractType {
+  MORTGAGE_ONLY = "MORTGAGE_ONLY",
+  MORTGAGE_AND_RENT = "MORTGAGE_AND_RENT",
+  RENT_ONLY = "RENT_ONLY",
+}
+
+/** Vacancy for rent listings. */
+export enum VacancyStatus {
+  VACANT = "VACANT",
+  TENANTED = "TENANTED",
+}
+
+/** Preferred lease duration for rent listings. */
+export enum LeaseDuration {
+  SIX_MONTHS = "SIX_MONTHS",
+  ONE_YEAR = "ONE_YEAR",
+  TWO_YEARS = "TWO_YEARS",
+  NEGOTIABLE = "NEGOTIABLE",
+}
+
+/** Furnishing level — required for residential rent Phase 1. */
+export enum Furnishing {
+  EMPTY = "EMPTY",
+  SEMI = "SEMI",
+  FULL = "FULL",
+}
+
+/**
+ * conversionRate unit (Phase 2): تومان اجاره به‌ازای هر ۱۰۰ میلیون رهن.
+ * Matches backend ConversionDepositUnit.
+ */
+export const RENT_CONVERSION_DEPOSIT_UNIT = 100_000_000;
+
+/** When monthly rent applies: due date within the month (Phase 2). */
+export enum RentPaymentDue {
+  MONTH_START = "MONTH_START",
+  MONTH_MID = "MONTH_MID",
+  MONTH_END = "MONTH_END",
+}
+
+/** Pets policy for residential rent (Phase 2, optional). */
+export enum PetsAllowed {
+  ALLOWED = "ALLOWED",
+  NOT_ALLOWED = "NOT_ALLOWED",
+}
+
+/** Who pays utilities on a rent listing (Phase 2, optional). */
+export enum UtilitiesPayer {
+  TENANT = "TENANT",
+  LANDLORD = "LANDLORD",
+  SHARED = "SHARED",
+}
+
+/**
+ * What is being rented for commercial (SHOP/OFFICE) RENT listings (Phase 3).
+ * Distinct from ShopTenure (sale listing ownership right).
+ */
+export enum CommercialRentSubject {
+  PROPERTY = "PROPERTY",
+  GOODWILL = "GOODWILL",
+  PROPERTY_AND_GOODWILL = "PROPERTY_AND_GOODWILL",
+}
+
 /** Intended usage of a property. MIXED is legacy-only; new records store real usages. */
 export enum UsageType {
   RESIDENTIAL = "RESIDENTIAL",
@@ -213,11 +312,88 @@ export enum VillaStructureType {
   APARTMENT_STYLE = "APARTMENT_STYLE",
 }
 
-/** Street-facing position of a villa / house lot. */
+/** Street-facing position of a villa or house (no ONE_SIDE). */
 export enum VillaPosition {
   TWO_FRONT = "TWO_FRONT",
   TWO_CORNER = "TWO_CORNER",
   THREE_CORNER = "THREE_CORNER",
+}
+
+/** Street-facing position of an urban land parcel (includes یک‌بر). */
+export enum LandPlacement {
+  ONE_SIDE = "ONE_SIDE",
+  TWO_FRONT = "TWO_FRONT",
+  TWO_CORNER = "TWO_CORNER",
+  THREE_CORNER = "THREE_CORNER",
+}
+
+/** Zoning / plan usage for urban land listings. */
+export enum LandUseType {
+  RESIDENTIAL = "RESIDENTIAL",
+  COMMERCIAL = "COMMERCIAL",
+  OFFICE = "OFFICE",
+  MIXED = "MIXED",
+  GARDEN_RESIDENTIAL = "GARDEN_RESIDENTIAL",
+}
+
+/** What an urban land parcel is suitable for (filtered by landUseType). */
+export enum LandSuitability {
+  APARTMENT_BUILD = "APARTMENT_BUILD",
+  VILLA_BUILD = "VILLA_BUILD",
+  INVESTMENT = "INVESTMENT",
+  ADJACENT_MERGE = "ADJACENT_MERGE",
+  SHOP_BUILD = "SHOP_BUILD",
+  COMMERCIAL_COMPLEX = "COMMERCIAL_COMPLEX",
+  OFFICE_BUILD = "OFFICE_BUILD",
+  CLINIC = "CLINIC",
+  APT_COMMERCIAL_GF = "APT_COMMERCIAL_GF",
+  MIXED_COMPLEX = "MIXED_COMPLEX",
+  GARDEN_KEEP = "GARDEN_KEEP",
+}
+
+/** Shop floor relative to street level. */
+export enum ShopFloor {
+  GROUND = "GROUND",
+  BASEMENT = "BASEMENT",
+  MEZZANINE = "MEZZANINE",
+  UPPER = "UPPER",
+}
+
+/** Where a shop sits relative to the street or a mall. */
+export enum ShopPlacement {
+  MAIN_STREET = "MAIN_STREET",
+  ALLEY = "ALLEY",
+  CORNER = "CORNER",
+  TWO_CORNER = "TWO_CORNER",
+  MALL = "MALL",
+}
+
+/** Legal title of a shop. */
+export enum ShopTenure {
+  OWNERSHIP = "OWNERSHIP",
+  GOODWILL = "GOODWILL",
+  BUSINESS_RIGHT = "BUSINESS_RIGHT",
+}
+
+/** Whether the shop is empty, leased, or trading. */
+export enum ShopOccupancy {
+  VACANT = "VACANT",
+  TENANTED = "TENANTED",
+  OPERATING = "OPERATING",
+}
+
+/** Municipal construction permit for an urban land file. */
+export enum ConstructionPermitType {
+  NONE = "NONE",
+  BUILDING = "BUILDING",
+  DEMOLITION_REBUILD = "DEMOLITION_REBUILD",
+  EXTRA_STORY = "EXTRA_STORY",
+  CONVERSION = "CONVERSION",
+  REPAIR = "REPAIR",
+  RENEWAL = "RENEWAL",
+  PLAN_CHANGE = "PLAN_CHANGE",
+  CANCELLATION = "CANCELLATION",
+  ENGINEER_CHANGE = "ENGINEER_CHANGE",
 }
 
 /** When the property is ready for delivery / occupancy. */
@@ -709,6 +885,11 @@ export interface Property {
 
   /** Extended wizard fields (optional for legacy mock records). */
   dealType?: DealType;
+  /**
+   * Listing mode. READY (default) or PRE_SALE.
+   * Synced from dealType on save; pre-sale fields apply when supported type + dealType PRE_SALE.
+   */
+  listingMode?: ListingMode;
   usageType?: UsageType | "";
   /** All usages including primary. Source of truth for multi-use search. */
   usageTypes?: UsageType[];
@@ -725,7 +906,91 @@ export interface Property {
   landArea?: number;
   villaStructureType?: VillaStructureType | "";
   villaPosition?: VillaPosition | "";
+  /** Urban land: lot width in meters. */
+  landWidth?: number;
+  /** Urban land: lot depth / length in meters. */
+  landDepth?: number;
+  /** Urban land: abutting passage width in meters. */
+  passageWidth?: number;
+  /** Urban land: allowed building density percent (may exceed 100). */
+  buildingDensity?: number;
+  /** Urban land: occupancy ratio percent (سطح اشغال). */
+  occupancyRatio?: number;
+  /** Urban land: allowed construction floors. */
+  allowedFloors?: number;
+  landPlacement?: LandPlacement | "";
+  /** Zoning usage per municipal plan. */
+  landUseType?: LandUseType | "";
+  hasDilapidatedBuilding?: boolean;
+  /** Built area of dilapidated structure when present. */
+  existingBuildingArea?: number;
+  hasMunicipalCorrection?: boolean;
+  municipalCorrectionArea?: number;
+  exchangeable?: boolean;
+  landSuitabilities?: LandSuitability[];
+  constructionPermit?: ConstructionPermitType | "";
+  hasThreePhasePower?: boolean;
+  commercialGroundFloor?: boolean;
+  requiredParkingCount?: number;
+  /** Shop frontage width in meters. */
+  shopFrontage?: number;
+  shopFloor?: ShopFloor | "";
+  shopPlacement?: ShopPlacement | "";
+  shopTenure?: ShopTenure | "";
+  shopOccupancy?: ShopOccupancy | "";
   fullAddress?: string;
+  /** Rent Phase 1: رهن کامل | رهن و اجاره | اجاره خالی. */
+  rentContractType?: RentContractType | "";
+  /** Rent Phase 1: تخلیه | در اختیار مستأجر فعلی. */
+  vacancyStatus?: VacancyStatus | "";
+  /** Rent Phase 1: مدت قرارداد. Default ONE_YEAR. */
+  leaseDuration?: LeaseDuration | "";
+  /** Rent Phase 1: مبله — required for residential. */
+  furnishing?: Furnishing | "";
+  /** Rent Phase 2: قابلیت تبدیل رهن و اجاره. */
+  rentConvertible?: boolean;
+  /**
+   * Rent Phase 2: تومان اجاره به‌ازای هر ۱۰۰ میلیون رهن (RENT_CONVERSION_DEPOSIT_UNIT).
+   * Required when rentConvertible is true.
+   */
+  conversionRate?: number;
+  /** Rent Phase 2: شارژ ماهانه ساختمان (optional ≥ 0). */
+  monthlyCharge?: number;
+  /** Rent Phase 2: موعد پرداخت اجاره — required when monthly rent > 0. */
+  rentPaymentDue?: RentPaymentDue | "";
+  /** Rent Phase 2: حیوان خانگی — residential optional. */
+  petsAllowed?: PetsAllowed | "";
+  /** Rent Phase 2: پرداخت‌کننده قبوض — optional. */
+  utilitiesPayer?: UtilitiesPayer | "";
+  /**
+   * Rent Phase 3: موضوع اجاره تجاری — required for SHOP/OFFICE on RENT.
+   * PROPERTY | GOODWILL | PROPERTY_AND_GOODWILL.
+   */
+  commercialRentSubject?: CommercialRentSubject | "";
+  /** Pre-sale: project / complex name. */
+  projectName?: string;
+  /** Pre-sale: developer / company. */
+  developerName?: string;
+  /** Pre-sale: phase / block (optional). */
+  projectPhase?: string;
+  /** Pre-sale: unit not yet assigned — unitNumber optional. */
+  unitUnassigned?: boolean;
+  /**
+   * Pre-sale expected delivery as Jalali year string (same shape as buildingAge), e.g. "1406".
+   * Optional season in expectedDeliverySeason.
+   */
+  expectedDeliveryJalali?: string;
+  expectedDeliverySeason?: DeliverySeason | "";
+  /** Pre-sale construction stage enum. */
+  constructionProgress?: ConstructionStage | "";
+  /** Optional progress 0–100 alongside stage. */
+  progressPercent?: number;
+  downPayment?: number;
+  installmentCount?: number;
+  installmentAmount?: number;
+  deliveryPayment?: number;
+  preSaleContractStatus?: PreSaleContractStatus | "";
+  hasBuildingPermit?: boolean;
   pricePerMeter?: number;
   priceNegotiable?: boolean;
   paymentCash?: boolean;

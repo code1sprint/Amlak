@@ -24,7 +24,7 @@ var exportDealLabels = map[string]string{
 
 var exportTypeLabels = map[string]string{
 	TypeApartment: "آپارتمان",
-	TypeHouse:     "خانه",
+	TypeHouse:     "ویلا",
 	TypeVilla:     "ویلا",
 	TypeOffice:    "اداری",
 	TypeShop:      "مغازه",

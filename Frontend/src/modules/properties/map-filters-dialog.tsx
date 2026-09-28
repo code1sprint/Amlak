@@ -11,6 +11,7 @@ import {
   IRAN_PROVINCE_NAMES,
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
+  SELECTABLE_PROPERTY_TYPES,
   USAGE_TYPE_LABELS,
   getCitiesForProvince,
 } from "@/constants";
@@ -43,6 +44,10 @@ export interface MapFilters {
   usageType?: UsageType;
   minPrice?: number;
   maxPrice?: number;
+  minMortgage?: number;
+  maxMortgage?: number;
+  minRent?: number;
+  maxRent?: number;
   rooms?: number;
   minArea?: number;
   maxArea?: number;
@@ -225,7 +230,7 @@ export function MapFiltersDialog({
               }
               items={[
                 { value: SENTINEL, label: "همه انواع" },
-                ...Object.values(PropertyType).map((t) => ({
+                ...SELECTABLE_PROPERTY_TYPES.map((t) => ({
                   value: t,
                   label: PROPERTY_TYPE_LABELS[t],
                 })),
@@ -236,7 +241,7 @@ export function MapFiltersDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={SENTINEL}>همه انواع</SelectItem>
-                {Object.values(PropertyType).map((t) => (
+                {SELECTABLE_PROPERTY_TYPES.map((t) => (
                   <SelectItem key={t} value={t}>
                     {PROPERTY_TYPE_LABELS[t]}
                   </SelectItem>
@@ -342,6 +347,60 @@ export function MapFiltersDialog({
             />
           </FilterField>
 
+          <FilterField label="حداقل رهن">
+            <NumberInput
+              allowDecimal
+              placeholder="0"
+              value={draft.minMortgage ?? ""}
+              onChange={(e) =>
+                update({
+                  minMortgage:
+                    e.target.value === "" ? undefined : Number(e.target.value),
+                })
+              }
+            />
+          </FilterField>
+          <FilterField label="حداکثر رهن">
+            <NumberInput
+              allowDecimal
+              placeholder="∞"
+              value={draft.maxMortgage ?? ""}
+              onChange={(e) =>
+                update({
+                  maxMortgage:
+                    e.target.value === "" ? undefined : Number(e.target.value),
+                })
+              }
+            />
+          </FilterField>
+
+          <FilterField label="حداقل اجاره">
+            <NumberInput
+              allowDecimal
+              placeholder="0"
+              value={draft.minRent ?? ""}
+              onChange={(e) =>
+                update({
+                  minRent:
+                    e.target.value === "" ? undefined : Number(e.target.value),
+                })
+              }
+            />
+          </FilterField>
+          <FilterField label="حداکثر اجاره">
+            <NumberInput
+              allowDecimal
+              placeholder="∞"
+              value={draft.maxRent ?? ""}
+              onChange={(e) =>
+                update({
+                  maxRent:
+                    e.target.value === "" ? undefined : Number(e.target.value),
+                })
+              }
+            />
+          </FilterField>
+
           <FilterField label="حداقل متراژ (م²)">
             <NumberInput
               allowDecimal
@@ -409,6 +468,10 @@ export function countActiveMapFilters(filters: MapFilters): number {
   if (filters.usageType) n += 1;
   if (filters.minPrice !== undefined) n += 1;
   if (filters.maxPrice !== undefined) n += 1;
+  if (filters.minMortgage !== undefined) n += 1;
+  if (filters.maxMortgage !== undefined) n += 1;
+  if (filters.minRent !== undefined) n += 1;
+  if (filters.maxRent !== undefined) n += 1;
   if (filters.rooms !== undefined) n += 1;
   if (filters.minArea !== undefined) n += 1;
   if (filters.maxArea !== undefined) n += 1;

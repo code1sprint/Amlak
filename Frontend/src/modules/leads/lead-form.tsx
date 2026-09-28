@@ -19,7 +19,9 @@ import {
   LEAD_INTENT_LABELS,
   LEAD_STAGE_LABELS,
   PROPERTY_TYPE_LABELS,
+  SELECTABLE_PROPERTY_TYPES,
   USER_ROLE_LABELS,
+  selectablePropertyTypeValue,
 } from "@/constants";
 import {
   FollowUpStatus,
@@ -269,11 +271,14 @@ export function LeadForm({
 
         <Field label="نوع ملک">
           <Select
-            value={propertyTypes[0] ?? PropertyType.APARTMENT}
+            value={
+              selectablePropertyTypeValue(propertyTypes[0]) ||
+              PropertyType.APARTMENT
+            }
             onValueChange={(v) =>
               setValue("propertyTypes", [v as PropertyType], { shouldValidate: true })
             }
-            items={Object.values(PropertyType).map((v) => ({
+            items={SELECTABLE_PROPERTY_TYPES.map((v) => ({
               value: v,
               label: PROPERTY_TYPE_LABELS[v],
             }))}
@@ -282,7 +287,7 @@ export function LeadForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {Object.values(PropertyType).map((v) => (
+              {SELECTABLE_PROPERTY_TYPES.map((v) => (
                 <SelectItem key={v} value={v}>
                   {PROPERTY_TYPE_LABELS[v]}
                 </SelectItem>

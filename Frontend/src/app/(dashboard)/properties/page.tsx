@@ -24,6 +24,7 @@ import {
   MoreHorizontalIcon,
   PencilIcon,
   PrinterIcon,
+  ChevronDownIcon,
   PlusIcon,
   SlidersHorizontalIcon,
   TableIcon,
@@ -66,7 +67,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -81,6 +84,7 @@ import {
 } from "@/modules/properties/property-sheet-data";
 import {
   ActivePropertyFilterBadge,
+  PropertyActiveFilterChips,
   PropertyFilters,
   countActivePropertyFilters,
 } from "@/modules/properties/property-filters";
@@ -99,6 +103,7 @@ export default function PropertiesPage() {
   const setPage = usePropertyStore((s) => s.setPage);
   const setLimit = usePropertyStore((s) => s.setLimit);
   const setViewMode = usePropertyStore((s) => s.setViewMode);
+  const setAdvancedFilters = usePropertyStore((s) => s.setAdvancedFilters);
   const deleteProperty = usePropertyStore((s) => s.deleteProperty);
 
   const users = useUserStore((s) => s.assignees);
@@ -311,6 +316,14 @@ export default function PropertiesPage() {
   // --- Filters panel ----------------------------------------------------
   const [filtersOpen, setFiltersOpen] = React.useState(false);
   const activeCount = countActivePropertyFilters(advancedFilters);
+  const hasActiveChips = activeCount > 0 || Boolean(search.trim());
+
+  const listScopeHint =
+    activeCount > 0 || search.trim()
+      ? "نتایج مطابق جستجو و فیلترهای اعمال‌شده"
+      : "همه فایل‌هایی که دسترسی مشاهده دارید";
+
+  const showListExports = canExport || (canPrint && isManager);
 
   // --- Sorting (table view) --------------------------------------------
   const [sorting, setSorting] = React.useState<SortingState>([
@@ -574,117 +587,210 @@ export default function PropertiesPage() {
         description="مدیریت آگهی‌ها — آپارتمان، خانه، ویلا، اداری، مغازه و زمین."
         breadcrumbs={[{ label: "خانه", href: "/dashboard" }, { label: "املاک" }]}
         actions={
-          <>
-            {canExport ? (
-              <Button
-                variant="outline"
-                disabled={exporting || !currentUser}
-                onClick={() => void handleExport("mine")}
-              >
-                <DownloadIcon />
-                خروجی Excel فایل‌های من
-              </Button>
-            ) : null}
-            {canExport && isManager ? (
-              <Button
-                variant="outline"
-                disabled={exporting}
-                onClick={() => void handleExport("filters")}
-              >
-                <DownloadIcon />
-                خروجی Excel فیلتر فعلی
-              </Button>
-            ) : null}
-            {canPrint && isManager ? (
-              <Button variant="outline" onClick={handleFilterPdf}>
-                <PrinterIcon />
-                خروجی PDF فیلتر فعلی
-              </Button>
-            ) : null}
-            {canCreate ? (
-              <Button nativeButton={false} render={<Link href="/properties/new" />}>
-                <PlusIcon />
-                افزودن ملک
-              </Button>
-            ) : null}
-          </>
+          canCreate ? (
+            <Button nativeButton={false} render={<Link href="/properties/new" />}>
+              <PlusIcon />
+              افزودن ملک
+            </Button>
+          ) : null
         }
       />
 
-      {/* Search + view toggle + filters */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <SearchBar
-          value={searchBox}
-          onChange={setSearchBox}
-          onDebouncedChange={setSearch}
-          onClear={() => setSearch("")}
-          placeholder="جستجو بر اساس کد، عنوان، آدرس یا شهر…"
-          className="sm:max-w-md"
-        />
-        <div className="flex items-center gap-2 sm:ml-auto">
-          {/* View toggle (segmented control) */}
-          <div className="inline-flex items-center rounded-lg border border-border/60 bg-card p-0.5">
-            <Button
-              variant={viewMode === "card" ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setViewMode("card")}
-              aria-label="نمایش کارتی"
-              aria-pressed={viewMode === "card"}
-            >
-              <LayoutGridIcon />
-              کارتی
-            </Button>
-            <Button
-              variant={viewMode === "table" ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setViewMode("table")}
-              aria-label="نمایش جدولی"
-              aria-pressed={viewMode === "table"}
-            >
-              <TableIcon />
-              جدولی
-            </Button>
-          </div>
-          {canSelect && viewMode === "card" && selectableOnPage.length > 0 ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => togglePageSelection(!allPageSelected)}
-            >
-              {allPageSelected ? "لغو انتخاب صفحه" : "انتخاب این صفحه"}
-            </Button>
-          ) : null}
-          <Button
-            variant={filtersOpen ? "default" : "outline"}
-            onClick={() => setFiltersOpen((v) => !v)}
-          >
-            <SlidersHorizontalIcon />
-            فیلترها
-            <ActivePropertyFilterBadge count={activeCount} />
-          </Button>
+      <section className="overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm ring-1 ring-foreground/5">
+        <div className="border-b border-border/60 p-4">
+          <SearchBar
+            value={searchBox}
+            onChange={setSearchBox}
+            onDebouncedChange={setSearch}
+            onClear={() => setSearch("")}
+            placeholder="جستجو بر اساس کد، عنوان، آدرس یا شهر…"
+            className="w-full max-w-none"
+          />
         </div>
-      </div>
 
-      <PropertyFilters
-        consultants={users}
-        open={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-      />
+        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-sm font-semibold text-foreground">
+              {loading ? (
+                "در حال بارگذاری…"
+              ) : (
+                <>
+                  {toPersianDigits(pagination.total)} فایل
+                  {pagination.totalPages > 1 ? (
+                    <span className="ms-1 text-xs font-normal text-muted-foreground">
+                      (صفحه {toPersianDigits(page)} از{" "}
+                      {toPersianDigits(pagination.totalPages)})
+                    </span>
+                  ) : null}
+                </>
+              )}
+            </p>
+            <p className="text-xs text-muted-foreground">{listScopeHint}</p>
+          </div>
 
-      {canSelect && selectedCount > 0 ? (
-        <div className="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/5 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm font-medium">
-            {toPersianDigits(selectedCount)} فایل انتخاب شده
-            {selectableOnPage.length > 0 ? (
-              <button
-                type="button"
-                className="ms-2 text-xs text-muted-foreground underline-offset-2 hover:underline"
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center rounded-lg border border-border/60 bg-muted/30 p-0.5">
+              <Button
+                variant={viewMode === "card" ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => setViewMode("card")}
+                aria-label="نمایش کارتی"
+                aria-pressed={viewMode === "card"}
+              >
+                <LayoutGridIcon />
+                کارتی
+              </Button>
+              <Button
+                variant={viewMode === "table" ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => setViewMode("table")}
+                aria-label="نمایش جدولی"
+                aria-pressed={viewMode === "table"}
+              >
+                <TableIcon />
+                جدولی
+              </Button>
+            </div>
+
+            {canSelect && viewMode === "card" && selectableOnPage.length > 0 ? (
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => togglePageSelection(!allPageSelected)}
               >
-                {allPageSelected ? "لغو انتخاب این صفحه" : "انتخاب این صفحه"}
-              </button>
+                {allPageSelected ? "لغو انتخاب صفحه" : "انتخاب این صفحه"}
+              </Button>
             ) : null}
-          </p>
+
+            <Button
+              variant={filtersOpen ? "default" : "outline"}
+              size="sm"
+              onClick={() => setFiltersOpen((v) => !v)}
+              aria-expanded={filtersOpen}
+            >
+              <SlidersHorizontalIcon />
+              فیلتر پیشرفته
+              <ActivePropertyFilterBadge count={activeCount} />
+            </Button>
+
+            {showListExports ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button variant="outline" size="sm" disabled={exporting}>
+                      <DownloadIcon />
+                      خروجی و چاپ
+                      <ChevronDownIcon className="size-4 opacity-60" />
+                    </Button>
+                  }
+                />
+                <DropdownMenuContent align="end" className="min-w-72">
+                  {isManager && (canExport || canPrint) ? (
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                        همان {toPersianDigits(pagination.total)} فایلی که در لیست می‌بینید
+                        {search.trim() || activeCount > 0
+                          ? " (با جستجو و فیلتر فعال)"
+                          : ""}
+                      </DropdownMenuLabel>
+                      {canExport ? (
+                        <DropdownMenuItem
+                          disabled={exporting || pagination.total === 0}
+                          onClick={() => void handleExport("filters")}
+                        >
+                          <DownloadIcon />
+                          <span className="flex flex-col gap-0.5">
+                            <span>Excel — لیست فعلی</span>
+                            <span className="text-xs font-normal text-muted-foreground">
+                              همه ردیف‌های مطابق فیلتر، نه فقط این صفحه
+                            </span>
+                          </span>
+                        </DropdownMenuItem>
+                      ) : null}
+                      {canPrint ? (
+                        <DropdownMenuItem
+                          disabled={pagination.total === 0}
+                          onClick={handleFilterPdf}
+                        >
+                          <PrinterIcon />
+                          <span className="flex flex-col gap-0.5">
+                            <span>PDF — فهرست چاپی</span>
+                            <span className="text-xs font-normal text-muted-foreground">
+                              حداکثر {toPersianDigits(SHEET_TABLE_MAX_FILTER_ROWS)} ردیف در
+                              یک فایل
+                            </span>
+                          </span>
+                        </DropdownMenuItem>
+                      ) : null}
+                    </DropdownMenuGroup>
+                  ) : null}
+                  {isManager && (canExport || canPrint) && canExport ? (
+                    <DropdownMenuSeparator />
+                  ) : null}
+                  {canExport ? (
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                        فقط فایل‌های ثبت‌شده توسط شما
+                      </DropdownMenuLabel>
+                      <DropdownMenuItem
+                        disabled={exporting || !currentUser}
+                        onClick={() => void handleExport("mine")}
+                      >
+                        <DownloadIcon />
+                        Excel — فایل‌های من
+                      </DropdownMenuItem>
+                    </DropdownMenuGroup>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+          </div>
+        </div>
+
+        {hasActiveChips ? (
+          <div className="border-t border-border/60 bg-muted/20">
+            <PropertyActiveFilterChips
+              filters={advancedFilters}
+              consultants={users}
+              search={search}
+              onUpdateFilters={setAdvancedFilters}
+              onClearSearch={() => {
+                setSearch("");
+                setSearchBox("");
+              }}
+            />
+          </div>
+        ) : null}
+
+        <PropertyFilters
+          consultants={users}
+          open={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+        />
+      </section>
+
+      {canSelect && selectedCount > 0 ? (
+        <div className="flex flex-col gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-0.5">
+            <p className="text-sm font-semibold">
+              {toPersianDigits(selectedCount)} فایل برای خروجی انتخاب شده
+            </p>
+            <p className="text-xs text-muted-foreground">
+              خروجی فقط روی موارد تیک‌خورده اعمال می‌شود، نه کل لیست
+              {selectableOnPage.length > 0 ? (
+                <>
+                  {" · "}
+                  <button
+                    type="button"
+                    className="underline-offset-2 hover:underline"
+                    onClick={() => togglePageSelection(!allPageSelected)}
+                  >
+                    {allPageSelected ? "لغو انتخاب این صفحه" : "انتخاب این صفحه"}
+                  </button>
+                </>
+              ) : null}
+            </p>
+          </div>
           <div className="flex flex-wrap items-center gap-2">
             {canExport ? (
               <Button
@@ -694,7 +800,7 @@ export default function PropertiesPage() {
                 onClick={() => void handleExportSelected()}
               >
                 <DownloadIcon />
-                Excel انتخاب‌شده
+                Excel ({toPersianDigits(selectedCount)} فایل)
               </Button>
             ) : null}
             {canDownload ? (
@@ -738,13 +844,6 @@ export default function PropertiesPage() {
             </Button>
           </div>
         </div>
-      ) : null}
-
-      {search ? (
-        <p className="text-sm text-muted-foreground">
-          نمایش نتایج برای{" "}
-          <span className="font-medium text-foreground">«{search}»</span>
-        </p>
       ) : null}
 
       {/* Card view */}

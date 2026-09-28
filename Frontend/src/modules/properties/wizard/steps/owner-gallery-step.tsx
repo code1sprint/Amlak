@@ -40,7 +40,6 @@ import {
 import { CustomerForm } from "@/modules/customers/customer-form";
 import {
   PropertyImageUpload,
-  urlsToPropertyImages,
   type PropertyImage,
 } from "@/modules/properties/property-image-upload";
 import {
@@ -249,6 +248,7 @@ export function OwnerGalleryStep({
   const coverImageIndex = Number(watch("coverImageIndex") ?? 0);
   const ownerId = watch("ownerId");
   const ownerName = watch("ownerName");
+  const ownerContactRestricted = watch("ownerContactRestricted");
 
   React.useEffect(() => {
     setDirectory((prev) => mergeCustomers(prev, owners));
@@ -277,12 +277,25 @@ export function OwnerGalleryStep({
     const next = mergeCustomers(directory, owners, [customer]);
     setDirectory(next);
     onOwnersChange(next);
+    const restricted = Boolean(customer.contactRestricted);
     setValue("ownerId", customer.id, { shouldDirty: true });
     setValue("ownerName", customer.name, { shouldDirty: true, shouldValidate: true });
-    setValue("ownerMobile", sanitizePhoneInput(customer.mobile || customer.phone || ""), {
+    setValue("ownerContactRestricted", restricted, {
       shouldDirty: true,
       shouldValidate: true,
     });
+    // Restricted: clear phone — user must type it (proof of knowledge). Never leave a
+    // confusing empty autofill with no explanation.
+    setValue(
+      "ownerMobile",
+      restricted
+        ? ""
+        : sanitizePhoneInput(customer.mobile || customer.phone || ""),
+      {
+        shouldDirty: true,
+        shouldValidate: true,
+      },
+    );
   };
 
   const handleOwnerCreated = (customer: Customer) => {
@@ -367,9 +380,16 @@ export function OwnerGalleryStep({
           </Field>
         </div>
 
-        <p className="rounded-lg border border-dashed bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-          شماره مالک فقط برای مشاور این فایل، مدیر و مدیر ارشد قابل مشاهده است.
-        </p>
+        {ownerContactRestricted ? (
+          <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-950 dark:text-amber-100">
+            شماره این مالک محفوظ است؛ برای لینک کردن باید همان شماره را خودتان وارد
+            کنید. در صورت عدم تطابق ثبت انجام نمی‌شود.
+          </p>
+        ) : (
+          <p className="rounded-lg border border-dashed bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            شماره مالک فقط برای مشاور این فایل، مدیر و مدیر ارشد قابل مشاهده است.
+          </p>
+        )}
 
         <SectionTitle title="نوع فایل و وضعیت" />
 
@@ -460,5 +480,3 @@ export function OwnerGalleryStep({
     </>
   );
 }
-
-export { urlsToPropertyImages };
