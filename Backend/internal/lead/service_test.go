@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/internal/user"
@@ -41,6 +42,26 @@ func (m *memLeads) Update(context.Context, *Lead) error { return nil }
 
 func (m *memLeads) List(context.Context, ListLeadsQuery) ([]*Lead, int64, error) {
 	return nil, 0, nil
+}
+
+func (m *memLeads) SetFirstEffectiveContactIfEmpty(context.Context, string, time.Time) error {
+	return nil
+}
+
+func (m *memLeads) SetFirstVisitIfEmpty(context.Context, string, time.Time) error {
+	return nil
+}
+
+func (m *memLeads) SetConvertedDealIfEmpty(context.Context, string, string) error {
+	return nil
+}
+
+func (m *memLeads) ListNewWithoutFirstContact(context.Context, int) ([]*Lead, error) {
+	return nil, nil
+}
+
+func (m *memLeads) CountLostBetween(context.Context, time.Time, time.Time) (int64, error) {
+	return 0, nil
 }
 
 type stubCustomers struct {

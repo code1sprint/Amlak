@@ -596,7 +596,7 @@ export default function PropertiesPage() {
         }
       />
 
-      <section className="overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm ring-1 ring-foreground/5">
+      <section className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
         <div className="border-b border-border/60 p-4">
           <SearchBar
             value={searchBox}
