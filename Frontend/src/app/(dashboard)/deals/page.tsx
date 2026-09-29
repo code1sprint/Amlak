@@ -93,8 +93,8 @@ export default function DealsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentUser = useUserStore((s) => s.currentUser);
-  const users = useUserStore((s) => s.users);
-  const fetchUsers = useUserStore((s) => s.fetchUsers);
+  const users = useUserStore((s) => s.assignees);
+  const fetchUsers = useUserStore((s) => s.fetchAssignees);
 
   const fetchPermissions = usePermissionStore((s) => s.fetchPermissions);
   const setRole = usePermissionStore((s) => s.setRole);

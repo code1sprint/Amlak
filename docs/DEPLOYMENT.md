@@ -331,9 +331,16 @@ On the VPS, from the repo root (`/opt/amlak`):
 
 ```bash
 git pull origin main
+<<<<<<< HEAD
 ./deploy/deploy.sh "$(git rev-parse HEAD)"
 ```
 
 The script builds `amlak-frontend:<sha>` and `amlak-api:<sha>`, switches Compose to those tags, waits for health, smoke-tests, and auto-rollbacks on failure.
 
 Manual rollback: `./deploy/rollback.sh` (uses `deploy/state/previous`).
+=======
+docker compose up -d --build --force-recreate
+```
+
+Compose builds `amlak-frontend:latest` and `amlak-api:latest` and recreates the stack. Data volumes are kept.
+>>>>>>> hotfix

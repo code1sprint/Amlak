@@ -73,16 +73,15 @@ cp .env.production.example .env
 docker compose up --build -d
 ```
 
-### دیپلوی production با تگ ثابت (پیشنهادی)
+### دیپلوی production
 
-به‌جای `up --build` مستقیم روی سرور، از اسکریپت دیپلوی استفاده کنید تا هر نسخه تگ SHA داشته باشد و در صورت خرابی runtime به نسخهٔ قبلی برگردد:
+روی سرور، بعد از `git pull`:
 
 ```bash
-./deploy/deploy.sh <git-sha>   # معمولاً توسط Drone
-./deploy/rollback.sh           # برگشت دستی به تگ قبلی
+docker compose up -d --build --force-recreate
 ```
 
-متغیرهای ایمیج (اختیاری): `FRONTEND_IMAGE` / `API_IMAGE` — پیش‌فرض `amlak-frontend:latest` و `amlak-api:latest`.
+ایمیج‌ها با تگ `latest` ساخته می‌شوند (`amlak-frontend:latest` و `amlak-api:latest`).
 
 وضعیت:
 
