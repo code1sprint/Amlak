@@ -5,7 +5,7 @@
 #   # fill secrets — never commit .env
 #   ./deploy/nginx/generate-self-signed.sh   # bootstrap TLS only; replace with LE
 #   docker compose up --build -d            # bootstrap / local
-#   ./deploy/deploy.sh <git-sha>            # production (Drone); tagged images + rollback
+#   ./deploy/deploy.sh <git-sha>            # production; tagged images + rollback
 #
 # Image refs (set by deploy.sh; override for a remote registry later):
 #   FRONTEND_IMAGE=amlak-frontend:<tag>
@@ -190,49 +190,11 @@ services:
     restart: unless-stopped
     logging: *default-logging
 
-  drone:
-    image: drone/drone:2
-    container_name: amlak-drone
-    expose:
-      - "80"
-    environment:
-      DRONE_GITHUB_CLIENT_ID: ${DRONE_GITHUB_CLIENT_ID:?DRONE_GITHUB_CLIENT_ID is required}
-      DRONE_GITHUB_CLIENT_SECRET: ${DRONE_GITHUB_CLIENT_SECRET:?DRONE_GITHUB_CLIENT_SECRET is required}
-      DRONE_RPC_SECRET: ${DRONE_RPC_SECRET:?DRONE_RPC_SECRET is required}
-      DRONE_SERVER_HOST: ci.amlakepaliz.ir
-      DRONE_SERVER_PROTO: https
-    volumes:
-      - drone_data:/data
-    networks:
-      - amlak-net
-    restart: unless-stopped
-    logging: *default-logging
-
-  # Host Docker socket: required so the runner can start sibling containers for pipeline steps.
-  # This is the only service with Docker-socket access — treat as privileged; limit who can trigger pipelines.
-  drone-runner:
-    image: drone/drone-runner-docker:1
-    container_name: amlak-drone-runner
-    environment:
-      DRONE_RPC_HOST: drone
-      DRONE_RPC_PROTO: http
-      DRONE_RPC_SECRET: ${DRONE_RPC_SECRET:?DRONE_RPC_SECRET is required}
-      DRONE_RUNNER_CAPACITY: "2"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-    depends_on:
-      - drone
-    networks:
-      - amlak-net
-    restart: unless-stopped
-    logging: *default-logging
-
 volumes:
   mongo_data:
   redis_data:
   minio_data:
   certbot_www:
-  drone_data:
 
 networks:
   amlak-net:

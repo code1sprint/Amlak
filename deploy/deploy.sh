@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Production deploy: build immutable image tags, switch, smoke-test, auto-rollback.
 #
-# Usage (on the server, from repo root — usually invoked by Drone):
+# Usage (on the server, from repo root):
 #   ./deploy/deploy.sh <tag>
 #
 # Example:
