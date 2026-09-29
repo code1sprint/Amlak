@@ -56,7 +56,7 @@ docker info | grep -A5 'Registry Mirrors'
 docker pull alpine:3.21
 ```
 
-Restarting `docker` briefly interrupts Compose unless `live-restore` is enabled. After this, `./deploy/deploy.sh` and `docker compose build` use the mirror without login to Hub.
+Restarting `docker` briefly interrupts Compose unless `live-restore` is enabled. After this, `docker compose build` uses the mirror without login to Hub.
 
 **Do not** add `insecure-registries` for these HTTPS mirrors.
 
@@ -331,16 +331,7 @@ On the VPS, from the repo root (`/opt/amlak`):
 
 ```bash
 git pull origin main
-<<<<<<< HEAD
-./deploy/deploy.sh "$(git rev-parse HEAD)"
-```
-
-The script builds `amlak-frontend:<sha>` and `amlak-api:<sha>`, switches Compose to those tags, waits for health, smoke-tests, and auto-rollbacks on failure.
-
-Manual rollback: `./deploy/rollback.sh` (uses `deploy/state/previous`).
-=======
 docker compose up -d --build --force-recreate
 ```
 
 Compose builds `amlak-frontend:latest` and `amlak-api:latest` and recreates the stack. Data volumes are kept.
->>>>>>> hotfix
