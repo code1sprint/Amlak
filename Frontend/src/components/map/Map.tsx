@@ -57,6 +57,11 @@ export interface MapProps {
 /** Imperative API exposed to parents via a ref. */
 export interface MapRef {
   flyToMarker: (id: string) => void;
+  /** Fly the camera to an arbitrary lng/lat (e.g. place search). */
+  flyToLocation: (lng: number, lat: number, zoom?: number) => void;
+  /** Show a temporary place-search pin (cleared by clearPlacePin). */
+  setPlacePin: (lng: number, lat: number) => void;
+  clearPlacePin: () => void;
   getMap: () => maplibregl.Map | null;
 }
 
@@ -108,12 +113,34 @@ export const Map = React.forwardRef<MapRef, MapProps>(function Map(props, ref) {
 
   const markersRef = React.useRef<MarkerRegistry>(new globalThis.Map());
   const activePopupRef = React.useRef<{ popup: maplibregl.Popup; cleanup: () => void } | null>(null);
+  const placePinRef = React.useRef<maplibregl.Marker | null>(null);
   /** Tracks the last set of marker IDs we fit to — so we re-fit when the
    *  visible marker set changes (e.g. city filter) but NOT on every render. */
   const fittedSignatureRef = React.useRef("");
 
   // --- Helpers ---------------------------------------------------------------
 
+  const clearPlacePin = React.useCallback(() => {
+    placePinRef.current?.remove();
+    placePinRef.current = null;
+  }, []);
+
+  const setPlacePin = React.useCallback(
+    (lng: number, lat: number) => {
+      const mapInstance = map.current;
+      if (!mapInstance) return;
+      clearPlacePin();
+      const el = document.createElement("div");
+      el.className = "amlak-place-pin";
+      el.setAttribute("aria-hidden", "true");
+      el.innerHTML =
+        '<span style="display:block;width:18px;height:18px;border-radius:9999px;background:#2563eb;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.35)"></span>';
+      placePinRef.current = new maplibregl.Marker({ element: el, anchor: "center" })
+        .setLngLat([lng, lat])
+        .addTo(mapInstance);
+    },
+    [map, clearPlacePin],
+  );
   const closeActivePopup = React.useCallback(() => {
     const active = activePopupRef.current;
     if (active) {
@@ -330,10 +357,11 @@ export const Map = React.forwardRef<MapRef, MapProps>(function Map(props, ref) {
     const registry = markersRef.current;
     return () => {
       closeActivePopup();
+      clearPlacePin();
       for (const [, entry] of registry) entry.marker.remove();
       registry.clear();
     };
-  }, [closeActivePopup]);
+  }, [closeActivePopup, clearPlacePin]);
 
   // --- Imperative handle -----------------------------------------------------
 
@@ -351,9 +379,14 @@ export const Map = React.forwardRef<MapRef, MapProps>(function Map(props, ref) {
           }
         }
       },
+      flyToLocation: (lng: number, lat: number, zoom = 16) => {
+        flyTo({ lng, lat, zoom, duration: 1000 });
+      },
+      setPlacePin,
+      clearPlacePin,
       getMap: () => map.current,
     }),
-    [map, flyTo, openPopupFor],
+    [map, flyTo, openPopupFor, setPlacePin, clearPlacePin],
   );
 
   return (

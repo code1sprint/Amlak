@@ -17,6 +17,9 @@ type CreateLeadRequest struct {
 	Notes                string   `json:"notes" validate:"omitempty"`
 	AssignedConsultantID string   `json:"assignedConsultantId" validate:"omitempty"`
 	NextContactAt        *string  `json:"nextContactAt" validate:"omitempty"` // RFC3339
+	// OwnerMobile is proof of knowledge when the customer contact is restricted.
+	// Omitted when the caller can already view contact. Never echoed back.
+	OwnerMobile string `json:"ownerMobile" validate:"omitempty"`
 }
 
 type UpdateLeadRequest struct {

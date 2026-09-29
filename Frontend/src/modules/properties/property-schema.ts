@@ -9,26 +9,48 @@ import { z } from "zod";
 import {
   ArchitectureStyle,
   CabinetType,
+  CommercialRentSubject,
+  ConstructionPermitType,
+  ConstructionStage,
   DealType,
   DeedStatus,
+  DeliverySeason,
   DeliveryStatus,
   ElevatorType,
   FacadeMaterial,
   FileOwnership,
   FileScope,
   FlooringType,
+  Furnishing,
   GiftSuiteStatus,
   IntroductionMethod,
+  LandPlacement,
   LandPosition,
+  LandSuitability,
+  LandUseType,
+  LeaseDuration,
+  ListingMode,
   OwnershipModel,
   ParkingType,
   ParticipationContractType,
   PermitStatus,
+  PetsAllowed,
+  PreSaleContractStatus,
   PropertyCondition,
   PropertyStatus,
   PropertyType,
+  RentContractType,
+  RentPaymentDue,
+  ShopFloor,
+  ShopOccupancy,
+  ShopPlacement,
+  ShopTenure,
   UnitPosition,
   UsageType,
+  UtilitiesPayer,
+  VacancyStatus,
+  VillaPosition,
+  VillaStructureType,
   type CreatePropertyInput,
   type ParticipationDetails,
   type ParticipationOwner,
@@ -40,10 +62,24 @@ import {
 } from "@/utils/phone";
 import {
   BUILDING_YEAR_SPAN,
+  LAND_SUITABILITIES_BY_USE,
+  PRE_SALE_DELIVERY_YEAR_HORIZON,
   isConditionAllowedForPropertyType,
+  isHouseOrVilla,
+  isLand,
+  isPreSaleListing,
+  isShop,
   isUsageAllowedForPropertyType,
+  preSaleUsesUnitStack,
+  rentContractHasMonthlyRent,
+  requiresCommercialRentSubject,
+  requiresRentFurnishing,
+  showsRentPets,
+  supportsPreSalePropertyType,
+  supportsRentPropertyType,
+  villaShowsElevator,
 } from "@/constants";
-import { isValidBuildingYear } from "@/lib/jalali";
+import { isValidBuildingYear, isValidDeliveryYear } from "@/lib/jalali";
 import {
   additionalUsageTypesFromProperty,
   usageSectionsFromProperty,
@@ -52,6 +88,10 @@ import {
 export const PROPERTY_TYPE_VALUES = Object.values(PropertyType);
 export const PROPERTY_STATUS_VALUES = Object.values(PropertyStatus);
 export const DEAL_TYPE_VALUES = Object.values(DealType);
+export const LISTING_MODE_VALUES = Object.values(ListingMode) as [
+  ListingMode,
+  ...ListingMode[],
+];
 
 const optionalNumber = (
   refine?: (n: number) => boolean,
@@ -178,6 +218,7 @@ export const participationSchema = z.object({
 export const propertyWizardSchema = z
   .object({
     dealType: z.enum(DEAL_TYPE_VALUES),
+    listingMode: z.enum(LISTING_MODE_VALUES).default(ListingMode.READY),
     code: z
       .string({ message: "کد ملک الزامی است" })
       .trim()
@@ -188,6 +229,46 @@ export const propertyWizardSchema = z
       .min(3, "عنوان باید حداقل ۳ کاراکتر باشد"),
     propertyType: emptyableEnum(PROPERTY_TYPE_VALUES),
     area: optionalNumber((n) => n >= 0, "متراژ نمی‌تواند منفی باشد"),
+    landArea: optionalNumber((n) => n >= 0, "متراژ زمین نمی‌تواند منفی باشد"),
+    villaStructureType: emptyableEnum(Object.values(VillaStructureType)),
+    villaPosition: emptyableEnum(Object.values(VillaPosition)),
+    landWidth: optionalNumber((n) => n >= 0, "عرض ملک نمی‌تواند منفی باشد"),
+    landDepth: optionalNumber((n) => n >= 0, "طول / عمق ملک نمی‌تواند منفی باشد"),
+    passageWidth: optionalNumber((n) => n >= 0, "عرض گذر نمی‌تواند منفی باشد"),
+    buildingDensity: optionalNumber((n) => n >= 0, "تراکم ساخت نمی‌تواند منفی باشد"),
+    occupancyRatio: optionalNumber((n) => n >= 0, "سطح اشغال نمی‌تواند منفی باشد"),
+    allowedFloors: optionalNumber(
+      (n) => Number.isInteger(n) && n >= 0,
+      "طبقات مجاز باید عدد صحیح باشد",
+    ),
+    landPlacement: emptyableEnum(Object.values(LandPlacement)),
+    landUseType: emptyableEnum(Object.values(LandUseType)),
+    hasDilapidatedBuilding: z.boolean().default(false),
+    existingBuildingArea: optionalNumber(
+      (n) => n >= 0,
+      "متراژ بنای موجود نمی‌تواند منفی باشد",
+    ),
+    hasMunicipalCorrection: z.boolean().default(false),
+    municipalCorrectionArea: optionalNumber(
+      (n) => n >= 0,
+      "متراژ اصلاحی نمی‌تواند منفی باشد",
+    ),
+    exchangeable: z.boolean().default(false),
+    landSuitabilities: z
+      .array(z.enum(Object.values(LandSuitability) as [LandSuitability, ...LandSuitability[]]))
+      .default([]),
+    constructionPermit: emptyableEnum(Object.values(ConstructionPermitType)),
+    hasThreePhasePower: z.boolean().default(false),
+    commercialGroundFloor: z.boolean().default(false),
+    requiredParkingCount: optionalNumber(
+      (n) => Number.isInteger(n) && n >= 0,
+      "تعداد پارکینگ نمی‌تواند منفی باشد",
+    ),
+    shopFrontage: optionalNumber((n) => n >= 0, "عرض دهنه نمی‌تواند منفی باشد"),
+    shopFloor: emptyableEnum(Object.values(ShopFloor)),
+    shopPlacement: emptyableEnum(Object.values(ShopPlacement)),
+    shopTenure: emptyableEnum(Object.values(ShopTenure)),
+    shopOccupancy: emptyableEnum(Object.values(ShopOccupancy)),
     rooms: optionalNumber((n) => n >= 0, "تعداد خواب نمی‌تواند منفی باشد"),
     masterRooms: optionalNumber((n) => n >= 0, "تعداد خواب مستر نمی‌تواند منفی باشد"),
     usageType: emptyableEnum(Object.values(UsageType)),
@@ -223,6 +304,45 @@ export const propertyWizardSchema = z
       .nullable()
       .optional(),
 
+    // Pre-sale apartment block (validated only when APARTMENT + PRE_SALE).
+    // expectedDeliveryJalali: Jalali year string like buildingAge; optional season.
+    projectName: z.string().trim().default(""),
+    developerName: z.string().trim().default(""),
+    projectPhase: z.string().trim().default(""),
+    unitUnassigned: z.boolean().default(false),
+    expectedDeliveryJalali: z.string().trim().default(""),
+    expectedDeliverySeason: emptyableEnum(Object.values(DeliverySeason)),
+    constructionProgress: emptyableEnum(Object.values(ConstructionStage)),
+    progressPercent: optionalNumber(
+      (n) => Number.isInteger(n) && n >= 0 && n <= 100,
+      "درصد پیشرفت باید بین ۰ تا ۱۰۰ باشد",
+    ),
+    downPayment: optionalNumber((n) => n >= 0, "بیعانه نمی‌تواند منفی باشد"),
+    installmentCount: optionalNumber(
+      (n) => Number.isInteger(n) && n >= 0,
+      "تعداد اقساط باید عدد صحیح باشد",
+    ),
+    installmentAmount: optionalNumber((n) => n >= 0, "مبلغ قسط نمی‌تواند منفی باشد"),
+    deliveryPayment: optionalNumber((n) => n >= 0, "مبلغ تحویل نمی‌تواند منفی باشد"),
+    preSaleContractStatus: emptyableEnum(Object.values(PreSaleContractStatus)),
+    /** undefined until user picks بله/خیر for PRE_SALE awareness. */
+    hasBuildingPermit: z.boolean().optional(),
+
+    /** Rent Phase 1 metadata (validated when dealType RENT). */
+    rentContractType: emptyableEnum(Object.values(RentContractType)),
+    vacancyStatus: emptyableEnum(Object.values(VacancyStatus)),
+    leaseDuration: emptyableEnum(Object.values(LeaseDuration)),
+    furnishing: emptyableEnum(Object.values(Furnishing)),
+    /** Rent Phase 2. */
+    rentConvertible: z.boolean().default(false),
+    conversionRate: optionalNumber((n) => n > 0, "نرخ تبدیل باید بزرگ‌تر از صفر باشد"),
+    monthlyCharge: optionalNumber((n) => n >= 0, "شارژ ماهانه نمی‌تواند منفی باشد"),
+    rentPaymentDue: emptyableEnum(Object.values(RentPaymentDue)),
+    petsAllowed: emptyableEnum(Object.values(PetsAllowed)),
+    utilitiesPayer: emptyableEnum(Object.values(UtilitiesPayer)),
+    /** Rent Phase 3: SHOP/OFFICE — اجاره ملک / سرقفلی. */
+    commercialRentSubject: emptyableEnum(Object.values(CommercialRentSubject)),
+
     pricePerMeter: optionalNumber((n) => n >= 0),
     price: optionalNumber((n) => n >= 0),
     priceNegotiable: z.boolean().default(false),
@@ -254,6 +374,8 @@ export const propertyWizardSchema = z
     ownerId: z.string().trim().default(""),
     ownerName: z.string().trim().default(""),
     ownerMobile: z.string().trim().default(""),
+    /** Client-only: selected owner is contact-restricted for the current viewer. */
+    ownerContactRestricted: z.boolean().default(false),
     introductionMethod: emptyableEnum(Object.values(IntroductionMethod)),
     hideOwnerPhone: z.boolean().default(false),
     fileOwnership: z.enum(Object.values(FileOwnership) as [FileOwnership, ...FileOwnership[]]).default(FileOwnership.CONSULTANT),
@@ -460,81 +582,215 @@ export const propertyWizardSchema = z
     }
 
     requireEnum(data.propertyType, ctx, ["propertyType"], "نوع ملک الزامی است");
-    requireEnum(data.usageType, ctx, ["usageType"], "نوع کاربری الزامی است");
+    const houseOrVilla = isHouseOrVilla(data.propertyType);
+    const land = isLand(data.propertyType);
+    const shop = isShop(data.propertyType);
+    const preSale = isPreSaleListing(data.propertyType, data.dealType);
     if (
+      data.dealType === DealType.PRE_SALE &&
       data.propertyType &&
-      data.usageType &&
-      data.usageType !== UsageType.MIXED &&
-      !isUsageAllowedForPropertyType(data.propertyType, data.usageType)
+      !supportsPreSalePropertyType(data.propertyType)
     ) {
       ctx.addIssue({
         code: "custom",
-        message: "این کاربری برای نوع ملک انتخاب‌شده مجاز نیست",
-        path: ["usageType"],
+        message: "پیش‌فروش فقط برای آپارتمان، ویلا و اداری مجاز است",
+        path: ["propertyType"],
       });
     }
-    (data.additionalUsageTypes ?? []).forEach((usage, index) => {
-      if (usage === UsageType.MIXED) {
-        ctx.addIssue({
-          code: "custom",
-          message: "کاربری مختلط را ذخیره نکنید؛ چند کاربری واقعی انتخاب کنید",
-          path: ["additionalUsageTypes", index],
-        });
-        return;
-      }
+    if (
+      data.dealType === DealType.RENT &&
+      data.propertyType &&
+      !supportsRentPropertyType(data.propertyType)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "رهن و اجاره برای زمین مجاز نیست؛ آپارتمان، ویلا، اداری یا مغازه انتخاب کنید",
+        path: ["propertyType"],
+      });
+    }
+    // Land uses landUseType only — do not require primary/secondary usage fields.
+    if (!land) {
+      requireEnum(data.usageType, ctx, ["usageType"], "نوع کاربری الزامی است");
       if (
         data.propertyType &&
-        !isUsageAllowedForPropertyType(data.propertyType, usage)
+        data.usageType &&
+        data.usageType !== UsageType.MIXED &&
+        !isUsageAllowedForPropertyType(data.propertyType, data.usageType)
       ) {
         ctx.addIssue({
           code: "custom",
           message: "این کاربری برای نوع ملک انتخاب‌شده مجاز نیست",
-          path: ["additionalUsageTypes", index],
+          path: ["usageType"],
         });
       }
-    });
-    (data.usageSections ?? []).forEach((section, index) => {
-      const name = section.name?.trim() ?? "";
-      const usage = section.usage ?? "";
-      if (!name && !usage) return;
-      if (!name) {
+      (data.additionalUsageTypes ?? []).forEach((usage, index) => {
+        if (usage === UsageType.MIXED) {
+          ctx.addIssue({
+            code: "custom",
+            message: "کاربری مختلط را ذخیره نکنید؛ چند کاربری واقعی انتخاب کنید",
+            path: ["additionalUsageTypes", index],
+          });
+          return;
+        }
+        if (
+          data.propertyType &&
+          !isUsageAllowedForPropertyType(data.propertyType, usage)
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            message: "این کاربری برای نوع ملک انتخاب‌شده مجاز نیست",
+            path: ["additionalUsageTypes", index],
+          });
+        }
+      });
+      (data.usageSections ?? []).forEach((section, index) => {
+        const name = section.name?.trim() ?? "";
+        const usage = section.usage ?? "";
+        if (!name && !usage) return;
+        if (!name) {
+          ctx.addIssue({
+            code: "custom",
+            message: "نام بخش الزامی است",
+            path: ["usageSections", index, "name"],
+          });
+        }
+        if (!usage) {
+          ctx.addIssue({
+            code: "custom",
+            message: "کاربری بخش الزامی است",
+            path: ["usageSections", index, "usage"],
+          });
+          return;
+        }
+        if (usage === UsageType.MIXED) {
+          ctx.addIssue({
+            code: "custom",
+            message: "کاربری بخش نمی‌تواند مختلط باشد",
+            path: ["usageSections", index, "usage"],
+          });
+          return;
+        }
+        if (
+          data.propertyType &&
+          !isUsageAllowedForPropertyType(data.propertyType, usage)
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            message: "این کاربری برای نوع ملک انتخاب‌شده مجاز نیست",
+            path: ["usageSections", index, "usage"],
+          });
+        }
+      });
+    }
+    requireDefinedNumber(
+      data.area,
+      ctx,
+      ["area"],
+      shop
+        ? "متراژ مفید الزامی است"
+        : land
+          ? "متراژ کل الزامی است"
+          : houseOrVilla
+            ? "متراژ بنا الزامی است"
+            : "متراژ الزامی است",
+      { allowZero: false },
+    );
+    if (shop) {
+      requireDefinedNumber(data.shopFrontage, ctx, ["shopFrontage"], "عرض دهنه الزامی است", {
+        allowZero: false,
+      });
+      requireEnum(data.shopFloor, ctx, ["shopFloor"], "طبقه مغازه الزامی است");
+      requireEnum(data.shopPlacement, ctx, ["shopPlacement"], "موقعیت مغازه الزامی است");
+    }
+    if (houseOrVilla) {
+      requireDefinedNumber(data.landArea, ctx, ["landArea"], "متراژ زمین الزامی است", {
+        allowZero: false,
+      });
+      requireEnum(
+        data.villaStructureType,
+        ctx,
+        ["villaStructureType"],
+        "نوع ویلا / سازه الزامی است",
+      );
+      requireEnum(data.villaPosition, ctx, ["villaPosition"], "موقعیت ملک الزامی است");
+    }
+    if (land) {
+      requireDefinedNumber(data.landWidth, ctx, ["landWidth"], "عرض ملک الزامی است", {
+        allowZero: false,
+      });
+      requireDefinedNumber(data.landDepth, ctx, ["landDepth"], "طول / عمق ملک الزامی است", {
+        allowZero: false,
+      });
+      requireDefinedNumber(data.passageWidth, ctx, ["passageWidth"], "عرض گذر الزامی است", {
+        allowZero: false,
+      });
+      requireDefinedNumber(
+        data.buildingDensity,
+        ctx,
+        ["buildingDensity"],
+        "تراکم ساخت الزامی است",
+        { allowZero: false },
+      );
+      if ((data.buildingDensity ?? 0) > 1000) {
         ctx.addIssue({
           code: "custom",
-          message: "نام بخش الزامی است",
-          path: ["usageSections", index, "name"],
+          message: "تراکم ساخت نامعتبر است",
+          path: ["buildingDensity"],
         });
       }
-      if (!usage) {
+      requireDefinedNumber(
+        data.occupancyRatio,
+        ctx,
+        ["occupancyRatio"],
+        "سطح اشغال الزامی است",
+        { allowZero: false },
+      );
+      if ((data.occupancyRatio ?? 0) > 100) {
         ctx.addIssue({
           code: "custom",
-          message: "کاربری بخش الزامی است",
-          path: ["usageSections", index, "usage"],
+          message: "سطح اشغال نمی‌تواند بیش از ۱۰۰ درصد باشد",
+          path: ["occupancyRatio"],
         });
-        return;
       }
-      if (usage === UsageType.MIXED) {
-        ctx.addIssue({
-          code: "custom",
-          message: "کاربری بخش نمی‌تواند مختلط باشد",
-          path: ["usageSections", index, "usage"],
-        });
-        return;
-      }
+      requireDefinedNumber(
+        data.allowedFloors,
+        ctx,
+        ["allowedFloors"],
+        "طبقات مجاز ساخت الزامی است",
+        { allowZero: false },
+      );
       if (
-        data.propertyType &&
-        !isUsageAllowedForPropertyType(data.propertyType, usage)
+        data.allowedFloors !== undefined &&
+        data.allowedFloors !== null &&
+        (!Number.isInteger(data.allowedFloors) || data.allowedFloors < 1)
       ) {
         ctx.addIssue({
           code: "custom",
-          message: "این کاربری برای نوع ملک انتخاب‌شده مجاز نیست",
-          path: ["usageSections", index, "usage"],
+          message: "طبقات مجاز ساخت باید حداقل ۱ باشد",
+          path: ["allowedFloors"],
         });
       }
-    });
-    requireDefinedNumber(data.area, ctx, ["area"], "متراژ الزامی است", { allowZero: false });
-    requireDefinedNumber(data.rooms, ctx, ["rooms"], "تعداد خواب الزامی است");
+      requireEnum(data.landPlacement, ctx, ["landPlacement"], "موقعیت قرارگیری الزامی است");
+      requireEnum(data.landUseType, ctx, ["landUseType"], "کاربری طبق طرح الزامی است");
+      if (data.hasMunicipalCorrection) {
+        requireDefinedNumber(
+          data.municipalCorrectionArea,
+          ctx,
+          ["municipalCorrectionArea"],
+          "متراژ اصلاحی الزامی است",
+          { allowZero: false },
+        );
+      }
+    } else if (!shop) {
+    requireDefinedNumber(
+      data.rooms,
+      ctx,
+      ["rooms"],
+      houseOrVilla ? "تعداد اتاق الزامی است" : "تعداد خواب الزامی است",
+    );
+    }
     const rooms = data.rooms ?? 0;
-    if (rooms > 0) {
+    if (!land && !shop && rooms > 0) {
       if (data.masterRooms === undefined || data.masterRooms === null || Number.isNaN(Number(data.masterRooms))) {
         ctx.addIssue({
           code: "custom",
@@ -556,26 +812,109 @@ export const propertyWizardSchema = z
     requireTrimmed(data.street, ctx, ["street"], "خیابان الزامی است");
     requireTrimmed(data.alley, ctx, ["alley"], "کوچه الزامی است");
     requireTrimmed(data.plaque, ctx, ["plaque"], "پلاک الزامی است");
-    requireTrimmed(data.unitNumber, ctx, ["unitNumber"], "شماره واحد الزامی است");
-    requireDefinedNumber(
-      data.buildingFloors,
-      ctx,
-      ["buildingFloors"],
-      "تعداد طبقات ساختمان الزامی است",
-    );
-    requireTrimmed(data.unitsPerFloor, ctx, ["unitsPerFloor"], "واحد در هر طبقه الزامی است");
-    if (data.floor === undefined || data.floor === null || Number.isNaN(data.floor)) {
-      ctx.addIssue({ code: "custom", message: "طبقه الزامی است", path: ["floor"] });
+    if (shop) {
+      if (data.shopPlacement === ShopPlacement.MALL) {
+        requireTrimmed(data.unitNumber, ctx, ["unitNumber"], "شماره واحد الزامی است");
+      }
+    } else if (!houseOrVilla && !land) {
+      if (!(preSale && data.unitUnassigned)) {
+        requireTrimmed(data.unitNumber, ctx, ["unitNumber"], "شماره واحد الزامی است");
+      }
+      requireDefinedNumber(
+        data.buildingFloors,
+        ctx,
+        ["buildingFloors"],
+        "تعداد طبقات ساختمان الزامی است",
+      );
+      requireTrimmed(data.unitsPerFloor, ctx, ["unitsPerFloor"], "واحد در هر طبقه الزامی است");
+      if (data.floor === undefined || data.floor === null || Number.isNaN(data.floor)) {
+        ctx.addIssue({ code: "custom", message: "طبقه الزامی است", path: ["floor"] });
+      }
     }
-    if (!data.buildingAge?.trim()) {
-      ctx.addIssue({ code: "custom", message: "سال ساخت الزامی است", path: ["buildingAge"] });
-    } else if (!isValidBuildingYear(data.buildingAge, BUILDING_YEAR_SPAN)) {
+    if (!land && !shop && !preSale) {
+      if (!data.buildingAge?.trim()) {
+        ctx.addIssue({ code: "custom", message: "سال ساخت الزامی است", path: ["buildingAge"] });
+      } else if (!isValidBuildingYear(data.buildingAge, BUILDING_YEAR_SPAN)) {
+        ctx.addIssue({
+          code: "custom",
+          message: "سال ساخت باید یکی از ۲۰ سال اخیر باشد",
+          path: ["buildingAge"],
+        });
+      }
+    } else if (data.buildingAge?.trim() && !isValidBuildingYear(data.buildingAge, BUILDING_YEAR_SPAN)) {
       ctx.addIssue({
         code: "custom",
         message: "سال ساخت باید یکی از ۲۰ سال اخیر باشد",
         path: ["buildingAge"],
       });
     }
+
+    if (preSale) {
+      requireTrimmed(data.projectName, ctx, ["projectName"], "نام پروژه / مجتمع الزامی است");
+      requireTrimmed(data.developerName, ctx, ["developerName"], "نام سازنده / شرکت الزامی است");
+      requireEnum(
+        data.constructionProgress,
+        ctx,
+        ["constructionProgress"],
+        "مرحله ساخت الزامی است",
+      );
+      if (!data.expectedDeliveryJalali?.trim()) {
+        ctx.addIssue({
+          code: "custom",
+          message: "سال تحویل تقریبی الزامی است",
+          path: ["expectedDeliveryJalali"],
+        });
+      } else if (
+        !isValidDeliveryYear(data.expectedDeliveryJalali, PRE_SALE_DELIVERY_YEAR_HORIZON)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "سال تحویل معتبر نیست",
+          path: ["expectedDeliveryJalali"],
+        });
+      }
+      requireDefinedNumber(data.downPayment, ctx, ["downPayment"], "بیعانه الزامی است", {
+        allowZero: false,
+      });
+      if (
+        data.installmentCount === undefined ||
+        data.installmentCount === null ||
+        Number.isNaN(Number(data.installmentCount)) ||
+        data.installmentCount < 1
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "تعداد اقساط الزامی است",
+          path: ["installmentCount"],
+        });
+      }
+      if (
+        data.deliveryPayment === undefined ||
+        data.deliveryPayment === null ||
+        Number.isNaN(Number(data.deliveryPayment)) ||
+        data.deliveryPayment < 0
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "مبلغ زمان تحویل الزامی است",
+          path: ["deliveryPayment"],
+        });
+      }
+      requireEnum(
+        data.preSaleContractStatus,
+        ctx,
+        ["preSaleContractStatus"],
+        "وضعیت قرارداد پیش‌فروش الزامی است",
+      );
+      if (data.hasBuildingPermit === undefined || data.hasBuildingPermit === null) {
+        ctx.addIssue({
+          code: "custom",
+          message: "وضعیت پروانه ساخت را مشخص کنید",
+          path: ["hasBuildingPermit"],
+        });
+      }
+    }
+
     requireTrimmed(data.fullAddress, ctx, ["fullAddress"], "آدرس کامل الزامی است");
     if (
       !data.coordinates ||
@@ -591,8 +930,120 @@ export const propertyWizardSchema = z
     }
 
     if (data.dealType === DealType.RENT) {
-      requireDefinedNumber(data.mortgage, ctx, ["mortgage"], "رهن الزامی است");
-      requireDefinedNumber(data.rent, ctx, ["rent"], "اجاره ماهانه الزامی است");
+      requireEnum(
+        data.rentContractType,
+        ctx,
+        ["rentContractType"],
+        "نوع قرارداد اجاره الزامی است",
+      );
+      const contract = data.rentContractType;
+      if (contract === RentContractType.MORTGAGE_ONLY) {
+        requireDefinedNumber(data.mortgage, ctx, ["mortgage"], "مبلغ رهن الزامی است", {
+          allowZero: false,
+        });
+        if (
+          data.rent !== undefined &&
+          data.rent !== null &&
+          !Number.isNaN(Number(data.rent)) &&
+          Number(data.rent) !== 0
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            message: "برای رهن کامل، اجاره ماهانه باید صفر باشد",
+            path: ["rent"],
+          });
+        }
+      } else if (contract === RentContractType.MORTGAGE_AND_RENT) {
+        requireDefinedNumber(data.mortgage, ctx, ["mortgage"], "مبلغ رهن الزامی است", {
+          allowZero: false,
+        });
+        requireDefinedNumber(data.rent, ctx, ["rent"], "اجاره ماهانه الزامی است", {
+          allowZero: false,
+        });
+      } else if (contract === RentContractType.RENT_ONLY) {
+        if (
+          data.mortgage !== undefined &&
+          data.mortgage !== null &&
+          !Number.isNaN(Number(data.mortgage)) &&
+          Number(data.mortgage) < 0
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            message: "رهن نمی‌تواند منفی باشد",
+            path: ["mortgage"],
+          });
+        }
+        requireDefinedNumber(data.rent, ctx, ["rent"], "اجاره ماهانه الزامی است", {
+          allowZero: false,
+        });
+      }
+      requireEnum(data.vacancyStatus, ctx, ["vacancyStatus"], "وضعیت تخلیه الزامی است");
+      requireEnum(data.leaseDuration, ctx, ["leaseDuration"], "مدت قرارداد الزامی است");
+      if (requiresRentFurnishing(data.propertyType)) {
+        requireEnum(data.furnishing, ctx, ["furnishing"], "وضعیت مبله الزامی است");
+      }
+      if (data.rentConvertible) {
+        requireDefinedNumber(
+          data.conversionRate,
+          ctx,
+          ["conversionRate"],
+          "نرخ تبدیل رهن و اجاره الزامی است",
+          { allowZero: false },
+        );
+      }
+      if (
+        data.monthlyCharge !== undefined &&
+        data.monthlyCharge !== null &&
+        !Number.isNaN(Number(data.monthlyCharge)) &&
+        Number(data.monthlyCharge) < 0
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "شارژ ماهانه نمی‌تواند منفی باشد",
+          path: ["monthlyCharge"],
+        });
+      }
+      if (
+        rentContractHasMonthlyRent(data.rentContractType) &&
+        data.rent !== undefined &&
+        data.rent !== null &&
+        Number(data.rent) > 0
+      ) {
+        requireEnum(
+          data.rentPaymentDue,
+          ctx,
+          ["rentPaymentDue"],
+          "موعد پرداخت اجاره الزامی است",
+        );
+      }
+      if (
+        data.petsAllowed &&
+        !Object.values(PetsAllowed).includes(data.petsAllowed as PetsAllowed)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "وضعیت حیوان خانگی نامعتبر است",
+          path: ["petsAllowed"],
+        });
+      }
+      if (
+        data.utilitiesPayer &&
+        !Object.values(UtilitiesPayer).includes(data.utilitiesPayer as UtilitiesPayer)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "پرداخت‌کننده قبوض نامعتبر است",
+          path: ["utilitiesPayer"],
+        });
+      }
+      if (requiresCommercialRentSubject(data.propertyType)) {
+        requireEnum(
+          data.commercialRentSubject,
+          ctx,
+          ["commercialRentSubject"],
+          "موضوع اجاره (ملک / سرقفلی) الزامی است",
+        );
+      }
     } else if (!data.priceNegotiable) {
       requireDefinedNumber(data.pricePerMeter, ctx, ["pricePerMeter"], "قیمت هر متر الزامی است", {
         allowZero: false,
@@ -610,9 +1061,62 @@ export const propertyWizardSchema = z
     }
     requireTrimmed(data.priceNotes, ctx, ["priceNotes"], "توضیح قیمت الزامی است");
 
+    if (land) {
+      if (!data.landSuitabilities?.length) {
+        ctx.addIssue({
+          code: "custom",
+          message: "حداقل یک مورد «مناسب برای» الزامی است",
+          path: ["landSuitabilities"],
+        });
+      } else if (data.landUseType) {
+        const allowed = new Set(
+          LAND_SUITABILITIES_BY_USE[data.landUseType as LandUseType] ?? [],
+        );
+        if (data.landSuitabilities.some((item) => !allowed.has(item))) {
+          ctx.addIssue({
+            code: "custom",
+            message: "گزینه‌های «مناسب برای» با کاربری انتخاب‌شده هم‌خوان نیست",
+            path: ["landSuitabilities"],
+          });
+        }
+      }
+      if (data.hasDilapidatedBuilding) {
+        requireDefinedNumber(
+          data.existingBuildingArea,
+          ctx,
+          ["existingBuildingArea"],
+          "متراژ بنای موجود الزامی است",
+          { allowZero: false },
+        );
+      }
+      if (
+        data.landUseType === LandUseType.OFFICE &&
+        data.requiredParkingCount !== undefined &&
+        data.requiredParkingCount !== null &&
+        data.requiredParkingCount < 0
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "تعداد پارکینگ نمی‌تواند منفی باشد",
+          path: ["requiredParkingCount"],
+        });
+      }
+      requireEnum(
+        data.constructionPermit,
+        ctx,
+        ["constructionPermit"],
+        "وضعیت مجوز ساخت الزامی است",
+      );
+    } else if (shop) {
+      requireEnum(data.facadeMaterial, ctx, ["facadeMaterial"], "متریال نما الزامی است");
+      requireEnum(data.flooringType, ctx, ["flooringType"], "کفپوش الزامی است");
+      requireEnum(data.shopTenure, ctx, ["shopTenure"], "نوع حق الزامی است");
+      requireEnum(data.shopOccupancy, ctx, ["shopOccupancy"], "وضعیت کسب الزامی است");
+    } else {
     requireEnum(data.architectureStyle, ctx, ["architectureStyle"], "دیزاین داخلی الزامی است");
     requireEnum(data.parkingType, ctx, ["parkingType"], "نوع پارکینگ الزامی است");
-    if (data.elevator) {
+    const showElevator = !houseOrVilla || villaShowsElevator(data.villaStructureType);
+    if (showElevator && data.elevator) {
       requireEnum(data.elevatorType, ctx, ["elevatorType"], "نوع آسانسور الزامی است");
     }
     requireEnum(data.facadeMaterial, ctx, ["facadeMaterial"], "متریال نما الزامی است");
@@ -630,30 +1134,50 @@ export const propertyWizardSchema = z
         path: ["propertyCondition"],
       });
     }
-    requireEnum(data.unitPosition, ctx, ["unitPosition"], "موقعیت واحد الزامی است");
-
-    if (!data.deedStatuses?.length) {
-      ctx.addIssue({
-        code: "custom",
-        message: "حداقل یک وضعیت سند الزامی است",
-        path: ["deedStatuses"],
-      });
+    if (!houseOrVilla) {
+      requireEnum(data.unitPosition, ctx, ["unitPosition"], "موقعیت واحد الزامی است");
     }
-    requireEnum(data.deliveryStatus, ctx, ["deliveryStatus"], "وضعیت تحویل الزامی است");
+    }
+
+    if (!preSale) {
+      if (!data.deedStatuses?.length) {
+        ctx.addIssue({
+          code: "custom",
+          message: shop
+            ? "حداقل یک وضعیت سند / مدرک الزامی است"
+            : "حداقل یک وضعیت سند الزامی است",
+          path: ["deedStatuses"],
+        });
+      }
+      requireEnum(
+        data.deliveryStatus,
+        ctx,
+        ["deliveryStatus"],
+        shop ? "زمان تخلیه / واگذاری الزامی است" : "وضعیت تحویل الزامی است",
+      );
+    }
     if (!data.amenities?.length) {
       ctx.addIssue({
         code: "custom",
-        message: "حداقل یک امکان رفاهی الزامی است",
+        message: shop
+          ? "حداقل یک ویژگی مغازه الزامی است"
+          : land
+            ? "حداقل یک انشعاب یا ویژگی زمین الزامی است"
+            : "حداقل یک امکان رفاهی الزامی است",
         path: ["amenities"],
       });
     }
 
     requireTrimmed(data.ownerName, ctx, ["ownerName"], "نام مالک الزامی است");
     if (!data.ownerMobile?.trim()) {
-      if (!data.ownerId?.trim()) {
+      // Unrestricted linked owner: backend may backfill mobile from the customer.
+      // Restricted linked owner: proof-of-knowledge — client must enter the number.
+      if (!data.ownerId?.trim() || data.ownerContactRestricted) {
         ctx.addIssue({
           code: "custom",
-          message: "شماره موبایل مالک الزامی است",
+          message: data.ownerContactRestricted
+            ? "برای لینک کردن این مالک باید شماره موبایل را خودتان وارد کنید"
+            : "شماره موبایل مالک الزامی است",
           path: ["ownerMobile"],
         });
       }
@@ -691,11 +1215,24 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
     "propertyType",
     "code",
     "area",
+    "landArea",
+    "shopFrontage",
+    "shopFloor",
+    "shopPlacement",
     "rooms",
     "masterRooms",
     "usageType",
     "additionalUsageTypes",
     "usageSections",
+    "rentContractType",
+    "projectName",
+    "developerName",
+    "projectPhase",
+    "unitUnassigned",
+    "expectedDeliveryJalali",
+    "expectedDeliverySeason",
+    "constructionProgress",
+    "progressPercent",
   ],
   [
     "province",
@@ -718,10 +1255,19 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
     "priceNegotiable",
     "mortgage",
     "rent",
+    "rentContractType",
+    "rentConvertible",
+    "conversionRate",
+    "monthlyCharge",
+    "rentPaymentDue",
     "paymentCash",
     "paymentInstallment",
     "paymentBarter",
     "priceNotes",
+    "downPayment",
+    "installmentCount",
+    "installmentAmount",
+    "deliveryPayment",
   ],
   [
     "architectureStyle",
@@ -737,12 +1283,34 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
     "guardPhone",
     "propertyCondition",
     "unitPosition",
+    "villaStructureType",
+    "villaPosition",
+    "landSuitabilities",
+    "constructionPermit",
+    "existingBuildingArea",
+    "allowedFloors",
+    "hasThreePhasePower",
+    "commercialGroundFloor",
+    "requiredParkingCount",
+    "shopTenure",
+    "shopOccupancy",
+    "vacancyStatus",
+    "leaseDuration",
+    "furnishing",
+    "commercialRentSubject",
+    "petsAllowed",
+    "utilitiesPayer",
+    "hasDilapidatedBuilding",
+    "exchangeable",
+    "preSaleContractStatus",
+    "hasBuildingPermit",
   ],
   ["deedStatuses", "deliveryStatus", "amenities"],
   [
     "ownerId",
     "ownerName",
     "ownerMobile",
+    "ownerContactRestricted",
     "introductionMethod",
     "hideOwnerPhone",
     "fileOwnership",
@@ -756,6 +1324,28 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
     "coverImageIndex",
   ],
 ];
+
+/** Details step fields; shop validates deedStatuses here (not on amenities). */
+export function standardStep3Fields(
+  propertyType: PropertyType | "",
+): (keyof PropertyFormValues)[] {
+  const fields = [...STANDARD_STEP_FIELDS[3]];
+  if (isShop(propertyType)) {
+    fields.push("deedStatuses");
+  }
+  return fields;
+}
+
+/** Amenities step fields; shop deedStatuses already validated on details. */
+export function standardStep4Fields(
+  propertyType: PropertyType | "",
+): (keyof PropertyFormValues)[] {
+  const fields = [...STANDARD_STEP_FIELDS[4]];
+  if (isShop(propertyType)) {
+    return fields.filter((field) => field !== "deedStatuses");
+  }
+  return fields;
+}
 
 /** Fields validated when advancing each participation wizard step. */
 export const PARTICIPATION_STEP_FIELDS: string[][] = [
@@ -799,6 +1389,71 @@ export const PARTICIPATION_STEP_FIELDS: string[][] = [
     "images",
   ],
 ];
+
+export function standardStep0Fields(
+  isParticipation: boolean,
+  propertyType: PropertyType | "",
+  dealType: DealType | "" = "",
+): (keyof PropertyFormValues)[] {
+  if (isParticipation) return ["dealType", "title", "code"];
+  const fields: (keyof PropertyFormValues)[] = [
+    "dealType",
+    "title",
+    "code",
+    "propertyType",
+    "area",
+  ];
+  if (isLand(propertyType)) {
+    fields.push(
+      "landWidth",
+      "landDepth",
+      "passageWidth",
+      "buildingDensity",
+      "occupancyRatio",
+      "landPlacement",
+      "landUseType",
+      "hasMunicipalCorrection",
+      "municipalCorrectionArea",
+    );
+    return fields;
+  }
+  fields.push("usageType", "additionalUsageTypes", "usageSections");
+  if (isShop(propertyType)) {
+    fields.push("shopFrontage", "shopFloor", "shopPlacement");
+    if (dealType === DealType.RENT) {
+      fields.push("rentContractType");
+    }
+    return fields;
+  }
+  fields.push("rooms", "masterRooms");
+  if (isHouseOrVilla(propertyType)) {
+    fields.push("landArea", "villaStructureType", "villaPosition");
+    if (dealType !== DealType.PRE_SALE) {
+      fields.push("buildingAge");
+    }
+  }
+  if (dealType === DealType.RENT && supportsRentPropertyType(propertyType)) {
+    fields.push("rentContractType");
+  }
+  if (
+    supportsPreSalePropertyType(propertyType) &&
+    dealType === DealType.PRE_SALE
+  ) {
+    fields.push(
+      "projectName",
+      "developerName",
+      "projectPhase",
+      "expectedDeliveryJalali",
+      "expectedDeliverySeason",
+      "constructionProgress",
+      "progressPercent",
+    );
+    if (preSaleUsesUnitStack(propertyType)) {
+      fields.push("unitUnassigned");
+    }
+  }
+  return fields;
+}
 
 export const STANDARD_STEP_LABELS = [
   "اطلاعات پایه",
@@ -860,10 +1515,37 @@ const emptyParticipation = (): ParticipationFormValues => ({
 /** Fresh default values for the create wizard. */
 export const propertyDefaultValues: PropertyFormValues = {
   dealType: DealType.SALE,
+  listingMode: ListingMode.READY,
   code: "P-",
   title: "",
   propertyType: "",
   area: undefined,
+  landArea: undefined,
+  villaStructureType: "",
+  villaPosition: "",
+  landWidth: undefined,
+  landDepth: undefined,
+  passageWidth: undefined,
+  buildingDensity: undefined,
+  occupancyRatio: undefined,
+  allowedFloors: undefined,
+  landPlacement: "",
+  landUseType: "",
+  hasDilapidatedBuilding: false,
+  existingBuildingArea: undefined,
+  hasMunicipalCorrection: false,
+  municipalCorrectionArea: undefined,
+  exchangeable: false,
+  landSuitabilities: [],
+  constructionPermit: "",
+  hasThreePhasePower: false,
+  commercialGroundFloor: false,
+  requiredParkingCount: undefined,
+  shopFrontage: undefined,
+  shopFloor: "",
+  shopPlacement: "",
+  shopTenure: "",
+  shopOccupancy: "",
   rooms: undefined,
   masterRooms: undefined,
   usageType: UsageType.RESIDENTIAL,
@@ -882,6 +1564,31 @@ export const propertyDefaultValues: PropertyFormValues = {
   buildingAge: "",
   fullAddress: "",
   coordinates: undefined,
+  projectName: "",
+  developerName: "",
+  projectPhase: "",
+  unitUnassigned: false,
+  expectedDeliveryJalali: "",
+  expectedDeliverySeason: "",
+  constructionProgress: "",
+  progressPercent: undefined,
+  downPayment: undefined,
+  installmentCount: undefined,
+  installmentAmount: undefined,
+  deliveryPayment: undefined,
+  preSaleContractStatus: "",
+  hasBuildingPermit: undefined,
+  rentContractType: "",
+  vacancyStatus: "",
+  leaseDuration: LeaseDuration.ONE_YEAR,
+  furnishing: "",
+  rentConvertible: false,
+  conversionRate: undefined,
+  monthlyCharge: undefined,
+  rentPaymentDue: "",
+  petsAllowed: "",
+  utilitiesPayer: "",
+  commercialRentSubject: "",
   pricePerMeter: undefined,
   price: undefined,
   priceNegotiable: false,
@@ -910,6 +1617,7 @@ export const propertyDefaultValues: PropertyFormValues = {
   ownerId: "",
   ownerName: "",
   ownerMobile: "",
+  ownerContactRestricted: false,
   introductionMethod: "",
   hideOwnerPhone: false,
   fileOwnership: FileOwnership.CONSULTANT,
@@ -927,6 +1635,42 @@ export const propertyDefaultValues: PropertyFormValues = {
   participation: emptyParticipation(),
 };
 
+/** Cleared values when leaving PRE_SALE / switching to a disallowed type. */
+export const clearedPreSaleFormValues = {
+  listingMode: ListingMode.READY as ListingMode,
+  projectName: "",
+  developerName: "",
+  projectPhase: "",
+  unitUnassigned: false,
+  expectedDeliveryJalali: "",
+  expectedDeliverySeason: "" as const,
+  constructionProgress: "" as const,
+  progressPercent: undefined as number | undefined,
+  downPayment: undefined as number | undefined,
+  installmentCount: undefined as number | undefined,
+  installmentAmount: undefined as number | undefined,
+  deliveryPayment: undefined as number | undefined,
+  preSaleContractStatus: "" as const,
+  hasBuildingPermit: undefined as boolean | undefined,
+};
+
+/** Cleared values when leaving RENT deal type. */
+export const clearedRentFormValues = {
+  rentContractType: "" as const,
+  vacancyStatus: "" as const,
+  leaseDuration: LeaseDuration.ONE_YEAR,
+  furnishing: "" as const,
+  rentConvertible: false,
+  conversionRate: undefined as number | undefined,
+  monthlyCharge: undefined as number | undefined,
+  rentPaymentDue: "" as const,
+  petsAllowed: "" as const,
+  utilitiesPayer: "" as const,
+  commercialRentSubject: "" as const,
+  mortgage: undefined as number | undefined,
+  rent: undefined as number | undefined,
+};
+
 export function propertyToFormValues(
   property: Partial<Omit<Property, "id" | "createdAt" | "updatedAt">> & {
     id?: string;
@@ -936,16 +1680,52 @@ export function propertyToFormValues(
   return {
     ...propertyDefaultValues,
     dealType: property.dealType ?? DealType.SALE,
+    listingMode:
+      supportsPreSalePropertyType(property.propertyType) &&
+      (property.dealType === DealType.PRE_SALE ||
+        property.listingMode === ListingMode.PRE_SALE)
+        ? ListingMode.PRE_SALE
+        : ListingMode.READY,
     code: property.code ?? "P-",
     title: property.title ?? "",
     propertyType: property.propertyType ?? "",
     area: property.area,
+    landArea: property.landArea,
+    villaStructureType: property.villaStructureType ?? "",
+    villaPosition: property.villaPosition ?? "",
+    landWidth: property.landWidth,
+    landDepth: property.landDepth,
+    passageWidth: property.passageWidth,
+    buildingDensity: property.buildingDensity,
+    occupancyRatio: property.occupancyRatio,
+    allowedFloors: property.allowedFloors,
+    landPlacement: property.landPlacement ?? "",
+    landUseType: property.landUseType ?? "",
+    hasDilapidatedBuilding: property.hasDilapidatedBuilding ?? false,
+    existingBuildingArea: property.existingBuildingArea,
+    hasMunicipalCorrection: property.hasMunicipalCorrection ?? false,
+    municipalCorrectionArea: property.municipalCorrectionArea,
+    exchangeable: property.exchangeable ?? false,
+    landSuitabilities: property.landSuitabilities ?? [],
+    constructionPermit: property.constructionPermit ?? "",
+    hasThreePhasePower: property.hasThreePhasePower ?? false,
+    commercialGroundFloor: property.commercialGroundFloor ?? false,
+    requiredParkingCount: property.requiredParkingCount,
+    shopFrontage: property.shopFrontage,
+    shopFloor: property.shopFloor ?? "",
+    shopPlacement: property.shopPlacement ?? "",
+    shopTenure: property.shopTenure ?? "",
+    shopOccupancy: property.shopOccupancy ?? "",
     rooms: property.rooms,
     masterRooms:
       property.rooms && property.rooms > 0 ? (property.masterRooms ?? 0) : 0,
-    usageType: property.usageType ?? "",
-    additionalUsageTypes: additionalUsageTypesFromProperty(property),
-    usageSections: usageSectionsFromProperty(property),
+    usageType: isLand(property.propertyType) ? "" : (property.usageType ?? ""),
+    additionalUsageTypes: isLand(property.propertyType)
+      ? []
+      : additionalUsageTypesFromProperty(property),
+    usageSections: isLand(property.propertyType)
+      ? []
+      : usageSectionsFromProperty(property),
     province: property.province ?? "اردبیل",
     city: property.city ?? "",
     district: property.district ?? "",
@@ -962,6 +1742,38 @@ export function propertyToFormValues(
         : "",
     fullAddress: property.fullAddress ?? property.address ?? "",
     coordinates: property.coordinates ?? undefined,
+    projectName: property.projectName ?? "",
+    developerName: property.developerName ?? "",
+    projectPhase: property.projectPhase ?? "",
+    unitUnassigned: property.unitUnassigned ?? false,
+    expectedDeliveryJalali:
+      property.expectedDeliveryJalali && /^\d{4}$/.test(property.expectedDeliveryJalali)
+        ? property.expectedDeliveryJalali
+        : "",
+    expectedDeliverySeason: property.expectedDeliverySeason ?? "",
+    constructionProgress: property.constructionProgress ?? "",
+    progressPercent: property.progressPercent,
+    downPayment: property.downPayment,
+    installmentCount: property.installmentCount,
+    installmentAmount: property.installmentAmount,
+    deliveryPayment: property.deliveryPayment,
+    preSaleContractStatus: property.preSaleContractStatus ?? "",
+    hasBuildingPermit:
+      property.dealType === DealType.PRE_SALE ||
+      property.listingMode === ListingMode.PRE_SALE
+        ? (property.hasBuildingPermit ?? false)
+        : undefined,
+    rentContractType: property.rentContractType ?? "",
+    vacancyStatus: property.vacancyStatus ?? "",
+    leaseDuration: property.leaseDuration || LeaseDuration.ONE_YEAR,
+    furnishing: property.furnishing ?? "",
+    rentConvertible: property.rentConvertible ?? false,
+    conversionRate: property.conversionRate,
+    monthlyCharge: property.monthlyCharge,
+    rentPaymentDue: property.rentPaymentDue ?? "",
+    petsAllowed: property.petsAllowed ?? "",
+    utilitiesPayer: property.utilitiesPayer ?? "",
+    commercialRentSubject: property.commercialRentSubject ?? "",
     pricePerMeter: property.pricePerMeter,
     price: property.price,
     priceNegotiable: property.priceNegotiable ?? false,
@@ -990,6 +1802,7 @@ export function propertyToFormValues(
     ownerId: property.ownerId ?? "",
     ownerName: property.ownerName ?? "",
     ownerMobile: property.ownerMobile ?? "",
+    ownerContactRestricted: false,
     introductionMethod: property.introductionMethod ?? "",
     hideOwnerPhone: property.hideOwnerPhone ?? false,
     fileOwnership: property.fileOwnership ?? FileOwnership.CONSULTANT,
@@ -1114,6 +1927,11 @@ export function formValuesToCreateInput(
   const guardPhone = values.guardPhone
     ? normalizeIranMobile(values.guardPhone) || values.guardPhone
     : "";
+  const landListing = !isParticipation && isLand(values.propertyType);
+  const shopListing = !isParticipation && isShop(values.propertyType);
+  const houseOrVilla = isHouseOrVilla(values.propertyType);
+  const shopInMall = shopListing && values.shopPlacement === ShopPlacement.MALL;
+  const preSale = isPreSaleListing(values.propertyType, values.dealType);
 
   return {
     code: values.code,
@@ -1121,19 +1939,114 @@ export function formValuesToCreateInput(
     address: buildAddress(values),
     city: values.city,
     district: values.district,
-    area,    price: price ?? 0,
-    mortgage: values.mortgage ?? 0,
-    rent: values.rent ?? 0,
+    area,
+    landArea: isHouseOrVilla(values.propertyType) ? (values.landArea ?? 0) : 0,
+    villaStructureType: isHouseOrVilla(values.propertyType)
+      ? values.villaStructureType
+      : "",
+    villaPosition: houseOrVilla ? values.villaPosition : "",
+    landWidth: landListing ? (values.landWidth ?? 0) : 0,
+    landDepth: landListing ? (values.landDepth ?? 0) : 0,
+    passageWidth: landListing ? (values.passageWidth ?? 0) : 0,
+    buildingDensity: landListing ? (values.buildingDensity ?? 0) : 0,
+    occupancyRatio: landListing ? (values.occupancyRatio ?? 0) : 0,
+    allowedFloors: landListing ? (values.allowedFloors ?? 0) : 0,
+    landPlacement: landListing ? values.landPlacement : "",
+    landUseType: landListing ? values.landUseType : "",
+    hasDilapidatedBuilding: landListing ? values.hasDilapidatedBuilding : false,
+    existingBuildingArea:
+      landListing && values.hasDilapidatedBuilding
+        ? (values.existingBuildingArea ?? 0)
+        : 0,
+    hasMunicipalCorrection: landListing ? values.hasMunicipalCorrection : false,
+    municipalCorrectionArea:
+      landListing && values.hasMunicipalCorrection
+        ? (values.municipalCorrectionArea ?? 0)
+        : 0,
+    exchangeable: landListing ? values.exchangeable : false,
+    landSuitabilities: landListing ? (values.landSuitabilities ?? []) : [],
+    constructionPermit: landListing ? values.constructionPermit : "",
+    hasThreePhasePower:
+      landListing &&
+      (values.landUseType === LandUseType.COMMERCIAL ||
+        values.landUseType === LandUseType.MIXED)
+        ? values.hasThreePhasePower
+        : false,
+    commercialGroundFloor:
+      landListing && values.landUseType === LandUseType.MIXED
+        ? values.commercialGroundFloor
+        : false,
+    requiredParkingCount:
+      landListing && values.landUseType === LandUseType.OFFICE
+        ? (values.requiredParkingCount ?? 0)
+        : 0,
+    shopFrontage: shopListing ? (values.shopFrontage ?? 0) : 0,
+    shopFloor: shopListing ? values.shopFloor : "",
+    shopPlacement: shopListing ? values.shopPlacement : "",
+    shopTenure: shopListing ? values.shopTenure : "",
+    shopOccupancy: shopListing ? values.shopOccupancy : "",
+    price: values.dealType === DealType.RENT ? 0 : (price ?? 0),
+    mortgage: values.dealType === DealType.RENT ? (values.mortgage ?? 0) : 0,
+    rent:
+      values.dealType === DealType.RENT
+        ? values.rentContractType === RentContractType.MORTGAGE_ONLY
+          ? 0
+          : (values.rent ?? 0)
+        : 0,
+    rentContractType:
+      values.dealType === DealType.RENT ? values.rentContractType : "",
+    vacancyStatus: values.dealType === DealType.RENT ? values.vacancyStatus : "",
+    leaseDuration: values.dealType === DealType.RENT ? values.leaseDuration : "",
+    furnishing:
+      values.dealType === DealType.RENT &&
+      (requiresRentFurnishing(values.propertyType) || values.furnishing)
+        ? values.furnishing
+        : "",
+    rentConvertible:
+      values.dealType === DealType.RENT ? Boolean(values.rentConvertible) : false,
+    conversionRate:
+      values.dealType === DealType.RENT && values.rentConvertible
+        ? (values.conversionRate ?? 0)
+        : 0,
+    monthlyCharge:
+      values.dealType === DealType.RENT ? (values.monthlyCharge ?? 0) : 0,
+    rentPaymentDue:
+      values.dealType === DealType.RENT &&
+      rentContractHasMonthlyRent(values.rentContractType) &&
+      (values.rent ?? 0) > 0
+        ? values.rentPaymentDue
+        : "",
+    petsAllowed:
+      values.dealType === DealType.RENT && showsRentPets(values.propertyType)
+        ? values.petsAllowed
+        : "",
+    utilitiesPayer:
+      values.dealType === DealType.RENT ? values.utilitiesPayer : "",
+    commercialRentSubject:
+      values.dealType === DealType.RENT &&
+      requiresCommercialRentSubject(values.propertyType)
+        ? values.commercialRentSubject
+        : "",
     propertyType: isParticipation
       ? PropertyType.LAND
       : (values.propertyType as PropertyType),
-    rooms: values.rooms ?? 0,
-    masterRooms: values.rooms ? (values.masterRooms ?? 0) : 0,
-    floor: values.floor ?? 0,
-    parking: hasParking,
-    elevator: values.elevator,
-    elevatorType: values.elevator ? values.elevatorType : "",
-    warehouse: values.warehouse,
+    rooms: landListing || shopListing ? 0 : (values.rooms ?? 0),
+    masterRooms: landListing || shopListing || !values.rooms ? 0 : (values.masterRooms ?? 0),
+    floor: landListing || shopListing ? 0 : (values.floor ?? 0),
+    parking: landListing || shopListing ? false : hasParking,
+    elevator: landListing || shopListing
+      ? false
+      : isHouseOrVilla(values.propertyType) && !villaShowsElevator(values.villaStructureType)
+        ? false
+        : values.elevator,
+    elevatorType: shopListing
+      ? ""
+      : values.elevator &&
+          (!isHouseOrVilla(values.propertyType) ||
+            villaShowsElevator(values.villaStructureType))
+        ? values.elevatorType
+        : "",
+    warehouse: landListing || shopListing ? false : values.warehouse,
     images: values.images,
     coordinates: values.coordinates ?? { lat: 0, lng: 0 },
     status: values.status,
@@ -1141,41 +2054,63 @@ export function formValuesToCreateInput(
     consultantId: values.consultantId,
     description: values.publicNotes || values.description || "",
     dealType: values.dealType,
-    usageType: values.usageType,
-    usageTypes: uniqueUsageValues([
-      values.usageType,
-      ...(values.additionalUsageTypes ?? []),
-    ]),
-    usageSections: (values.usageSections ?? [])
-      .map((section) => ({
-        name: section.name.trim(),
-        usage: section.usage,
-      }))
-      .filter((section) => section.name && section.usage),
+    listingMode: preSale ? ListingMode.PRE_SALE : ListingMode.READY,
+    usageType: landListing ? "" : values.usageType,
+    usageTypes: landListing
+      ? []
+      : uniqueUsageValues([
+          values.usageType,
+          ...(values.additionalUsageTypes ?? []),
+        ]),
+    usageSections: landListing
+      ? []
+      : (values.usageSections ?? [])
+          .map((section) => ({
+            name: section.name.trim(),
+            usage: section.usage,
+          }))
+          .filter((section) => section.name && section.usage),
     province: values.province,
     street: values.street,
     alley: values.alley,
     plaque: values.plaque,
-    unitNumber: values.unitNumber,
-    buildingFloors: values.buildingFloors,
-    unitsPerFloor: values.unitsPerFloor,
-    buildingAge: values.buildingAge,
+    unitNumber: landListing || houseOrVilla || (shopListing && !shopInMall) ? "" : values.unitNumber,
+    buildingFloors: landListing || shopListing ? 0 : values.buildingFloors,
+    unitsPerFloor: landListing || houseOrVilla || shopListing ? "" : values.unitsPerFloor,
+    buildingAge: landListing || shopListing || preSale ? "" : values.buildingAge,
     fullAddress: values.fullAddress,
-    pricePerMeter: values.pricePerMeter,
-    priceNegotiable: values.priceNegotiable,
+    projectName: preSale ? values.projectName : "",
+    developerName: preSale ? values.developerName : "",
+    projectPhase: preSale ? values.projectPhase : "",
+    unitUnassigned:
+      preSale && preSaleUsesUnitStack(values.propertyType)
+        ? values.unitUnassigned
+        : false,
+    expectedDeliveryJalali: preSale ? values.expectedDeliveryJalali : "",
+    expectedDeliverySeason: preSale ? values.expectedDeliverySeason : "",
+    constructionProgress: preSale ? values.constructionProgress : "",
+    progressPercent: preSale ? (values.progressPercent ?? 0) : 0,
+    downPayment: preSale ? (values.downPayment ?? 0) : 0,
+    installmentCount: preSale ? (values.installmentCount ?? 0) : 0,
+    installmentAmount: preSale ? (values.installmentAmount ?? 0) : 0,
+    deliveryPayment: preSale ? (values.deliveryPayment ?? 0) : 0,
+    preSaleContractStatus: preSale ? values.preSaleContractStatus : "",
+    hasBuildingPermit: preSale ? Boolean(values.hasBuildingPermit) : false,
+    pricePerMeter: values.dealType === DealType.RENT ? 0 : (values.pricePerMeter ?? 0),
+    priceNegotiable: values.dealType === DealType.RENT ? false : values.priceNegotiable,
     paymentCash: values.paymentCash,
     paymentInstallment: values.paymentInstallment,
-    paymentBarter: values.paymentBarter,
+    paymentBarter: values.paymentBarter || (landListing && values.exchangeable),
     priceNotes: values.priceNotes,
-    architectureStyle: values.architectureStyle,
-    parkingType: values.parkingType,
-    facadeMaterial: values.facadeMaterial,
-    flooringType: values.flooringType,
-    cabinetType: values.cabinetType,
-    guardName: values.guardName,
-    guardPhone,
-    propertyCondition: values.propertyCondition,
-    unitPosition: values.unitPosition,
+    architectureStyle: landListing || shopListing ? "" : values.architectureStyle,
+    parkingType: landListing || shopListing ? "" : values.parkingType,
+    facadeMaterial: landListing ? "" : values.facadeMaterial,
+    flooringType: landListing ? "" : values.flooringType,
+    cabinetType: landListing || shopListing ? "" : values.cabinetType,
+    guardName: landListing || shopListing ? "" : values.guardName,
+    guardPhone: landListing || shopListing ? "" : guardPhone,
+    propertyCondition: landListing || shopListing ? "" : values.propertyCondition,
+    unitPosition: landListing || houseOrVilla || shopListing ? "" : values.unitPosition,
     deedStatuses: values.deedStatuses,
     deliveryStatus: values.deliveryStatus,
     amenities: values.amenities,

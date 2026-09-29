@@ -26,6 +26,10 @@ export interface PropertySearchFilters {
   status?: PropertyStatus;
   minPrice?: number;
   maxPrice?: number;
+  minMortgage?: number;
+  maxMortgage?: number;
+  minRent?: number;
+  maxRent?: number;
   minArea?: number;
   maxArea?: number;
   rooms?: number;
@@ -216,6 +220,10 @@ export async function searchProperties(
       consultantId: filters.consultantId,
       minPrice: filters.minPrice,
       maxPrice: filters.maxPrice,
+      minMortgage: filters.minMortgage,
+      maxMortgage: filters.maxMortgage,
+      minRent: filters.minRent,
+      maxRent: filters.maxRent,
       minArea: filters.minArea,
       maxArea: filters.maxArea,
       rooms: filters.rooms,
@@ -259,6 +267,10 @@ export async function exportPropertiesCsv(
     consultantId: filters.consultantId,
     minPrice: filters.minPrice,
     maxPrice: filters.maxPrice,
+    minMortgage: filters.minMortgage,
+    maxMortgage: filters.maxMortgage,
+    minRent: filters.minRent,
+    maxRent: filters.maxRent,
     minArea: filters.minArea,
     maxArea: filters.maxArea,
     rooms: filters.rooms,
@@ -486,4 +498,34 @@ export async function geocodeCity(
   } catch {
     return null;
   }
+}
+
+/** Place/street search result from Nominatim via the locations API. */
+export type PlaceSearchResult = {
+  displayName: string;
+  lat: number;
+  lng: number;
+};
+
+/** Search streets/alleys/addresses (Iran-scoped). */
+export async function searchPlaces(params: {
+  q: string;
+  city?: string;
+  province?: string;
+  limit?: number;
+  signal?: AbortSignal;
+}): Promise<PlaceSearchResult[]> {
+  const res = await apiRequest<{ data: PlaceSearchResult[] }>(
+    "/api/v1/locations/search",
+    {
+      query: {
+        q: params.q,
+        city: params.city,
+        province: params.province,
+        limit: params.limit,
+      },
+      signal: params.signal,
+    },
+  );
+  return Array.isArray(res.data) ? res.data : [];
 }

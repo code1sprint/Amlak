@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 
+import { parseOptionalAmount } from "@/modules/leads/lead-schema";
 import {
   CommissionSettlementStatus,
   DealPartyRole,
@@ -15,20 +16,14 @@ import {
   type Lead,
   type Property,
 } from "@/types";
-import { toLatinDigits } from "@/utils/phone";
 
 const DEAL_TYPE_VALUES = Object.values(DealType) as [DealType, ...DealType[]];
 
-/** Empty input → undefined; otherwise non-negative number. Accepts grouped digits. */
-const optionalMoney = z.preprocess((value) => {
-  if (value === "" || value === null || value === undefined) return undefined;
-  if (typeof value === "string") {
-    const digits = toLatinDigits(value).replace(/[^\d.]/g, "");
-    if (!digits) return undefined;
-    return digits;
-  }
-  return value;
-}, z.coerce.number().min(0, "مبلغ نمی‌تواند منفی باشد").optional());
+/** Empty or thousand-grouped input ("1,500,000") → number or undefined. */
+const optionalMoney = z.preprocess(
+  (value) => parseOptionalAmount(value),
+  z.number().min(0, "مبلغ نمی‌تواند منفی باشد").optional(),
+);
 
 export const dealSchema = z
   .object({

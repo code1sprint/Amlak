@@ -14,8 +14,8 @@ export type NumberInputProps = Omit<
   allowDecimal?: boolean;
   /** Allow a leading minus (e.g. basement floor). */
   allowNegative?: boolean;
-  /** Display thousand separators while typing (e.g. 1,250,000). */
-  thousandSeparator?: boolean;
+  /** Show the integer part in groups of three (e.g. 12,500,000). The change event still carries digits only. */
+  groupThousands?: boolean;
   onChange?: React.ChangeEventHandler<HTMLInputElement>;
 };
 
@@ -63,36 +63,36 @@ export function sanitizeNumericInput(
   return s;
 }
 
-/** Group integer digits by thousands (1,250,000). Keeps an optional decimal. */
-export function formatGroupedNumber(raw: string): string {
-  if (!raw || raw === "-") return raw;
+/** Group the integer part in threes. `raw` is already sanitized. */
+export function formatGroupedDigits(raw: string): string {
+  if (!raw) return "";
   const negative = raw.startsWith("-");
-  const body = negative ? raw.slice(1) : raw;
+  let body = negative ? raw.slice(1) : raw;
   const dot = body.indexOf(".");
-  const intPart = dot === -1 ? body : body.slice(0, dot);
-  const decPart = dot === -1 ? null : body.slice(dot + 1);
-  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const result = decPart !== null ? `${grouped}.${decPart}` : grouped;
-  return negative ? `-${result}` : result;
-}
-
-function countDigitsBefore(value: string, caret: number): number {
-  let n = 0;
-  const limit = Math.min(Math.max(caret, 0), value.length);
-  for (let i = 0; i < limit; i++) {
-    if (/\d/.test(value[i]!)) n++;
+  let frac = "";
+  if (dot !== -1) {
+    frac = body.slice(dot);
+    body = body.slice(0, dot);
   }
-  return n;
+  const grouped = body.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const out = `${grouped}${frac}`;
+  return negative ? `-${out}` : out;
 }
 
-function caretAfterDigits(display: string, digitsBefore: number): number {
-  let pos = 0;
+function digitsBeforeCaret(value: string, caret: number): number {
+  return toLatinDigits(value.slice(0, caret)).replace(/\D/g, "").length;
+}
+
+function caretForDigitCount(formatted: string, digitCount: number): number {
+  if (digitCount <= 0) return 0;
   let seen = 0;
-  while (pos < display.length && seen < digitsBefore) {
-    if (/\d/.test(display[pos]!)) seen++;
-    pos++;
+  for (let i = 0; i < formatted.length; i++) {
+    if (/\d/.test(formatted[i])) {
+      seen += 1;
+      if (seen === digitCount) return i + 1;
+    }
   }
-  return pos;
+  return formatted.length;
 }
 
 function isDigitKey(key: string): boolean {
@@ -135,58 +135,68 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     {
       allowDecimal = false,
       allowNegative = false,
-      thousandSeparator = false,
+      groupThousands = false,
       onKeyDown,
       onChange,
       className,
       value,
-      dir,
       ...props
     },
     ref,
   ) {
-    const displayValue =
-      thousandSeparator && value != null
-        ? formatGroupedNumber(
-            sanitizeNumericInput(String(value), {
-              allowDecimal,
-              allowNegative,
-            }),
-          )
+    const localRef = React.useRef<HTMLInputElement>(null);
+    const digitCaret = React.useRef<number | null>(null);
+    const opts = { allowDecimal, allowNegative };
+    const controlled = value !== undefined;
+    const shownValue =
+      groupThousands && value != null
+        ? formatGroupedDigits(sanitizeNumericInput(String(value), opts))
         : value;
+
+    const setRefs = (node: HTMLInputElement | null) => {
+      localRef.current = node;
+      if (typeof ref === "function") ref(node);
+      else if (ref) ref.current = node;
+    };
+
+    React.useLayoutEffect(() => {
+      if (!groupThousands || digitCaret.current == null) return;
+      const el = localRef.current;
+      const want = digitCaret.current;
+      digitCaret.current = null;
+      if (!el || document.activeElement !== el) return;
+      const pos = caretForDigitCount(el.value, want);
+      el.setSelectionRange(pos, pos);
+    }, [groupThousands, shownValue]);
 
     return (
       <Input
         {...props}
-        ref={ref}
+        ref={setRefs}
         type="text"
         inputMode={allowDecimal ? "decimal" : "numeric"}
         autoComplete="off"
-        dir={thousandSeparator ? "ltr" : dir}
-        {...(value !== undefined ? { value: displayValue } : {})}
-        className={cn(thousandSeparator && "text-left", className)}
+        className={cn(className)}
+        {...(controlled ? { value: shownValue } : {})}
         onKeyDown={(e) => {
-          blockNonNumericKey(e, { allowDecimal, allowNegative });
+          blockNonNumericKey(e, opts);
           onKeyDown?.(e);
         }}
         onChange={(e) => {
-          const caret = e.target.selectionStart ?? e.target.value.length;
-          const digitsBefore = countDigitsBefore(e.target.value, caret);
-          const next = sanitizeNumericInput(e.target.value, {
-            allowDecimal,
-            allowNegative,
-          });
-          const display = thousandSeparator
-            ? formatGroupedNumber(next)
-            : next;
-          if (e.target.value !== display) {
-            e.target.value = display;
-          }
-          if (thousandSeparator) {
-            const pos = caretAfterDigits(display, digitsBefore);
-            e.target.setSelectionRange(pos, pos);
-          }
+          const el = e.currentTarget;
+          const caret = el.selectionStart ?? el.value.length;
+          const before = digitsBeforeCaret(el.value, caret);
+          const digits = sanitizeNumericInput(el.value, opts);
+          el.value = digits;
           onChange?.(e);
+          if (!groupThousands) return;
+          el.value = formatGroupedDigits(digits);
+          if (controlled) {
+            digitCaret.current = before;
+          } else {
+            const pos = caretForDigitCount(el.value, before);
+            el.setSelectionRange(pos, pos);
+          }
         }}
       />
     );

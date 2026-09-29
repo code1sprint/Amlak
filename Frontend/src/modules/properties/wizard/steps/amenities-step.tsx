@@ -1,14 +1,19 @@
 "use client";
 
+import * as React from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 
 import {
-  AMENITY_GROUPS,
   DEED_STATUS_FORM_VALUES,
   DEED_STATUS_LABELS,
   DELIVERY_STATUS_LABELS,
+  amenityGroupsForPropertyType,
+  deedStatusesFieldLabel,
+  isLand,
+  isPreSaleListing,
+  isShop,
 } from "@/constants";
-import { DeedStatus, DeliveryStatus } from "@/types";
+import { DealType, DeedStatus, DeliveryStatus } from "@/types";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { PropertyFormValues } from "@/modules/properties/property-schema";
 import {
@@ -28,10 +33,35 @@ export function AmenitiesStep({
     control,
     watch,
     setValue,
+    getValues,
     formState: { errors },
   } = form;
+  const propertyType = watch("propertyType");
+  const dealType = watch("dealType");
+  const landUseType = watch("landUseType");
+  const land = isLand(propertyType);
+  const shop = isShop(propertyType);
+  const preSale = isPreSaleListing(propertyType, dealType);
+  const isRent = dealType === DealType.RENT;
+  const deedLabel = deedStatusesFieldLabel(propertyType);
+  const amenityGroups = React.useMemo(
+    () => amenityGroupsForPropertyType(propertyType, landUseType),
+    [landUseType, propertyType],
+  );
+  const allowedAmenityItems = React.useMemo(
+    () => new Set(amenityGroups.flatMap((group) => group.items)),
+    [amenityGroups],
+  );
   const deedStatuses = watch("deedStatuses") ?? [];
   const amenities = watch("amenities") ?? [];
+
+  React.useEffect(() => {
+    const current = getValues("amenities") ?? [];
+    const next = current.filter((item) => allowedAmenityItems.has(item));
+    if (next.length !== current.length) {
+      setValue("amenities", next, { shouldDirty: true, shouldValidate: true });
+    }
+  }, [allowedAmenityItems, getValues, setValue]);
   const deedOptions = [
     ...DEED_STATUS_FORM_VALUES,
     ...deedStatuses.filter((status) => !DEED_STATUS_FORM_VALUES.includes(status)),
@@ -53,66 +83,117 @@ export function AmenitiesStep({
 
   return (
     <div className="space-y-6">
-      <SectionTitle title="وضعیت سند" />
-      <div className="space-y-2">
-        <p className="text-sm font-medium">
-          وضعیت سند <span className="text-destructive">*</span>
-        </p>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {deedOptions.map((status) => (
-            <label key={status} className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={deedStatuses.includes(status)}
-                onCheckedChange={() => toggleDeed(status)}
-              />
-              <span>{DEED_STATUS_LABELS[status]}</span>
-            </label>
-          ))}
-        </div>
-        {errors.deedStatuses?.message ? (
-          <p className="text-xs font-medium text-destructive">
-            {errors.deedStatuses.message}
-          </p>
-        ) : null}
-      </div>
+      {!shop ? (
+        <>
+          <SectionTitle title={deedLabel} />
+          <div className="space-y-2">
+            <p className="text-sm font-medium">
+              {deedLabel}{" "}
+              {preSale ? (
+                <span className="text-xs font-normal text-muted-foreground">
+                  (اختیاری برای پیش‌فروش)
+                </span>
+              ) : (
+                <span className="text-destructive">*</span>
+              )}
+            </p>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {deedOptions.map((status) => (
+                <label key={status} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={deedStatuses.includes(status)}
+                    onCheckedChange={() => toggleDeed(status)}
+                  />
+                  <span>{DEED_STATUS_LABELS[status]}</span>
+                </label>
+              ))}
+            </div>
+            {errors.deedStatuses?.message ? (
+              <p className="text-xs font-medium text-destructive">
+                {errors.deedStatuses.message}
+              </p>
+            ) : null}
+          </div>
+        </>
+      ) : null}
 
-      <SectionTitle title="تحویل و زمان سکونت" />
-      <Field
-        label="ملک چه زمانی آماده تحویل است؟"
-        required
-        error={errors.deliveryStatus?.message}
-        className="max-w-md"
-      >
-        <Controller
-          control={control}
-          name="deliveryStatus"
-          render={({ field }) => (
-            <RHFSelect
-              value={field.value || (SENTINEL as never)}
-              onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-              placeholder="انتخاب"
-              options={[
-                { value: SENTINEL, label: "—" },
-                ...Object.values(DeliveryStatus).map((v) => ({
-                  value: v,
-                  label: DELIVERY_STATUS_LABELS[v],
-                })),
-              ]}
+      {!preSale ? (
+        <>
+          <SectionTitle
+            title={
+              isRent
+                ? "زمان تخلیه / تحویل به مستأجر"
+                : shop
+                  ? "زمان تخلیه / واگذاری"
+                  : land
+                    ? "زمان واگذاری"
+                    : "تحویل و زمان سکونت"
+            }
+          />
+          <Field
+            label={
+              isRent
+                ? "ملک چه زمانی تخلیه و تحویل مستأجر می‌شود؟"
+                : shop
+                  ? "مغازه چه زمانی تخلیه یا واگذار می‌شود؟"
+                  : land
+                    ? "زمین چه زمانی قابل واگذاری است؟"
+                    : "ملک چه زمانی آماده تحویل است؟"
+            }
+            required
+            error={errors.deliveryStatus?.message}
+            className="max-w-md"
+          >
+            <Controller
+              control={control}
+              name="deliveryStatus"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...Object.values(DeliveryStatus).map((v) => ({
+                      value: v,
+                      label: DELIVERY_STATUS_LABELS[v],
+                    })),
+                  ]}
+                />
+              )}
             />
-          )}
-        />
-      </Field>
+          </Field>
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          زمان تحویل تقریبی پیش‌فروش در اطلاعات پایه ثبت شده است؛ وضعیت تحویل
+          آمادهٔ واحد در این مرحله اختیاری است.
+        </p>
+      )}
 
       <SectionTitle
-        title="امکانات رفاهی و تفریحی"
-        description="با لمس برچسب‌ها، امکانات مورد نظر را انتخاب کنید."
+        title={
+          shop
+            ? "ویژگی‌های مغازه"
+            : land
+              ? "انشعابات و ویژگی‌های زمین"
+              : "امکانات رفاهی و تفریحی"
+        }
+        description={
+          shop
+            ? "ویژگی‌های مغازه را انتخاب کنید. حداقل یک مورد لازم است."
+            : land
+              ? "انشعاب و ویژگی‌های واقعی قطعه را انتخاب کنید."
+              : "با لمس برچسب‌ها، امکانات مورد نظر را انتخاب کنید."
+        }
       />
       <p className="text-sm font-medium">
-        امکانات <span className="text-destructive">*</span>
+        {shop ? "ویژگی‌های مغازه" : land ? "ویژگی‌ها" : "امکانات"}{" "}
+        <span className="text-destructive">*</span>
       </p>
 
       <div className="space-y-5">
-        {AMENITY_GROUPS.map((group) => (
+        {amenityGroups.map((group) => (
           <div key={group.title} className="space-y-2">
             <p className="text-sm font-medium text-foreground">{group.title}</p>
             <div className="flex flex-wrap gap-2">

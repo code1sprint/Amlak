@@ -43,6 +43,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { parseOptionalAmount } from "@/modules/leads/lead-schema";
 import {
   dealDefaultValues,
   dealSchema,
@@ -464,13 +465,15 @@ export function DealForm({
             <Field label="رهن (تومان)" error={errors.mortgageAmount?.message}>
               <NumberInput
                 placeholder="اختیاری"
-                {...register("mortgageAmount")}
+                groupThousands
+                {...register("mortgageAmount", { setValueAs: parseOptionalAmount })}
               />
             </Field>
             <Field label="اجاره ماهانه (تومان)" error={errors.rentAmount?.message}>
               <NumberInput
                 placeholder="اختیاری"
-                {...register("rentAmount")}
+                groupThousands
+                {...register("rentAmount", { setValueAs: parseOptionalAmount })}
               />
             </Field>
           </>
@@ -482,8 +485,8 @@ export function DealForm({
           >
             <NumberInput
               placeholder="اختیاری"
-              thousandSeparator
-              {...register("agreedPrice")}
+              groupThousands
+              {...register("agreedPrice", { setValueAs: parseOptionalAmount })}
             />
           </Field>
         ) : (
@@ -494,16 +497,16 @@ export function DealForm({
           >
             <NumberInput
               placeholder="اختیاری"
-              thousandSeparator
-              {...register("agreedPrice")}
+              groupThousands
+              {...register("agreedPrice", { setValueAs: parseOptionalAmount })}
             />
           </Field>
         )}
         <Field label="کمیسیون کل (تومان)" error={errors.commissionTotal?.message}>
           <NumberInput
             placeholder="اختیاری"
-            thousandSeparator
-            {...register("commissionTotal")}
+            groupThousands
+            {...register("commissionTotal", { setValueAs: parseOptionalAmount })}
           />
         </Field>
       </div>

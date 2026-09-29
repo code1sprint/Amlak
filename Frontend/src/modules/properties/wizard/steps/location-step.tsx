@@ -11,7 +11,12 @@ import {
   TEHRAN_DISTRICTS,
   UNITS_PER_FLOOR_OPTIONS,
   getCitiesForProvince,
+  isHouseOrVilla,
+  isLand,
+  isPreSaleListing,
+  isShop,
 } from "@/constants";
+import { ShopPlacement } from "@/types";
 import {
   getMapZoomForLocation,
   lookupCityCenter,
@@ -19,7 +24,8 @@ import {
   resolveMapCenterForLocation,
 } from "@/components/map/lib/iran-city-centers";
 import { DEFAULT_CENTER } from "@/components/map/lib/map-config";
-import { geocodeCity } from "@/services/property-service";
+import { MapPlaceSearch } from "@/components/map/MapPlaceSearch";
+import { geocodeCity, type PlaceSearchResult } from "@/services/property-service";
 import { buildingYearOptions, toPersianDigits } from "@/lib/jalali";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,11 +62,29 @@ export function LocationStep({
     control,
     watch,
     setValue,
+    getValues,
     formState: { errors },
   } = form;
   const province = watch("province");
   const city = watch("city");
   const coordinates = watch("coordinates");
+  const propertyType = watch("propertyType");
+  const dealType = watch("dealType");
+  const shopPlacement = watch("shopPlacement");
+  const unitUnassigned = watch("unitUnassigned");
+  const shop = isShop(propertyType);
+  const preSale = isPreSaleListing(propertyType, dealType);
+  const hideBuildingDetails = isHouseOrVilla(propertyType) || isLand(propertyType) || shop;
+  const showMallUnit = shop && shopPlacement === ShopPlacement.MALL;
+  const unitRequired = showMallUnit || (!hideBuildingDetails && !(preSale && unitUnassigned));
+  const showBuildingAge = !hideBuildingDetails && !preSale;
+
+  React.useEffect(() => {
+    if (!shop || showMallUnit) return;
+    if (getValues("unitNumber")) {
+      setValue("unitNumber", "", { shouldDirty: true });
+    }
+  }, [getValues, setValue, shop, showMallUnit]);
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const cities = React.useMemo(
     () => getCitiesForProvince(province || ""),
@@ -122,6 +146,31 @@ export function LocationStep({
   const openPicker = () => {
     setPickerOpen(true);
   };
+
+  const handlePlaceSelect = React.useCallback(
+    (result: PlaceSearchResult) => {
+      setValue(
+        "coordinates",
+        { lat: result.lat, lng: result.lng },
+        { shouldDirty: true, shouldValidate: true },
+      );
+      setMapCenter([result.lng, result.lat]);
+      setMapReadyCenter(true);
+      setPickerOpen(true);
+
+      const currentStreet = getValues("street");
+      if (!currentStreet?.trim()) {
+        const shortName = result.displayName.split(",")[0]?.trim();
+        if (shortName) {
+          setValue("street", shortName, {
+            shouldDirty: true,
+            shouldValidate: true,
+          });
+        }
+      }
+    },
+    [getValues, setValue],
+  );
 
   return (
     <div className="space-y-6">
@@ -198,7 +247,13 @@ export function LocationStep({
 
       <SectionTitle title="آدرس و پلاک" />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div
+        className={
+          hideBuildingDetails && !showMallUnit
+            ? "grid grid-cols-1 gap-4 sm:grid-cols-3"
+            : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        }
+      >
         <Field label="خیابان" htmlFor="street" required error={errors.street?.message}>
           <Input id="street" {...register("street")} />
         </Field>
@@ -208,90 +263,109 @@ export function LocationStep({
         <Field label="پلاک" htmlFor="plaque" required error={errors.plaque?.message}>
           <NumberInput id="plaque" {...register("plaque")} />
         </Field>
-        <Field label="شماره واحد" htmlFor="unitNumber" required error={errors.unitNumber?.message}>
-          <NumberInput id="unitNumber" {...register("unitNumber")} />
-        </Field>
+        {!hideBuildingDetails || showMallUnit ? (
+          <Field
+            label="شماره واحد"
+            htmlFor="unitNumber"
+            required={unitRequired}
+            error={errors.unitNumber?.message}
+          >
+            <NumberInput id="unitNumber" {...register("unitNumber")} />
+          </Field>
+        ) : null}
       </div>
 
-      <SectionTitle title="جزئیات ساختمان و واحد" />
+      {!hideBuildingDetails ? (
+        <>
+          <SectionTitle title="جزئیات ساختمان و واحد" />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field
-          label="تعداد طبقات ساختمان"
-          htmlFor="buildingFloors"
-          required
-          error={errors.buildingFloors?.message}
-        >
-          <NumberInput
-            id="buildingFloors"
-            {...register("buildingFloors")}
-          />
-        </Field>
-        <Field label="واحد در هر طبقه" required error={errors.unitsPerFloor?.message}>
-          <Controller
-            control={control}
-            name="unitsPerFloor"
-            render={({ field }) => (
-              <RHFSelect
-                value={field.value || (SENTINEL as never)}
-                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-                placeholder="انتخاب"
-                options={[
-                  { value: SENTINEL, label: "—" },
-                  ...UNITS_PER_FLOOR_OPTIONS.map((o) => ({ value: o, label: o })),
-                ]}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Field
+              label="تعداد طبقات ساختمان"
+              htmlFor="buildingFloors"
+              required
+              error={errors.buildingFloors?.message}
+            >
+              <NumberInput
+                id="buildingFloors"
+                {...register("buildingFloors")}
               />
-            )}
-          />
-        </Field>
-        <Field label="طبقه این واحد" htmlFor="floor" required error={errors.floor?.message}>
-          <div className="space-y-2">
-            <NumberInput id="floor" allowNegative {...register("floor")} />
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  setValue("floor", 0, { shouldDirty: true, shouldValidate: true })
-                }
-              >
-                همکف
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  setValue("floor", -1, { shouldDirty: true, shouldValidate: true })
-                }
-              >
-                منفی یک
-              </Button>
-            </div>
+            </Field>
+            <Field label="واحد در هر طبقه" required error={errors.unitsPerFloor?.message}>
+              <Controller
+                control={control}
+                name="unitsPerFloor"
+                render={({ field }) => (
+                  <RHFSelect
+                    value={field.value || (SENTINEL as never)}
+                    onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                    placeholder="انتخاب"
+                    options={[
+                      { value: SENTINEL, label: "—" },
+                      ...UNITS_PER_FLOOR_OPTIONS.map((o) => ({ value: o, label: o })),
+                    ]}
+                  />
+                )}
+              />
+            </Field>
+            <Field label="طبقه این واحد" htmlFor="floor" required error={errors.floor?.message}>
+              <div className="space-y-2">
+                <NumberInput id="floor" allowNegative {...register("floor")} />
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setValue("floor", 0, { shouldDirty: true, shouldValidate: true })
+                    }
+                  >
+                    همکف
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setValue("floor", -1, { shouldDirty: true, shouldValidate: true })
+                    }
+                  >
+                    منفی یک
+                  </Button>
+                </div>
+              </div>
+            </Field>
+            {showBuildingAge ? (
+            <Field label="سن بنا (سال ساخت)" required error={errors.buildingAge?.message}>
+              <Controller
+                control={control}
+                name="buildingAge"
+                render={({ field }) => (
+                  <RHFSelect
+                    value={field.value || (SENTINEL as never)}
+                    onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                    placeholder="انتخاب سال ساخت"
+                    options={[
+                      { value: SENTINEL, label: "—" },
+                      ...buildingYearOptions(BUILDING_YEAR_SPAN).map((year) => ({
+                        value: year,
+                        label: toPersianDigits(year),
+                      })),
+                    ]}
+                  />
+                )}
+              />
+            </Field>
+            ) : preSale ? (
+              <div className="flex items-end">
+                <p className="pb-2 text-xs text-muted-foreground">
+                  برای پیش‌فروش، زمان تحویل تقریبی در مرحله اطلاعات پایه ثبت می‌شود.
+                </p>
+              </div>
+            ) : null}
           </div>
-        </Field>
-        <Field label="سن بنا (سال ساخت)" required error={errors.buildingAge?.message}>
-          <Controller
-            control={control}
-            name="buildingAge"
-            render={({ field }) => (
-              <RHFSelect
-                value={field.value || (SENTINEL as never)}
-                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-                placeholder="انتخاب سال ساخت"
-                options={[
-                  { value: SENTINEL, label: "—" },
-                  ...buildingYearOptions(BUILDING_YEAR_SPAN).map((year) => ({
-                    value: year,
-                    label: toPersianDigits(year),
-                  })),
-                ]}
-              />
-            )}
-          />
-        </Field>
-      </div>
+        </>
+      ) : null}
 
       <SectionTitle title="آدرس کامل و نقشه" />
 
@@ -300,30 +374,39 @@ export function LocationStep({
       </Field>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium">
             مکان روی نقشه <span className="text-destructive">*</span>
           </p>
-          <Button
-            type="button"
-            variant={pickerOpen ? "secondary" : "outline"}
-            size="sm"
-            disabled={!pickerOpen && Boolean(city?.trim()) && !mapReadyCenter}
-            onClick={() => {
-              if (pickerOpen) {
-                setPickerOpen(false);
-                return;
-              }
-              openPicker();
-            }}
-          >
-            <MapPinIcon />
-            {pickerOpen
-              ? "بستن نقشه"
-              : city?.trim() && !mapReadyCenter
-                ? "در حال یافتن موقعیت شهر…"
-                : "انتخاب موقعیت"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <MapPlaceSearch
+              variant="inline"
+              province={province || undefined}
+              city={city || undefined}
+              triggerLabel="جستجوی خیابان"
+              onSelect={handlePlaceSelect}
+            />
+            <Button
+              type="button"
+              variant={pickerOpen ? "secondary" : "outline"}
+              size="sm"
+              disabled={!pickerOpen && Boolean(city?.trim()) && !mapReadyCenter}
+              onClick={() => {
+                if (pickerOpen) {
+                  setPickerOpen(false);
+                  return;
+                }
+                openPicker();
+              }}
+            >
+              <MapPinIcon />
+              {pickerOpen
+                ? "بستن نقشه"
+                : city?.trim() && !mapReadyCenter
+                  ? "در حال یافتن موقعیت شهر…"
+                  : "انتخاب موقعیت"}
+            </Button>
+          </div>
         </div>
         {pickerOpen ? (
           <div className="h-72 w-full overflow-hidden rounded-lg border border-border/60">

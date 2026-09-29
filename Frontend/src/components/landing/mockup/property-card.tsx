@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   Share2,
   BedDouble,
@@ -16,17 +17,15 @@ import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 import { toFa } from "@/components/landing/data/content";
+import { landingListingPath, listingShareText } from "@/lib/landing-listing";
 import type { LandingFeaturedProperty } from "@/types";
 import { resolveMediaUrl } from "@/utils/media";
 
 async function shareProperty(property: LandingFeaturedProperty) {
+  const path = property.id ? landingListingPath(property.id) : "/listings";
   const url =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/#featured`
-      : "/#featured";
-  const text = [property.title, property.price, property.place]
-    .filter(Boolean)
-    .join(" · ");
+    typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+  const text = listingShareText(property);
   const payload = { title: property.title, text, url };
 
   try {
@@ -106,6 +105,13 @@ export function PropertyCard({
         className,
       )}
     >
+      {property.id ? (
+        <Link
+          href={landingListingPath(property.id)}
+          className="absolute inset-0 z-10"
+          aria-label={property.title}
+        />
+      ) : null}
       {/* ---- image stage ---- */}
       <div className="relative aspect-[4/3] overflow-hidden bg-muted">
         {showImage ? (
@@ -140,7 +146,7 @@ export function PropertyCard({
         </span>
 
         {/* share */}
-        <div className="absolute bottom-3 left-3 opacity-0 transition-all duration-300 translate-y-1 group-hover:translate-y-0 group-hover:opacity-100">
+        <div className="absolute bottom-3 left-3 z-20 opacity-0 transition-all duration-300 translate-y-1 group-hover:translate-y-0 group-hover:opacity-100">
           <button
             type="button"
             aria-label="اشتراک‌گذاری"
@@ -149,7 +155,7 @@ export function PropertyCard({
               e.stopPropagation();
               void shareProperty(property);
             }}
-            className="flex size-8 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition-transform hover:scale-110"
+            className="relative z-20 flex size-8 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition-transform hover:scale-110"
           >
             <Share2 className="size-3.5" />
           </button>

@@ -21,7 +21,9 @@ import {
   CUSTOMER_ROLE_LABELS,
   LEAD_INTENT_LABELS,
   PROPERTY_TYPE_LABELS,
+  SELECTABLE_PROPERTY_TYPES,
   USER_ROLE_LABELS,
+  selectablePropertyTypeValue,
 } from "@/constants";
 import {
   CustomerRole,
@@ -378,9 +380,14 @@ export function CustomerForm({
                 </Field>
                 <Field label="نوع ملک">
                   <RHFSelect
-                    value={leadPropertyType}
-                    onChange={setLeadPropertyType}
-                    options={Object.values(PropertyType).map((v) => ({
+                    value={
+                      selectablePropertyTypeValue(leadPropertyType) ||
+                      PropertyType.APARTMENT
+                    }
+                    onChange={(v) => {
+                      if (v) setLeadPropertyType(v);
+                    }}
+                    options={SELECTABLE_PROPERTY_TYPES.map((v) => ({
                       value: v,
                       label: PROPERTY_TYPE_LABELS[v],
                     }))}
@@ -390,6 +397,7 @@ export function CustomerForm({
               <Field label={leadIntent === LeadIntent.RENT ? "سقف اجاره / رهن" : "سقف بودجه"}>
                 <NumberInput
                   value={leadBudgetMax}
+                  groupThousands
                   onChange={(e) => setLeadBudgetMax(e.target.value)}
                   placeholder="0"
                 />

@@ -206,7 +206,7 @@ export function FeaturedListingOverlayEditor({
               dir="ltr"
               disabled={disabled || overlay.hideImages}
               value={overlay.image ?? ""}
-              placeholder="خالی = فقط عکس کاور"
+              placeholder="خالی = کاور فایل + بقیهٔ گالری"
               onChange={(e) => patch({ image: e.target.value })}
             />
           </Field>

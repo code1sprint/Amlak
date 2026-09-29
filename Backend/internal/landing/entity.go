@@ -166,20 +166,21 @@ type FeaturedListing struct {
 
 type FeaturedPropertyItem struct {
 	// ID is a stable public listing id (not the CRM property id).
-	ID       string `json:"id"`
-	Title    string `json:"title"`
-	Place    string `json:"place"`
-	Type     string `json:"type"`
-	Status   string `json:"status"` // فروش | اجاره
-	Price    string `json:"price"`
-	SubPrice string `json:"subPrice"`
-	Area     int    `json:"area"`
-	Rooms    int    `json:"rooms"`
-	Baths    int    `json:"baths"`
-	Img      string `json:"img"`
-	Gallery  int    `json:"gallery"`
-	Accent   string `json:"accent"`
-	Featured bool   `json:"featured"`
+	ID       string   `json:"id"`
+	Title    string   `json:"title"`
+	Place    string   `json:"place"`
+	Type     string   `json:"type"`
+	Status   string   `json:"status"` // فروش | اجاره
+	Price    string   `json:"price"`
+	SubPrice string   `json:"subPrice"`
+	Area     int      `json:"area"`
+	Rooms    int      `json:"rooms"`
+	Baths    int      `json:"baths"`
+	Img      string   `json:"img"`
+	Images   []string `json:"images,omitempty"`
+	Gallery  int      `json:"gallery"`
+	Accent   string   `json:"accent"`
+	Featured bool     `json:"featured"`
 
 	// Filter fields for public landing search (sanitized / overlay, not raw CRM).
 	City       string   `json:"city,omitempty"`
@@ -192,6 +193,30 @@ type FeaturedPropertyItem struct {
 	Warehouse  bool     `json:"warehouse,omitempty"`
 	HasGuard   bool     `json:"hasGuard,omitempty"`
 	Amenities  []string `json:"amenities,omitempty"`
+
+	// Safe CRM specs shown on the public detail page without overlay.
+	MasterRooms        int      `json:"masterRooms,omitempty"`
+	Floor              int      `json:"floor,omitempty"`
+	BuildingFloors     int      `json:"buildingFloors,omitempty"`
+	BuildingAge        string   `json:"buildingAge,omitempty"`
+	Usage              string   `json:"usage,omitempty"`
+	ParkingType        string   `json:"parkingType,omitempty"`
+	ElevatorType       string   `json:"elevatorType,omitempty"`
+	ArchitectureStyle  string   `json:"architectureStyle,omitempty"`
+	FacadeMaterial     string   `json:"facadeMaterial,omitempty"`
+	FlooringType       string   `json:"flooringType,omitempty"`
+	CabinetType        string   `json:"cabinetType,omitempty"`
+	PropertyCondition  string   `json:"propertyCondition,omitempty"`
+	UnitPosition       string   `json:"unitPosition,omitempty"`
+	LandArea           int      `json:"landArea,omitempty"`
+	VillaStructureType string   `json:"villaStructureType,omitempty"`
+	VillaPosition      string   `json:"villaPosition,omitempty"`
+	DeliveryStatus     string   `json:"deliveryStatus,omitempty"`
+	DeedStatuses       []string `json:"deedStatuses,omitempty"`
+	PriceNegotiable    bool     `json:"priceNegotiable,omitempty"`
+	PaymentCash        bool     `json:"paymentCash,omitempty"`
+	PaymentInstallment bool     `json:"paymentInstallment,omitempty"`
+	PaymentBarter      bool     `json:"paymentBarter,omitempty"`
 }
 
 type FeaturedFilter struct {

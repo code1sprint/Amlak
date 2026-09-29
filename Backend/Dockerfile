@@ -1,8 +1,8 @@
-# syntax=docker/dockerfile:1
-
 # -----------------------------------------------------------------------------
 # Builder
 # -----------------------------------------------------------------------------
+# Omit `# syntax=docker/dockerfile:1` — that image is pulled from Docker Hub
+# and ignores daemon registry-mirrors (403 on this host).
 FROM golang:1.26-alpine AS builder
 
 ENV GOPROXY=https://mirror.abrha.net/repository/go/,direct

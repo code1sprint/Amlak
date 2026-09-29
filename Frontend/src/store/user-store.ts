@@ -21,7 +21,7 @@ import { isAssignableStaffRole } from "@/lib/crm-access";
 
 interface UserState {
   users: User[];
-  /** Active SUPER_ADMIN / MANAGER / CONSULTANT for assignment pickers (not paginated). */
+  /** Active SUPER_ADMIN / MANAGER / CONSULTANT for assignment pickers and consultant display. */
   assignees: User[];
   currentUser: User | null;
   isAuthenticated: boolean;
@@ -40,7 +40,7 @@ interface UserState {
   loggingOut: boolean;
 
   fetchUsers: () => Promise<void>;
-  /** Load full active staff list for «مشاور مسئول» / consultant selects. */
+  /** Load active assignable staff for «مشاور مسئول» / consultant selects. */
   fetchAssignees: () => Promise<void>;
   getUserById: (id: string) => Promise<User | null>;
   createUser: (data: CreateUserInput) => Promise<User>;

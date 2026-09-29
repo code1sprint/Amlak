@@ -391,19 +391,28 @@ func (s *service) List(ctx context.Context, q ListUsersQuery) (*PaginatedUsersRe
 
 func (s *service) ListActive(ctx context.Context) ([]*UserResponse, error) {
 	active := true
-	users, _, err := s.repo.List(ctx, ListUsersQuery{
-		Page:      1,
-		Limit:     100,
-		SortBy:    "name",
-		SortOrder: "asc",
-		IsActive:  &active,
-	})
-	if err != nil {
-		return nil, err
+	const pageSize = 100
+	var all []*User
+	for page := 1; ; page++ {
+		users, total, err := s.repo.List(ctx, ListUsersQuery{
+			Page:      page,
+			Limit:     pageSize,
+			SortBy:    "name",
+			SortOrder: "asc",
+			IsActive:  &active,
+		})
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, users...)
+		if len(users) == 0 || int64(len(all)) >= total {
+			break
+		}
 	}
-	// Assignee pickers: SUPER_ADMIN / MANAGER / CONSULTANT (includes current user when eligible).
-	eligible := make([]*User, 0, len(users))
-	for _, u := range users {
+	// Assignee pickers: SUPER_ADMIN / MANAGER / CONSULTANT across every page.
+	// Never include recoverable passwords.
+	eligible := make([]*User, 0, len(all))
+	for _, u := range all {
 		if u == nil {
 			continue
 		}
@@ -412,7 +421,6 @@ func (s *service) ListActive(ctx context.Context) ([]*UserResponse, error) {
 			eligible = append(eligible, u)
 		}
 	}
-	// Never include recoverable passwords.
 	return ToResponseList(eligible, s.currentPolicy(ctx)), nil
 }
 

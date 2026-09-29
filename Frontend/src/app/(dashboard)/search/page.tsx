@@ -29,10 +29,12 @@ import {
   PROPERTY_CONDITION_LABELS,
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
+  SELECTABLE_PROPERTY_TYPES,
   UNIT_POSITION_LABELS,
   USAGE_TYPE_LABELS,
   allowedConditionsForPropertyType,
   isConditionAllowedForPropertyType,
+  propertyTypeMatchesFilter,
   ArchitectureStyle,
   DealType,
   ParkingType,
@@ -252,7 +254,12 @@ function matchesFilter(p: Property, f: SmartFilter): boolean {
     return false;
   }
   if (f.dealType !== "ALL" && p.dealType !== f.dealType) return false;
-  if (f.propertyType !== "ALL" && p.propertyType !== f.propertyType) return false;
+  if (
+    f.propertyType !== "ALL" &&
+    !propertyTypeMatchesFilter(p.propertyType, f.propertyType)
+  ) {
+    return false;
+  }
   if (f.usageType !== "ALL" && !propertyHasUsage(p, f.usageType)) return false;
   if (f.status !== "ALL" && p.status !== f.status) return false;
   if (f.rooms !== "ALL") {
@@ -532,7 +539,7 @@ export default function SmartSearchPage() {
                   onChange={(v) => update("propertyType", v as SmartFilter["propertyType"])}
                   options={[
                     { value: "ALL", label: "همه" },
-                    ...Object.values(PropertyType).map((t) => ({
+                    ...SELECTABLE_PROPERTY_TYPES.map((t) => ({
                       value: t,
                       label: PROPERTY_TYPE_LABELS[t],
                     })),

@@ -2,32 +2,70 @@ package property
 
 type CreatePropertyRequest struct {
 	// ID is an optional pre-allocated publicId (from image upload). Not Mongo ObjectID.
-	ID              string      `json:"id" validate:"omitempty"`
-	Code            string      `json:"code" validate:"omitempty"`
-	Title           string      `json:"title" validate:"required,min=2"`
-	Address         string      `json:"address" validate:"omitempty"`
-	City            string      `json:"city" validate:"omitempty"`
-	District        string      `json:"district" validate:"omitempty"`
-	Area            float64     `json:"area" validate:"omitempty"`
-	Price           float64     `json:"price" validate:"omitempty"`
-	Mortgage        float64     `json:"mortgage" validate:"omitempty"`
-	Rent            float64     `json:"rent" validate:"omitempty"`
-	PropertyType    string      `json:"propertyType" validate:"required,oneof=APARTMENT HOUSE VILLA OFFICE SHOP LAND"`
-	Rooms           int         `json:"rooms" validate:"omitempty"`
-	MasterRooms     int         `json:"masterRooms" validate:"omitempty"`
-	Floor           int         `json:"floor" validate:"omitempty"`
-	Parking         bool        `json:"parking"`
-	Elevator        bool        `json:"elevator"`
-	ElevatorType    string      `json:"elevatorType" validate:"omitempty"`
-	Warehouse       bool        `json:"warehouse"`
-	Images          []string    `json:"images" validate:"omitempty"`
-	Coordinates     Coordinates `json:"coordinates"`
-	Status          string      `json:"status" validate:"omitempty,oneof=AVAILABLE RESERVED SOLD RENTED ARCHIVED DRAFT"`
-	OwnerCustomerID string      `json:"ownerCustomerId" validate:"omitempty"`
-	OwnerID         string      `json:"ownerId" validate:"omitempty"` // frontend alias
-	ConsultantID    string      `json:"consultantId" validate:"omitempty"`
-	Description     string      `json:"description" validate:"omitempty"`
-	DealType        string      `json:"dealType" validate:"required,oneof=SALE PRE_SALE RENT PARTICIPATION"`
+	ID                      string      `json:"id" validate:"omitempty"`
+	Code                    string      `json:"code" validate:"omitempty"`
+	Title                   string      `json:"title" validate:"required,min=2"`
+	Address                 string      `json:"address" validate:"omitempty"`
+	City                    string      `json:"city" validate:"omitempty"`
+	District                string      `json:"district" validate:"omitempty"`
+	Area                    float64     `json:"area" validate:"omitempty"`
+	LandArea                float64     `json:"landArea" validate:"omitempty"`
+	VillaStructureType      string      `json:"villaStructureType" validate:"omitempty"`
+	VillaPosition           string      `json:"villaPosition" validate:"omitempty"`
+	LandWidth               float64     `json:"landWidth" validate:"omitempty"`
+	LandDepth               float64     `json:"landDepth" validate:"omitempty"`
+	PassageWidth            float64     `json:"passageWidth" validate:"omitempty"`
+	BuildingDensity         float64     `json:"buildingDensity" validate:"omitempty"`
+	OccupancyRatio          float64     `json:"occupancyRatio" validate:"omitempty"`
+	AllowedFloors           int         `json:"allowedFloors" validate:"omitempty"`
+	LandPlacement           string      `json:"landPlacement" validate:"omitempty"`
+	LandUseType             string      `json:"landUseType" validate:"omitempty"`
+	HasDilapidatedBuilding  bool        `json:"hasDilapidatedBuilding"`
+	ExistingBuildingArea    float64     `json:"existingBuildingArea" validate:"omitempty"`
+	HasMunicipalCorrection  bool        `json:"hasMunicipalCorrection"`
+	MunicipalCorrectionArea float64     `json:"municipalCorrectionArea" validate:"omitempty"`
+	Exchangeable            bool        `json:"exchangeable"`
+	LandSuitabilities       []string    `json:"landSuitabilities" validate:"omitempty"`
+	ConstructionPermit      string      `json:"constructionPermit" validate:"omitempty"`
+	HasThreePhasePower      bool        `json:"hasThreePhasePower"`
+	CommercialGroundFloor   bool        `json:"commercialGroundFloor"`
+	RequiredParkingCount    int         `json:"requiredParkingCount" validate:"omitempty"`
+	ShopFrontage            float64     `json:"shopFrontage" validate:"omitempty"`
+	ShopFloor               string      `json:"shopFloor" validate:"omitempty"`
+	ShopPlacement           string      `json:"shopPlacement" validate:"omitempty"`
+	ShopTenure              string      `json:"shopTenure" validate:"omitempty"`
+	ShopOccupancy           string      `json:"shopOccupancy" validate:"omitempty"`
+	Price                   float64     `json:"price" validate:"omitempty"`
+	Mortgage                float64     `json:"mortgage" validate:"omitempty"`
+	Rent                    float64     `json:"rent" validate:"omitempty"`
+	RentContractType        string      `json:"rentContractType" validate:"omitzero,oneof=MORTGAGE_ONLY MORTGAGE_AND_RENT RENT_ONLY"`
+	VacancyStatus           string      `json:"vacancyStatus" validate:"omitzero,oneof=VACANT TENANTED"`
+	LeaseDuration           string      `json:"leaseDuration" validate:"omitzero,oneof=SIX_MONTHS ONE_YEAR TWO_YEARS NEGOTIABLE"`
+	Furnishing              string      `json:"furnishing" validate:"omitzero,oneof=EMPTY SEMI FULL"`
+	RentConvertible         bool        `json:"rentConvertible"`
+	ConversionRate          float64     `json:"conversionRate" validate:"omitempty"`
+	MonthlyCharge           float64     `json:"monthlyCharge" validate:"omitempty"`
+	RentPaymentDue          string      `json:"rentPaymentDue" validate:"omitzero,oneof=MONTH_START MONTH_MID MONTH_END"`
+	PetsAllowed             string      `json:"petsAllowed" validate:"omitzero,oneof=ALLOWED NOT_ALLOWED"`
+	UtilitiesPayer          string      `json:"utilitiesPayer" validate:"omitzero,oneof=TENANT LANDLORD SHARED"`
+	CommercialRentSubject   string      `json:"commercialRentSubject" validate:"omitzero,oneof=PROPERTY GOODWILL PROPERTY_AND_GOODWILL"`
+	PropertyType            string      `json:"propertyType" validate:"required,oneof=APARTMENT HOUSE VILLA OFFICE SHOP LAND"`
+	Rooms                   int         `json:"rooms" validate:"omitempty"`
+	MasterRooms             int         `json:"masterRooms" validate:"omitempty"`
+	Floor                   int         `json:"floor" validate:"omitempty"`
+	Parking                 bool        `json:"parking"`
+	Elevator                bool        `json:"elevator"`
+	ElevatorType            string      `json:"elevatorType" validate:"omitempty"`
+	Warehouse               bool        `json:"warehouse"`
+	Images                  []string    `json:"images" validate:"omitempty"`
+	Coordinates             Coordinates `json:"coordinates"`
+	Status                  string      `json:"status" validate:"omitzero,oneof=AVAILABLE RESERVED SOLD RENTED ARCHIVED DRAFT"`
+	OwnerCustomerID         string      `json:"ownerCustomerId" validate:"omitempty"`
+	OwnerID                 string      `json:"ownerId" validate:"omitempty"` // frontend alias
+	ConsultantID            string      `json:"consultantId" validate:"omitempty"`
+	Description             string      `json:"description" validate:"omitempty"`
+	DealType                string      `json:"dealType" validate:"required,oneof=SALE PRE_SALE RENT PARTICIPATION"`
+	ListingMode             string      `json:"listingMode" validate:"omitzero,oneof=READY PRE_SALE"`
 
 	UsageType      string         `json:"usageType" validate:"omitempty"`
 	UsageTypes     []string       `json:"usageTypes" validate:"omitempty"`
@@ -41,6 +79,21 @@ type CreatePropertyRequest struct {
 	UnitsPerFloor  string         `json:"unitsPerFloor" validate:"omitempty"`
 	BuildingAge    string         `json:"buildingAge" validate:"omitempty"`
 	FullAddress    string         `json:"fullAddress" validate:"omitempty"`
+
+	ProjectName            string  `json:"projectName" validate:"omitempty"`
+	DeveloperName          string  `json:"developerName" validate:"omitempty"`
+	ProjectPhase           string  `json:"projectPhase" validate:"omitempty"`
+	UnitUnassigned         bool    `json:"unitUnassigned"`
+	ExpectedDeliveryJalali string  `json:"expectedDeliveryJalali" validate:"omitempty"`
+	ExpectedDeliverySeason string  `json:"expectedDeliverySeason" validate:"omitzero,oneof=SPRING SUMMER FALL WINTER"`
+	ConstructionProgress   string  `json:"constructionProgress" validate:"omitzero,oneof=FOUNDATION STRUCTURE ROUGH FINISHING FINAL"`
+	ProgressPercent        int     `json:"progressPercent" validate:"omitempty"`
+	DownPayment            float64 `json:"downPayment" validate:"omitempty"`
+	InstallmentCount       int     `json:"installmentCount" validate:"omitempty"`
+	InstallmentAmount      float64 `json:"installmentAmount" validate:"omitempty"`
+	DeliveryPayment        float64 `json:"deliveryPayment" validate:"omitempty"`
+	PreSaleContractStatus  string  `json:"preSaleContractStatus" validate:"omitzero,oneof=NOTARIZED PROMISSORY IN_PROGRESS"`
+	HasBuildingPermit      bool    `json:"hasBuildingPermit"`
 
 	PricePerMeter      float64 `json:"pricePerMeter" validate:"omitempty"`
 	PriceNegotiable    bool    `json:"priceNegotiable"`
@@ -80,31 +133,69 @@ type CreatePropertyRequest struct {
 }
 
 type UpdatePropertyRequest struct {
-	Code            *string      `json:"code" validate:"omitempty"`
-	Title           *string      `json:"title" validate:"omitempty,min=2"`
-	Address         *string      `json:"address" validate:"omitempty"`
-	City            *string      `json:"city" validate:"omitempty"`
-	District        *string      `json:"district" validate:"omitempty"`
-	Area            *float64     `json:"area" validate:"omitempty"`
-	Price           *float64     `json:"price" validate:"omitempty"`
-	Mortgage        *float64     `json:"mortgage" validate:"omitempty"`
-	Rent            *float64     `json:"rent" validate:"omitempty"`
-	PropertyType    *string      `json:"propertyType" validate:"omitempty,oneof=APARTMENT HOUSE VILLA OFFICE SHOP LAND"`
-	Rooms           *int         `json:"rooms" validate:"omitempty"`
-	MasterRooms     *int         `json:"masterRooms" validate:"omitempty"`
-	Floor           *int         `json:"floor" validate:"omitempty"`
-	Parking         *bool        `json:"parking" validate:"omitempty"`
-	Elevator        *bool        `json:"elevator" validate:"omitempty"`
-	ElevatorType    *string      `json:"elevatorType" validate:"omitempty"`
-	Warehouse       *bool        `json:"warehouse" validate:"omitempty"`
-	Images          []string     `json:"images" validate:"omitempty"`
-	Coordinates     *Coordinates `json:"coordinates" validate:"omitempty"`
-	Status          *string      `json:"status" validate:"omitempty,oneof=AVAILABLE RESERVED SOLD RENTED ARCHIVED DRAFT"`
-	OwnerCustomerID *string      `json:"ownerCustomerId" validate:"omitempty"`
-	OwnerID         *string      `json:"ownerId" validate:"omitempty"`
-	ConsultantID    *string      `json:"consultantId" validate:"omitempty"`
-	Description     *string      `json:"description" validate:"omitempty"`
-	DealType        *string      `json:"dealType" validate:"omitempty,oneof=SALE PRE_SALE RENT PARTICIPATION"`
+	Code                    *string      `json:"code" validate:"omitempty"`
+	Title                   *string      `json:"title" validate:"omitempty,min=2"`
+	Address                 *string      `json:"address" validate:"omitempty"`
+	City                    *string      `json:"city" validate:"omitempty"`
+	District                *string      `json:"district" validate:"omitempty"`
+	Area                    *float64     `json:"area" validate:"omitempty"`
+	LandArea                *float64     `json:"landArea" validate:"omitempty"`
+	VillaStructureType      *string      `json:"villaStructureType" validate:"omitempty"`
+	VillaPosition           *string      `json:"villaPosition" validate:"omitempty"`
+	LandWidth               *float64     `json:"landWidth" validate:"omitempty"`
+	LandDepth               *float64     `json:"landDepth" validate:"omitempty"`
+	PassageWidth            *float64     `json:"passageWidth" validate:"omitempty"`
+	BuildingDensity         *float64     `json:"buildingDensity" validate:"omitempty"`
+	OccupancyRatio          *float64     `json:"occupancyRatio" validate:"omitempty"`
+	AllowedFloors           *int         `json:"allowedFloors" validate:"omitempty"`
+	LandPlacement           *string      `json:"landPlacement" validate:"omitempty"`
+	LandUseType             *string      `json:"landUseType" validate:"omitempty"`
+	HasDilapidatedBuilding  *bool        `json:"hasDilapidatedBuilding" validate:"omitempty"`
+	ExistingBuildingArea    *float64     `json:"existingBuildingArea" validate:"omitempty"`
+	HasMunicipalCorrection  *bool        `json:"hasMunicipalCorrection" validate:"omitempty"`
+	MunicipalCorrectionArea *float64     `json:"municipalCorrectionArea" validate:"omitempty"`
+	Exchangeable            *bool        `json:"exchangeable" validate:"omitempty"`
+	LandSuitabilities       []string     `json:"landSuitabilities" validate:"omitempty"`
+	ConstructionPermit      *string      `json:"constructionPermit" validate:"omitempty"`
+	HasThreePhasePower      *bool        `json:"hasThreePhasePower" validate:"omitempty"`
+	CommercialGroundFloor   *bool        `json:"commercialGroundFloor" validate:"omitempty"`
+	RequiredParkingCount    *int         `json:"requiredParkingCount" validate:"omitempty"`
+	ShopFrontage            *float64     `json:"shopFrontage" validate:"omitempty"`
+	ShopFloor               *string      `json:"shopFloor" validate:"omitempty"`
+	ShopPlacement           *string      `json:"shopPlacement" validate:"omitempty"`
+	ShopTenure              *string      `json:"shopTenure" validate:"omitempty"`
+	ShopOccupancy           *string      `json:"shopOccupancy" validate:"omitempty"`
+	Price                   *float64     `json:"price" validate:"omitempty"`
+	Mortgage                *float64     `json:"mortgage" validate:"omitempty"`
+	Rent                    *float64     `json:"rent" validate:"omitempty"`
+	RentContractType        *string      `json:"rentContractType" validate:"omitzero,oneof=MORTGAGE_ONLY MORTGAGE_AND_RENT RENT_ONLY"`
+	VacancyStatus           *string      `json:"vacancyStatus" validate:"omitzero,oneof=VACANT TENANTED"`
+	LeaseDuration           *string      `json:"leaseDuration" validate:"omitzero,oneof=SIX_MONTHS ONE_YEAR TWO_YEARS NEGOTIABLE"`
+	Furnishing              *string      `json:"furnishing" validate:"omitzero,oneof=EMPTY SEMI FULL"`
+	RentConvertible         *bool        `json:"rentConvertible" validate:"omitempty"`
+	ConversionRate          *float64     `json:"conversionRate" validate:"omitempty"`
+	MonthlyCharge           *float64     `json:"monthlyCharge" validate:"omitempty"`
+	RentPaymentDue          *string      `json:"rentPaymentDue" validate:"omitzero,oneof=MONTH_START MONTH_MID MONTH_END"`
+	PetsAllowed             *string      `json:"petsAllowed" validate:"omitzero,oneof=ALLOWED NOT_ALLOWED"`
+	UtilitiesPayer          *string      `json:"utilitiesPayer" validate:"omitzero,oneof=TENANT LANDLORD SHARED"`
+	CommercialRentSubject   *string      `json:"commercialRentSubject" validate:"omitzero,oneof=PROPERTY GOODWILL PROPERTY_AND_GOODWILL"`
+	PropertyType            *string      `json:"propertyType" validate:"omitzero,oneof=APARTMENT HOUSE VILLA OFFICE SHOP LAND"`
+	Rooms                   *int         `json:"rooms" validate:"omitempty"`
+	MasterRooms             *int         `json:"masterRooms" validate:"omitempty"`
+	Floor                   *int         `json:"floor" validate:"omitempty"`
+	Parking                 *bool        `json:"parking" validate:"omitempty"`
+	Elevator                *bool        `json:"elevator" validate:"omitempty"`
+	ElevatorType            *string      `json:"elevatorType" validate:"omitempty"`
+	Warehouse               *bool        `json:"warehouse" validate:"omitempty"`
+	Images                  []string     `json:"images" validate:"omitempty"`
+	Coordinates             *Coordinates `json:"coordinates" validate:"omitempty"`
+	Status                  *string      `json:"status" validate:"omitzero,oneof=AVAILABLE RESERVED SOLD RENTED ARCHIVED DRAFT"`
+	OwnerCustomerID         *string      `json:"ownerCustomerId" validate:"omitempty"`
+	OwnerID                 *string      `json:"ownerId" validate:"omitempty"`
+	ConsultantID            *string      `json:"consultantId" validate:"omitempty"`
+	Description             *string      `json:"description" validate:"omitempty"`
+	DealType                *string      `json:"dealType" validate:"omitzero,oneof=SALE PRE_SALE RENT PARTICIPATION"`
+	ListingMode             *string      `json:"listingMode" validate:"omitzero,oneof=READY PRE_SALE"`
 
 	UsageType      *string        `json:"usageType" validate:"omitempty"`
 	UsageTypes     []string       `json:"usageTypes" validate:"omitempty"`
@@ -118,6 +209,21 @@ type UpdatePropertyRequest struct {
 	UnitsPerFloor  *string        `json:"unitsPerFloor" validate:"omitempty"`
 	BuildingAge    *string        `json:"buildingAge" validate:"omitempty"`
 	FullAddress    *string        `json:"fullAddress" validate:"omitempty"`
+
+	ProjectName            *string  `json:"projectName" validate:"omitempty"`
+	DeveloperName          *string  `json:"developerName" validate:"omitempty"`
+	ProjectPhase           *string  `json:"projectPhase" validate:"omitempty"`
+	UnitUnassigned         *bool    `json:"unitUnassigned" validate:"omitempty"`
+	ExpectedDeliveryJalali *string  `json:"expectedDeliveryJalali" validate:"omitempty"`
+	ExpectedDeliverySeason *string  `json:"expectedDeliverySeason" validate:"omitzero,oneof=SPRING SUMMER FALL WINTER"`
+	ConstructionProgress   *string  `json:"constructionProgress" validate:"omitzero,oneof=FOUNDATION STRUCTURE ROUGH FINISHING FINAL"`
+	ProgressPercent        *int     `json:"progressPercent" validate:"omitempty"`
+	DownPayment            *float64 `json:"downPayment" validate:"omitempty"`
+	InstallmentCount       *int     `json:"installmentCount" validate:"omitempty"`
+	InstallmentAmount      *float64 `json:"installmentAmount" validate:"omitempty"`
+	DeliveryPayment        *float64 `json:"deliveryPayment" validate:"omitempty"`
+	PreSaleContractStatus  *string  `json:"preSaleContractStatus" validate:"omitzero,oneof=NOTARIZED PROMISSORY IN_PROGRESS"`
+	HasBuildingPermit      *bool    `json:"hasBuildingPermit" validate:"omitempty"`
 
 	PricePerMeter      *float64 `json:"pricePerMeter" validate:"omitempty"`
 	PriceNegotiable    *bool    `json:"priceNegotiable" validate:"omitempty"`
@@ -176,6 +282,10 @@ type ListPropertiesQuery struct {
 	Code            string
 	MinPrice        *float64
 	MaxPrice        *float64
+	MinMortgage     *float64
+	MaxMortgage     *float64
+	MinRent         *float64
+	MaxRent         *float64
 	MinArea         *float64
 	MaxArea         *float64
 	Rooms           *int
@@ -196,32 +306,70 @@ type ListPropertiesQuery struct {
 }
 
 type PropertyResponse struct {
-	ID              string      `json:"id"`
-	Code            string      `json:"code"`
-	Title           string      `json:"title"`
-	Address         string      `json:"address"`
-	City            string      `json:"city"`
-	District        string      `json:"district"`
-	Area            float64     `json:"area"`
-	Price           float64     `json:"price"`
-	Mortgage        float64     `json:"mortgage"`
-	Rent            float64     `json:"rent"`
-	PropertyType    string      `json:"propertyType"`
-	Rooms           int         `json:"rooms"`
-	MasterRooms     int         `json:"masterRooms"`
-	Floor           int         `json:"floor"`
-	Parking         bool        `json:"parking"`
-	Elevator        bool        `json:"elevator"`
-	ElevatorType    string      `json:"elevatorType,omitempty"`
-	Warehouse       bool        `json:"warehouse"`
-	Images          []string    `json:"images"`
-	Coordinates     Coordinates `json:"coordinates"`
-	Status          string      `json:"status"`
-	OwnerCustomerID string      `json:"ownerCustomerId"`
-	OwnerID         string      `json:"ownerId"`
-	ConsultantID    string      `json:"consultantId"`
-	Description     string      `json:"description"`
-	DealType        string      `json:"dealType"`
+	ID                      string      `json:"id"`
+	Code                    string      `json:"code"`
+	Title                   string      `json:"title"`
+	Address                 string      `json:"address"`
+	City                    string      `json:"city"`
+	District                string      `json:"district"`
+	Area                    float64     `json:"area"`
+	LandArea                float64     `json:"landArea,omitempty"`
+	VillaStructureType      string      `json:"villaStructureType,omitempty"`
+	VillaPosition           string      `json:"villaPosition,omitempty"`
+	LandWidth               float64     `json:"landWidth,omitempty"`
+	LandDepth               float64     `json:"landDepth,omitempty"`
+	PassageWidth            float64     `json:"passageWidth,omitempty"`
+	BuildingDensity         float64     `json:"buildingDensity,omitempty"`
+	OccupancyRatio          float64     `json:"occupancyRatio,omitempty"`
+	AllowedFloors           int         `json:"allowedFloors,omitempty"`
+	LandPlacement           string      `json:"landPlacement,omitempty"`
+	LandUseType             string      `json:"landUseType,omitempty"`
+	HasDilapidatedBuilding  bool        `json:"hasDilapidatedBuilding,omitempty"`
+	ExistingBuildingArea    float64     `json:"existingBuildingArea,omitempty"`
+	HasMunicipalCorrection  bool        `json:"hasMunicipalCorrection,omitempty"`
+	MunicipalCorrectionArea float64     `json:"municipalCorrectionArea,omitempty"`
+	Exchangeable            bool        `json:"exchangeable,omitempty"`
+	LandSuitabilities       []string    `json:"landSuitabilities,omitempty"`
+	ConstructionPermit      string      `json:"constructionPermit,omitempty"`
+	HasThreePhasePower      bool        `json:"hasThreePhasePower,omitempty"`
+	CommercialGroundFloor   bool        `json:"commercialGroundFloor,omitempty"`
+	RequiredParkingCount    int         `json:"requiredParkingCount,omitempty"`
+	ShopFrontage            float64     `json:"shopFrontage,omitempty"`
+	ShopFloor               string      `json:"shopFloor,omitempty"`
+	ShopPlacement           string      `json:"shopPlacement,omitempty"`
+	ShopTenure              string      `json:"shopTenure,omitempty"`
+	ShopOccupancy           string      `json:"shopOccupancy,omitempty"`
+	Price                   float64     `json:"price"`
+	Mortgage                float64     `json:"mortgage"`
+	Rent                    float64     `json:"rent"`
+	RentContractType        string      `json:"rentContractType,omitempty"`
+	VacancyStatus           string      `json:"vacancyStatus,omitempty"`
+	LeaseDuration           string      `json:"leaseDuration,omitempty"`
+	Furnishing              string      `json:"furnishing,omitempty"`
+	RentConvertible         bool        `json:"rentConvertible,omitempty"`
+	ConversionRate          float64     `json:"conversionRate,omitempty"`
+	MonthlyCharge           float64     `json:"monthlyCharge,omitempty"`
+	RentPaymentDue          string      `json:"rentPaymentDue,omitempty"`
+	PetsAllowed             string      `json:"petsAllowed,omitempty"`
+	UtilitiesPayer          string      `json:"utilitiesPayer,omitempty"`
+	CommercialRentSubject   string      `json:"commercialRentSubject,omitempty"`
+	PropertyType            string      `json:"propertyType"`
+	Rooms                   int         `json:"rooms"`
+	MasterRooms             int         `json:"masterRooms"`
+	Floor                   int         `json:"floor"`
+	Parking                 bool        `json:"parking"`
+	Elevator                bool        `json:"elevator"`
+	ElevatorType            string      `json:"elevatorType,omitempty"`
+	Warehouse               bool        `json:"warehouse"`
+	Images                  []string    `json:"images"`
+	Coordinates             Coordinates `json:"coordinates"`
+	Status                  string      `json:"status"`
+	OwnerCustomerID         string      `json:"ownerCustomerId"`
+	OwnerID                 string      `json:"ownerId"`
+	ConsultantID            string      `json:"consultantId"`
+	Description             string      `json:"description"`
+	DealType                string      `json:"dealType"`
+	ListingMode             string      `json:"listingMode,omitempty"`
 
 	UsageType      string         `json:"usageType,omitempty"`
 	UsageTypes     []string       `json:"usageTypes"`
@@ -235,6 +383,21 @@ type PropertyResponse struct {
 	UnitsPerFloor  string         `json:"unitsPerFloor,omitempty"`
 	BuildingAge    string         `json:"buildingAge,omitempty"`
 	FullAddress    string         `json:"fullAddress,omitempty"`
+
+	ProjectName            string  `json:"projectName,omitempty"`
+	DeveloperName          string  `json:"developerName,omitempty"`
+	ProjectPhase           string  `json:"projectPhase,omitempty"`
+	UnitUnassigned         bool    `json:"unitUnassigned,omitempty"`
+	ExpectedDeliveryJalali string  `json:"expectedDeliveryJalali,omitempty"`
+	ExpectedDeliverySeason string  `json:"expectedDeliverySeason,omitempty"`
+	ConstructionProgress   string  `json:"constructionProgress,omitempty"`
+	ProgressPercent        int     `json:"progressPercent,omitempty"`
+	DownPayment            float64 `json:"downPayment,omitempty"`
+	InstallmentCount       int     `json:"installmentCount,omitempty"`
+	InstallmentAmount      float64 `json:"installmentAmount,omitempty"`
+	DeliveryPayment        float64 `json:"deliveryPayment,omitempty"`
+	PreSaleContractStatus  string  `json:"preSaleContractStatus,omitempty"`
+	HasBuildingPermit      bool    `json:"hasBuildingPermit,omitempty"`
 
 	PricePerMeter      float64 `json:"pricePerMeter,omitempty"`
 	PriceNegotiable    bool    `json:"priceNegotiable"`

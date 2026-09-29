@@ -27,7 +27,7 @@ export interface CustomerNotesProps {
 }
 
 export function CustomerNotes({ customerId }: CustomerNotesProps) {
-  const users = useUserStore((s) => s.users);
+  const users = useUserStore((s) => s.assignees);
   const currentUser = useUserStore((s) => s.currentUser);
   const userById = React.useMemo(() => {
     const map = new Map<string, User>();

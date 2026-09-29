@@ -143,6 +143,7 @@ func (a *App) registerRoutes() {
 	locations.GET("/provinces/:province/cities", a.LocationHandler.ListCities)
 	locations.GET("/cities", a.LocationHandler.ListCities)
 	locations.GET("/geocode", a.LocationHandler.Geocode)
+	locations.GET("/search", a.LocationHandler.SearchPlaces)
 
 	// Mutations are SUPER_ADMIN-only inside the permission service.
 	perms := protected.Group("/permissions")

@@ -9,9 +9,8 @@ Public entry: **Nginx only** on ports **80** and **443**.
 | `https://amlakepaliz.ir` | `frontend:3000` (public website; `/login` + CRM paths → `crm`) |
 | `https://crm.amlakepaliz.ir` | `frontend:3000` (same Next.js app / CRM; `/` → `/login`) |
 | `https://api.amlakepaliz.ir` | `api:8080` |
-| `https://ci.amlakepaliz.ir` | `drone:80` (Drone CI) |
 
-Do **not** publish host ports for frontend, API, MongoDB, Redis, MinIO, Drone, or the Drone runner.
+Do **not** publish host ports for frontend, API, MongoDB, Redis, or MinIO.
 
 ---
 
@@ -36,6 +35,30 @@ sudo usermod -aG docker "$USER"
 docker version
 docker compose version
 ```
+
+### Docker Hub mirror (required on Iranian IPs)
+
+Docker Hub (`registry-1.docker.io`) returns **403** from this VPS (export-control block). `registry-mirrors` in the **host** daemon applies to `docker pull` / `FROM` images (`golang`, `node`, `alpine`, `nginx`, …). It does **not** reliably apply to `# syntax=docker/dockerfile:1`, which is why the app Dockerfiles omit that line.
+
+```bash
+# Merge into /etc/docker/daemon.json if the file already has other keys.
+sudo tee /etc/docker/daemon.json >/dev/null <<'EOF'
+{
+  "registry-mirrors": [
+    "https://docker.arvancloud.ir",
+    "https://mirror.gcr.io"
+  ]
+}
+EOF
+
+sudo systemctl restart docker
+docker info | grep -A5 'Registry Mirrors'
+docker pull alpine:3.21
+```
+
+Restarting `docker` briefly interrupts Compose unless `live-restore` is enabled. After this, `docker compose build` uses the mirror without login to Hub.
+
+**Do not** add `insecure-registries` for these HTTPS mirrors.
 
 ---
 
@@ -302,42 +325,13 @@ Never `docker compose down -v` on production.
 
 ---
 
-## Drone CI setup
+## Deploy
 
-Pipeline file: `.drone.yml` (push to `main` → compile checks → tagged image deploy via `./deploy/deploy.sh`).
+On the VPS, from the repo root (`/opt/amlak`):
 
-Production deploy flow:
+```bash
+git pull origin main
+docker compose up -d --build --force-recreate
+```
 
-1. CI builds/vets frontend and backend (fail fast).
-2. SSH to the VPS: `git pull origin main && ./deploy/deploy.sh $DRONE_COMMIT_SHA`.
-3. Script builds `amlak-frontend:<sha>` / `amlak-api:<sha>`, switches Compose to those tags, waits for health, smoke-tests, and auto-rollbacks on failure.
-4. Manual rollback: `./deploy/rollback.sh` (uses `deploy/state/previous`).
-
-### Secrets in `.env` (Compose → Drone server)
-
-| Variable | Source |
-|----------|--------|
-| `DRONE_GITHUB_CLIENT_ID` | GitHub OAuth App → Client ID |
-| `DRONE_GITHUB_CLIENT_SECRET` | GitHub OAuth App → Client secret |
-| `DRONE_RPC_SECRET` | Shared server↔runner secret (`openssl rand -hex 16`) |
-
-Create the OAuth App at GitHub → Settings → Developer settings → OAuth Apps:
-
-- **Homepage URL:** `https://ci.amlakepaliz.ir`
-- **Authorization callback URL:** `https://ci.amlakepaliz.ir/login`
-
-Filling real Client ID/Secret is a **manual** step outside Compose/repo config.
-
-### Secrets in Drone UI (not in `.env`)
-
-Repo → **Settings → Secrets** (used by the `deploy` step via `from_secret`):
-
-| Secret name | Purpose |
-|-------------|---------|
-| `deploy_host` | Production SSH host |
-| `deploy_user` | SSH username |
-| `deploy_ssh_key` | Private SSH key for deploy |
-
-### Security warning — Docker socket
-
-`drone-runner` mounts the **host** `/var/run/docker.sock`. Anyone who can push a pipeline that the runner accepts effectively has Docker control on that host. Restrict repo activation, trusted users, and who can edit `.drone.yml`.
+Compose builds `amlak-frontend:latest` and `amlak-api:latest` and recreates the stack. Data volumes are kept.

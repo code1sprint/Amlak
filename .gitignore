@@ -3,7 +3,6 @@
 .env.local
 .env.production
 .env.*.local
-.env.images
 !.env.example
 !.env.production.example
 

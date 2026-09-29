@@ -1,8 +1,8 @@
-# syntax=docker/dockerfile:1
-
 # -----------------------------------------------------------------------------
 # Dependencies
 # -----------------------------------------------------------------------------
+# Omit `# syntax=docker/dockerfile:1` — that image is pulled from Docker Hub
+# and ignores daemon registry-mirrors (403 on this host).
 FROM node:22-alpine3.21 AS deps
 WORKDIR /app
 

@@ -60,13 +60,14 @@ function isPathLink(href: string) {
   return href.startsWith("/") && !href.startsWith("/#");
 }
 
-export function SiteNav() {
-  const [scrolled, setScrolled] = React.useState(false);
+export function SiteNav({ solid = false }: { solid?: boolean }) {
+  const [scrolled, setScrolled] = React.useState(solid);
   const [open, setOpen] = React.useState(false);
   const { content } = useLandingContent();
   const pathname = usePathname();
   const isHome = pathname === "/";
   const isAbout = pathname === "/about";
+  const isListings = pathname.startsWith("/listings");
 
   const navLinks = React.useMemo(() => {
     const vis = content.visibility;
@@ -120,14 +121,24 @@ export function SiteNav() {
   const active = useActiveSection(ids);
 
   React.useEffect(() => {
+    if (solid) {
+      setScrolled(true);
+      return;
+    }
     const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [solid]);
 
   function linkActive(href: string) {
     if (href === "/about" || href.startsWith("/about#")) return isAbout;
+    if (
+      isListings &&
+      (href === "/listings" || href.includes("featured") || href.includes("#featured"))
+    ) {
+      return true;
+    }
     if (!isHome) return false;
     const sectionId = href.replace(/^\/?#/, "");
     return active === sectionId;

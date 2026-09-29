@@ -79,6 +79,10 @@ export function parseSheetFilterQuery(
       consultantId: readParam(params, "consultantId"),
       minPrice: readNumber(params, "minPrice"),
       maxPrice: readNumber(params, "maxPrice"),
+      minMortgage: readNumber(params, "minMortgage"),
+      maxMortgage: readNumber(params, "maxMortgage"),
+      minRent: readNumber(params, "minRent"),
+      maxRent: readNumber(params, "maxRent"),
       minArea: readNumber(params, "minArea"),
       maxArea: readNumber(params, "maxArea"),
       rooms: readNumber(params, "rooms"),
@@ -120,6 +124,10 @@ export function buildSheetFilterHref(query: {
   setIf("consultantId", filters.consultantId);
   setIf("minPrice", filters.minPrice);
   setIf("maxPrice", filters.maxPrice);
+  setIf("minMortgage", filters.minMortgage);
+  setIf("maxMortgage", filters.maxMortgage);
+  setIf("minRent", filters.minRent);
+  setIf("maxRent", filters.maxRent);
   setIf("minArea", filters.minArea);
   setIf("maxArea", filters.maxArea);
   setIf("rooms", filters.rooms);
