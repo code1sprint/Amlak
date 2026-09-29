@@ -5,6 +5,7 @@
 
 import { z } from "zod";
 
+import { parseOptionalAmount } from "@/modules/leads/lead-schema";
 import {
   CommissionSettlementStatus,
   DealPartyRole,
@@ -22,11 +23,11 @@ const CREATE_STATUS_VALUES = [
   DealStatus.ACTIVE_NEGOTIATION,
 ] as const;
 
-/** Empty input → undefined; otherwise non-negative number. */
-const optionalMoney = z.preprocess((value) => {
-  if (value === "" || value === null || value === undefined) return undefined;
-  return value;
-}, z.coerce.number().min(0, "مبلغ نمی‌تواند منفی باشد").optional());
+/** Empty or thousand-grouped input ("1,500,000") → number or undefined. */
+const optionalMoney = z.preprocess(
+  (value) => parseOptionalAmount(value),
+  z.number().min(0, "مبلغ نمی‌تواند منفی باشد").optional(),
+);
 
 export const dealSchema = z
   .object({

@@ -35,6 +35,7 @@ import { useLeadStore } from "@/store/lead-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
+import { PhoneInput } from "@/components/ui/phone-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -49,6 +50,7 @@ import {
   formValuesToCreateLeadInput,
   leadDefaultValues,
   leadSchema,
+  parseOptionalAmount,
   type LeadFormValues,
 } from "./lead-schema";
 
@@ -62,6 +64,23 @@ export interface LeadFormProps {
   canReassign?: boolean;
   onSuccess?: (lead: Lead) => void;
   className?: string;
+}
+
+function customerOptionLabel(customer: Customer): string {
+  if (customer.contactRestricted) return `${customer.name} — شماره محفوظ`;
+  return `${customer.name} — ${customer.mobile}`;
+}
+
+function mapLeadCreateError(err: unknown): string {
+  const message = err instanceof Error ? err.message : "";
+  const map: Record<string, string> = {
+    "owner mobile does not match":
+      "شماره واردشده با شماره ثبت‌شده مشتری هم‌خوان نیست",
+    "ownerMobile is required": "شماره موبایل مشتری الزامی است",
+    "invalid mobile number": "شماره موبایل معتبر نیست",
+  };
+  if (message && map[message]) return map[message];
+  return message || "ثبت لید ناموفق بود";
 }
 
 function Field({
@@ -102,6 +121,7 @@ export function LeadForm({
 }: LeadFormProps) {
   const createLead = useLeadStore((s) => s.createLead);
   const [areaDraft, setAreaDraft] = React.useState("");
+  const initialCustomer = customers.find((c) => c.id === defaultCustomerId);
 
   const {
     register,
@@ -117,12 +137,27 @@ export function LeadForm({
       customerId: defaultCustomerId ?? "",
       assignedConsultantId: defaultConsultantId ?? "",
       stage: FollowUpStatus.NEW,
+      contactRestricted: Boolean(initialCustomer?.contactRestricted),
+      ownerMobile: "",
     },
   });
 
   const intent = watch("intent");
   const preferredAreas = watch("preferredAreas") ?? [];
   const propertyTypes = watch("propertyTypes") ?? [];
+  const customerId = watch("customerId");
+  const contactRestricted = watch("contactRestricted");
+  const prevCustomerId = React.useRef(customerId);
+
+  React.useEffect(() => {
+    const selected = customers.find((c) => c.id === customerId);
+    const nextRestricted = Boolean(selected?.contactRestricted);
+    setValue("contactRestricted", nextRestricted);
+    if (prevCustomerId.current !== customerId) {
+      if (nextRestricted) setValue("ownerMobile", "");
+      prevCustomerId.current = customerId;
+    }
+  }, [customerId, customers, setValue]);
 
   const onSubmit = async (values: LeadFormValues) => {
     try {
@@ -138,7 +173,7 @@ export function LeadForm({
       toast.success("لید با موفقیت ثبت شد");
       onSuccess?.(created);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "ثبت لید ناموفق بود");
+      toast.error(mapLeadCreateError(err));
     }
   };
 
@@ -162,11 +197,13 @@ export function LeadForm({
             name="customerId"
             render={({ field }) => (
               <Select
-                value={field.value || undefined}
-                onValueChange={field.onChange}
+                value={field.value ?? ""}
+                onValueChange={(value) => {
+                  if (value != null) field.onChange(value);
+                }}
                 items={customers.map((c) => ({
                   value: c.id,
-                  label: `${c.name} — ${c.mobile}`,
+                  label: customerOptionLabel(c),
                 }))}
               >
                 <SelectTrigger className="w-full">
@@ -175,7 +212,7 @@ export function LeadForm({
                 <SelectContent>
                   {customers.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
-                      {c.name} — {c.mobile}
+                      {customerOptionLabel(c)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -184,14 +221,44 @@ export function LeadForm({
           />
         </Field>
 
+        {contactRestricted ? (
+          <div className="space-y-2 sm:col-span-2">
+            <Field
+              label="شماره موبایل مشتری"
+              htmlFor="ownerMobile"
+              required
+              error={errors.ownerMobile?.message}
+            >
+              <Controller
+                control={control}
+                name="ownerMobile"
+                render={({ field }) => (
+                  <PhoneInput
+                    id="ownerMobile"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    name={field.name}
+                  />
+                )}
+              />
+            </Field>
+            <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-950 dark:text-amber-100">
+              شماره این مشتری محفوظ است؛ برای ثبت لید باید همان شماره را خودتان وارد کنید. در صورت تطابق، این مشتری به شما منتقل می‌شود.
+            </p>
+          </div>
+        ) : null}
+
         <Field label="مشاور مسئول" required error={errors.assignedConsultantId?.message}>
           <Controller
             control={control}
             name="assignedConsultantId"
             render={({ field }) => (
               <Select
-                value={field.value || undefined}
-                onValueChange={field.onChange}
+                value={field.value ?? ""}
+                onValueChange={(value) => {
+                  if (value != null) field.onChange(value);
+                }}
                 disabled={!canReassign}
                 items={consultants.map((u) => ({
                   value: u.id,
@@ -299,14 +366,19 @@ export function LeadForm({
         <Field
           label={intent === LeadIntent.RENT ? "سقف اجاره / رهن" : "سقف بودجه"}
           htmlFor="budget"
+          error={
+            intent === LeadIntent.RENT
+              ? errors.rentMax?.message
+              : errors.budgetMax?.message
+          }
         >
           <NumberInput
             id="budget"
             placeholder="0"
-            {...register(
-              intent === LeadIntent.RENT ? "rentMax" : "budgetMax",
-              { setValueAs: (v) => (v === "" || v == null ? undefined : Number(v)) },
-            )}
+            groupThousands
+            {...register(intent === LeadIntent.RENT ? "rentMax" : "budgetMax", {
+              setValueAs: parseOptionalAmount,
+            })}
           />
         </Field>
       </div>

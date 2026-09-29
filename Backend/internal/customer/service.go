@@ -18,6 +18,9 @@ type Service interface {
 	Create(ctx context.Context, req CreateCustomerRequest) (*CustomerResponse, error)
 	GetByID(ctx context.Context, id string) (*CustomerResponse, error)
 	GetOwnerContact(ctx context.Context, id string) (name, mobile, assignedConsultantID string, err error)
+	// ClaimAssignedConsultant sets the assignee after a successful lead mobile proof.
+	// It bypasses the Update rule that blocks a consultant from reassigning a customer.
+	ClaimAssignedConsultant(ctx context.Context, customerID, userID string) error
 	Update(ctx context.Context, id string, req UpdateCustomerRequest) (*CustomerResponse, error)
 	UpdateStatus(ctx context.Context, id string, isActive bool) (*CustomerResponse, error)
 	SoftDelete(ctx context.Context, id string) error
@@ -160,14 +163,35 @@ func (s *service) GetByID(ctx context.Context, id string) (*CustomerResponse, er
 }
 
 // GetOwnerContact returns unredacted name, mobile, and assignee for internal
-// property linking. Callers use mobile only to compare a typed proof; they must
-// not copy it onto a client response.
+// proof comparison (property link and lead create). Callers use mobile only to
+// compare a typed proof; they must not copy it onto a client response.
 func (s *service) GetOwnerContact(ctx context.Context, id string) (name, mobile, assignedConsultantID string, err error) {
 	c, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return "", "", "", err
 	}
 	return c.Name, c.Mobile, c.AssignedConsultantID, nil
+}
+
+// ClaimAssignedConsultant sets assignedConsultantId to userID. Lead create calls
+// this only after the typed mobile matches the stored number. It does not apply
+// requireCanManage or the consultant "cannot assign customer to another consultant"
+// guard on Update.
+func (s *service) ClaimAssignedConsultant(ctx context.Context, customerID, userID string) error {
+	customerID = strings.TrimSpace(customerID)
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return errormap.New(400, "user is required", errormap.ErrValidation)
+	}
+	c, err := s.repo.FindByID(ctx, customerID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(c.AssignedConsultantID) == userID {
+		return nil
+	}
+	c.AssignedConsultantID = userID
+	return s.repo.Update(ctx, c)
 }
 
 func (s *service) requireCanManage(ctx context.Context, c *Customer) error {

@@ -8,12 +8,17 @@ import (
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/phone"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
 )
 
 // CustomerChecker verifies a customer exists before linking a lead.
 type CustomerChecker interface {
 	GetByID(ctx context.Context, id string) (*customer.CustomerResponse, error)
+	// GetOwnerContact returns unredacted mobile for proof comparison only.
+	GetOwnerContact(ctx context.Context, id string) (name, mobile, assignedConsultantID string, err error)
+	// ClaimAssignedConsultant sets the customer assignee after a matching proof.
+	ClaimAssignedConsultant(ctx context.Context, customerID, userID string) error
 }
 
 // PermissionChecker looks up module actions for the caller's role.
@@ -92,8 +97,21 @@ func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadRespo
 		}
 		return nil, err
 	}
-	if cust.ContactRestricted {
-		return nil, errormap.New(403, "owner contact is restricted", errormap.ErrForbidden)
+	// Restricted consultants must prove they know the mobile. A match claims the
+	// customer for the logged-in user. Viewers who already see contact (assignee,
+	// listing consultant, manager) keep the previous create path and do not claim.
+	needsClaim := cust.ContactRestricted
+	if needsClaim {
+		_, storedMobile, _, err := s.customers.GetOwnerContact(ctx, customerID)
+		if err != nil {
+			if err == errormap.ErrNotFound {
+				return nil, errormap.New(400, "customer not found", errormap.ErrValidation)
+			}
+			return nil, err
+		}
+		if err := verifyOwnerMobileProof(req.OwnerMobile, storedMobile); err != nil {
+			return nil, err
+		}
 	}
 
 	assignee := strings.TrimSpace(req.AssignedConsultantID)
@@ -149,10 +167,46 @@ func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadRespo
 		ClosedAt:             closedAt,
 	}
 
+	if needsClaim {
+		actor := strings.TrimSpace(requestctx.UserID(ctx))
+		if err := s.customers.ClaimAssignedConsultant(ctx, customerID, actor); err != nil {
+			return nil, err
+		}
+	}
+
 	if err := s.repo.Create(ctx, l); err != nil {
 		return nil, err
 	}
 	return ToResponse(l), nil
+}
+
+// verifyOwnerMobileProof requires the entered mobile to match the stored owner
+// mobile after normalization. Does not include the real number in the error.
+func verifyOwnerMobileProof(entered, stored string) error {
+	entered = strings.TrimSpace(entered)
+	if entered == "" {
+		return errormap.New(400, "ownerMobile is required", errormap.ErrValidation)
+	}
+	enteredNorm, err := normalizeOptionalMobile(entered)
+	if err != nil {
+		return err
+	}
+	storedNorm := phone.NormalizeIranMobile(strings.TrimSpace(stored))
+	if storedNorm == "" || enteredNorm != storedNorm {
+		return errormap.New(400, "owner mobile does not match", errormap.ErrValidation)
+	}
+	return nil
+}
+
+func normalizeOptionalMobile(raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", nil
+	}
+	if !phone.IsValidIranMobile(raw) {
+		return "", errormap.New(400, "invalid mobile number", errormap.ErrValidation)
+	}
+	return phone.NormalizeIranMobile(raw), nil
 }
 
 func (s *service) GetByID(ctx context.Context, id string) (*LeadResponse, error) {

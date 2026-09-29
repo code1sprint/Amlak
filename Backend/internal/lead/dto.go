@@ -16,6 +16,9 @@ type CreateLeadRequest struct {
 	RoomsMin             *int     `json:"roomsMin" validate:"omitempty"`
 	Notes                string   `json:"notes" validate:"omitempty"`
 	AssignedConsultantID string   `json:"assignedConsultantId" validate:"omitempty"`
+	// OwnerMobile is proof of knowledge when the customer contact is restricted.
+	// Omitted when the caller can already view contact. Never echoed back.
+	OwnerMobile string `json:"ownerMobile" validate:"omitempty"`
 }
 
 type UpdateLeadRequest struct {
@@ -49,26 +52,26 @@ type ListLeadsQuery struct {
 }
 
 type LeadResponse struct {
-	ID                   string    `json:"id"`
-	CustomerID           string    `json:"customerId"`
-	Intent               string    `json:"intent"`
-	Stage                string    `json:"stage"`
-	Source               string    `json:"source,omitempty"`
-	BudgetMin            *float64  `json:"budgetMin,omitempty"`
-	BudgetMax            *float64  `json:"budgetMax,omitempty"`
-	MortgageMax          *float64  `json:"mortgageMax,omitempty"`
-	RentMax              *float64  `json:"rentMax,omitempty"`
-	PropertyTypes        []string  `json:"propertyTypes"`
-	PreferredAreas       []string  `json:"preferredAreas"`
-	AreaMin              *float64  `json:"areaMin,omitempty"`
-	AreaMax              *float64  `json:"areaMax,omitempty"`
-	RoomsMin             *int      `json:"roomsMin,omitempty"`
-	Notes                string    `json:"notes"`
-	AssignedConsultantID string    `json:"assignedConsultantId"`
-	MatchedPropertyIDs   []string  `json:"matchedPropertyIds"`
-	CreatedAt            string    `json:"createdAt"`
-	UpdatedAt            string    `json:"updatedAt"`
-	ClosedAt             *string   `json:"closedAt"`
+	ID                   string   `json:"id"`
+	CustomerID           string   `json:"customerId"`
+	Intent               string   `json:"intent"`
+	Stage                string   `json:"stage"`
+	Source               string   `json:"source,omitempty"`
+	BudgetMin            *float64 `json:"budgetMin,omitempty"`
+	BudgetMax            *float64 `json:"budgetMax,omitempty"`
+	MortgageMax          *float64 `json:"mortgageMax,omitempty"`
+	RentMax              *float64 `json:"rentMax,omitempty"`
+	PropertyTypes        []string `json:"propertyTypes"`
+	PreferredAreas       []string `json:"preferredAreas"`
+	AreaMin              *float64 `json:"areaMin,omitempty"`
+	AreaMax              *float64 `json:"areaMax,omitempty"`
+	RoomsMin             *int     `json:"roomsMin,omitempty"`
+	Notes                string   `json:"notes"`
+	AssignedConsultantID string   `json:"assignedConsultantId"`
+	MatchedPropertyIDs   []string `json:"matchedPropertyIds"`
+	CreatedAt            string   `json:"createdAt"`
+	UpdatedAt            string   `json:"updatedAt"`
+	ClosedAt             *string  `json:"closedAt"`
 }
 
 type PaginationMeta struct {

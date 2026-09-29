@@ -236,9 +236,19 @@ export enum ArchitectureStyle {
 export enum FacadeMaterial {
   STONE = "STONE",
   BRICK = "BRICK",
+  FIRE_BRICK = "FIRE_BRICK",
   COMPOSITE = "COMPOSITE",
   CEMENT = "CEMENT",
+  WASHED_CEMENT = "WASHED_CEMENT",
   GLASS = "GLASS",
+  CERAMIC = "CERAMIC",
+  THERMOWOOD = "THERMOWOOD",
+  ROMAN = "ROMAN",
+  MODERN = "MODERN",
+  CLASSIC = "CLASSIC",
+  NEOCLASSIC = "NEOCLASSIC",
+  TRADITIONAL = "TRADITIONAL",
+  MINIMAL = "MINIMAL",
   MIXED = "MIXED",
 }
 
@@ -250,6 +260,7 @@ export enum FlooringType {
   STONE = "STONE",
   LAMINATE = "LAMINATE",
   EPOXY = "EPOXY",
+  CARPET = "CARPET",
   OTHER = "OTHER",
 }
 
@@ -1669,7 +1680,10 @@ export interface QueryParams {
 export type CreateCustomerInput = Omit<Customer, "id" | "createdAt" | "updatedAt">;
 export type UpdateCustomerInput = Partial<CreateCustomerInput>;
 
-export type CreateLeadInput = Omit<Lead, "id" | "createdAt" | "updatedAt">;
+export type CreateLeadInput = Omit<Lead, "id" | "createdAt" | "updatedAt"> & {
+  /** Proof of knowledge when the customer contact is restricted. Omit otherwise. */
+  ownerMobile?: string;
+};
 export type UpdateLeadInput = Partial<CreateLeadInput>;
 
 export type CreatePropertyInput = Omit<Property, "id" | "createdAt" | "updatedAt"> & {

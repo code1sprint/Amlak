@@ -14,6 +14,8 @@ export type NumberInputProps = Omit<
   allowDecimal?: boolean;
   /** Allow a leading minus (e.g. basement floor). */
   allowNegative?: boolean;
+  /** Show the integer part in groups of three (e.g. 12,500,000). The change event still carries digits only. */
+  groupThousands?: boolean;
   onChange?: React.ChangeEventHandler<HTMLInputElement>;
 };
 
@@ -61,6 +63,38 @@ export function sanitizeNumericInput(
   return s;
 }
 
+/** Group the integer part in threes. `raw` is already sanitized. */
+export function formatGroupedDigits(raw: string): string {
+  if (!raw) return "";
+  const negative = raw.startsWith("-");
+  let body = negative ? raw.slice(1) : raw;
+  const dot = body.indexOf(".");
+  let frac = "";
+  if (dot !== -1) {
+    frac = body.slice(dot);
+    body = body.slice(0, dot);
+  }
+  const grouped = body.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const out = `${grouped}${frac}`;
+  return negative ? `-${out}` : out;
+}
+
+function digitsBeforeCaret(value: string, caret: number): number {
+  return toLatinDigits(value.slice(0, caret)).replace(/\D/g, "").length;
+}
+
+function caretForDigitCount(formatted: string, digitCount: number): number {
+  if (digitCount <= 0) return 0;
+  let seen = 0;
+  for (let i = 0; i < formatted.length; i++) {
+    if (/\d/.test(formatted[i])) {
+      seen += 1;
+      if (seen === digitCount) return i + 1;
+    }
+  }
+  return formatted.length;
+}
+
 function isDigitKey(key: string): boolean {
   return /^[0-9۰-۹٠-٩]$/.test(key);
 }
@@ -101,34 +135,68 @@ export const NumberInput = React.forwardRef<HTMLInputElement, NumberInputProps>(
     {
       allowDecimal = false,
       allowNegative = false,
+      groupThousands = false,
       onKeyDown,
       onChange,
       className,
+      value,
       ...props
     },
     ref,
   ) {
+    const localRef = React.useRef<HTMLInputElement>(null);
+    const digitCaret = React.useRef<number | null>(null);
+    const opts = { allowDecimal, allowNegative };
+    const controlled = value !== undefined;
+    const shownValue =
+      groupThousands && value != null
+        ? formatGroupedDigits(sanitizeNumericInput(String(value), opts))
+        : value;
+
+    const setRefs = (node: HTMLInputElement | null) => {
+      localRef.current = node;
+      if (typeof ref === "function") ref(node);
+      else if (ref) ref.current = node;
+    };
+
+    React.useLayoutEffect(() => {
+      if (!groupThousands || digitCaret.current == null) return;
+      const el = localRef.current;
+      const want = digitCaret.current;
+      digitCaret.current = null;
+      if (!el || document.activeElement !== el) return;
+      const pos = caretForDigitCount(el.value, want);
+      el.setSelectionRange(pos, pos);
+    }, [groupThousands, shownValue]);
+
     return (
       <Input
         {...props}
-        ref={ref}
+        ref={setRefs}
         type="text"
         inputMode={allowDecimal ? "decimal" : "numeric"}
         autoComplete="off"
         className={cn(className)}
+        {...(controlled ? { value: shownValue } : {})}
         onKeyDown={(e) => {
-          blockNonNumericKey(e, { allowDecimal, allowNegative });
+          blockNonNumericKey(e, opts);
           onKeyDown?.(e);
         }}
         onChange={(e) => {
-          const next = sanitizeNumericInput(e.target.value, {
-            allowDecimal,
-            allowNegative,
-          });
-          if (e.target.value !== next) {
-            e.target.value = next;
-          }
+          const el = e.currentTarget;
+          const caret = el.selectionStart ?? el.value.length;
+          const before = digitsBeforeCaret(el.value, caret);
+          const digits = sanitizeNumericInput(el.value, opts);
+          el.value = digits;
           onChange?.(e);
+          if (!groupThousands) return;
+          el.value = formatGroupedDigits(digits);
+          if (controlled) {
+            digitCaret.current = before;
+          } else {
+            const pos = caretForDigitCount(el.value, before);
+            el.setSelectionRange(pos, pos);
+          }
         }}
       />
     );

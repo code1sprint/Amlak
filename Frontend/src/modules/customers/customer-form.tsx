@@ -378,6 +378,7 @@ export function CustomerForm({
               <Field label={leadIntent === LeadIntent.RENT ? "سقف اجاره / رهن" : "سقف بودجه"}>
                 <NumberInput
                   value={leadBudgetMax}
+                  groupThousands
                   onChange={(e) => setLeadBudgetMax(e.target.value)}
                   placeholder="0"
                 />

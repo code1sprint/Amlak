@@ -256,12 +256,22 @@ var architectureStyleLabels = map[string]string{
 }
 
 var facadeMaterialLabels = map[string]string{
-	"STONE":     "سنگ",
-	"BRICK":     "آجر",
-	"COMPOSITE": "کامپوزیت",
-	"CEMENT":    "سیمان",
-	"GLASS":     "شیشه",
-	"MIXED":     "ترکیبی",
+	"STONE":         "سنگ",
+	"BRICK":         "آجر",
+	"FIRE_BRICK":    "آجر نسوز",
+	"COMPOSITE":     "کامپوزیت",
+	"CEMENT":        "سیمان",
+	"WASHED_CEMENT": "سیمان شسته",
+	"GLASS":         "شیشه",
+	"CERAMIC":       "سرامیک",
+	"THERMOWOOD":    "ترمووود",
+	"ROMAN":         "رومی",
+	"MODERN":        "مدرن",
+	"CLASSIC":       "کلاسیک",
+	"NEOCLASSIC":    "نئوکلاسیک",
+	"TRADITIONAL":   "سنتی",
+	"MINIMAL":       "مینیمال",
+	"MIXED":         "ترکیبی",
 }
 
 var flooringTypeLabels = map[string]string{
@@ -271,6 +281,7 @@ var flooringTypeLabels = map[string]string{
 	"STONE":             "سنگ",
 	"LAMINATE":          "لمینت",
 	"EPOXY":             "اپوکسی",
+	"CARPET":            "موکت",
 	"OTHER":             "سایر",
 }
 

@@ -417,7 +417,10 @@ export default function LeadsPage() {
               consultants={users}
               defaultConsultantId={currentUser?.id}
               canReassign={canReassign}
-              onSuccess={() => setFormOpen(false)}
+              onSuccess={() => {
+                setFormOpen(false);
+                void customerService.getAllCustomers().then(setCustomers);
+              }}
             />
           </div>
         </DialogContent>

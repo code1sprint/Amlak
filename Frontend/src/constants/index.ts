@@ -709,9 +709,19 @@ export const ARCHITECTURE_STYLE_LABELS: Record<ArchitectureStyle, string> = {
 export const FACADE_MATERIAL_LABELS: Record<FacadeMaterial, string> = {
   [FacadeMaterial.STONE]: "سنگ",
   [FacadeMaterial.BRICK]: "آجر",
+  [FacadeMaterial.FIRE_BRICK]: "آجر نسوز",
   [FacadeMaterial.COMPOSITE]: "کامپوزیت",
   [FacadeMaterial.CEMENT]: "سیمان",
+  [FacadeMaterial.WASHED_CEMENT]: "سیمان شسته",
   [FacadeMaterial.GLASS]: "شیشه",
+  [FacadeMaterial.CERAMIC]: "سرامیک",
+  [FacadeMaterial.THERMOWOOD]: "ترمووود",
+  [FacadeMaterial.ROMAN]: "رومی",
+  [FacadeMaterial.MODERN]: "مدرن",
+  [FacadeMaterial.CLASSIC]: "کلاسیک",
+  [FacadeMaterial.NEOCLASSIC]: "نئوکلاسیک",
+  [FacadeMaterial.TRADITIONAL]: "سنتی",
+  [FacadeMaterial.MINIMAL]: "مینیمال",
   [FacadeMaterial.MIXED]: "ترکیبی",
 };
 
@@ -722,6 +732,7 @@ export const FLOORING_TYPE_LABELS: Record<FlooringType, string> = {
   [FlooringType.STONE]: "سنگ",
   [FlooringType.LAMINATE]: "لمینت",
   [FlooringType.EPOXY]: "اپوکسی",
+  [FlooringType.CARPET]: "موکت",
   [FlooringType.OTHER]: "سایر",
 };
 

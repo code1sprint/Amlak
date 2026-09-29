@@ -241,7 +241,7 @@ export function PropertyImageUpload({
                 <div
                   key={`${image.url}-${index}`}
                   className={cn(
-                    "group relative aspect-square overflow-hidden rounded-lg border bg-muted",
+                    "relative aspect-square overflow-hidden rounded-lg border bg-muted",
                     isCover
                       ? "border-primary ring-2 ring-primary/40"
                       : "border-border/60",
@@ -283,7 +283,7 @@ export function PropertyImageUpload({
                       variant="secondary"
                       size="icon-sm"
                       onClick={() => removeAt(index)}
-                      className="absolute right-1 top-1 size-6 opacity-0 shadow-sm transition group-hover:opacity-100"
+                      className="absolute right-1 top-1 z-10 size-6 bg-black/60 text-white shadow-sm hover:bg-black/80"
                       aria-label={`حذف تصویر ${image.name}`}
                     >
                       <XIcon className="size-3" />
