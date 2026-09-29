@@ -389,18 +389,26 @@ func (s *service) List(ctx context.Context, q ListUsersQuery) (*PaginatedUsersRe
 
 func (s *service) ListActive(ctx context.Context) ([]*UserResponse, error) {
 	active := true
-	users, _, err := s.repo.List(ctx, ListUsersQuery{
-		Page:      1,
-		Limit:     100,
-		SortBy:    "name",
-		SortOrder: "asc",
-		IsActive:  &active,
-	})
-	if err != nil {
-		return nil, err
+	const pageSize = 100
+	var all []*User
+	for page := 1; ; page++ {
+		users, total, err := s.repo.List(ctx, ListUsersQuery{
+			Page:      page,
+			Limit:     pageSize,
+			SortBy:    "name",
+			SortOrder: "asc",
+			IsActive:  &active,
+		})
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, users...)
+		if len(users) == 0 || int64(len(all)) >= total {
+			break
+		}
 	}
 	// Assignee pickers — never include recoverable passwords.
-	return ToResponseList(users, s.currentPolicy(ctx)), nil
+	return ToResponseList(all, s.currentPolicy(ctx)), nil
 }
 
 func (s *service) ListPublicTeam(ctx context.Context) ([]*PublicTeamMember, error) {

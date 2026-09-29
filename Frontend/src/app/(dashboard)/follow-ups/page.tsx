@@ -128,8 +128,8 @@ export default function FollowUpsPage() {
   const updateActivity = useActivityStore((s) => s.updateActivity);
   const deleteActivity = useActivityStore((s) => s.deleteActivity);
 
-  const users = useUserStore((s) => s.users);
-  const fetchUsers = useUserStore((s) => s.fetchUsers);
+  const users = useUserStore((s) => s.assignees);
+  const fetchUsers = useUserStore((s) => s.fetchAssignees);
   const currentUser = useUserStore((s) => s.currentUser);
 
   const fetchPermissions = usePermissionStore((s) => s.fetchPermissions);

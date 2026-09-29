@@ -94,8 +94,8 @@ export default function ReportsPage() {
   const [loading, setLoading] = React.useState(true);
   const [customers, setCustomers] = React.useState<number>(0);
   const [properties, setProperties] = React.useState<number>(0);
-  const users = useUserStore((s) => s.users);
-  const fetchUsers = useUserStore((s) => s.fetchUsers);
+  const users = useUserStore((s) => s.assignees);
+  const fetchUsers = useUserStore((s) => s.fetchAssignees);
 
   React.useEffect(() => {
     let active = true;
@@ -169,7 +169,7 @@ export default function ReportsPage() {
     [],
   );
 
-  // Consultant performance — requires users loaded via fetchUsers()
+  // Consultant performance — requires staff loaded via fetchAssignees()
   const consultantData = React.useMemo(
     () =>
       users
