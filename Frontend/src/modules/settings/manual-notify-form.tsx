@@ -389,7 +389,7 @@ export function ManualNotifyForm() {
         role: mode === "role" ? role : undefined,
         allActive: mode === "all" ? true : undefined,
         href: picked?.href,
-        entityType: picked ? entityType : undefined,
+        entityType: picked && entityType ? entityType : undefined,
         entityId: picked?.id,
       });
       toast.success(
