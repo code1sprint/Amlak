@@ -81,7 +81,7 @@ export function DashboardMetrics({ kpi }: DashboardMetricsProps) {
       value: formatRate(kpi?.conversion.dealRate),
       icon: PercentIcon,
       color: "amber" as MetricColor,
-      comparison: `${formatNumber(kpi?.conversion.cohortSize ?? 0)} لید در کوهورت · بازدید ${formatRate(kpi?.conversion.visitRate)} · بازدید→معامله ${formatRate(kpi?.conversion.visitToDealRate)}`,
+      comparison: `${formatNumber(kpi?.conversion.cohortSize ?? 0)} لید در کوهورت · بازدید ${formatRate(kpi?.conversion.visitRate)} · بازدید←معامله ${formatRate(kpi?.conversion.visitToDealRate)}`,
     },
     {
       title: "پاسخ به‌موقع",

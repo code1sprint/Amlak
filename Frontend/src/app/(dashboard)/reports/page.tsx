@@ -5,7 +5,6 @@
  * Server-aggregated metrics. Date range is applied as from/to.
  */
 import * as React from "react";
-import { endOfMonth, startOfMonth, subDays } from "date-fns-jalali";
 import {
   Building2Icon,
   CalendarCheckIcon,
@@ -49,6 +48,10 @@ import {
   formatNumber,
   formatPercent,
 } from "@/components/analytics/lib/chart-format";
+import {
+  REPORT_DATE_RANGES,
+  reportRangeBounds,
+} from "@/modules/reports/report-range";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SelectField } from "@/components/ui/select-field";
@@ -60,13 +63,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-
-const DATE_RANGES = [
-  { value: "month", label: "ماه جاری" },
-  { value: "7", label: "۷ روز اخیر" },
-  { value: "30", label: "۳۰ روز اخیر" },
-  { value: "90", label: "۳ ماه اخیر" },
-];
 
 const PALETTE: ChartColor[] = ["blue", "violet", "emerald", "amber", "rose", "cyan"];
 
@@ -87,26 +83,10 @@ const FUNNEL_STAGES = [
 ] as const;
 
 const DROP_OFF_ROWS: { key: string; label: string }[] = [
-  { key: "NEW_TO_CONTACTED", label: "افت جدید → تماس" },
-  { key: "CONTACTED_TO_INTERESTED", label: "افت تماس → علاقه‌مند" },
-  { key: "INTERESTED_TO_NEGOTIATION", label: "افت علاقه‌مند → مذاکره" },
+  { key: "NEW_TO_CONTACTED", label: "افت جدید ← تماس" },
+  { key: "CONTACTED_TO_INTERESTED", label: "افت تماس ← علاقه‌مند" },
+  { key: "INTERESTED_TO_NEGOTIATION", label: "افت علاقه‌مند ← مذاکره" },
 ];
-
-function rangeBounds(preset: string): { from: string; to: string } {
-  const now = new Date();
-  if (preset === "month") {
-    return {
-      from: startOfMonth(now).toISOString(),
-      to: endOfMonth(now).toISOString(),
-    };
-  }
-  const days = Number(preset);
-  const safeDays = Number.isFinite(days) && days > 0 ? days : 30;
-  return {
-    from: subDays(now, safeDays).toISOString(),
-    to: now.toISOString(),
-  };
-}
 
 function activityLabel(type: string): string {
   return ACTIVITY_TYPE_LABELS[type as ActivityType] ?? type;
@@ -174,7 +154,7 @@ export default function ReportsPage() {
 
   React.useEffect(() => {
     let active = true;
-    const { from, to } = rangeBounds(dateRange);
+    const { from, to } = reportRangeBounds(dateRange);
     setLoading(true);
     setError(null);
     getKpi({
@@ -199,13 +179,19 @@ export default function ReportsPage() {
     };
   }, [dateRange, consultantId, isManager]);
 
+  function openReportSheet() {
+    const params = new URLSearchParams({ range: dateRange });
+    if (isManager && consultantId !== "all") params.set("consultant", consultantId);
+    window.open(`/reports/sheet?${params.toString()}`, "_blank", "noopener,noreferrer");
+  }
+
   function handleExport(type: "pdf" | "excel" | "print") {
-    if (type === "print") {
-      window.print();
+    if (type === "pdf" || type === "print") {
+      openReportSheet();
       return;
     }
     toast.message("خروجی آماده نیست", {
-      description: "خروجی PDF و Excel در نسخه ۱ گزارش‌ها فعال نشده است.",
+      description: "خروجی Excel در نسخه ۱ گزارش‌ها فعال نشده است.",
     });
   }
 
@@ -289,7 +275,7 @@ export default function ReportsPage() {
     { metric: "نرخ بازدید", value: formatPercent((kpi?.conversion.visitRate ?? 0) * 100) },
     { metric: "نرخ معامله", value: formatPercent((kpi?.conversion.dealRate ?? 0) * 100) },
     {
-      metric: "نرخ بازدید → معامله",
+      metric: "نرخ بازدید ← معامله",
       value: formatPercent((kpi?.conversion.visitToDealRate ?? 0) * 100),
     },
     { metric: "بسته از کوهورت (قیف)", value: formatRate(kpi?.funnel?.closedFromCohort) },
@@ -341,7 +327,7 @@ export default function ReportsPage() {
                 value={dateRange}
                 onValueChange={setDateRange}
                 triggerClassName="h-9 w-[160px]"
-                options={DATE_RANGES.map((r) => ({ value: r.value, label: r.label }))}
+                options={REPORT_DATE_RANGES.map((r) => ({ value: r.value, label: r.label }))}
               />
             ),
           },
