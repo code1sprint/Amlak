@@ -55,11 +55,7 @@ interface UserState {
   updateMe: (
     data: Pick<
       UpdateUserInput,
-      | "name"
-      | "email"
-      | "phone"
-      | "twoFactorEnabled"
-      | "securityEmailAlerts"
+      "name" | "email" | "phone" | "twoFactorEnabled" | "securityEmailAlerts"
     >,
   ) => Promise<User>;
   uploadAvatar: (file: Blob, filename?: string) => Promise<User>;
@@ -173,7 +169,9 @@ export const useUserStore = create<UserState>((set, get) => {
       try {
         const data = await userService.getActiveUsers();
         set({
-          assignees: data.filter((u) => u.isActive && isAssignableStaffRole(u.role)),
+          assignees: data.filter(
+            (u) => u.isActive && isAssignableStaffRole(u.role),
+          ),
         });
       } catch (err) {
         set({
@@ -334,7 +332,10 @@ export const useUserStore = create<UserState>((set, get) => {
       } catch (err) {
         set({
           authLoading: false,
-          authError: mapApiError(err, "ورود ناموفق بود. لطفاً دوباره تلاش کنید."),
+          authError: mapApiError(
+            err,
+            "ورود ناموفق بود. لطفاً دوباره تلاش کنید.",
+          ),
         });
         throw err;
       }

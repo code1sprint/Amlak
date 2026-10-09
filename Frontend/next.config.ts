@@ -16,6 +16,14 @@ const nextConfig: NextConfig = {
         source: "/uploads/:path*",
         destination: `${apiUrl.replace(/\/$/, "")}/uploads/:path*`,
       },
+      {
+        source: "/api/:path*",
+        destination: `${apiUrl.replace(/\/$/, "")}/api/:path*`,
+      },
+      {
+        source: "/health",
+        destination: `${apiUrl.replace(/\/$/, "")}/health`,
+      },
     ];
   },
   // Required for the production Docker image (copies `.next/standalone`).

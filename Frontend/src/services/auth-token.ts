@@ -81,7 +81,9 @@ export function stripStoredRefreshToken(): void {
     if (!parsed.refreshToken) return;
     window.localStorage.setItem(
       TOKEN_KEY,
-      JSON.stringify({ accessToken: parsed.accessToken } satisfies StoredTokens),
+      JSON.stringify({
+        accessToken: parsed.accessToken,
+      } satisfies StoredTokens),
     );
   } catch {
     /* ignore */

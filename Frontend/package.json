@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test:unit": "node --experimental-strip-types --test src/modules/properties/*.test.ts"
+    "test:unit": "node --experimental-strip-types --test src/modules/properties/*.test.ts",
+    "test:live-location": "node --test scripts/test-live-location.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

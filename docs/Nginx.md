@@ -229,7 +229,7 @@ ssl_prefer_server_ciphers off;
 add_header X-Content-Type-Options "nosniff" always;
 add_header X-Frame-Options "SAMEORIGIN" always;
 add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=(self)" always;
 ```
 
 | هدر | اثر |
@@ -237,7 +237,7 @@ add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
 | `nosniff` | مرورگر MIME را حدس نزند |
 | `SAMEORIGIN` | فقط همان origin می‌تواند صفحه را در iframe بگذارد |
 | `Referrer-Policy` | referer فقط به origin هم‌سطح/امن‌تر ارسال شود |
-| `Permissions-Policy` | دوربین/میکروفون/موقعیت جغرافیایی غیرفعال |
+| `Permissions-Policy` | دوربین/میکروفون غیرفعال؛ موقعیت با `geolocation=(self)` برای Live Location |
 | CSP | عمداً نیست تا سیاست Frontend بررسی شود |
 
 `always` یعنی حتی روی پاسخ‌های خطا هم هدر اضافه شود.

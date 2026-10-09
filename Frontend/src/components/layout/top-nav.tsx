@@ -34,6 +34,7 @@ import {
 import { GlobalSearchPalette } from "@/components/layout/global-search-palette";
 import { PanelDateTime } from "@/components/layout/panel-datetime";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
+import { LiveLocationToggle } from "@/components/layout/live-location-toggle";
 import { ConfirmDialog } from "@/components/shared";
 import { cn } from "@/lib/utils";
 import { navigateToLogin } from "@/lib/crm-url";
@@ -51,6 +52,7 @@ const PATH_SEGMENT_LABELS: Record<string, string> = {
   settings: "تنظیمات",
   support: "پشتیبانی",
   map: "نقشه",
+  "live-location": "موقعیت زنده",
   permissions: "دسترسی‌ها",
   customers: "مشتریان",
   leads: "سرنخ‌ها",
@@ -301,6 +303,7 @@ export function TopNav() {
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
         <GlobalSearchPalette />
         <NotificationsMenu />
+        <LiveLocationToggle />
         <ThemeSwitcher />
         <div className="mx-1 h-6 w-px bg-border" />
         <UserMenu />

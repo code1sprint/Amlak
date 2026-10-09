@@ -21,6 +21,7 @@ type Config struct {
 	Bootstrap BootstrapConfig
 	SMS       SMSConfig
 	VAPID     VAPIDConfig
+	Location  LocationConfig
 }
 
 // VAPIDConfig holds Web Push keys (Phase B). Empty keys disable send; inbox still works.
@@ -28,6 +29,18 @@ type VAPIDConfig struct {
 	PublicKey  string
 	PrivateKey string
 	Subject    string
+}
+
+// LocationConfig controls staff live-location realtime + retention behavior.
+type LocationConfig struct {
+	UpdateIntervalSec  int
+	StaleAfter         time.Duration
+	OfflineAfter       time.Duration
+	RedisTTL           time.Duration
+	SampleMinInterval  time.Duration
+	SampleMinDistanceM float64
+	RetentionMonths    int
+	HistoryMaxPoints   int
 }
 
 // SMSConfig holds sms.ir provider defaults. APIKey from SMS_API_KEY is a fallback
@@ -143,6 +156,35 @@ func Load(envFiles ...string) (*Config, error) {
 		return nil, fmt.Errorf("invalid SMS_STAFF_TEMPLATE_ID: %w", err)
 	}
 
+	locInterval, err := strconv.Atoi(getEnv("LOCATION_UPDATE_INTERVAL", "30"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid LOCATION_UPDATE_INTERVAL: %w", err)
+	}
+	staleAfter, err := time.ParseDuration(getEnv("LOCATION_STALE_AFTER", "90s"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid LOCATION_STALE_AFTER: %w", err)
+	}
+	offlineAfter, err := time.ParseDuration(getEnv("LOCATION_OFFLINE_AFTER", "3m"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid LOCATION_OFFLINE_AFTER: %w", err)
+	}
+	redisTTL, err := time.ParseDuration(getEnv("LOCATION_REDIS_TTL", "5m"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid LOCATION_REDIS_TTL: %w", err)
+	}
+	sampleInterval, err := time.ParseDuration(getEnv("LOCATION_SAMPLE_MIN_INTERVAL", "2m"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid LOCATION_SAMPLE_MIN_INTERVAL: %w", err)
+	}
+	sampleDistance, err := strconv.ParseFloat(getEnv("LOCATION_SAMPLE_MIN_DISTANCE_M", "50"), 64)
+	if err != nil {
+		return nil, fmt.Errorf("invalid LOCATION_SAMPLE_MIN_DISTANCE_M: %w", err)
+	}
+	historyMaxPoints, err := strconv.Atoi(getEnv("LOCATION_HISTORY_MAX_POINTS", "500"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid LOCATION_HISTORY_MAX_POINTS: %w", err)
+	}
+
 	useSSL := strings.EqualFold(getEnv("MINIO_USE_SSL", "false"), "true")
 	appEnv := getEnv("APP_ENV", "development")
 	jwtSecret := os.Getenv("JWT_SECRET")
@@ -207,6 +249,16 @@ func Load(envFiles ...string) (*Config, error) {
 			PublicKey:  os.Getenv("VAPID_PUBLIC_KEY"),
 			PrivateKey: os.Getenv("VAPID_PRIVATE_KEY"),
 			Subject:    getEnv("VAPID_SUBJECT", "mailto:crm@amlakepaliz.ir"),
+		},
+		Location: LocationConfig{
+			UpdateIntervalSec:  locInterval,
+			StaleAfter:         staleAfter,
+			OfflineAfter:       offlineAfter,
+			RedisTTL:           redisTTL,
+			SampleMinInterval:  sampleInterval,
+			SampleMinDistanceM: sampleDistance,
+			RetentionMonths:    3, // exactly 3 Jalali months (not 90 days)
+			HistoryMaxPoints:   historyMaxPoints,
 		},
 	}
 

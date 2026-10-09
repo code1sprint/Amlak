@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/kpi"
 	"github.com/soheil/amlak/backend/internal/landing"
 	"github.com/soheil/amlak/backend/internal/lead"
+	"github.com/soheil/amlak/backend/internal/livelocation"
 	"github.com/soheil/amlak/backend/internal/location"
 	"github.com/soheil/amlak/backend/internal/notification"
 	"github.com/soheil/amlak/backend/internal/permission"
@@ -72,12 +74,15 @@ type App struct {
 	NotificationService notification.Service
 	ActivityLogHandler  *activitylog.Handler
 	ActivityLogService  activitylog.Service
+	LiveLocationHandler *livelocation.Handler
+	LiveLocationService livelocation.Service
 
-	purgeCancel        context.CancelFunc
-	smsWorkerCancel    context.CancelFunc
-	notifyCueCancel    context.CancelFunc
-	notifySLACancel    context.CancelFunc
-	notifyDigestCancel context.CancelFunc
+	purgeCancel               context.CancelFunc
+	smsWorkerCancel           context.CancelFunc
+	notifyCueCancel           context.CancelFunc
+	notifySLACancel           context.CancelFunc
+	notifyDigestCancel        context.CancelFunc
+	liveLocationCleanupCancel context.CancelFunc
 }
 
 func NewApp(ctx context.Context) (*App, error) {
@@ -185,6 +190,21 @@ func NewApp(ctx context.Context) (*App, error) {
 		return nil, fmt.Errorf("init location data: %w", err)
 	}
 
+	liveLocRepo := livelocation.NewRepository(mongoDB)
+	liveLocPresence := livelocation.NewPresenceStore(redisDB)
+	liveLocService := livelocation.NewService(liveLocRepo, liveLocPresence, userService, livelocation.ConfigSnapshot{
+		UpdateIntervalSec:  cfg.Location.UpdateIntervalSec,
+		StaleAfter:         cfg.Location.StaleAfter,
+		OfflineAfter:       cfg.Location.OfflineAfter,
+		RedisTTL:           cfg.Location.RedisTTL,
+		SampleMinInterval:  cfg.Location.SampleMinInterval,
+		SampleMinDistanceM: cfg.Location.SampleMinDistanceM,
+		RetentionMonths:    cfg.Location.RetentionMonths,
+		HistoryMaxPoints:   cfg.Location.HistoryMaxPoints,
+		WSPath:             "/api/v1/live-location/ws",
+	})
+	liveLocHandler := livelocation.NewHandler(liveLocService)
+
 	agencyRepo := agency.NewRepository(mongoDB)
 	agencyService := agency.NewService(agencyRepo, fileStore)
 	agencyHandler := agency.NewHandler(agencyService)
@@ -201,7 +221,8 @@ func NewApp(ctx context.Context) (*App, error) {
 	authRepo := auth.NewRepository(mongoDB)
 	authService := auth.NewService(userService, authRepo, jwtManager, securityService, security.NewLogNotifier(log))
 	authHandler := auth.NewHandler(authService, auth.CookieSettings{
-		Secure: true,
+		// Default Secure=true; set COOKIE_SECURE=false only for plain-HTTP local API.
+		Secure: !strings.EqualFold(os.Getenv("COOKIE_SECURE"), "false"),
 		MaxAge: cfg.JWT.RefreshTTL,
 		Path:   "/api/v1/auth",
 	})
@@ -262,6 +283,9 @@ func NewApp(ctx context.Context) (*App, error) {
 		}
 		if err := activityLogService.EnsureIndexes(ctx); err != nil {
 			log.Warn("activity log indexes", zap.Error(err))
+		}
+		if err := liveLocService.EnsureIndexes(ctx); err != nil {
+			log.Warn("live-location indexes", zap.Error(err))
 		}
 		if err := authRepo.EnsureIndexes(ctx); err != nil {
 			log.Warn("session indexes", zap.Error(err))
@@ -344,6 +368,8 @@ func NewApp(ctx context.Context) (*App, error) {
 		NotificationService: notifyService,
 		ActivityLogHandler:  activityLogHandler,
 		ActivityLogService:  activityLogService,
+		LiveLocationHandler: liveLocHandler,
+		LiveLocationService: liveLocService,
 	}
 
 	app.registerMiddleware()
@@ -351,6 +377,7 @@ func NewApp(ctx context.Context) (*App, error) {
 	app.startTrashPurgeJob()
 	app.startSMSReminderWorker()
 	app.startNotificationWorkers()
+	app.startLiveLocationCleanupJob()
 
 	return app, nil
 }
@@ -369,6 +396,13 @@ func (a *App) startNotificationWorkers() {
 	a.notifyCueCancel = notification.StartCueWorker(context.Background(), a.NotificationService, a.Log, 30*time.Second)
 	a.notifySLACancel = notification.StartSLAWorker(context.Background(), a.NotificationService, a.Log, 60*time.Second)
 	a.notifyDigestCancel = notification.StartMorningDigestWorker(context.Background(), a.NotificationService, a.Log, 5*time.Minute)
+}
+
+func (a *App) startLiveLocationCleanupJob() {
+	if a.LiveLocationService == nil {
+		return
+	}
+	a.liveLocationCleanupCancel = livelocation.StartCleanupJob(context.Background(), a.LiveLocationService, a.Log)
 }
 
 func (a *App) startTrashPurgeJob() {
@@ -420,6 +454,9 @@ func (a *App) Close(ctx context.Context) error {
 	}
 	if a.notifyDigestCancel != nil {
 		a.notifyDigestCancel()
+	}
+	if a.liveLocationCleanupCancel != nil {
+		a.liveLocationCleanupCancel()
 	}
 
 	var firstErr error

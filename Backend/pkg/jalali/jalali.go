@@ -1,10 +1,17 @@
 // Package jalali converts Gregorian dates to Solar Hijri (Jalali) and
-// computes month bounds in a given location. Algorithm matches jalaali-js.
+// provides month/retention helpers. Conversion algorithm matches jalaali-js.
 package jalali
 
 import "time"
 
 const LocationName = "Asia/Tehran"
+
+// Date is a calendar date in the Jalali system (no time-of-day).
+type Date struct {
+	Year  int
+	Month int // 1–12
+	Day   int
+}
 
 // Location returns Asia/Tehran, or a fixed +03:30 zone if tzdata is missing.
 func Location() *time.Location {
@@ -126,4 +133,94 @@ func CurrentMonth(now time.Time, loc *time.Location) (from, to time.Time) {
 func jalaliDate(jy, jm, jd int, loc *time.Location) time.Time {
 	gy, gm, gd := ToGregorian(jy, jm, jd)
 	return time.Date(gy, time.Month(gm), gd, 0, 0, 0, 0, loc)
+}
+
+// IsLeapYear reports whether jy is a Jalali leap year (Esfand has 30 days).
+// Uses the 2820-year cycle algorithm (correct for year 1408 among others).
+func IsLeapYear(jy int) bool {
+	a := jy - 474
+	if jy <= 0 {
+		a = jy - 473
+	}
+	b := a%2820 + 474
+	return ((b+38)*682)%2816 < 682
+}
+
+// DaysInMonth returns the number of days in Jalali month m of year jy.
+func DaysInMonth(jy, m int) int {
+	if m < 1 || m > 12 {
+		return 0
+	}
+	if m <= 6 {
+		return 31
+	}
+	if m <= 11 {
+		return 30
+	}
+	if IsLeapYear(jy) {
+		return 30
+	}
+	return 29
+}
+
+// ClampDay returns the last valid day of the month if day exceeds it.
+func ClampDay(jy, m, d int) int {
+	max := DaysInMonth(jy, m)
+	if max <= 0 {
+		return d
+	}
+	if d > max {
+		return max
+	}
+	if d < 1 {
+		return 1
+	}
+	return d
+}
+
+// AddMonths adds delta months to a Jalali date. If the day does not exist in
+// the target month, it is clamped to the last valid day.
+func AddMonths(y, m, d, delta int) (ny, nm, nd int) {
+	total := (y*12 + (m - 1)) + delta
+	ny = total / 12
+	nm = total%12 + 1
+	if nm <= 0 {
+		nm += 12
+		ny--
+	}
+	nd = ClampDay(ny, nm, d)
+	return ny, nm, nd
+}
+
+// FromTime converts a civil time (in its Location) to a Jalali date.
+func FromTime(t time.Time) Date {
+	gy, gm, gd := t.Date()
+	jy, jm, jd := FromGregorian(gy, int(gm), gd)
+	return Date{Year: jy, Month: jm, Day: jd}
+}
+
+// ToTime converts a Jalali date to UTC midnight of the equivalent Gregorian day.
+func ToTime(d Date) time.Time {
+	gy, gm, gd := ToGregorian(d.Year, d.Month, d.Day)
+	return time.Date(gy, time.Month(gm), gd, 0, 0, 0, 0, time.UTC)
+}
+
+// MonthsAgo returns the Gregorian instant that is exactly `months` Jalali months
+// before t (same clock time), clamping the day when needed.
+func MonthsAgo(t time.Time, months int) time.Time {
+	jd := FromTime(t)
+	y, m, d := AddMonths(jd.Year, jd.Month, jd.Day, -months)
+	gy, gm, gd := ToGregorian(y, m, d)
+	h, min, sec := t.Clock()
+	ns := t.Nanosecond()
+	return time.Date(gy, time.Month(gm), gd, h, min, sec, ns, t.Location())
+}
+
+// RetentionCutoff returns the earliest timestamp still within a Jalali retention
+// window of `months` months ending at `now`.
+func RetentionCutoff(now time.Time, months int) time.Time {
+	if months <= 0 {
+		months = 3
+	}
+	return MonthsAgo(now, months)
 }

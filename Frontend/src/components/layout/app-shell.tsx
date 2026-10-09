@@ -10,11 +10,18 @@ import { NavigationProgress } from "@/components/layout/navigation-progress";
 import { PermissionGuard } from "@/components/auth/permission-guard";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
+import { useLiveLocationTracker } from "@/hooks/use-live-location-tracker";
 import {
   apiRequest,
   SESSION_EXPIRED_EVENT,
 } from "@/services/http-client";
 import { navigateToLogin } from "@/lib/crm-url";
+
+/** Runs geolocation + WS for authenticated users when live location is enabled. */
+function LiveLocationTrackerHost() {
+  useLiveLocationTracker();
+  return null;
+}
 
 const SESSION_PROBE_MS = 20_000;
 
@@ -100,6 +107,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopNav />
+        {currentUser ? <LiveLocationTrackerHost /> : null}
         <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
           <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6 p-4 md:p-6 lg:p-8">
             <PermissionGuard>{children}</PermissionGuard>

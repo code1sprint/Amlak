@@ -47,27 +47,62 @@ func setRefreshCookie(c echo.Context, token string, settings CookieSettings) {
 		clearRefreshCookie(c, settings)
 		return
 	}
+	secure := cookieSecure(c, settings)
+	// Prefer Lax (works same-site / same-origin proxy). None only when Secure
+	// and caller opted into cross-site cookie mode (COOKIE_SECURE=true).
+	sameSite := http.SameSiteLaxMode
+	if secure && settings.Secure {
+		sameSite = http.SameSiteNoneMode
+	}
 	c.SetCookie(&http.Cookie{
 		Name:     RefreshCookieName,
 		Value:    token,
 		Path:     settings.path(),
 		HttpOnly: true,
-		Secure:   settings.Secure,
-		SameSite: http.SameSiteNoneMode,
+		Secure:   secure,
+		SameSite: sameSite,
 		MaxAge:   settings.maxAgeSeconds(),
 	})
 }
 
 func clearRefreshCookie(c echo.Context, settings CookieSettings) {
+	secure := cookieSecure(c, settings)
+	sameSite := http.SameSiteLaxMode
+	if secure && settings.Secure {
+		sameSite = http.SameSiteNoneMode
+	}
 	c.SetCookie(&http.Cookie{
 		Name:     RefreshCookieName,
 		Value:    "",
 		Path:     settings.path(),
 		HttpOnly: true,
-		Secure:   settings.Secure,
-		SameSite: http.SameSiteNoneMode,
+		Secure:   secure,
+		SameSite: sameSite,
 		MaxAge:   -1,
 	})
+}
+
+func cookieSecure(c echo.Context, settings CookieSettings) bool {
+	// Prefer the actual request scheme (TLS or reverse-proxy HTTPS).
+	if c.Request().TLS != nil {
+		return true
+	}
+	if strings.EqualFold(strings.TrimSpace(c.Request().Header.Get("X-Forwarded-Proto")), "https") {
+		return true
+	}
+	// Explicit opt-out for plain-HTTP local development.
+	if !settings.Secure {
+		return false
+	}
+	host := c.Request().Host
+	if i := strings.IndexByte(host, ':'); i >= 0 {
+		host = host[:i]
+	}
+	// Chromium treats http://localhost as a secure context for Secure cookies.
+	if host == "localhost" || host == "127.0.0.1" || host == "::1" {
+		return true
+	}
+	return true
 }
 
 func readRefreshCookie(c echo.Context) string {
