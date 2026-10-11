@@ -68,16 +68,14 @@ import {
   MetricCard,
   PageHeader,
   StatusBadge,
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "@/components/shared";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -792,27 +790,27 @@ export default function FollowUpsPage() {
       </Tabs>
 
       {/* Create / Edit dialog */}
-      <Dialog
+      <ResponsiveDialog
         open={formState.open}
         onOpenChange={(o) => {
           // Nested SMS / customer dialogs must not dismiss the activity form.
           if (!o && !formNestedBusy) closeForm();
         }}
       >
-        <DialogContent
+        <ResponsiveDialogContent
           className="flex max-h-[min(82vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg"
           // Keep the create dialog mounted while nested SMS confirm may be open.
         >
-          <DialogHeader className="shrink-0">
-            <DialogTitle>
+          <ResponsiveDialogHeader className="shrink-0">
+            <ResponsiveDialogTitle>
               {formState.activity ? "ویرایش فعالیت" : "فعالیت جدید"}
-            </DialogTitle>
-            <DialogDescription>
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               {formState.activity
                 ? "جزئیات پیگیری را در زیر به‌روزرسانی کنید."
                 : "فعالیت پیگیری جدید زمان‌بندی کنید. برای تماس، جلسه و بازدید پس از تأیید پیامک، تأیید فوری و یادآوری یک‌ساعته ارسال می‌شود."}
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pe-1">
             <ActivityForm
               activity={formState.activity ?? undefined}
@@ -827,8 +825,8 @@ export default function FollowUpsPage() {
               }}
             />
           </div>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Complete with outcome */}
       <CompleteActivityDialog

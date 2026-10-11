@@ -7,18 +7,18 @@
  * - Clickable suggested free starts ranked by proximity
  */
 
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import * as React from "react";
 import { CalendarClockIcon, Loader2Icon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { formatJalali, formatJalaliDateTime, JALALI_TIME_FORMAT } from "@/lib/jalali";
@@ -241,10 +241,10 @@ export function SaConflictDialog({
   }, [slots, activeDay]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle className="flex items-center gap-2">
             <CalendarClockIcon
               className={cn(
                 "size-5",
@@ -252,14 +252,14 @@ export function SaConflictDialog({
               )}
             />
             {hasConflict ? "تداخل زمان مدیر ارشد" : "برنامه زمانی مدیر ارشد"}
-          </DialogTitle>
-          <DialogDescription>
+          </ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
             {availability?.message ||
               (hasConflict
                 ? "زمان انتخاب‌شده با حضور حتمی مدیر ارشد تداخل دارد. بازه‌های مشغول را ببینید و یک زمان شروع آزاد انتخاب کنید."
                 : "جلسات رزروشده و بازه‌های آزاد مدیر ارشد را ببینید. در صورت نیاز یک زمان آزاد انتخاب کنید.")}
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
 
         {loading || !availability ? (
           <div className="flex items-center justify-center gap-2 py-8 text-muted-foreground">
@@ -351,7 +351,7 @@ export function SaConflictDialog({
           </div>
         )}
 
-        <DialogFooter>
+        <ResponsiveDialogFooter>
           <Button
             type="button"
             variant="outline"
@@ -359,8 +359,8 @@ export function SaConflictDialog({
           >
             {hasConflict ? "بستن" : "ادامه با همین زمان"}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

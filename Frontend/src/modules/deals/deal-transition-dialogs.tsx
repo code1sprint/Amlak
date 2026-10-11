@@ -7,16 +7,16 @@
 import * as React from "react";
 import { Loader2Icon } from "lucide-react";
 
-import { ConfirmDialog } from "@/components/shared";
-import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ConfirmDialog,
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
+import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
 export interface DealCancelDialogProps {
@@ -37,21 +37,21 @@ export function DealCancelDialog({
   onConfirm,
 }: DealCancelDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>لغو معامله</DialogTitle>
-          <DialogDescription>
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent>
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>لغو معامله</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
             دلیل لغو را وارد کنید (حداقل ۳ کاراکتر).
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
         <Textarea
           value={reason}
           onChange={(e) => onReasonChange(e.target.value)}
           rows={3}
           placeholder="مثلاً انصراف خریدار"
         />
-        <DialogFooter>
+        <ResponsiveDialogFooter>
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
@@ -67,9 +67,9 @@ export function DealCancelDialog({
             {busy ? <Loader2Icon className="size-4 animate-spin" /> : null}
             تأیید لغو
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }
 

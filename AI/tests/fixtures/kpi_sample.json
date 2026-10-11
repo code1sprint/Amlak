@@ -1,0 +1,62 @@
+{
+  "from": "2026-09-23T00:00:00+03:30",
+  "to": "2026-10-11T23:59:59.999999999+03:30",
+  "scope": "org",
+  "estimated": false,
+  "activitiesByType": [
+    { "type": "CALL", "count": 42 },
+    { "type": "VISIT", "count": 11 }
+  ],
+  "activitiesByConsultant": [
+    { "consultantId": "c1", "type": "CALL", "count": 20 }
+  ],
+  "propertiesRegistered": {
+    "count": 8,
+    "byConsultant": [{ "consultantId": "c1", "count": 5 }]
+  },
+  "closedDeals": {
+    "byType": {
+      "SALE": { "count": 2, "volumeRial": 15000000000 },
+      "RENT": { "count": 1, "volumeRial": 0 }
+    },
+    "byConsultant": [
+      { "consultantId": "c1", "type": "SALE", "count": 1, "volumeRial": 8000000000 }
+    ]
+  },
+  "responseTime": {
+    "medianMinutes": 45,
+    "onTimeRate": 0.72,
+    "sampleSize": 25,
+    "excludedWithoutContact": 3
+  },
+  "conversion": {
+    "cohortSize": 40,
+    "visitRate": 0.35,
+    "dealRate": 0.1,
+    "visitToDealRate": 0.28
+  },
+  "funnel": {
+    "cohortSize": 40,
+    "entered": { "NEW": 40, "NEGOTIATION": 12 },
+    "dropOff": { "NEW": 0.2 },
+    "closedFromCohort": 0.1,
+    "lostFromCohort": 0.15,
+    "closedFromNegotiation": 0.33,
+    "lostFromNegotiation": 0.25,
+    "openFromNegotiation": 0.42,
+    "estimated": false
+  },
+  "cycle": {
+    "leadDaysMedian": 12,
+    "dealDaysMedian": 18,
+    "leadSample": 10,
+    "visitSample": 8,
+    "dealSample": 3,
+    "estimated": false
+  },
+  "followUpOnTime": {
+    "onTimeRate": 0.8,
+    "sampleSize": 50,
+    "excludedIncomplete": 2
+  }
+}

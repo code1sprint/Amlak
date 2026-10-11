@@ -7,7 +7,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { BellRingIcon, KanbanIcon, HandshakeIcon, PlusIcon, ShieldOffIcon } from "lucide-react";
+import {
+  BellRingIcon,
+  ChevronDownIcon,
+  KanbanIcon,
+  HandshakeIcon,
+  PlusIcon,
+  ShieldOffIcon,
+  SparklesIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -24,23 +32,28 @@ import { useLeadStore } from "@/store/lead-store";
 import { usePermissionStore } from "@/store/permission-store";
 import { useUserStore } from "@/store/user-store";
 import * as customerService from "@/services/customer-service";
+import * as propertyService from "@/services/property-service";
 import {
   EmptyState,
   ListSkeleton,
   PageHeader,
   SearchBar,
   StatusBadge,
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
   type Breadcrumb,
 } from "@/components/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
@@ -50,6 +63,7 @@ import {
 } from "@/components/ui/select";
 import { LeadForm } from "@/modules/leads/lead-form";
 import { LeadConsultantGuide } from "@/modules/leads/lead-consultant-guide";
+import { MatchSuggestionsDialog } from "@/modules/leads/match-suggestions-dialog";
 import { ActivityForm } from "@/modules/followups/activity-form";
 import {
   buildCreateDealHref,
@@ -88,6 +102,10 @@ export default function LeadsPage() {
   const [formOpen, setFormOpen] = React.useState(false);
   const [activityTarget, setActivityTarget] = React.useState<Lead | null>(null);
   const [activityNestedBusy, setActivityNestedBusy] = React.useState(false);
+  const [matchTarget, setMatchTarget] = React.useState<Lead | null>(null);
+  const [matchedCodes, setMatchedCodes] = React.useState<Record<string, string>>(
+    {},
+  );
 
   React.useEffect(() => {
     void fetchPermissions();
@@ -118,6 +136,11 @@ export default function LeadsPage() {
     () => hasPermission(PermissionModule.ACTIVITIES, PermissionAction.CREATE),
     [hasPermission, activeRole, permissions],
   );
+  const canViewProperties = React.useMemo(
+    () => hasPermission(PermissionModule.PROPERTIES, PermissionAction.VIEW),
+    [hasPermission, activeRole, permissions],
+  );
+  const canSuggestMatch = canView && canViewProperties;
   const canReassign = React.useMemo(
     () =>
       isCrmManagerRole(currentUser?.role ?? activeRole) ||
@@ -132,6 +155,28 @@ export default function LeadsPage() {
   React.useEffect(() => {
     void customerService.getAllCustomers().then(setCustomers);
   }, []);
+
+  React.useEffect(() => {
+    const ids = Array.from(
+      new Set(
+        leads.flatMap((l) => l.matchedPropertyIds ?? []).filter(Boolean),
+      ),
+    );
+    if (ids.length === 0) {
+      setMatchedCodes({});
+      return;
+    }
+    let cancelled = false;
+    void propertyService.getPropertiesByIds(ids).then((props) => {
+      if (cancelled) return;
+      const map: Record<string, string> = {};
+      for (const p of props) map[p.id] = p.code || p.id;
+      setMatchedCodes(map);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [leads]);
 
   const customerNames = React.useMemo(() => {
     const map: Record<string, string> = {};
@@ -317,40 +362,81 @@ export default function LeadsPage() {
                       ? `سقف بودجه ${formatCompact(lead.budgetMax)}`
                       : "بودجه نامشخص"}
                 </p>
+                {(lead.matchedPropertyIds?.length ?? 0) > 0 ? (
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {lead.matchedPropertyIds!.map((pid) => (
+                      <Badge
+                        key={pid}
+                        variant="secondary"
+                        className="font-normal"
+                        render={<Link href={`/properties/${pid}`} />}
+                      >
+                        {matchedCodes[pid] ?? pid.slice(0, 8)}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : null}
               </div>
 
               {canUpdate ||
+              canSuggestMatch ||
               (canCreateDeal && isLeadOpenForDeal(lead.stage)) ||
               (canCreateActivity && isActiveLead(lead)) ? (
                 <div className="flex w-full flex-col gap-2 lg:w-auto lg:flex-row lg:items-center">
-                  {canCreateActivity && isActiveLead(lead) ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setActivityTarget(lead)}
-                    >
-                      <BellRingIcon className="size-4" />
-                      زمان‌بندی پیگیری
-                    </Button>
-                  ) : null}
-                  {canCreateDeal && isLeadOpenForDeal(lead.stage) ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      nativeButton={false}
-                      render={
-                        <Link
-                          href={buildCreateDealHref({
-                            leadId: lead.id,
-                            customerId: lead.customerId,
-                            type: dealTypeFromLeadIntent(lead.intent),
-                          })}
-                        />
-                      }
-                    >
-                      <HandshakeIcon className="size-4" />
-                      ایجاد معامله
-                    </Button>
+                  {(canCreateActivity && isActiveLead(lead)) ||
+                  (canSuggestMatch && isActiveLead(lead)) ||
+                  (canCreateDeal && isLeadOpenForDeal(lead.stage)) ? (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="w-full justify-between lg:w-44"
+                          >
+                            عملیات
+                            <ChevronDownIcon className="size-4 opacity-50" />
+                          </Button>
+                        }
+                      />
+                      <DropdownMenuContent
+                        align="end"
+                        className="min-w-44"
+                      >
+                        {canCreateActivity && isActiveLead(lead) ? (
+                          <DropdownMenuItem
+                            onClick={() => setActivityTarget(lead)}
+                          >
+                            <BellRingIcon />
+                            زمان‌بندی پیگیری
+                          </DropdownMenuItem>
+                        ) : null}
+                        {canSuggestMatch && isActiveLead(lead) ? (
+                          <DropdownMenuItem
+                            onClick={() => setMatchTarget(lead)}
+                          >
+                            <SparklesIcon />
+                            تطابق هوشمند
+                          </DropdownMenuItem>
+                        ) : null}
+                        {canCreateDeal && isLeadOpenForDeal(lead.stage) ? (
+                          <DropdownMenuItem
+                            render={
+                              <Link
+                                href={buildCreateDealHref({
+                                  leadId: lead.id,
+                                  customerId: lead.customerId,
+                                  type: dealTypeFromLeadIntent(lead.intent),
+                                })}
+                              />
+                            }
+                          >
+                            <HandshakeIcon />
+                            ایجاد معامله
+                          </DropdownMenuItem>
+                        ) : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   ) : null}
                   {canUpdate ? (
                     <Select
@@ -389,14 +475,14 @@ export default function LeadsPage() {
         </div>
       )}
 
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>لید جدید</DialogTitle>
-            <DialogDescription>
+      <ResponsiveDialog open={formOpen} onOpenChange={setFormOpen}>
+        <ResponsiveDialogContent className="sm:max-w-2xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>لید جدید</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               قصد خرید یا اجاره را به یک مشتری موجود وصل کنید.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
           <div className="max-h-[70vh] overflow-y-auto pr-1">
             <LeadForm
               customers={customers}
@@ -409,10 +495,10 @@ export default function LeadsPage() {
               }}
             />
           </div>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
-      <Dialog
+      <ResponsiveDialog
         open={Boolean(activityTarget)}
         onOpenChange={(open) => {
           if (!open && activityNestedBusy) return;
@@ -422,13 +508,13 @@ export default function LeadsPage() {
           }
         }}
       >
-        <DialogContent className="flex max-h-[min(90vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
-          <DialogHeader className="shrink-0">
-            <DialogTitle>ثبت پیگیری برای لید</DialogTitle>
-            <DialogDescription>
+        <ResponsiveDialogContent className="flex max-h-[min(90vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
+          <ResponsiveDialogHeader className="shrink-0">
+            <ResponsiveDialogTitle>ثبت پیگیری برای لید</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               مشتری و لید از قبل انتخاب شده‌اند؛ زمان و نوع پیگیری را مشخص کنید.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pe-1">
             {activityTarget ? (
               <ActivityForm
@@ -448,8 +534,19 @@ export default function LeadsPage() {
               />
             ) : null}
           </div>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
+
+      <MatchSuggestionsDialog
+        lead={matchTarget}
+        open={Boolean(matchTarget)}
+        onOpenChange={(open) => {
+          if (!open) setMatchTarget(null);
+        }}
+        onSaved={() => {
+          void fetchLeads();
+        }}
+      />
     </div>
   );
 }

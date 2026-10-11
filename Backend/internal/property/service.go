@@ -47,6 +47,8 @@ type Service interface {
 	ConsultantIDsForOwner(ctx context.Context, ownerCustomerID string) ([]string, error)
 	SetUserLookup(lookup UserLookup)
 	SetActivityRecorder(r ActivityRecorder)
+	SetEmbedder(e Embedder)
+	BackfillEmbeddings(ctx context.Context, req BackfillEmbeddingsRequest) (*BackfillEmbeddingsResponse, error)
 	Repo() Repository
 }
 
@@ -61,6 +63,7 @@ type service struct {
 	store     storage.Store
 	users     UserLookup
 	alog      ActivityRecorder
+	embedder  Embedder
 }
 
 func NewService(repo Repository, customers CustomerChecker, store storage.Store) Service {
@@ -840,6 +843,7 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 				Description: "ملک ایجاد شد",
 				Changes:     activitylog.SnapshotFields(propertyAuditFields(p)),
 			})
+			s.maybeRefreshEmbedding(p)
 			resp := ToResponse(p)
 			ApplyOwnerPhonePrivacyFromCtx(ctx, resp)
 			return resp, nil
@@ -1027,6 +1031,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	if err != nil {
 		return nil, err
 	}
+	beforeEmbed := BuildEmbedText(p)
 	before := propertyAuditFields(p)
 	prevStatus := p.Status
 	prevConsultant := p.ConsultantID
@@ -1439,6 +1444,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 		Description: desc,
 		Changes:     changes,
 	})
+	if beforeEmbed != BuildEmbedText(p) {
+		s.maybeRefreshEmbedding(p)
+	}
 	resp := ToResponse(p)
 	ApplyOwnerPhonePrivacyFromCtx(ctx, resp)
 	return resp, nil

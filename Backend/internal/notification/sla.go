@@ -103,3 +103,22 @@ func morningDigestDue(now time.Time) bool {
 	}
 	return local.Hour() >= 9
 }
+
+// kpiBriefDue is true after the configured Asia/Tehran wall clock (inclusive),
+// except Fridays (same off-day as morning digest). Independent of morningDigestDue.
+func kpiBriefDue(now time.Time, afterHour, afterMinute int) bool {
+	loc := locationFor(DefaultTimezone)
+	local := now.In(loc)
+	if local.Weekday() == time.Friday {
+		return false
+	}
+	if afterHour < 0 || afterHour > 23 {
+		afterHour = 9
+	}
+	if afterMinute < 0 || afterMinute > 59 {
+		afterMinute = 0
+	}
+	mins := local.Hour()*60 + local.Minute()
+	threshold := afterHour*60 + afterMinute
+	return mins >= threshold
+}

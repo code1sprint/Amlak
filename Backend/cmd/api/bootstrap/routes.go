@@ -86,6 +86,10 @@ func (a *App) registerRoutes() {
 
 	leads := protected.Group("/leads")
 	leads.GET("", a.LeadHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionView))
+	leads.POST("/:id/match", a.MatchHandler.Suggest,
+		middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionView),
+		middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView),
+	)
 	leads.GET("/:id", a.LeadHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionView))
 	leads.POST("", a.LeadHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionCreate))
 	leads.PUT("/:id", a.LeadHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionUpdate))
@@ -122,6 +126,7 @@ func (a *App) registerRoutes() {
 	properties.GET("/images.zip", a.PropertyHandler.DownloadImagesBulk, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionDownload))
 	properties.POST("/images", a.PropertyHandler.UploadImages, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionCreate))
 	properties.GET("/check-code", a.PropertyHandler.CheckCode, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))
+	properties.POST("/embeddings/backfill", a.PropertyHandler.BackfillEmbeddings, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionUpdate))
 	properties.GET("/:id/images.zip", a.PropertyHandler.DownloadImages, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionDownload))
 	properties.GET("/:id", a.PropertyHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))
 	properties.POST("", a.PropertyHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionCreate))
@@ -196,6 +201,15 @@ func (a *App) registerRoutes() {
 		notes.POST("/manual", a.NotificationHandler.SendManual)
 		notes.POST("/read-all", a.NotificationHandler.MarkAllRead)
 		notes.POST("/:id/read", a.NotificationHandler.MarkRead)
+	}
+
+	// Staff CRM assistant — JWT scoped; tools enforce ownership via CRM services.
+	if a.AssistantHandler != nil {
+		asst := protected.Group("/assistant")
+		asst.POST("/threads", a.AssistantHandler.CreateThread)
+		asst.GET("/threads", a.AssistantHandler.ListThreads)
+		asst.GET("/threads/:id/messages", a.AssistantHandler.ListMessages)
+		asst.POST("/threads/:id/messages", a.AssistantHandler.SendMessage)
 	}
 
 	// Staff live location: self enable/status for all roles; manager dashboard APIs are SUPER_ADMIN-gated in service.

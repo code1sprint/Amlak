@@ -46,17 +46,15 @@ import {
   PageHeader,
   SearchBar,
   StatusBadge,
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
   type Breadcrumb,
 } from "@/components/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -540,15 +538,15 @@ export default function DealsPage() {
         </div>
       ) : null}
 
-      <Dialog open={formOpen} onOpenChange={handleFormOpenChange}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>معامله جدید</DialogTitle>
-            <DialogDescription>
+      <ResponsiveDialog open={formOpen} onOpenChange={handleFormOpenChange}>
+        <ResponsiveDialogContent className="sm:max-w-2xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>معامله جدید</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               ملک، طرف تقاضا و مشاور را مشخص کنید. مالک فایل در صورت امکان
               خودکار اضافه می‌شود.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
           <div className="max-h-[70vh] overflow-y-auto pr-1">
             {formLoading ? (
               <ListSkeleton items={3} />
@@ -575,8 +573,8 @@ export default function DealsPage() {
               />
             )}
           </div>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }

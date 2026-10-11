@@ -46,6 +46,16 @@ func (h *Handler) List(c echo.Context) error {
 	return c.JSON(http.StatusOK, res)
 }
 
+func (h *Handler) BackfillEmbeddings(c echo.Context) error {
+	var req BackfillEmbeddingsRequest
+	_ = c.Bind(&req)
+	res, err := h.service.BackfillEmbeddings(c.Request().Context(), req)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
 func (h *Handler) Export(c echo.Context) error {
 	includePhone := parseOptionalBool(c.QueryParam("includeOwnerPhone"))
 	data, err := h.service.ExportCSV(

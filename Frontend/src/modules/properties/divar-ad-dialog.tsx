@@ -1,19 +1,19 @@
 "use client";
 
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import * as React from "react";
 import { CopyIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import type { Property } from "@/types";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { buildDivarAdText } from "./divar-ad-text";
 
@@ -53,15 +53,15 @@ export function DivarAdDialog({
   const full = `${title.trim()}\n\n${body.trim()}`.trim();
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg" dir="rtl">
-        <DialogHeader>
-          <DialogTitle>کپی آگهی دیوار</DialogTitle>
-          <DialogDescription>
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="sm:max-w-lg" dir="rtl">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>کپی آگهی دیوار</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
             عنوان و متن را در فیلدهای دیوار بچسبانید. شماره مالک و یادداشت
             خصوصی در این متن نیست.
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
 
         <div className="space-y-3">
           <div className="space-y-1.5">
@@ -115,7 +115,7 @@ export function DivarAdDialog({
           </div>
         </div>
 
-        <DialogFooter>
+        <ResponsiveDialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             بستن
           </Button>
@@ -127,8 +127,8 @@ export function DivarAdDialog({
             <CopyIcon />
             کپی همه
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

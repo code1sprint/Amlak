@@ -22,6 +22,21 @@ type Config struct {
 	SMS       SMSConfig
 	VAPID     VAPIDConfig
 	Location  LocationConfig
+	AI        AIConfig
+}
+
+// AIConfig points at the optional Match AI sidecar (no OpenRouter key on Go).
+type AIConfig struct {
+	ServiceURL      string
+	MatchAIEnabled  bool
+	MatchAITimeout  time.Duration
+	KPIBriefEnabled     bool
+	KPIBriefTimeout     time.Duration
+	KPIBriefAfterHour   int           // Asia/Tehran hour (0–23); default 9
+	KPIBriefAfterMinute int           // Asia/Tehran minute (0–59); default 0
+	KPIBriefPoll        time.Duration // worker interval; default 5m
+	AssistantEnabled bool
+	AssistantTimeout time.Duration
 }
 
 // VAPIDConfig holds Web Push keys (Phase B). Empty keys disable send; inbox still works.
@@ -185,6 +200,31 @@ func Load(envFiles ...string) (*Config, error) {
 		return nil, fmt.Errorf("invalid LOCATION_HISTORY_MAX_POINTS: %w", err)
 	}
 
+	matchAITimeout, err := time.ParseDuration(getEnv("MATCH_AI_TIMEOUT", "5s"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid MATCH_AI_TIMEOUT: %w", err)
+	}
+	kpiBriefTimeout, err := time.ParseDuration(getEnv("KPI_BRIEF_TIMEOUT", "15s"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid KPI_BRIEF_TIMEOUT: %w", err)
+	}
+	kpiBriefPoll, err := time.ParseDuration(getEnv("KPI_BRIEF_POLL", "5m"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid KPI_BRIEF_POLL: %w", err)
+	}
+	kpiBriefAfterHour, err := strconv.Atoi(getEnv("KPI_BRIEF_AFTER_HOUR", "9"))
+	if err != nil || kpiBriefAfterHour < 0 || kpiBriefAfterHour > 23 {
+		return nil, fmt.Errorf("invalid KPI_BRIEF_AFTER_HOUR (want 0–23)")
+	}
+	kpiBriefAfterMinute, err := strconv.Atoi(getEnv("KPI_BRIEF_AFTER_MINUTE", "0"))
+	if err != nil || kpiBriefAfterMinute < 0 || kpiBriefAfterMinute > 59 {
+		return nil, fmt.Errorf("invalid KPI_BRIEF_AFTER_MINUTE (want 0–59)")
+	}
+	assistantTimeout, err := time.ParseDuration(getEnv("ASSISTANT_TIMEOUT", "30s"))
+	if err != nil {
+		return nil, fmt.Errorf("invalid ASSISTANT_TIMEOUT: %w", err)
+	}
+
 	useSSL := strings.EqualFold(getEnv("MINIO_USE_SSL", "false"), "true")
 	appEnv := getEnv("APP_ENV", "development")
 	jwtSecret := os.Getenv("JWT_SECRET")
@@ -259,6 +299,18 @@ func Load(envFiles ...string) (*Config, error) {
 			SampleMinDistanceM: sampleDistance,
 			RetentionMonths:    3, // exactly 3 Jalali months (not 90 days)
 			HistoryMaxPoints:   historyMaxPoints,
+		},
+		AI: AIConfig{
+			ServiceURL:          strings.TrimSpace(os.Getenv("AI_SERVICE_URL")),
+			MatchAIEnabled:      strings.EqualFold(getEnv("MATCH_AI_ENABLED", "false"), "true"),
+			MatchAITimeout:      matchAITimeout,
+			KPIBriefEnabled:     strings.EqualFold(getEnv("KPI_BRIEF_ENABLED", "false"), "true"),
+			KPIBriefTimeout:     kpiBriefTimeout,
+			KPIBriefAfterHour:   kpiBriefAfterHour,
+			KPIBriefAfterMinute: kpiBriefAfterMinute,
+			KPIBriefPoll:        kpiBriefPoll,
+			AssistantEnabled:    strings.EqualFold(getEnv("ASSISTANT_ENABLED", "false"), "true"),
+			AssistantTimeout:    assistantTimeout,
 		},
 	}
 

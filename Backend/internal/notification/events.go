@@ -275,6 +275,55 @@ func ManagerMorningDigest(managerID string, c DigestCounts, now time.Time) Event
 	}
 }
 
+const (
+	KPIBriefTitleMax = 80
+	KPIBriefBodyMax  = 280
+	KPIBriefHref     = "/reports"
+)
+
+// ManagerKPIBrief is the daily AI/template narrative of org KPIs for one manager.
+func ManagerKPIBrief(managerID, title, body, source string, now time.Time) Event {
+	title = clampRunes(strings.TrimSpace(title), KPIBriefTitleMax)
+	body = clampRunes(strings.TrimSpace(body), KPIBriefBodyMax)
+	if title == "" {
+		title = "بریف صبح هوش مصنوعی"
+	}
+	if body == "" {
+		body = "خلاصه شاخص‌های ماه جاری آماده است."
+	}
+	if strings.TrimSpace(source) == "" {
+		source = "template"
+	}
+	day := tehranDate(now)
+	return Event{
+		Type:       TypeManagerKPIBrief,
+		Priority:   PriorityNormal,
+		Title:      title,
+		Body:       body,
+		Href:       KPIBriefHref,
+		DedupeKey:  "kpi.brief:" + managerID + ":" + day,
+		Recipients: []string{managerID},
+		Meta: map[string]any{
+			"date":   day,
+			"source": source,
+		},
+	}
+}
+
+func clampRunes(s string, max int) string {
+	if max <= 0 {
+		return s
+	}
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	if max == 1 {
+		return string(r[:1])
+	}
+	return string(r[:max-1]) + "…"
+}
+
 func dealMilestoneCopy(status string) (string, string) {
 	switch status {
 	case "AGREED":

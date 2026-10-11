@@ -34,6 +34,11 @@ import {
   EmptyState,
   PageHeader,
   SearchBar,
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
   type Breadcrumb,
 } from "@/components/shared";
 import { Button } from "@/components/ui/button";
@@ -41,13 +46,6 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { formatDate, formatFileSize } from "@/utils/format";
 
 const CATEGORY_TABS: { value: ArchiveCategory | "ALL"; label: string }[] = [
@@ -417,11 +415,11 @@ export default function ArchivePage() {
       )}
 
       {/* Preview dialog */}
-      <Dialog open={!!previewItem} onOpenChange={(o) => !o && setPreviewItem(null)}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>پیش‌نمایش فایل</DialogTitle>
-          </DialogHeader>
+      <ResponsiveDialog open={!!previewItem} onOpenChange={(o) => !o && setPreviewItem(null)}>
+        <ResponsiveDialogContent className="sm:max-w-lg">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>پیش‌نمایش فایل</ResponsiveDialogTitle>
+          </ResponsiveDialogHeader>
           {previewItem && (
             <div className="space-y-4">
               <div className="flex h-40 items-center justify-center overflow-hidden rounded-lg bg-muted">
@@ -460,7 +458,7 @@ export default function ArchivePage() {
               </div>
             </div>
           )}
-          <DialogFooter>
+          <ResponsiveDialogFooter>
             <Button
               variant="outline"
               onClick={() => toast.success("دانلود شبیه‌سازی شد")}
@@ -468,19 +466,19 @@ export default function ArchivePage() {
               <DownloadIcon className="h-4 w-4" />
               دانلود
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Rename dialog */}
-      <Dialog
+      <ResponsiveDialog
         open={!!renameTarget}
         onOpenChange={(o) => !o && setRenameTarget(null)}
       >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>تغییر نام فایل</DialogTitle>
-          </DialogHeader>
+        <ResponsiveDialogContent className="sm:max-w-md">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>تغییر نام فایل</ResponsiveDialogTitle>
+          </ResponsiveDialogHeader>
           <div className="space-y-2">
             <Label htmlFor="rename-input">نام جدید</Label>
             <div className="relative">
@@ -492,14 +490,14 @@ export default function ArchivePage() {
               />
             </div>
           </div>
-          <DialogFooter>
+          <ResponsiveDialogFooter>
             <Button variant="outline" onClick={() => setRenameTarget(null)}>
               انصراف
             </Button>
             <Button onClick={confirmRename}>ذخیره</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Delete confirm */}
       <ConfirmDialog

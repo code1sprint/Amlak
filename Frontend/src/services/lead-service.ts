@@ -5,8 +5,10 @@
 import type {
   CreateLeadInput,
   Lead,
+  LeadMatchResponse,
   PaginatedResponse,
   QueryParams,
+  SuggestLeadMatchesOptions,
   UpdateLeadInput,
 } from "@/types";
 import { apiRequest } from "@/services/http-client";
@@ -81,4 +83,20 @@ export async function getAllLeads(): Promise<Lead[]> {
     sortOrder: "desc",
   });
   return res.data;
+}
+
+/** Draft match suggestions — does not write matchedPropertyIds. */
+export async function suggestLeadMatches(
+  id: string,
+  opts?: SuggestLeadMatchesOptions,
+): Promise<LeadMatchResponse> {
+  return apiRequest<LeadMatchResponse>(`/api/v1/leads/${id}/match`, {
+    method: "POST",
+    body: {
+      limit: opts?.limit,
+      priceTolerancePct: opts?.priceTolerancePct,
+      includeReserved: opts?.includeReserved,
+      includeAi: opts?.includeAi,
+    },
+  });
 }

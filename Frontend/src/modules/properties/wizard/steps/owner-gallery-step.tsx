@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import * as React from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 import { ChevronsUpDownIcon, UserPlusIcon } from "lucide-react";
@@ -25,13 +32,6 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Popover,
   PopoverContent,
@@ -461,22 +461,22 @@ export function OwnerGalleryStep({
         ) : null}
       </div>
 
-      <Dialog open={ownerDialogOpen} onOpenChange={setOwnerDialogOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>افزودن مالک جدید</DialogTitle>
-            <DialogDescription>
+      <ResponsiveDialog open={ownerDialogOpen} onOpenChange={setOwnerDialogOpen}>
+        <ResponsiveDialogContent className="sm:max-w-2xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>افزودن مالک جدید</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               پس از ذخیره، مالک به‌صورت خودکار در فرم انتخاب می‌شود.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
           <div className="max-h-[70vh] overflow-y-auto pr-1">
             <CustomerForm
               consultants={consultants}
               onSuccess={handleOwnerCreated}
             />
           </div>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </>
   );
 }

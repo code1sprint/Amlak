@@ -57,6 +57,12 @@ function toApiBody(data: CreatePropertyInput | UpdatePropertyInput) {
 export async function getProperties(
   params?: QueryParams,
 ): Promise<PaginatedResponse<Property>> {
+  const ids = params?.filters?.ids;
+  const idsCsv = Array.isArray(ids)
+    ? (ids as string[]).filter(Boolean).join(",")
+    : typeof ids === "string"
+      ? ids
+      : undefined;
   return apiRequest<PaginatedResponse<Property>>("/api/v1/properties", {
     query: {
       page: params?.page,
@@ -64,6 +70,7 @@ export async function getProperties(
       search: params?.search,
       sortBy: params?.sortBy,
       sortOrder: params?.sortOrder,
+      ids: idsCsv || undefined,
       status: params?.filters?.status as string | undefined,
       dealType: params?.filters?.dealType as string | undefined,
       propertyType: params?.filters?.propertyType as string | undefined,
@@ -78,6 +85,18 @@ export async function getProperties(
       ownerCustomerId: params?.filters?.ownerId as string | undefined,
     },
   });
+}
+
+/** Resolve a small set of listings by public id (e.g. matchedPropertyIds chips). */
+export async function getPropertiesByIds(ids: string[]): Promise<Property[]> {
+  const unique = Array.from(new Set(ids.map((id) => id.trim()).filter(Boolean)));
+  if (unique.length === 0) return [];
+  const res = await getProperties({
+    page: 1,
+    limit: Math.min(100, unique.length),
+    filters: { ids: unique },
+  });
+  return res.data;
 }
 
 /**

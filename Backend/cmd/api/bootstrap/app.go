@@ -11,6 +11,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/activity"
 	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/internal/agency"
+	"github.com/soheil/amlak/backend/internal/assistant"
 	"github.com/soheil/amlak/backend/internal/auth"
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/internal/deal"
@@ -19,6 +20,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/lead"
 	"github.com/soheil/amlak/backend/internal/livelocation"
 	"github.com/soheil/amlak/backend/internal/location"
+	"github.com/soheil/amlak/backend/internal/match"
 	"github.com/soheil/amlak/backend/internal/notification"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/internal/property"
@@ -50,6 +52,7 @@ type App struct {
 	UserHandler         *user.Handler
 	CustomerHandler     *customer.Handler
 	LeadHandler         *lead.Handler
+	MatchHandler        *match.Handler
 	ActivityHandler     *activity.Handler
 	ActivityService     activity.Service
 	DealHandler         *deal.Handler
@@ -72,6 +75,7 @@ type App struct {
 	KPIService          kpi.Service
 	NotificationHandler *notification.Handler
 	NotificationService notification.Service
+	AssistantHandler    *assistant.Handler
 	ActivityLogHandler  *activitylog.Handler
 	ActivityLogService  activitylog.Service
 	LiveLocationHandler *livelocation.Handler
@@ -82,7 +86,10 @@ type App struct {
 	notifyCueCancel           context.CancelFunc
 	notifySLACancel           context.CancelFunc
 	notifyDigestCancel        context.CancelFunc
+	notifyKPIBriefCancel      context.CancelFunc
 	liveLocationCleanupCancel context.CancelFunc
+
+	kpiBriefPoll time.Duration
 }
 
 func NewApp(ctx context.Context) (*App, error) {
@@ -138,6 +145,23 @@ func NewApp(ctx context.Context) (*App, error) {
 	customerService.SetOwnerLookup(propertyService)
 	propertyHandler := property.NewHandler(propertyService)
 
+	matchService := match.NewService(leadRepo, propertyRepo, permService)
+	var aiClient *match.Client
+	if aiURL := strings.TrimSpace(cfg.AI.ServiceURL); aiURL != "" {
+		aiTimeout := cfg.AI.MatchAITimeout
+		if cfg.AI.KPIBriefTimeout > aiTimeout {
+			aiTimeout = cfg.AI.KPIBriefTimeout
+		}
+		aiClient = match.NewHTTPAIClient(match.AIConfig{
+			BaseURL: aiURL,
+			Enabled: cfg.AI.MatchAIEnabled,
+			Timeout: aiTimeout,
+		})
+		match.ConfigureAI(matchService, aiClient, cfg.AI.MatchAIEnabled)
+		propertyService.SetEmbedder(aiClient)
+	}
+	matchHandler := match.NewHandler(matchService)
+
 	dealRepo := deal.NewRepository(mongoDB)
 	dealService := deal.NewService(dealRepo, customerService, propertyService, leadService, fileStore, permService)
 	dealHandler := deal.NewHandler(dealService)
@@ -178,12 +202,39 @@ func NewApp(ctx context.Context) (*App, error) {
 		deals: dealService,
 		sms:   smsService,
 	})
+	if cfg.AI.KPIBriefEnabled {
+		notifyService.SetKPIBriefSource(kpiBriefAdapter{svc: kpiService})
+		notifyService.SetKPIBriefSchedule(cfg.AI.KPIBriefAfterHour, cfg.AI.KPIBriefAfterMinute)
+		if aiClient != nil {
+			notifyService.SetKPIBriefAI(aiClient)
+		}
+	}
 	notifyService.SetStaff(staffAdapter{svc: userService})
 	notifyHandler := notification.NewHandler(notifyService)
 	leadService.SetNotifier(notifyService)
 	dealService.SetNotifier(notifyService)
 	activityService.SetNotifier(notifyService)
 	smsService.SetNotifier(notifyService)
+
+	var assistantHandler *assistant.Handler
+	var assistantService assistant.Service
+	if cfg.AI.AssistantEnabled && strings.TrimSpace(cfg.AI.ServiceURL) != "" && mongoDB != nil {
+		asstTimeout := cfg.AI.AssistantTimeout
+		if asstTimeout <= 0 {
+			asstTimeout = assistant.DefaultAITimeout
+		}
+		asstAI := assistant.NewHTTPAIClient(cfg.AI.ServiceURL, asstTimeout)
+		asstRepo := assistant.NewRepository(mongoDB)
+		asstCatalog := &assistant.CRMCatalog{
+			Leads:      leadService,
+			Properties: propertyService,
+			Deals:      dealService,
+			Activities: activityService,
+			Customers:  customerService,
+		}
+		assistantService = assistant.NewService(asstRepo, asstAI, asstCatalog)
+		assistantHandler = assistant.NewHandler(assistantService)
+	}
 
 	locationHandler, err := location.NewHandler()
 	if err != nil {
@@ -281,6 +332,11 @@ func NewApp(ctx context.Context) (*App, error) {
 		if err := notifyService.EnsureIndexes(ctx); err != nil {
 			log.Warn("notification indexes", zap.Error(err))
 		}
+		if assistantService != nil {
+			if err := assistantService.EnsureIndexes(ctx); err != nil {
+				log.Warn("assistant indexes", zap.Error(err))
+			}
+		}
 		if err := activityLogService.EnsureIndexes(ctx); err != nil {
 			log.Warn("activity log indexes", zap.Error(err))
 		}
@@ -344,6 +400,7 @@ func NewApp(ctx context.Context) (*App, error) {
 		UserHandler:         userHandler,
 		CustomerHandler:     customerHandler,
 		LeadHandler:         leadHandler,
+		MatchHandler:        matchHandler,
 		ActivityHandler:     activityHandler,
 		ActivityService:     activityService,
 		DealHandler:         dealHandler,
@@ -366,10 +423,12 @@ func NewApp(ctx context.Context) (*App, error) {
 		KPIService:          kpiService,
 		NotificationHandler: notifyHandler,
 		NotificationService: notifyService,
+		AssistantHandler:    assistantHandler,
 		ActivityLogHandler:  activityLogHandler,
 		ActivityLogService:  activityLogService,
 		LiveLocationHandler: liveLocHandler,
 		LiveLocationService: liveLocService,
+		kpiBriefPoll:        cfg.AI.KPIBriefPoll,
 	}
 
 	app.registerMiddleware()
@@ -396,6 +455,11 @@ func (a *App) startNotificationWorkers() {
 	a.notifyCueCancel = notification.StartCueWorker(context.Background(), a.NotificationService, a.Log, 30*time.Second)
 	a.notifySLACancel = notification.StartSLAWorker(context.Background(), a.NotificationService, a.Log, 60*time.Second)
 	a.notifyDigestCancel = notification.StartMorningDigestWorker(context.Background(), a.NotificationService, a.Log, 5*time.Minute)
+	kpiBriefPoll := a.kpiBriefPoll
+	if kpiBriefPoll <= 0 {
+		kpiBriefPoll = 5 * time.Minute
+	}
+	a.notifyKPIBriefCancel = notification.StartKPIBriefWorker(context.Background(), a.NotificationService, a.Log, kpiBriefPoll)
 }
 
 func (a *App) startLiveLocationCleanupJob() {
@@ -454,6 +518,9 @@ func (a *App) Close(ctx context.Context) error {
 	}
 	if a.notifyDigestCancel != nil {
 		a.notifyDigestCancel()
+	}
+	if a.notifyKPIBriefCancel != nil {
+		a.notifyKPIBriefCancel()
 	}
 	if a.liveLocationCleanupCancel != nil {
 		a.liveLocationCleanupCancel()

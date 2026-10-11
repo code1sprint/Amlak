@@ -4,20 +4,20 @@
  * Avatar crop dialog — pick image, zoom/pan crop, export optimized WebP, upload.
  */
 
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import * as React from "react";
 import Cropper, { type Area } from "react-easy-crop";
 import { ImagePlusIcon, Trash2Icon, ZoomInIcon, ZoomOutIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import {
   IMAGE_ACCEPT_ATTR,
@@ -181,15 +181,15 @@ export function AvatarCropDialog({
   const maxMb = Math.round(IMAGE_MAX_INPUT_BYTES / (1024 * 1024));
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent
         className={contentClassName}
         showCloseButton={!saving && !removing}
       >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-        </DialogHeader>
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>{description}</ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
 
         <input
           ref={inputRef}
@@ -266,7 +266,7 @@ export function AvatarCropDialog({
           </button>
         )}
 
-        <DialogFooter className="gap-2 sm:justify-between">
+        <ResponsiveDialogFooter className="gap-2 sm:justify-between">
           <div className="flex flex-1 gap-2">
             {canRemove && onRemove ? (
               <Button
@@ -298,8 +298,8 @@ export function AvatarCropDialog({
               {saving ? "در حال آماده‌سازی و آپلود..." : "ذخیره"}
             </Button>
           </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

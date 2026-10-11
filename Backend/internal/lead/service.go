@@ -167,6 +167,12 @@ func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadRespo
 	if !IsValidStage(stage) {
 		return nil, errormap.New(400, "invalid stage", errormap.ErrValidation)
 	}
+	if !IsValidIntent(req.Intent) {
+		return nil, errormap.New(400, "invalid intent", errormap.ErrValidation)
+	}
+	if err := ValidateBuyBudgetScale(req.Intent, req.BudgetMin, req.BudgetMax); err != nil {
+		return nil, err
+	}
 
 	now := time.Now().UTC()
 	propertyTypes := req.PropertyTypes
@@ -377,6 +383,10 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 			return nil, err
 		}
 		l.NextContactAt = next
+	}
+
+	if err := ValidateBuyBudgetScale(l.Intent, l.BudgetMin, l.BudgetMax); err != nil {
+		return nil, err
 	}
 
 	if err := s.repo.Update(ctx, l); err != nil {

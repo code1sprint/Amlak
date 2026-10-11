@@ -1,0 +1,56 @@
+package property
+
+import (
+	"context"
+	"fmt"
+	"strings"
+)
+
+// DefaultEmbeddingModel is the OpenRouter free embed model (M3).
+const DefaultEmbeddingModel = "nvidia/nemotron-3-embed-1b:free"
+
+// Embedder computes float embeddings via the AI sidecar (no OpenRouter key in Go).
+type Embedder interface {
+	Embed(ctx context.Context, texts []string) (vectors [][]float64, model string, err error)
+}
+
+// BuildEmbedText builds the canonical Property embedding string.
+// Never includes privateNotes or owner contact.
+func BuildEmbedText(p *Property) string {
+	if p == nil {
+		return ""
+	}
+	parts := []string{
+		strings.TrimSpace(p.Title),
+		strings.TrimSpace(p.District),
+		strings.TrimSpace(p.City),
+		strings.TrimSpace(p.PropertyType),
+	}
+	if p.Area > 0 {
+		parts = append(parts, fmt.Sprintf("%.0f متر", p.Area))
+	}
+	if p.Rooms > 0 {
+		parts = append(parts, fmt.Sprintf("%d خواب", p.Rooms))
+	}
+	parts = append(parts, strings.TrimSpace(p.PublicNotes))
+	var b strings.Builder
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteString(" · ")
+		}
+		b.WriteString(part)
+	}
+	return b.String()
+}
+
+// EmbedTextChanged reports whether fields that feed BuildEmbedText differ.
+func EmbedTextChanged(before, after *Property) bool {
+	if before == nil || after == nil {
+		return true
+	}
+	return BuildEmbedText(before) != BuildEmbedText(after)
+}

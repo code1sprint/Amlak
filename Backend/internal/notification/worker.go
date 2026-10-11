@@ -28,6 +28,13 @@ func StartMorningDigestWorker(parent context.Context, svc Service, log *zap.Logg
 	}, "notification morning digest emitted")
 }
 
+// StartKPIBriefWorker emits one manager KPI brief after the configured Tehran wall clock (AI or template).
+func StartKPIBriefWorker(parent context.Context, svc Service, log *zap.Logger, interval time.Duration) context.CancelFunc {
+	return startTicker(parent, interval, 20*time.Second, log, "notification kpi brief failed", func(ctx context.Context) (int, error) {
+		return svc.ProcessKPIBrief(ctx)
+	}, "notification kpi brief emitted")
+}
+
 func startTicker(
 	parent context.Context,
 	interval, firstDelay time.Duration,

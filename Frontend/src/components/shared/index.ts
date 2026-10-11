@@ -23,4 +23,12 @@ export {
   TableSkeleton,
 } from "./loading-skeleton";
 export { ConfirmDialog, type ConfirmDialogProps } from "./confirm-dialog";
+export {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "./responsive-dialog";
 

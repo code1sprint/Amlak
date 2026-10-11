@@ -38,18 +38,16 @@ import {
   EmptyState,
   PageHeader,
   SearchBar,
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
   type Breadcrumb,
 } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/select-field";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AvatarCropDialog } from "@/modules/settings/avatar-crop-dialog";
@@ -800,13 +798,13 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>
+      <ResponsiveDialog open={open} onOpenChange={(o) => !o && onClose()}>
+        <ResponsiveDialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>
               {editing ? "ویرایش کاربر" : "افزودن کاربر جدید"}
-            </DialogTitle>
-          </DialogHeader>
+            </ResponsiveDialogTitle>
+          </ResponsiveDialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="flex items-center gap-4">
               <div className="relative shrink-0">
@@ -1054,7 +1052,7 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
             </div>
           </div>
 
-          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+          <ResponsiveDialogFooter className="flex-col-reverse gap-2 sm:flex-row">
             <Button
               type="button"
               variant="outline"
@@ -1070,10 +1068,10 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
             >
               {editing ? "ذخیره" : "ایجاد"}
             </Button>
-          </DialogFooter>
+          </ResponsiveDialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
 
       <AvatarCropDialog
         open={cropOpen}

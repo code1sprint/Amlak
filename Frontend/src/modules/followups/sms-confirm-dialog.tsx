@@ -5,18 +5,18 @@
  * Shows customer + staff (consultant / super admin) recipients when planned.
  */
 
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import * as React from "react";
 import { Loader2Icon, MessageSquareWarningIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import type { SmsPreviewResponse } from "@/services/sms-service";
 import { formatJalaliDateTime } from "@/lib/jalali";
 import { cn } from "@/lib/utils";
@@ -85,18 +85,18 @@ export function SmsConfirmDialog({
   );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[min(82vh,calc(100dvh-2rem))] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-        <DialogHeader className="shrink-0 gap-1.5 px-3 pt-3 pe-10 sm:gap-2 sm:px-4 sm:pt-4">
-          <DialogTitle className="flex items-center gap-2 text-sm sm:text-base">
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="flex max-h-[min(82vh,calc(100dvh-2rem))] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+        <ResponsiveDialogHeader className="shrink-0 gap-1.5 px-3 pt-3 pe-10 sm:gap-2 sm:px-4 sm:pt-4">
+          <ResponsiveDialogTitle className="flex items-center gap-2 text-sm sm:text-base">
             <MessageSquareWarningIcon className="size-4 shrink-0 text-amber-600 sm:size-5" />
             تأیید ارسال پیامک
-          </DialogTitle>
-          <DialogDescription className="text-xs sm:text-sm">
+          </ResponsiveDialogTitle>
+          <ResponsiveDialogDescription className="text-xs sm:text-sm">
             تا سه گیرنده ممکن است (مشتری، مشاور، مدیر ارشد) — جزئیات و هزینه را
             قبل از تأیید بررسی کنید.
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2.5 sm:px-4 sm:py-3">
           {loading || !preview ? (
@@ -220,7 +220,7 @@ export function SmsConfirmDialog({
           )}
         </div>
 
-        <DialogFooter className="mx-0 mb-0 shrink-0 gap-2 rounded-b-xl px-3 py-2.5 sm:mx-0 sm:mb-0 sm:flex-row sm:justify-end sm:gap-2 sm:px-4 sm:py-3">
+        <ResponsiveDialogFooter className="mx-0 mb-0 shrink-0 gap-2 rounded-b-xl px-3 py-2.5 sm:mx-0 sm:mb-0 sm:flex-row sm:justify-end sm:gap-2 sm:px-4 sm:py-3">
           <Button
             type="button"
             variant="outline"
@@ -250,8 +250,8 @@ export function SmsConfirmDialog({
               "بله، ارسال شود"
             )}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

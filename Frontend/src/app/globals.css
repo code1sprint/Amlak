@@ -285,6 +285,8 @@
     font-weight: 400;
   }
   body {
+    /* Base UI Drawer overlay needs a positioned body on iOS Safari. */
+    position: relative;
     @apply bg-background text-foreground;
     font-family: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
     font-weight: 400;

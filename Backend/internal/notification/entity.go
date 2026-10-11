@@ -21,6 +21,7 @@ const (
 	TypeSMSFailed             = "sms.failed"
 	TypeManagerDigest         = "manager.digest"
 	TypeManagerManual         = "manager.manual"
+	TypeManagerKPIBrief       = "manager.kpi_brief"
 )
 
 var AllTypes = []string{
@@ -39,6 +40,7 @@ var AllTypes = []string{
 	TypeSMSFailed,
 	TypeManagerDigest,
 	TypeManagerManual,
+	TypeManagerKPIBrief,
 }
 
 const (
@@ -186,6 +188,16 @@ type DigestCounts struct {
 // DigestSource is implemented in bootstrap (Phase C).
 type DigestSource interface {
 	CountYesterdayExceptions(ctx context.Context, now time.Time) (DigestCounts, error)
+}
+
+// KPIBriefSource returns org-scoped current-month KPI JSON (same shape as GET /reports/kpi).
+type KPIBriefSource interface {
+	OrgKPIJSON(ctx context.Context) ([]byte, error)
+}
+
+// KPIBriefAI calls the AI sidecar for Persian narrative. Tests may inject a mock.
+type KPIBriefAI interface {
+	KPIBrief(ctx context.Context, kpiJSON []byte) (title, body, model string, err error)
 }
 
 const (

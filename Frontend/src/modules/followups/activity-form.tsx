@@ -9,6 +9,12 @@
  * customer and assigned consultant.
  */
 
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import * as React from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -55,12 +61,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { cn } from "@/lib/utils";
@@ -1072,11 +1072,11 @@ export function ActivityForm({
           toast.success("زمان جلسه به بازهٔ آزاد تنظیم شد");
         }}
       />
-      <Dialog open={createCustomerOpen} onOpenChange={setCreateCustomerOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>افزودن مشتری جدید</DialogTitle>
-          </DialogHeader>
+      <ResponsiveDialog open={createCustomerOpen} onOpenChange={setCreateCustomerOpen}>
+        <ResponsiveDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>افزودن مشتری جدید</ResponsiveDialogTitle>
+          </ResponsiveDialogHeader>
           <CustomerForm
             consultants={consultants}
             onSuccess={(created) => {
@@ -1095,8 +1095,8 @@ export function ActivityForm({
               toast.success("مشتری افزوده شد");
             }}
           />
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </>
   );
 }

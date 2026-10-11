@@ -8,17 +8,15 @@ import { toast } from "sonner";
 import {
   EmptyState,
   PageHeader,
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "@/components/shared";
 import { DataTable } from "@/components/shared/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -671,11 +669,11 @@ export default function ActivityLogPage() {
         </div>
       )}
 
-      <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
-        <DialogContent className="max-h-[85vh] w-[calc(100%-1.5rem)] overflow-y-auto sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>جزئیات فعالیت</DialogTitle>
-          </DialogHeader>
+      <ResponsiveDialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
+        <ResponsiveDialogContent className="max-h-[85vh] w-[calc(100%-1.5rem)] overflow-y-auto sm:max-w-xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>جزئیات فعالیت</ResponsiveDialogTitle>
+          </ResponsiveDialogHeader>
           {selected ? (
             <div className="space-y-4 text-sm">
               <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -768,8 +766,8 @@ export default function ActivityLogPage() {
               ) : null}
             </div>
           ) : null}
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }

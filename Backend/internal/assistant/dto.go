@@ -1,0 +1,86 @@
+package assistant
+
+type CreateThreadRequest struct {
+	Title string `json:"title" validate:"omitempty,max=120"`
+}
+
+type SendMessageRequest struct {
+	Content string `json:"content" validate:"required,min=1,max=4000"`
+}
+
+type ThreadResponse struct {
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	CreatedAt string `json:"createdAt"`
+	UpdatedAt string `json:"updatedAt"`
+}
+
+type CitationResponse struct {
+	EntityType string `json:"entityType"`
+	EntityID   string `json:"entityId"`
+	Label      string `json:"label"`
+	Href       string `json:"href"`
+}
+
+type MessageResponse struct {
+	ID        string             `json:"id"`
+	ThreadID  string             `json:"threadId"`
+	Role      string             `json:"role"`
+	Content   string             `json:"content"`
+	Citations []CitationResponse `json:"citations,omitempty"`
+	Model     string             `json:"model,omitempty"`
+	CreatedAt string             `json:"createdAt"`
+}
+
+type SendMessageResponse struct {
+	UserMessage      *MessageResponse `json:"userMessage"`
+	AssistantMessage *MessageResponse `json:"assistantMessage"`
+}
+
+type ThreadListResponse struct {
+	Data []*ThreadResponse `json:"data"`
+}
+
+type MessageListResponse struct {
+	Data []*MessageResponse `json:"data"`
+}
+
+func toThreadResponse(t *Thread) *ThreadResponse {
+	if t == nil {
+		return nil
+	}
+	return &ThreadResponse{
+		ID:        t.ID,
+		Title:     t.Title,
+		CreatedAt: t.CreatedAt.UTC().Format(timeRFC3339),
+		UpdatedAt: t.UpdatedAt.UTC().Format(timeRFC3339),
+	}
+}
+
+func toMessageResponse(m *Message) *MessageResponse {
+	if m == nil {
+		return nil
+	}
+	out := &MessageResponse{
+		ID:        m.ID,
+		ThreadID:  m.ThreadID,
+		Role:      m.Role,
+		Content:   m.Content,
+		Model:     m.Model,
+		CreatedAt: m.CreatedAt.UTC().Format(timeRFC3339),
+	}
+	if len(m.Citations) > 0 {
+		out.Citations = make([]CitationResponse, 0, len(m.Citations))
+		for _, c := range m.Citations {
+			out.Citations = append(out.Citations, CitationResponse{
+				EntityType: c.EntityType,
+				EntityID:   c.EntityID,
+				Label:      c.Label,
+				Href:       c.Href,
+			})
+		}
+	}
+	return out
+}
+
+const timeRFC3339 = "2006-01-02T15:04:05Z07:00"

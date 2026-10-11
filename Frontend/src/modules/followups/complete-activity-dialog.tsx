@@ -6,6 +6,14 @@
  * Optionally advances linked Lead stage + nextContactAt.
  */
 
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import * as React from "react";
 import { AlertTriangleIcon, CheckCircle2Icon, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
@@ -31,14 +39,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DateTimePicker } from "@/components/ui/date-picker";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -389,19 +389,19 @@ function CompleteActivityForm({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[min(90vh,calc(100dvh-2rem))] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
-        <DialogHeader className="shrink-0 gap-1.5 px-4 pt-4 pe-12 sm:gap-2 sm:px-5 sm:pt-5">
-          <DialogTitle className="flex items-center gap-2 text-sm sm:text-base">
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="flex max-h-[min(90vh,calc(100dvh-2rem))] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+        <ResponsiveDialogHeader className="shrink-0 gap-1.5 px-4 pt-4 pe-12 sm:gap-2 sm:px-5 sm:pt-5">
+          <ResponsiveDialogTitle className="flex items-center gap-2 text-sm sm:text-base">
             <CheckCircle2Icon className="size-4 shrink-0 text-success sm:size-5" />
             تکمیل فعالیت
-          </DialogTitle>
-          <DialogDescription className="text-xs sm:text-sm">
+          </ResponsiveDialogTitle>
+          <ResponsiveDialogDescription className="text-xs sm:text-sm">
             {activity
               ? `نتیجهٔ «${activity.title}» را ثبت کنید و در صورت نیاز پیگیری بعدی بسازید.`
               : "نتیجه و پیگیری بعدی را مشخص کنید."}
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3 sm:px-5 sm:py-4">
           {activity ? (
@@ -640,7 +640,7 @@ function CompleteActivityForm({
           </div>
         </div>
 
-        <DialogFooter className="mx-0 mb-0 shrink-0 gap-2 rounded-b-xl px-4 py-3 sm:mx-0 sm:mb-0 sm:px-5 sm:py-4">
+        <ResponsiveDialogFooter className="mx-0 mb-0 shrink-0 gap-2 rounded-b-xl px-4 py-3 sm:mx-0 sm:mb-0 sm:px-5 sm:py-4">
           <Button
             type="button"
             variant="outline"
@@ -663,9 +663,9 @@ function CompleteActivityForm({
               "تأیید و تکمیل"
             )}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }
 

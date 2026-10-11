@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import * as React from "react";
 import {
   Loader2Icon,
@@ -10,13 +17,6 @@ import {
 import { IRAN_PROVINCE_NAMES, getCitiesForProvince } from "@/constants";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select-field";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -188,15 +188,15 @@ export function MapPlaceSearch({
     <>
       {trigger}
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-lg" dir="rtl">
-          <DialogHeader>
-            <DialogTitle>جستجوی خیابان یا کوچه</DialogTitle>
-            <DialogDescription>
+      <ResponsiveDialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <ResponsiveDialogContent className="sm:max-w-lg" dir="rtl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>جستجوی خیابان یا کوچه</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               استان و شهر را مشخص کنید، سپس نام خیابان یا کوچه را جستجو کنید و
               از بین نتایج، موقعیت درست را انتخاب کنید.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
 
           <div className="space-y-3">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -313,8 +313,8 @@ export function MapPlaceSearch({
               </div>
             ) : null}
           </div>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </>
   );
 }

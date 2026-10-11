@@ -31,6 +31,8 @@ import {
 import { ActivityType, DealType, FollowUpStatus, type KpiResponse } from "@/types";
 import { isCrmManagerRole } from "@/lib/crm-access";
 import { getKpi } from "@/services/kpi-service";
+import * as notify from "@/services/notification-service";
+import type { StaffNotification } from "@/services/notification-service";
 import { useUserStore } from "@/store/user-store";
 import { PageHeader, type Breadcrumb } from "@/components/shared";
 import {
@@ -142,6 +144,7 @@ export default function ReportsPage() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [kpi, setKpi] = React.useState<KpiResponse | null>(null);
+  const [kpiBrief, setKpiBrief] = React.useState<StaffNotification | null>(null);
 
   const currentUser = useUserStore((s) => s.currentUser);
   const users = useUserStore((s) => s.assignees);
@@ -151,6 +154,32 @@ export default function ReportsPage() {
   React.useEffect(() => {
     if (isManager) void fetchUsers();
   }, [isManager, fetchUsers]);
+
+  React.useEffect(() => {
+    if (!isManager) {
+      setKpiBrief(null);
+      return;
+    }
+    let active = true;
+    notify
+      .listNotifications(1, 30)
+      .then((res) => {
+        if (!active) return;
+        const row = (res.data ?? []).find(
+          (n) => n.type === "manager.kpi_brief" && Boolean(n.body?.trim()),
+        );
+        setKpiBrief(row ?? null);
+        if (row && !row.readAt) {
+          void notify.markNotificationRead(row.id).catch(() => {});
+        }
+      })
+      .catch(() => {
+        if (active) setKpiBrief(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isManager]);
 
   React.useEffect(() => {
     let active = true;
@@ -316,6 +345,20 @@ export default function ReportsPage() {
         breadcrumbs={breadcrumbs}
         actions={<div className="flex flex-wrap gap-2">{exportActions}</div>}
       />
+
+      {kpiBrief?.body?.trim() ? (
+        <div
+          dir="rtl"
+          className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 sm:px-5 sm:py-4"
+        >
+          <p className="text-sm font-medium text-foreground">
+            {kpiBrief.title || "بریف صبح KPI"}
+          </p>
+          <p className="mt-1.5 text-sm leading-7 text-foreground/85 whitespace-normal break-words">
+            {kpiBrief.body}
+          </p>
+        </div>
+      ) : null}
 
       <ChartFilters
         filters={[

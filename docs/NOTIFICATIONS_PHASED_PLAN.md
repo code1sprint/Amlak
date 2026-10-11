@@ -1,7 +1,7 @@
 # Staff notifications — phased plan
 
-Last updated: 2026-09-24  
-**Current phase:** complete (A + B + C shipped). Further work is polish only.
+Last updated: 2026-10-11  
+**Current phase:** complete (A + B + C shipped). Further work is polish only (+ manager KPI brief).
 
 This document is the source of truth for inbox, preferences, and Web Push.
 Do not redesign the `Notification` / preferences / push-subscription schema — it is already sized for A+B+C.
@@ -28,7 +28,7 @@ domain write (lead/deal/activity/sms)
         → maybe Web Push (prefs + quiet hours + VAPID)
 ```
 
-Clocked events: `StartCueWorker` (overdue digest + soon), `StartSLAWorker`, `StartMorningDigestWorker`.
+Clocked events: `StartCueWorker` (overdue digest + soon), `StartSLAWorker`, `StartMorningDigestWorker`, `StartKPIBriefWorker` (gated by `KPI_BRIEF_ENABLED`).
 
 ## Event catalog
 
@@ -49,6 +49,7 @@ Clocked events: `StartCueWorker` (overdue digest + soon), `StartSLAWorker`, `Sta
 | `sms.failed` | C | sender |
 | `manager.digest` | C | managers, once after 09:00 Tehran |
 | `manager.manual` | polish | recipients chosen by MANAGER / SUPER_ADMIN |
+| `manager.kpi_brief` | KPI brief | managers / super-admin, once after 09:00 Tehran; `dedupeKey` `kpi.brief:{userId}:{yyyy-mm-dd}`; AI narrative or template fallback; href `/reports` (body also shown in inbox + reports banner) |
 
 ## Phase A — Inbox + bell
 
@@ -83,6 +84,7 @@ Clocked events: `StartCueWorker` (overdue digest + soon), `StartSLAWorker`, `Sta
 - Inbox API + assignment/cue emit (already in tree).
 - This pass: live nav bell, settings tab, VAPID routes + sender, SW subscribe, Phase C hooks and workers.
 - Dedicated staff inbox page at `/notifications` (unread/all chips, pagination). Bell remains a recent-items peek and links «مشاهده همه» to the full inbox. Settings «اعلان‌ها» stays prefs + manager compose.
+- Manager morning KPI brief (`manager.kpi_brief`): org KPI JSON → AI sidecar `POST /v1/kpi/brief` with Persian template fallback; worker after 09:00 Tehran when `KPI_BRIEF_ENABLED=true`. Plan: `docs/CRM_AI_KPI_BRIEF.md`.
 
 ## Cleanup (2026-09-24)
 

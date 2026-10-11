@@ -42,7 +42,16 @@ import {
 } from "@/types";
 import { useActivityStore } from "@/store/activity-store";
 import { useUserStore } from "@/store/user-store";
-import { EmptyState, ListSkeleton, StatusBadge } from "@/components/shared";
+import {
+  EmptyState,
+  ListSkeleton,
+  StatusBadge,
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DateTimePicker } from "@/components/ui/date-picker";
@@ -53,13 +62,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { ActivityForm } from "@/modules/followups/activity-form";
 import { isSmsActivityType } from "@/modules/followups/activity-schema";
 import { formatRelativeTime, formatShortDate } from "@/utils/format";
@@ -340,15 +342,15 @@ function AddActivityForm({
         </Button>
       </form>
 
-      <Dialog open={smsFormOpen} onOpenChange={setSmsFormOpen}>
-        <DialogContent className="flex max-h-[min(82vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
-          <DialogHeader className="shrink-0">
-            <DialogTitle>ثبت {smsTypeLabel} با پیامک</DialogTitle>
-            <DialogDescription>
+      <ResponsiveDialog open={smsFormOpen} onOpenChange={setSmsFormOpen}>
+        <ResponsiveDialogContent className="flex max-h-[min(82vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
+          <ResponsiveDialogHeader className="shrink-0">
+            <ResponsiveDialogTitle>ثبت {smsTypeLabel} با پیامک</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               پس از تأیید مودال پیامک، تأیید فوری ارسال و یادآوری یک ساعت قبل
               زمان‌بندی می‌شود (تماس، جلسه و بازدید).
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pe-1">
             <ActivityForm
               key={type}
@@ -363,8 +365,8 @@ function AddActivityForm({
               }}
             />
           </div>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </>
   );
 }

@@ -51,6 +51,7 @@ const PATH_SEGMENT_LABELS: Record<string, string> = {
   "activity-log": "لاگ فعالیت‌ها",
   settings: "تنظیمات",
   support: "پشتیبانی",
+  assistant: "دستیار",
   map: "نقشه",
   "live-location": "موقعیت زنده",
   permissions: "دسترسی‌ها",

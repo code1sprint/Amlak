@@ -16,7 +16,13 @@ LLM را فقط جایی بیاورید که مشاور الان متن می‌�
 Customer چندنقش · Lead قیف · Property ویزارد کامل · Deal + مدارک · Activity/پیگیری · SMS قرار · نوتیفیکیشن inbox/push · KPI v1/v2 · نقشه · جستجوی پیشرفته فیلتری · لندینگ CMS
 
 هنوز نیست
-موتور matching Lead↔Property · inbound لید از لندینگ · OCR مدارک · تیکت واقعی · SMTP · خروجی PDF/Excel گزارش · دستیار LLM
+inbound لید از لندینگ · OCR مدارک · تیکت واقعی · SMTP · خروجی PDF/Excel گزارش
+
+دستیار LLM (فاز ۱ خواندنی)
+پیاده‌سازی: [CRM_ASSISTANT.md](./CRM_ASSISTANT.md) — داشبورد پرسنل + tool-calling روی دادهٔ scoped
+
+Matching Lead↔Property
+فازهای M0–M3 پیاده شده‌اند (قواعد، AI explain، synonym محله، embedding cosine) — جزئیات در [CRM_MATCHING.md](./CRM_MATCHING.md).
 
 فاز ۱ — ارزش سریع، ریسک کم
 تولید/بازنویسی متن با human-in-the-loop؛ بدون تغییر schema دامنه
@@ -71,9 +77,9 @@ SMS قالب sms.ir
 
 ۳) Matching توضیح‌دار که matchedPropertyIds را پر کند
 
-۴) بریف صبح مدیر از /reports/kpi به inbox
+۴) بریف صبح مدیر از /reports/kpi به inbox — پیاده‌سازی: [CRM_AI_KPI_BRIEF.md](./CRM_AI_KPI_BRIEF.md) (`manager.kpi_brief` + `AI/` `POST /v1/kpi/brief`).
 
-زیرساخت مشترک: پکیج Backend/internal/ai با provider انتزاعی، audit لاگ prompt/response، و همیشه پیش‌نویس قابل ویرایش — نه نوشتن مستقیم بدون تأیید مشاور.
+زیرساخت مشترک: سایدکار `AI/` (OpenRouter؛ همان مسیر matching). بریف صبح مستقیم به inbox می‌رود؛ سایر پیشنهادهای متنی همچنان human-in-the-loop.
 
 منبع رصد
-docs/CRM_DOMAIN_MODEL · CRM_DEALS · NOTIFICATIONS · KPI · کد property/lead/deal/activity/sms/landing/kpi · frontend Divar builder و global-search — هیچ OpenAI/embedding در ریپو یافت نشد.
+docs/CRM_DOMAIN_MODEL · CRM_DEALS · NOTIFICATIONS · KPI · CRM_MATCHING · CRM_AI_KPI_BRIEF · کد property/lead/deal/activity/sms/landing/kpi/match/notification · frontend Divar builder و global-search.

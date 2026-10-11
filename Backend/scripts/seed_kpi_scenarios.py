@@ -404,7 +404,9 @@ def property_doc(*, pid: str, code: str, title: str, district: str, street: str,
         "buildingAge": "1401",
         "fullAddress": f"تهران، {district}، {street}",
         "pricePerMeter": int(price / area) if price and area else 0,
-        "priceNegotiable": True,
+        # SALE/PRE_SALE with a known price must stay non-negotiable so later API
+        # edits cannot clear price to 0 while skipping requirePositive.
+        "priceNegotiable": False if (deal_type in ("SALE", "PRE_SALE", "PARTICIPATION") and price > 0) else True,
         "paymentCash": True,
         "paymentInstallment": False,
         "paymentBarter": False,

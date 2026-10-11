@@ -210,15 +210,30 @@ export default function NotificationsInboxPage() {
           <ul className="divide-y">
             {items.map((n) => {
               const unreadRow = !n.readAt;
-              const body = (
-                <>
-                  <span className="min-w-0 flex-1 space-y-1 text-start">
+              const hrefLabel =
+                n.type === "manager.kpi_brief"
+                  ? "مشاهده گزارش‌ها"
+                  : n.href
+                    ? "باز کردن"
+                    : null;
+              const rowClass = cn(
+                "flex w-full items-start gap-3 p-4 text-start transition-colors",
+                unreadRow && "bg-accent/40",
+              );
+
+              return (
+                <li key={n.id} className={rowClass}>
+                  <button
+                    type="button"
+                    className="min-w-0 flex-1 space-y-1 text-start hover:opacity-90"
+                    onClick={() => void markRead(n)}
+                  >
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-medium leading-5">{n.title}</span>
                       <Badge variant="secondary">{typeLabel(n.type)}</Badge>
                     </span>
-                    {n.body ? (
-                      <span className="block text-sm text-muted-foreground leading-6">
+                    {n.body?.trim() ? (
+                      <span className="block text-sm text-foreground/80 leading-6 whitespace-normal break-words">
                         {n.body}
                       </span>
                     ) : null}
@@ -230,41 +245,24 @@ export default function NotificationsInboxPage() {
                       <span className="mx-1.5 text-border">·</span>
                       {formatDateTime(n.createdAt)}
                     </span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-2">
+                  </button>
+                  <span className="flex shrink-0 flex-col items-end gap-2 pt-0.5">
                     {unreadRow ? (
                       <span className="size-2 rounded-full bg-primary" aria-label="خوانده‌نشده" />
-                    ) : null}
-                    {n.href ? (
-                      <ChevronLeftIcon className="size-4 text-muted-foreground" />
+                    ) : (
+                      <span className="size-2" aria-hidden />
+                    )}
+                    {n.href && hrefLabel ? (
+                      <Link
+                        href={n.href}
+                        className="inline-flex items-center gap-0.5 text-xs font-medium text-primary hover:underline"
+                        onClick={() => void markRead(n)}
+                      >
+                        {hrefLabel}
+                        <ChevronLeftIcon className="size-3.5" />
+                      </Link>
                     ) : null}
                   </span>
-                </>
-              );
-              const rowClass = cn(
-                "flex w-full items-start gap-3 p-4 text-start transition-colors hover:bg-muted/50",
-                unreadRow && "bg-accent/40",
-              );
-
-              return (
-                <li key={n.id}>
-                  {n.href ? (
-                    <Link
-                      href={n.href}
-                      className={rowClass}
-                      onClick={() => void markRead(n)}
-                    >
-                      {body}
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      className={rowClass}
-                      onClick={() => void markRead(n)}
-                    >
-                      {body}
-                    </button>
-                  )}
                 </li>
               );
             })}

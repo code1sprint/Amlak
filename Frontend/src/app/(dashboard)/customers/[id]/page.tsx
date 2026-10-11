@@ -15,6 +15,7 @@ import {
   ArrowRightIcon,
   Building2Icon,
   CalendarDaysIcon,
+  FolderSearchIcon,
   HandshakeIcon,
   BellRingIcon,
   KanbanIcon,
@@ -61,17 +62,15 @@ import {
   PageHeader,
   SectionCard,
   StatusBadge,
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "@/components/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -91,6 +90,7 @@ import { CustomerForm } from "@/modules/customers/customer-form";
 import { CustomerNotes } from "@/modules/customers/customer-notes";
 import { CustomerTimeline } from "@/modules/customers/customer-timeline";
 import { LeadForm } from "@/modules/leads/lead-form";
+import { MatchSuggestionsDialog } from "@/modules/leads/match-suggestions-dialog";
 import { ActivityForm } from "@/modules/followups/activity-form";
 import { isActiveLead } from "@/modules/followups/lead-link-utils";
 import {
@@ -124,6 +124,12 @@ export default function CustomerDetailPage() {
     PermissionModule.ACTIVITIES,
     PermissionAction.CREATE,
   );
+  const canViewLeads = hasPermission(PermissionModule.LEADS, PermissionAction.VIEW);
+  const canViewProperties = hasPermission(
+    PermissionModule.PROPERTIES,
+    PermissionAction.VIEW,
+  );
+  const canSuggestMatch = canViewLeads && canViewProperties;
 
   const [customer, setCustomer] = React.useState<Customer | null>(null);
   const [leads, setLeads] = React.useState<Lead[]>([]);
@@ -133,6 +139,7 @@ export default function CustomerDetailPage() {
   const [leadOpen, setLeadOpen] = React.useState(false);
   const [activityTarget, setActivityTarget] = React.useState<Lead | null>(null);
   const [activityNestedBusy, setActivityNestedBusy] = React.useState(false);
+  const [matchTarget, setMatchTarget] = React.useState<Lead | null>(null);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleting, setDeleting] = React.useState(false);
 
@@ -502,6 +509,16 @@ export default function CustomerDetailPage() {
                         ثبت پیگیری
                       </Button>
                     ) : null}
+                    {canSuggestMatch && isActiveLead(lead) ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setMatchTarget(lead)}
+                      >
+                        <FolderSearchIcon className="size-4" />
+                        پیشنهاد فایل
+                      </Button>
+                    ) : null}
                     {canCreateDeal && isLeadOpenForDeal(lead.stage) ? (
                       <Button
                         variant="outline"
@@ -562,14 +579,14 @@ export default function CustomerDetailPage() {
       </Tabs>
 
       {/* Edit dialog */}
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>ویرایش مشتری</DialogTitle>
-            <DialogDescription>
+      <ResponsiveDialog open={editOpen} onOpenChange={setEditOpen}>
+        <ResponsiveDialogContent className="sm:max-w-2xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>ویرایش مشتری</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               جزئیات مشتری را در زیر به‌روزرسانی کنید.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
           <div className="max-h-[70vh] overflow-y-auto pr-1">
             <CustomerForm
               customer={customer}
@@ -581,17 +598,17 @@ export default function CustomerDetailPage() {
               }}
             />
           </div>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
-      <Dialog open={leadOpen} onOpenChange={setLeadOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>لید جدید برای {customer.name}</DialogTitle>
-            <DialogDescription>
+      <ResponsiveDialog open={leadOpen} onOpenChange={setLeadOpen}>
+        <ResponsiveDialogContent className="sm:max-w-2xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>لید جدید برای {customer.name}</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               قصد خرید یا اجاره را به همین مشتری وصل کنید.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
           <div className="max-h-[70vh] overflow-y-auto pr-1">
             <LeadForm
               customers={[customer]}
@@ -609,10 +626,10 @@ export default function CustomerDetailPage() {
               }}
             />
           </div>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
-      <Dialog
+      <ResponsiveDialog
         open={Boolean(activityTarget)}
         onOpenChange={(open) => {
           if (!open && activityNestedBusy) return;
@@ -622,13 +639,13 @@ export default function CustomerDetailPage() {
           }
         }}
       >
-        <DialogContent className="flex max-h-[min(90vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
-          <DialogHeader className="shrink-0">
-            <DialogTitle>ثبت پیگیری برای لید</DialogTitle>
-            <DialogDescription>
+        <ResponsiveDialogContent className="flex max-h-[min(90vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
+          <ResponsiveDialogHeader className="shrink-0">
+            <ResponsiveDialogTitle>ثبت پیگیری برای لید</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               پیگیری روی قصد فعال این مشتری زمان‌بندی می‌شود.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto pe-1">
             {activityTarget ? (
               <ActivityForm
@@ -647,8 +664,20 @@ export default function CustomerDetailPage() {
               />
             ) : null}
           </div>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
+
+      <MatchSuggestionsDialog
+        lead={matchTarget}
+        open={Boolean(matchTarget)}
+        onOpenChange={(open) => {
+          if (!open) setMatchTarget(null);
+        }}
+        onSaved={async () => {
+          const customerLeads = await leadService.getLeadsByCustomerId(customer.id);
+          setLeads(customerLeads);
+        }}
+      />
 
       <ConfirmDialog
         open={deleteOpen}

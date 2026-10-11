@@ -78,6 +78,12 @@ export function NotificationsMenu() {
       }
     }
     setOpen(false);
+    // KPI brief narrative lives in body; land on inbox so it stays readable.
+    // /reports also shows today's brief banner when href is used from inbox.
+    if (n.type === "manager.kpi_brief") {
+      router.push("/notifications");
+      return;
+    }
     if (n.href) router.push(n.href);
   }
 
@@ -149,16 +155,18 @@ export function NotificationsMenu() {
               <DropdownMenuItem
                 key={n.id}
                 className={cn(
-                  "items-start gap-2 rounded-none px-3 py-2.5",
+                  "items-start gap-2 rounded-none px-3 py-2.5 whitespace-normal",
                   !n.readAt && "bg-accent/50",
                 )}
                 onClick={() => void onOpenItem(n)}
               >
                 <span className="min-w-0 flex-1 space-y-0.5 text-start">
                   <span className="block text-sm font-medium leading-5">{n.title}</span>
-                  <span className="block text-xs text-muted-foreground leading-5">
-                    {n.body}
-                  </span>
+                  {n.body?.trim() ? (
+                    <span className="block text-xs text-muted-foreground leading-5 whitespace-normal break-words line-clamp-2">
+                      {n.body}
+                    </span>
+                  ) : null}
                   <span
                     className="block text-[11px] text-muted-foreground/80"
                     title={formatDateTime(n.createdAt)}

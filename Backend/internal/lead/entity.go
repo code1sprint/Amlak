@@ -5,6 +5,11 @@ import "time"
 const (
 	IntentBuy  = "BUY"
 	IntentRent = "RENT"
+
+	// MinBuyBudgetToman is the floor for BUY budgetMin/budgetMax.
+	// Values below this are almost always unit typos (e.g. 15 instead of 15e9)
+	// relative to Iranian property prices in تومان.
+	MinBuyBudgetToman = 10_000_000
 )
 
 var ValidIntents = []string{IntentBuy, IntentRent}

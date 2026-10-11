@@ -3,8 +3,10 @@ package property
 import (
 	"context"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/soheil/amlak/backend/pkg/database"
 	"github.com/soheil/amlak/backend/pkg/errormap"
@@ -34,6 +36,11 @@ type Repository interface {
 	ListDeletionLog(ctx context.Context, excludeDeletedBy string, page, limit int) ([]*Property, int64, error)
 	AutoPurgeExpired(ctx context.Context, olderThan time.Time) (int64, error)
 	List(ctx context.Context, q ListPropertiesQuery) ([]*Property, int64, error)
+	// ListForMatch returns properties matching hard-filter criteria for lead matching.
+	ListForMatch(ctx context.Context, q MatchCandidatesQuery) ([]*Property, error)
+	// ListForEmbeddingBackfill returns properties needing (or forced) embedding recompute.
+	ListForEmbeddingBackfill(ctx context.Context, limit int, force bool) ([]*Property, error)
+	UpdateEmbedding(ctx context.Context, id string, vector []float64, model string, at time.Time) error
 	Count(ctx context.Context) (int64, error)
 	// MaxCodeNumber returns the highest numeric suffix among P-NNNN codes (0 if none).
 	MaxCodeNumber(ctx context.Context) (int64, error)
@@ -172,6 +179,10 @@ type propertyDoc struct {
 	CoverImageIndex        int      `bson:"coverImageIndex"`
 
 	Participation *ParticipationDetails `bson:"participation,omitempty"`
+
+	Embedding      []float64  `bson:"embedding,omitempty"`
+	EmbeddingModel string     `bson:"embeddingModel,omitempty"`
+	EmbeddedAt     *time.Time `bson:"embeddedAt,omitempty"`
 
 	CreatedAt time.Time `bson:"createdAt"`
 	UpdatedAt time.Time `bson:"updatedAt"`
@@ -896,6 +907,193 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 	return items, total, cur.Err()
 }
 
+func (r *mongoRepository) ListForMatch(ctx context.Context, q MatchCandidatesQuery) ([]*Property, error) {
+	if r.col == nil {
+		return nil, errormap.ErrInternal
+	}
+	filter := bson.M{"deletedAt": nil}
+
+	if len(q.Statuses) == 1 {
+		filter["status"] = q.Statuses[0]
+	} else if len(q.Statuses) > 1 {
+		filter["status"] = bson.M{"$in": q.Statuses}
+	}
+
+	if len(q.DealTypes) > 0 {
+		var dealOr []bson.M
+		for _, dt := range q.DealTypes {
+			if dt == DealPreSale {
+				dealOr = append(dealOr,
+					bson.M{"dealType": DealPreSale},
+					bson.M{"listingMode": ListingModePreSale},
+				)
+				continue
+			}
+			dealOr = append(dealOr, bson.M{"dealType": dt})
+		}
+		if len(dealOr) == 1 {
+			filter = mergeAndFilter(filter, dealOr[0])
+		} else if len(dealOr) > 1 {
+			filter = mergeAndFilter(filter, bson.M{"$or": dealOr})
+		}
+	}
+
+	if len(q.PropertyTypes) == 1 {
+		filter["propertyType"] = q.PropertyTypes[0]
+	} else if len(q.PropertyTypes) > 1 {
+		filter["propertyType"] = bson.M{"$in": q.PropertyTypes}
+	}
+
+	if len(q.PreferredAreas) > 0 {
+		var areaOr []bson.M
+		for _, area := range q.PreferredAreas {
+			area = strings.TrimSpace(area)
+			if area == "" {
+				continue
+			}
+			escaped := regexp.QuoteMeta(area)
+			// City: exact. District: exact OR contains (min 3 runes) so
+			// «کارشناسان» hits seeded «شهرک کارشناسان»; callers may also pass
+			// ZWNJ/space variants via ExpandAreaQueryLabels.
+			areaOr = append(areaOr,
+				bson.M{"district": bson.M{"$regex": "^" + escaped + "$", "$options": "i"}},
+				bson.M{"city": bson.M{"$regex": "^" + escaped + "$", "$options": "i"}},
+			)
+			if utf8.RuneCountInString(area) >= 3 {
+				areaOr = append(areaOr,
+					bson.M{"district": bson.M{"$regex": escaped, "$options": "i"}},
+				)
+			}
+		}
+		if len(areaOr) > 0 {
+			filter = mergeAndFilter(filter, bson.M{"$or": areaOr})
+		}
+	}
+
+	priceFilter := bson.M{}
+	if q.MinPrice != nil {
+		priceFilter["$gte"] = *q.MinPrice
+	}
+	if q.MaxPrice != nil {
+		priceFilter["$lte"] = *q.MaxPrice
+	}
+	if len(priceFilter) > 0 {
+		filter["price"] = priceFilter
+	}
+	if q.MaxMortgage != nil {
+		filter["mortgage"] = bson.M{"$lte": *q.MaxMortgage}
+	}
+	if q.MaxRent != nil {
+		filter["rent"] = bson.M{"$lte": *q.MaxRent}
+	}
+
+	areaFilter := bson.M{}
+	if q.MinArea != nil {
+		areaFilter["$gte"] = *q.MinArea
+	}
+	if q.MaxArea != nil {
+		areaFilter["$lte"] = *q.MaxArea
+	}
+	if len(areaFilter) > 0 {
+		filter["area"] = areaFilter
+	}
+	if q.RoomsMin != nil {
+		filter["rooms"] = bson.M{"$gte": *q.RoomsMin}
+	}
+
+	limit := q.Limit
+	if limit < 1 {
+		limit = 200
+	}
+	if limit > 500 {
+		limit = 500
+	}
+
+	// Secondary _id sort makes the scan window deterministic when updatedAt ties.
+	opts := options.Find().SetLimit(int64(limit)).SetSort(bson.D{
+		{Key: "updatedAt", Value: -1},
+		{Key: "_id", Value: 1},
+	})
+	cur, err := r.col.Find(ctx, filter, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+
+	var items []*Property
+	for cur.Next(ctx) {
+		var doc propertyDoc
+		if err := cur.Decode(&doc); err != nil {
+			return nil, err
+		}
+		items = append(items, fromDoc(&doc))
+	}
+	return items, cur.Err()
+}
+
+func (r *mongoRepository) ListForEmbeddingBackfill(ctx context.Context, limit int, force bool) ([]*Property, error) {
+	if r.col == nil {
+		return nil, errormap.ErrInternal
+	}
+	if limit < 1 {
+		limit = 50
+	}
+	if limit > 200 {
+		limit = 200
+	}
+	filter := bson.M{"deletedAt": nil}
+	if !force {
+		filter["$or"] = []bson.M{
+			{"embedding": bson.M{"$exists": false}},
+			{"embedding": bson.M{"$size": 0}},
+			{"embedding": nil},
+			{"embeddingModel": bson.M{"$ne": DefaultEmbeddingModel}},
+		}
+	}
+	opts := options.Find().SetLimit(int64(limit)).SetSort(bson.D{{Key: "updatedAt", Value: -1}})
+	cur, err := r.col.Find(ctx, filter, opts)
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+	var items []*Property
+	for cur.Next(ctx) {
+		var doc propertyDoc
+		if err := cur.Decode(&doc); err != nil {
+			return nil, err
+		}
+		items = append(items, fromDoc(&doc))
+	}
+	return items, cur.Err()
+}
+
+func (r *mongoRepository) UpdateEmbedding(ctx context.Context, id string, vector []float64, model string, at time.Time) error {
+	if r.col == nil {
+		return errormap.ErrInternal
+	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return errormap.ErrBadRequest
+	}
+	if at.IsZero() {
+		at = time.Now().UTC()
+	}
+	res, err := r.col.UpdateOne(ctx, bson.M{"publicId": id, "deletedAt": nil}, bson.M{
+		"$set": bson.M{
+			"embedding":      vector,
+			"embeddingModel": strings.TrimSpace(model),
+			"embeddedAt":     at.UTC(),
+		},
+	})
+	if err != nil {
+		return err
+	}
+	if res.MatchedCount == 0 {
+		return errormap.ErrNotFound
+	}
+	return nil
+}
+
 func toDoc(p *Property) *propertyDoc {
 	doc := &propertyDoc{
 		PublicID:                strings.TrimSpace(p.ID),
@@ -1018,6 +1216,9 @@ func toDoc(p *Property) *propertyDoc {
 		PublicNotes:             p.PublicNotes,
 		CoverImageIndex:         p.CoverImageIndex,
 		Participation:           cloneParticipation(p.Participation),
+		Embedding:               append([]float64(nil), p.Embedding...),
+		EmbeddingModel:          strings.TrimSpace(p.EmbeddingModel),
+		EmbeddedAt:              p.EmbeddedAt,
 		CreatedAt:               p.CreatedAt,
 		UpdatedAt:               p.UpdatedAt,
 		DeletedAt:               p.DeletedAt,
@@ -1157,6 +1358,9 @@ func fromDoc(doc *propertyDoc) *Property {
 		PublicNotes:             doc.PublicNotes,
 		CoverImageIndex:         doc.CoverImageIndex,
 		Participation:           cloneParticipation(doc.Participation),
+		Embedding:               append([]float64(nil), doc.Embedding...),
+		EmbeddingModel:          doc.EmbeddingModel,
+		EmbeddedAt:              doc.EmbeddedAt,
 		CreatedAt:               doc.CreatedAt,
 		UpdatedAt:               doc.UpdatedAt,
 		DeletedAt:               doc.DeletedAt,

@@ -194,6 +194,14 @@ export const NAV_ITEMS: NavItem[] = [
     alwaysAllow: true,
     hideFromSidebar: true,
   },
+  {
+    label: "دستیار هوشمند",
+    href: "/assistant",
+    icon: "Bot",
+    module: PermissionModule.SETTINGS,
+    group: "daily",
+    alwaysAllow: true,
+  },
   { label: "نقشه املاک", href: "/map", icon: "MapPin", module: PermissionModule.PROPERTIES, group: "tools" },
   {
     label: "موقعیت زنده",

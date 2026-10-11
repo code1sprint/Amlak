@@ -4,18 +4,26 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import {
+  AssistantDrawer,
+  assistantDrawerWidthCss,
+} from "@/components/assistant/assistant-drawer";
+import { AssistantFab } from "@/components/assistant/assistant-fab";
 import { Sidebar } from "@/components/layout/sidebar";
 import { TopNav } from "@/components/layout/top-nav";
 import { NavigationProgress } from "@/components/layout/navigation-progress";
 import { PermissionGuard } from "@/components/auth/permission-guard";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
+import { useUIStore } from "@/store/ui-store";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useLiveLocationTracker } from "@/hooks/use-live-location-tracker";
 import {
   apiRequest,
   SESSION_EXPIRED_EVENT,
 } from "@/services/http-client";
 import { navigateToLogin } from "@/lib/crm-url";
+import { cn } from "@/lib/utils";
 
 /** Runs geolocation + WS for authenticated users when live location is enabled. */
 function LiveLocationTrackerHost() {
@@ -41,6 +49,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const setRole = usePermissionStore((s) => s.setRole);
   const fetchMyPermissions = usePermissionStore((s) => s.fetchMyPermissions);
   const resetPermissions = usePermissionStore((s) => s.reset);
+  const assistantOpen = useUIStore((s) => s.assistantOpen);
+  const assistantDrawerWidth = useUIStore((s) => s.assistantDrawerWidth);
+  const assistantResizing = useUIStore((s) => s.assistantResizing);
+  const isMobile = useIsMobile();
+  const insetMainForAssistant = assistantOpen && !isMobile;
 
   // Keep the permission store's active role in sync with the current user.
   React.useEffect(() => {
@@ -105,7 +118,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen w-full bg-background">
       <NavigationProgress />
       <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-col",
+          !assistantResizing &&
+            "transition-[margin] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          // RTL: drawer sits on physical left → margin-inline-end
+          insetMainForAssistant && "me-[var(--assistant-drawer-width)]",
+        )}
+        style={
+          {
+            "--assistant-drawer-width": assistantDrawerWidthCss(assistantDrawerWidth),
+          } as React.CSSProperties
+        }
+      >
         <TopNav />
         {currentUser ? <LiveLocationTrackerHost /> : null}
         <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
@@ -114,6 +140,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </main>
       </div>
+      <AssistantDrawer />
+      <AssistantFab />
     </div>
   );
 }

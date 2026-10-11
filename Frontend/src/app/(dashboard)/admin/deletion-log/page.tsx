@@ -9,17 +9,15 @@ import {
   EmptyState,
   ListSkeleton,
   PageHeader,
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
 } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { USER_ROLE_LABELS } from "@/constants";
 import {
   adminHardDeleteItem,
@@ -207,16 +205,16 @@ export default function DeletionLogPage() {
         </ul>
       )}
 
-      <Dialog
+      <ResponsiveDialog
         open={!!recoverTarget}
         onOpenChange={(open) => {
           if (!open) setRecoverTarget(null);
         }}
       >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>بازیابی «{recoverTarget?.title}»</DialogTitle>
-          </DialogHeader>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>بازیابی «{recoverTarget?.title}»</ResponsiveDialogTitle>
+          </ResponsiveDialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
               <Label>ثبت‌کننده / مالک</Label>
@@ -261,16 +259,16 @@ export default function DeletionLogPage() {
               </div>
             </div>
           </div>
-          <DialogFooter>
+          <ResponsiveDialogFooter>
             <Button variant="outline" onClick={() => setRecoverTarget(null)}>
               انصراف
             </Button>
             <Button disabled={busy} onClick={() => void handleRecover()}>
               {busy ? "..." : "تأیید بازیابی"}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       <ConfirmDialog
         open={!!hardDeleteTarget}

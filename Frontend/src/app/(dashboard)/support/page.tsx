@@ -31,7 +31,16 @@ import {
 } from "@/constants";
 import type { SupportTicket } from "@/types";
 import { useSupportStore } from "@/store/support-store";
-import { PageHeader, EmptyState, type Breadcrumb } from "@/components/shared";
+import {
+  PageHeader,
+  EmptyState,
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+  type Breadcrumb,
+} from "@/components/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -40,13 +49,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/utils/format";
 
@@ -258,11 +260,11 @@ export default function SupportPage() {
       />
 
       {/* Ticket detail dialog */}
-      <Dialog open={!!selectedTicket} onOpenChange={(o) => !o && setSelectedTicket(null)}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>جزئیات تیکت</DialogTitle>
-          </DialogHeader>
+      <ResponsiveDialog open={!!selectedTicket} onOpenChange={(o) => !o && setSelectedTicket(null)}>
+        <ResponsiveDialogContent className="sm:max-w-lg">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>جزئیات تیکت</ResponsiveDialogTitle>
+          </ResponsiveDialogHeader>
           {selectedTicket && (
             <div className="space-y-4">
               <div>
@@ -303,8 +305,8 @@ export default function SupportPage() {
               </div>
             </div>
           )}
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }
@@ -376,11 +378,11 @@ function CreateTicketDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>تیکت پشتیبانی جدید</DialogTitle>
-        </DialogHeader>
+    <ResponsiveDialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <ResponsiveDialogContent className="sm:max-w-md">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>تیکت پشتیبانی جدید</ResponsiveDialogTitle>
+        </ResponsiveDialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="t-subject">موضوع</Label>
@@ -431,14 +433,14 @@ function CreateTicketDialog({
               />
             </div>
           </div>
-          <DialogFooter>
+          <ResponsiveDialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>انصراف</Button>
             <Button type="submit">
               <SendIcon className="h-4 w-4" /> ارسال تیکت
             </Button>
-          </DialogFooter>
+          </ResponsiveDialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

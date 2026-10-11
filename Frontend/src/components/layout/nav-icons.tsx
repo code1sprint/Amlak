@@ -3,6 +3,7 @@
 import {
   BarChart3,
   BellRing,
+  Bot,
   Building2,
   FolderArchive,
   Handshake,
@@ -32,6 +33,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   Users,
   Building2,
   BellRing,
+  Bot,
   Kanban,
   Handshake,
   BarChart3,

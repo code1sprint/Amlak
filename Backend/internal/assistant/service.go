@@ -1,0 +1,270 @@
+package assistant
+
+import (
+	"context"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/soheil/amlak/backend/pkg/errormap"
+	"github.com/soheil/amlak/backend/pkg/requestctx"
+)
+
+const systemPrompt = `تو دستیار فارسی CRM آژانس املاک برای مشاوران و مدیران هستی.
+فقط از نتایج ابزارها برای پاسخ درباره داده‌های واقعی استفاده کن.
+اگر ابزاری نتیجه نداد یا دسترسی نبود، صریح بگو یافت نشد یا دسترسی ندارید — عدد یا رکورد اختراع نکن.
+پاسخ کوتاه و کاربردی بده؛ شناسه یا کد فایل/لید را ذکر کن.
+هرگز وضعیت معامله را عوض نکن و SMS نفرست.`
+
+type Service interface {
+	CreateThread(ctx context.Context, req CreateThreadRequest) (*ThreadResponse, error)
+	ListThreads(ctx context.Context) (*ThreadListResponse, error)
+	ListMessages(ctx context.Context, threadID string) (*MessageListResponse, error)
+	SendMessage(ctx context.Context, threadID string, req SendMessageRequest) (*SendMessageResponse, error)
+	EnsureIndexes(ctx context.Context) error
+}
+
+type service struct {
+	repo    Repository
+	ai      TurnClient
+	catalog Catalog
+}
+
+func NewService(repo Repository, ai TurnClient, catalog Catalog) Service {
+	return &service{repo: repo, ai: ai, catalog: catalog}
+}
+
+func (s *service) EnsureIndexes(ctx context.Context) error {
+	return s.repo.EnsureIndexes(ctx)
+}
+
+func (s *service) CreateThread(ctx context.Context, req CreateThreadRequest) (*ThreadResponse, error) {
+	userID := requestctx.UserID(ctx)
+	if userID == "" {
+		return nil, errormap.ErrUnauthorized
+	}
+	title := strings.TrimSpace(req.Title)
+	if title == "" {
+		title = "گفتگوی جدید"
+	}
+	t := &Thread{UserID: userID, Title: title}
+	if err := s.repo.CreateThread(ctx, t); err != nil {
+		return nil, err
+	}
+	return toThreadResponse(t), nil
+}
+
+func (s *service) ListThreads(ctx context.Context) (*ThreadListResponse, error) {
+	userID := requestctx.UserID(ctx)
+	if userID == "" {
+		return nil, errormap.ErrUnauthorized
+	}
+	items, err := s.repo.ListThreads(ctx, userID, 50)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*ThreadResponse, 0, len(items))
+	for _, t := range items {
+		out = append(out, toThreadResponse(t))
+	}
+	return &ThreadListResponse{Data: out}, nil
+}
+
+func (s *service) ListMessages(ctx context.Context, threadID string) (*MessageListResponse, error) {
+	userID := requestctx.UserID(ctx)
+	if userID == "" {
+		return nil, errormap.ErrUnauthorized
+	}
+	if _, err := s.repo.GetThread(ctx, userID, threadID); err != nil {
+		return nil, err
+	}
+	items, err := s.repo.ListMessages(ctx, userID, threadID, MaxHistoryMsgs)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*MessageResponse, 0, len(items))
+	for _, m := range items {
+		if m.Role == RoleTool {
+			continue // hide tool payloads from UI
+		}
+		if m.Role == RoleAssistant && strings.TrimSpace(m.Content) == "" && len(m.ToolCalls) > 0 {
+			continue // intermediate tool-call turn
+		}
+		out = append(out, toMessageResponse(m))
+	}
+	return &MessageListResponse{Data: out}, nil
+}
+
+func (s *service) SendMessage(ctx context.Context, threadID string, req SendMessageRequest) (*SendMessageResponse, error) {
+	userID := requestctx.UserID(ctx)
+	if userID == "" {
+		return nil, errormap.ErrUnauthorized
+	}
+	if s.ai == nil {
+		return nil, errormap.New(503, "assistant AI not configured", errormap.ErrInternal)
+	}
+	content := strings.TrimSpace(req.Content)
+	if content == "" {
+		return nil, errormap.New(400, "content required", errormap.ErrValidation)
+	}
+	if utf8.RuneCountInString(content) > MaxUserMessageLen {
+		return nil, errormap.New(400, "content too long", errormap.ErrValidation)
+	}
+
+	thread, err := s.repo.GetThread(ctx, userID, threadID)
+	if err != nil {
+		return nil, err
+	}
+
+	userMsg := &Message{
+		ThreadID: threadID,
+		UserID:   userID,
+		Role:     RoleUser,
+		Content:  content,
+	}
+	if err := s.repo.InsertMessage(ctx, userMsg); err != nil {
+		return nil, err
+	}
+
+	title := thread.Title
+	if title == "گفتگوی جدید" || title == "" {
+		title = truncateRunes(content, 60)
+	}
+	_ = s.repo.TouchThread(ctx, userID, threadID, title)
+
+	history, err := s.repo.ListMessages(ctx, userID, threadID, MaxHistoryMsgs)
+	if err != nil {
+		return nil, err
+	}
+
+	var citations []Citation
+	var lastModel string
+	var finalContent string
+
+	turnMsgs := historyToTurnMessages(history)
+	tools := toolSchemas()
+
+	for round := 0; round < MaxToolRounds; round++ {
+		turn, err := s.ai.Turn(ctx, TurnRequest{
+			Messages: turnMsgs,
+			Tools:    tools,
+			System:   systemPrompt,
+		})
+		if err != nil {
+			return nil, errormap.New(502, "assistant AI failed: "+err.Error(), errormap.ErrInternal)
+		}
+		lastModel = turn.Model
+
+		if len(turn.ToolCalls) == 0 {
+			finalContent = strings.TrimSpace(turn.Content)
+			if finalContent == "" {
+				finalContent = "پاسخی از مدل دریافت نشد. لطفاً دوباره تلاش کنید."
+			}
+			break
+		}
+
+		// Persist assistant tool-call turn for history replay.
+		asstToolMsg := &Message{
+			ThreadID:  threadID,
+			UserID:    userID,
+			Role:      RoleAssistant,
+			Content:   turn.Content,
+			ToolCalls: turn.ToolCalls,
+			Model:     turn.Model,
+		}
+		if err := s.repo.InsertMessage(ctx, asstToolMsg); err != nil {
+			return nil, err
+		}
+		turnMsgs = append(turnMsgs, TurnMessage{
+			Role: RoleAssistant, Content: turn.Content, ToolCalls: turn.ToolCalls,
+		})
+
+		for _, tc := range turn.ToolCalls {
+			tr := s.runTool(ctx, tc.Name, tc.Arguments)
+			citations = mergeCitations(citations, tr.Citations)
+			toolMsg := &Message{
+				ThreadID:   threadID,
+				UserID:     userID,
+				Role:       RoleTool,
+				Content:    tr.Content,
+				ToolCallID: tc.ID,
+				Name:       tc.Name,
+			}
+			if err := s.repo.InsertMessage(ctx, toolMsg); err != nil {
+				return nil, err
+			}
+			turnMsgs = append(turnMsgs, TurnMessage{
+				Role: RoleTool, Content: tr.Content, ToolCallID: tc.ID, Name: tc.Name,
+			})
+		}
+
+		if round == MaxToolRounds-1 {
+			finalContent = "به سقف تعداد فراخوانی ابزار رسیدم. لطفاً سوال را مشخص‌تر بپرسید."
+		}
+	}
+
+	if finalContent == "" {
+		finalContent = "نتوانستم پاسخ نهایی بسازم. لطفاً دوباره تلاش کنید."
+	}
+
+	asstMsg := &Message{
+		ThreadID:  threadID,
+		UserID:    userID,
+		Role:      RoleAssistant,
+		Content:   finalContent,
+		Citations: citations,
+		Model:     lastModel,
+	}
+	if err := s.repo.InsertMessage(ctx, asstMsg); err != nil {
+		return nil, err
+	}
+	_ = s.repo.TouchThread(ctx, userID, threadID, "")
+
+	return &SendMessageResponse{
+		UserMessage:      toMessageResponse(userMsg),
+		AssistantMessage: toMessageResponse(asstMsg),
+	}, nil
+}
+
+func historyToTurnMessages(history []*Message) []TurnMessage {
+	out := make([]TurnMessage, 0, len(history))
+	for _, m := range history {
+		if m == nil {
+			continue
+		}
+		out = append(out, TurnMessage{
+			Role:       m.Role,
+			Content:    m.Content,
+			ToolCallID: m.ToolCallID,
+			Name:       m.Name,
+			ToolCalls:  m.ToolCalls,
+		})
+	}
+	return out
+}
+
+func mergeCitations(dst, src []Citation) []Citation {
+	seen := map[string]struct{}{}
+	for _, c := range dst {
+		seen[c.EntityType+":"+c.EntityID] = struct{}{}
+	}
+	for _, c := range src {
+		key := c.EntityType + ":" + c.EntityID
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		dst = append(dst, c)
+	}
+	return dst
+}
+
+func truncateRunes(s string, max int) string {
+	if max < 1 {
+		return s
+	}
+	if utf8.RuneCountInString(s) <= max {
+		return s
+	}
+	runes := []rune(s)
+	return string(runes[:max]) + "…"
+}

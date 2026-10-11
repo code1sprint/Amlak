@@ -35,11 +35,15 @@ type Service interface {
 	SetLeadSLA(src LeadSLASource)
 	SetManagers(src ManagerSource)
 	SetDigestSource(src DigestSource)
+	SetKPIBriefSource(src KPIBriefSource)
+	SetKPIBriefAI(ai KPIBriefAI)
+	SetKPIBriefSchedule(afterHour, afterMinute int)
 	SetVAPID(publicKey, privateKey, subject string)
 
 	ProcessCues(ctx context.Context) (int, error)
 	ProcessSLA(ctx context.Context) (int, error)
 	ProcessMorningDigest(ctx context.Context) (int, error)
+	ProcessKPIBrief(ctx context.Context) (int, error)
 
 	SetStaff(src StaffSource)
 	SendManual(ctx context.Context, req SendManualRequest) (*SendManualResponse, error)
@@ -55,13 +59,19 @@ type service struct {
 	digest   DigestSource
 	staff    StaffSource
 
+	kpiBriefSrc KPIBriefSource
+	kpiBriefAI  KPIBriefAI
+	// kpiBriefAfterHour/Minute: Asia/Tehran wall clock; defaults 9:00 (morning).
+	kpiBriefAfterHour   int
+	kpiBriefAfterMinute int
+
 	vapidPublic  string
 	vapidPrivate string
 	vapidSubject string
 }
 
 func NewService(repo Repository, log *zap.Logger) Service {
-	return &service{repo: repo, log: log}
+	return &service{repo: repo, log: log, kpiBriefAfterHour: 9, kpiBriefAfterMinute: 0}
 }
 
 func (s *service) SetActivityCues(src ActivityCueSource) { s.cues = src }

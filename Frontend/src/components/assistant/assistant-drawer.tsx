@@ -1,0 +1,197 @@
+"use client";
+
+/**
+ * Staff assistant as a shell drawer.
+ *
+ * Desktop (lg+): non-modal left drawer so the layout reads as three columns —
+ * chatbot | main panel | sidebar (RTL). Main content is inset via AppShell.
+ * Mobile: modal bottom sheet with swipe handle.
+ */
+
+import * as React from "react";
+import Link from "next/link";
+import { Maximize2Icon, XIcon } from "lucide-react";
+
+import { AssistantPanel } from "@/components/assistant/assistant-panel";
+import { Button } from "@/components/ui/button";
+import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
+import {
+  ASSISTANT_DRAWER_WIDTH_MAX,
+  ASSISTANT_DRAWER_WIDTH_MIN,
+  clampAssistantDrawerWidth,
+  useUIStore,
+} from "@/store/ui-store";
+
+/** CSS length for AppShell inset — keep in sync with store width. */
+export function assistantDrawerWidthCss(widthPx: number): string {
+  return `${widthPx}px`;
+}
+
+function AssistantResizeHandle() {
+  const width = useUIStore((s) => s.assistantDrawerWidth);
+  const setWidth = useUIStore((s) => s.setAssistantDrawerWidth);
+  const setResizing = useUIStore((s) => s.setAssistantResizing);
+  const dragging = useUIStore((s) => s.assistantResizing);
+  const dragRef = React.useRef<{ startX: number; startWidth: number } | null>(null);
+
+  React.useEffect(() => {
+    if (!dragging) return;
+
+    const onMove = (e: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      // Drawer is on the physical left: drag right → wider.
+      setWidth(drag.startWidth + (e.clientX - drag.startX));
+    };
+
+    const onUp = () => {
+      dragRef.current = null;
+      setResizing(false);
+      document.body.style.removeProperty("cursor");
+      document.body.style.removeProperty("user-select");
+    };
+
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [dragging, setResizing, setWidth]);
+
+  // Re-clamp after viewport resize so width never exceeds ~55vw.
+  React.useEffect(() => {
+    const onResize = () => {
+      const next = clampAssistantDrawerWidth(useUIStore.getState().assistantDrawerWidth);
+      if (next !== useUIStore.getState().assistantDrawerWidth) {
+        setWidth(next);
+      }
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [setWidth]);
+
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="تغییر عرض دستیار"
+      aria-valuemin={ASSISTANT_DRAWER_WIDTH_MIN}
+      aria-valuemax={ASSISTANT_DRAWER_WIDTH_MAX}
+      aria-valuenow={width}
+      tabIndex={0}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragRef.current = { startX: e.clientX, startWidth: width };
+        setResizing(true);
+        document.body.style.cursor = "col-resize";
+        document.body.style.userSelect = "none";
+      }}
+      onKeyDown={(e) => {
+        const step = e.shiftKey ? 32 : 16;
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          setWidth(width + step);
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          setWidth(width - step);
+        } else if (e.key === "Home") {
+          e.preventDefault();
+          setWidth(ASSISTANT_DRAWER_WIDTH_MIN);
+        } else if (e.key === "End") {
+          e.preventDefault();
+          setWidth(ASSISTANT_DRAWER_WIDTH_MAX);
+        }
+      }}
+      className={cn(
+        // Physical right edge of the left-side drawer (meets main content).
+        "absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize touch-none",
+        "after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-border/80",
+        "hover:after:bg-primary/50 focus-visible:outline-none focus-visible:after:bg-primary",
+        dragging && "after:bg-primary",
+      )}
+    />
+  );
+}
+
+export function AssistantDrawer() {
+  const open = useUIStore((s) => s.assistantOpen);
+  const setOpen = useUIStore((s) => s.setAssistantOpen);
+  const widthPx = useUIStore((s) => s.assistantDrawerWidth);
+  const isMobile = useIsMobile();
+  const widthCss = assistantDrawerWidthCss(widthPx);
+
+  function goToFullPage() {
+    setOpen(false);
+  }
+
+  return (
+    <Drawer
+      open={open}
+      onOpenChange={setOpen}
+      showSwipeHandle={isMobile}
+      swipeDirection={isMobile ? "down" : "left"}
+      modal={isMobile}
+      disablePointerDismissal={!isMobile}
+    >
+      <DrawerContent
+        className={
+          isMobile
+            ? "h-[min(92dvh,720px)] data-[swipe-axis=y]:[--drawer-content-max-height:92dvh]"
+            : "data-[swipe-axis=x]:h-dvh data-[swipe-axis=x]:max-h-dvh data-[swipe-axis=x]:rounded-none data-[swipe-axis=x]:[--drawer-content-height:100dvh] data-[swipe-axis=x]:[--drawer-content-width:var(--assistant-drawer-width)] data-[swipe-axis=x]:sm:[--drawer-content-width:var(--assistant-drawer-width)]"
+        }
+        style={
+          {
+            "--assistant-drawer-width": widthCss,
+          } as React.CSSProperties
+        }
+      >
+        {!isMobile ? <AssistantResizeHandle /> : null}
+        <DrawerHeader className="flex flex-row items-start justify-between gap-3 pb-3 text-right md:text-right">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <DrawerTitle>دستیار هوشمند املاک بزرگ پالیز</DrawerTitle>
+            <DrawerDescription>
+              پرسش روی لید، فایل، معامله و پیگیری‌های قابل‌مشاهدهٔ شما
+            </DrawerDescription>
+          </div>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              nativeButton={false}
+              render={<Link href="/assistant" onClick={goToFullPage} />}
+              aria-label="صفحه کامل دستیار"
+              title="صفحه کامل"
+            >
+              <Maximize2Icon />
+            </Button>
+            <DrawerClose
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="بستن دستیار"
+                />
+              }
+            >
+              <XIcon />
+            </DrawerClose>
+          </div>
+        </DrawerHeader>
+        <AssistantPanel variant="drawer" />
+      </DrawerContent>
+    </Drawer>
+  );
+}

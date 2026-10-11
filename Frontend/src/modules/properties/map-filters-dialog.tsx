@@ -4,6 +4,14 @@
  * Modal filters for the property map — province, city, status, type, price, rooms, area.
  */
 
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import * as React from "react";
 import { FilterXIcon } from "lucide-react";
 
@@ -18,14 +26,6 @@ import {
 import { PropertyStatus, PropertyType, UsageType } from "@/types";
 import { Button } from "@/components/ui/button";
 import { NumberInput } from "@/components/ui/number-input";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -101,14 +101,14 @@ export function MapFiltersDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>فیلتر نقشه</DialogTitle>
-          <DialogDescription>
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>فیلتر نقشه</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
             املاک نمایش‌داده‌شده روی نقشه را محدود کنید.
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FilterField label="استان">
@@ -429,7 +429,7 @@ export function MapFiltersDialog({
           </FilterField>
         </div>
 
-        <DialogFooter>
+        <ResponsiveDialogFooter>
           <Button type="button" variant="outline" onClick={handleReset}>
             <FilterXIcon />
             بازنشانی
@@ -437,9 +437,9 @@ export function MapFiltersDialog({
           <Button type="button" onClick={handleApply}>
             اعمال فیلترها
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }
 

@@ -305,6 +305,22 @@ type ListPropertiesQuery struct {
 	ViewerRole string
 }
 
+// MatchCandidatesQuery is a hard-filter scan for Lead↔Property matching (M0).
+type MatchCandidatesQuery struct {
+	DealTypes      []string
+	PropertyTypes  []string
+	Statuses       []string
+	PreferredAreas []string // OR match on district or city (case-insensitive)
+	MinPrice       *float64
+	MaxPrice       *float64
+	MaxMortgage    *float64
+	MaxRent        *float64
+	MinArea        *float64
+	MaxArea        *float64
+	RoomsMin       *int
+	Limit          int // scan cap (default 200)
+}
+
 type PropertyResponse struct {
 	ID                      string      `json:"id"`
 	Code                    string      `json:"code"`

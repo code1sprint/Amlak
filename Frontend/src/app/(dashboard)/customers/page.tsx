@@ -39,17 +39,15 @@ import {
   DataTable,
   PageHeader,
   SearchBar,
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
   type DataTablePaginationConfig,
 } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { getInitials } from "@/utils/format";
 import { cn } from "@/lib/utils";
@@ -426,18 +424,18 @@ export default function CustomersPage() {
       </motion.div>
 
       {/* Create / Edit dialog */}
-      <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>
+      <ResponsiveDialog open={formOpen} onOpenChange={setFormOpen}>
+        <ResponsiveDialogContent className="sm:max-w-2xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>
               {editing ? "ویرایش مشتری" : "افزودن مشتری"}
-            </DialogTitle>
-            <DialogDescription>
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
               {editing
                 ? "جزئیات مشتری را در زیر به‌روزرسانی کنید."
                 : "برای افزودن مشتری جدید، اطلاعات را تکمیل کنید."}
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
           <div className="max-h-[70vh] overflow-y-auto pr-1">
             <CustomerForm
               customer={editing ?? undefined}
@@ -445,8 +443,8 @@ export default function CustomersPage() {
               onSuccess={() => setFormOpen(false)}
             />
           </div>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Delete confirmation */}
       <ConfirmDialog

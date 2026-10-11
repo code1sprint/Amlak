@@ -2,15 +2,18 @@ package bootstrap
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/soheil/amlak/backend/internal/activity"
 	"github.com/soheil/amlak/backend/internal/deal"
+	"github.com/soheil/amlak/backend/internal/kpi"
 	"github.com/soheil/amlak/backend/internal/lead"
 	"github.com/soheil/amlak/backend/internal/notification"
 	"github.com/soheil/amlak/backend/internal/sms"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/bizhours"
+	"github.com/soheil/amlak/backend/pkg/requestctx"
 )
 
 type activityCueAdapter struct {
@@ -207,4 +210,23 @@ func tehranYesterdayWindow(now time.Time) (from, to time.Time) {
 	to = time.Date(y, m, d, 0, 0, 0, 0, loc)
 	from = to.AddDate(0, 0, -1)
 	return from.UTC(), to.UTC()
+}
+
+// kpiBriefAdapter loads org-scoped current Jalali month KPI for the morning brief worker.
+type kpiBriefAdapter struct {
+	svc kpi.Service
+}
+
+func (a kpiBriefAdapter) OrgKPIJSON(ctx context.Context) ([]byte, error) {
+	if a.svc == nil {
+		return nil, nil
+	}
+	// Manager role → org scope (no consultantId). System actor is not a recipient.
+	ctx = requestctx.WithUserRole(ctx, user.RoleManager)
+	ctx = requestctx.WithUserID(ctx, "system-kpi-brief")
+	res, err := a.svc.Get(ctx, kpi.Query{})
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(res)
 }

@@ -640,6 +640,94 @@ export interface Lead {
   stageHistory?: LeadStageHistoryEntry[];
 }
 
+/** Draft candidate from POST /leads/:id/match (M0 rules engine). */
+export interface LeadMatchCandidate {
+  propertyId: string;
+  code: string;
+  title: string;
+  dealType: string;
+  status: string;
+  price: number;
+  mortgage?: number;
+  rent?: number;
+  district: string;
+  city: string;
+  area: number;
+  rooms: number;
+  hasImages: boolean;
+  score: number;
+  reasons: string[];
+  /** Present when engine includes llm (M1). */
+  cautions?: string[];
+}
+
+export interface LeadMatchCriteria {
+  intent: string;
+  dealTypes: string[];
+  propertyTypes: string[];
+  preferredAreas: string[];
+  /** M2: preferredAreas after synonym expansion (filter input). */
+  expandedAreas?: string[];
+  budgetMin?: number;
+  budgetMax?: number;
+  mortgageMax?: number;
+  rentMax?: number;
+  areaMin?: number;
+  areaMax?: number;
+  roomsMin?: number;
+  priceTolerancePct: number;
+  statuses: string[];
+}
+
+export interface LeadMatchNearMiss {
+  propertyId: string;
+  code: string;
+  title: string;
+  district: string;
+  propertyType: string;
+  area: number;
+  rooms: number;
+  price?: number;
+  /** type | rooms | size */
+  rejectReason: string;
+}
+
+export interface LeadMatchResponse {
+  leadId: string;
+  criteria: LeadMatchCriteria;
+  candidates: LeadMatchCandidate[];
+  meta: {
+    scanned: number;
+    returned: number;
+    engine: string;
+    aiLatencyMs?: number;
+    embedBonusApplied?: boolean;
+    /** Present when candidates are empty: first-failure tallies from a diagnostic scan. */
+    rejectCounts?: {
+      examined: number;
+      area?: number;
+      budget?: number;
+      type?: number;
+      rooms?: number;
+      size?: number;
+      status?: number;
+      dealType?: number;
+    };
+    /** Legacy BUY budget that looks like a unit typo (below 10M تومان). */
+    budgetScaleIssue?: string;
+    /** Same-area samples that failed primarily on type/rooms/size (≤3). */
+    nearMisses?: LeadMatchNearMiss[];
+  };
+}
+
+export interface SuggestLeadMatchesOptions {
+  limit?: number;
+  priceTolerancePct?: number;
+  includeReserved?: boolean;
+  /** Request M1 sidecar explain when AI_SERVICE_URL is configured. */
+  includeAi?: boolean;
+}
+
 export interface LeadStageHistoryEntry {
   stage: string;
   enteredAt: ISODateString;
