@@ -150,7 +150,18 @@ export function AssistantDrawer() {
         className={
           isMobile
             ? "h-[min(92dvh,720px)] data-[swipe-axis=y]:[--drawer-content-max-height:92dvh]"
-            : "data-[swipe-axis=x]:h-dvh data-[swipe-axis=x]:max-h-dvh data-[swipe-axis=x]:rounded-none data-[swipe-axis=x]:[--drawer-content-height:100dvh] data-[swipe-axis=x]:[--drawer-content-width:var(--assistant-drawer-width)] data-[swipe-axis=x]:sm:[--drawer-content-width:var(--assistant-drawer-width)]"
+            : cn(
+                // Floating desktop panel: inset + radius match shell chrome
+                "data-[swipe-axis=x]:[--drawer-inset:var(--shell-gap)]",
+                "data-[swipe-axis=x]:[--drawer-content-height:calc(100dvh-2*var(--shell-gap))]",
+                "data-[swipe-axis=x]:[--drawer-content-width:var(--assistant-drawer-width)]",
+                "data-[swipe-axis=x]:sm:[--drawer-content-width:var(--assistant-drawer-width)]",
+                "data-[swipe-axis=x]:h-[calc(100dvh-2*var(--shell-gap))] data-[swipe-axis=x]:max-h-[calc(100dvh-2*var(--shell-gap))]",
+                "data-[swipe-axis=x]:bg-card",
+                // ! overrides base rounded-r-xl / border-r-only for a full floating card
+                "data-[swipe-direction=left]:rounded-[var(--shell-radius)]! data-[swipe-direction=left]:border! data-[swipe-direction=left]:border-border!",
+                "data-[swipe-axis=x]:[--bleed:0px]",
+              )
         }
         style={
           {

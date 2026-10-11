@@ -231,6 +231,8 @@ func NewApp(ctx context.Context) (*App, error) {
 			Deals:      dealService,
 			Activities: activityService,
 			Customers:  customerService,
+			KPI:        kpiService,
+			Users:      userService,
 		}
 		assistantService = assistant.NewService(asstRepo, asstAI, asstCatalog)
 		assistantHandler = assistant.NewHandler(assistantService)

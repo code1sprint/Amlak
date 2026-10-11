@@ -170,6 +170,9 @@
   --chart-inactive: var(--chart-slate);
 
   --radius: 0.625rem;
+  /* Desktop floating shell (lg+): gap between canvas and panels, panel radius */
+  --shell-gap: 0.625rem;
+  --shell-radius: 1.25rem;
   --sidebar: oklch(0.978 0.006 18);
   --sidebar-foreground: oklch(0.20 0.018 15);
   --sidebar-primary: var(--brand-primary);

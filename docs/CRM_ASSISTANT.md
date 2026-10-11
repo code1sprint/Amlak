@@ -38,7 +38,9 @@ ASSISTANT_TIMEOUT=30s
 
 ## ابزارهای خواندنی (فاز ۱)
 
-`search_leads`, `get_lead`, `search_properties`, `get_property`, `search_deals`, `get_deal`, `search_activities`, `search_customers`, `get_customer`
+`search_leads`, `get_lead`, `search_properties`, `get_property`, `search_deals`, `get_deal`, `search_activities`, `search_customers`, `get_customer`, `get_staff_performance`, `search_staff`
+
+`get_staff_performance` همان `GET /reports/kpi` است (با RBAC نقش): مدیر org یا یک نفر با `consultantId` / `consultantName`؛ مشاور فقط خودش. preset: `current_month` / `last_7_days` / `last_30_days` / `last_90_days`. نام فارسی با `search_staff` یا resolve داخل همان ابزار پیدا می‌شود.
 
 سقف ۴ دور tool؛ حداکثر ۱۰ ردیف در هر جستجو. بدون mutate / SMS / transition Deal.
 
@@ -51,3 +53,4 @@ ASSISTANT_TIMEOUT=30s
 - سقف tool rounds
 - ایزوله بودن thread بین کاربران
 - تاریخچه چندنوبته
+- گزارش عملکرد مشاوران (KPI)

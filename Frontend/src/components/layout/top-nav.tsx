@@ -260,7 +260,13 @@ export function TopNav() {
 
   return (
     // z-[60] keeps the live clock above dialog/sheet overlays (z-50)
-    <header className="sticky top-0 z-[60] flex h-16 items-center gap-2 border-b border-border/60 bg-background/90 px-3 backdrop-blur-md md:gap-3 md:px-6">
+    <header
+      className={cn(
+        "sticky top-0 z-[60] flex h-16 shrink-0 items-center gap-2 border-b border-border/60 bg-background/90 px-3 backdrop-blur-md md:gap-3 md:px-6",
+        // Desktop floating shell: separate rounded bar on the canvas
+        "lg:static lg:rounded-[var(--shell-radius)] lg:border lg:border-border lg:bg-card lg:backdrop-blur-none",
+      )}
+    >
       {/* Mobile menu trigger */}
       <Button
         variant="ghost"

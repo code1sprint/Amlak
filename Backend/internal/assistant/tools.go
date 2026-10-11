@@ -127,6 +127,35 @@ func toolSchemas() []ToolDefinition {
 				Parameters:  obj(map[string]any{"id": str}, "id"),
 			},
 		},
+		{
+			Type: "function",
+			Function: ToolFunctionDef{
+				Name: "get_staff_performance",
+				Description: "گزارش عملکرد مشاوران/کاربران از KPI سرور: فعالیت، فایل ثبت‌شده، معاملات بسته‌شده، نرخ پاسخ، تبدیل، پیگیری به‌موقع. " +
+					"برای یک نفر با نام فارسی consultantName بده (مثلاً «سهیل فیضی») یا consultantId. " +
+					"مدیر بدون فیلتر نفر کل سازمان + تفکیک را می‌بیند. مشاور فقط عملکرد خودش را می‌بیند.",
+				Parameters: obj(map[string]any{
+					"preset": map[string]any{
+						"type":        "string",
+						"description": "current_month|last_7_days|last_30_days|last_90_days — پیش‌فرض current_month اگر from/to نباشد",
+					},
+					"from":           map[string]any{"type": "string", "description": "شروع بازه YYYY-MM-DD یا RFC3339"},
+					"to":             map[string]any{"type": "string", "description": "پایان بازه YYYY-MM-DD یا RFC3339"},
+					"consultantId":   map[string]any{"type": "string", "description": "شناسه مشاور"},
+					"consultantName": map[string]any{"type": "string", "description": "نام فارسی مشاور؛ اگر id نباشد با همین resolve می‌شود"},
+				}),
+			},
+		},
+		{
+			Type: "function",
+			Function: ToolFunctionDef{
+				Name:        "search_staff",
+				Description: "جستجوی کاربران فعال آژانس (مشاور/مدیر) با نام برای پیدا کردن consultantId.",
+				Parameters: obj(map[string]any{
+					"search": str,
+				}),
+			},
+		},
 	}
 }
 
@@ -189,6 +218,19 @@ func (s *service) runTool(ctx context.Context, name, arguments string) toolResul
 		})
 	case "get_customer":
 		return s.catalog.GetCustomer(ctx, strArg(args, "id"))
+	case "get_staff_performance":
+		return s.catalog.GetStaffPerformance(ctx, StaffPerformanceArgs{
+			Preset:         strArg(args, "preset"),
+			From:           strArg(args, "from"),
+			To:             strArg(args, "to"),
+			ConsultantID:   strArg(args, "consultantId"),
+			ConsultantName: strArg(args, "consultantName"),
+		})
+	case "search_staff":
+		return s.catalog.SearchStaff(ctx, SearchStaffArgs{
+			Search: strArg(args, "search"),
+			Limit:  MaxToolResultRows,
+		})
 	default:
 		return toolResult{Content: mustJSON(map[string]any{"error": fmt.Sprintf("unknown tool %s", name)})}
 	}

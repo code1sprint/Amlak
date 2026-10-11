@@ -313,7 +313,11 @@ function DesktopSidebar() {
     <motion.aside
       animate={{ width: collapsed ? 76 : 264 }}
       transition={{ duration: 0.2, ease: "easeInOut" }}
-      className="sticky top-0 hidden h-screen shrink-0 flex-col border-l border-sidebar-border bg-sidebar lg:flex"
+      className={cn(
+        "sticky top-0 hidden h-screen shrink-0 flex-col border-l border-sidebar-border bg-sidebar lg:flex",
+        // Desktop floating shell: inset panel (parent supplies gap via padding)
+        "lg:h-full lg:rounded-[var(--shell-radius)] lg:border lg:border-sidebar-border",
+      )}
     >
       <div className="flex h-16 items-center px-3">
         <Brand collapsed={collapsed} />

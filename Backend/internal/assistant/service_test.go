@@ -110,6 +110,42 @@ func (f *fakeCatalog) GetCustomer(context.Context, string) toolResult {
 	return toolResult{Content: `{"error":"not found"}`}
 }
 
+func (f *fakeCatalog) GetStaffPerformance(_ context.Context, q StaffPerformanceArgs) toolResult {
+	f.searchCalls++
+	id := q.ConsultantID
+	if id == "" && q.ConsultantName != "" {
+		if normalizePersonName(q.ConsultantName) == normalizePersonName("سهیل فیضی") {
+			id = "soheil-id"
+		}
+	}
+	return toolResult{
+		Content: mustJSON(map[string]any{
+			"scope":          "personal",
+			"preset":         q.Preset,
+			"consultantId":   id,
+			"consultantName": q.ConsultantName,
+			"responseTime":   map[string]any{"onTimeRate": 0.72, "sampleSize": 10},
+			"closedDeals":    map[string]any{"byType": map[string]any{"SALE": map[string]any{"count": 3, "volumeRial": 1e10}}},
+			"propertiesRegistered": map[string]any{
+				"count": 5,
+				"byConsultant": []map[string]any{
+					{"consultantId": "c1", "consultantName": "علی", "count": 3},
+					{"consultantId": "c2", "consultantName": "سارا", "count": 2},
+				},
+			},
+		}),
+		Citations: []Citation{{EntityType: "report", EntityID: "kpi", Label: "گزارش عملکرد", Href: "/reports"}},
+	}
+}
+
+func (f *fakeCatalog) SearchStaff(_ context.Context, q SearchStaffArgs) toolResult {
+	f.searchCalls++
+	return toolResult{Content: mustJSON(map[string]any{
+		"total": 1,
+		"items": []map[string]any{{"id": "soheil-id", "name": "سهیل فیضی", "role": "CONSULTANT"}},
+	})}
+}
+
 func userCtx(userID, role string) context.Context {
 	return requestctx.WithUserRole(requestctx.WithUserID(context.Background(), userID), role)
 }
@@ -329,5 +365,81 @@ func TestSendMessage_RequiresAI(t *testing.T) {
 	_, err := svc.SendMessage(ctx, th.ID, SendMessageRequest{Content: "hi"})
 	if err == nil {
 		t.Fatal("expected error without AI")
+	}
+}
+
+func TestScenario_StaffPerformanceReport(t *testing.T) {
+	cat := &fakeCatalog{}
+	ai := &scriptedAI{turns: []TurnResponse{
+		{
+			ToolCalls: []StoredToolCall{
+				{ID: "c1", Name: "get_staff_performance", Arguments: `{"preset":"current_month"}`},
+			},
+		},
+		{Content: "در ماه جاری علی ۳ فایل و سارا ۲ فایل ثبت کرده‌اند. نرخ پاسخ به‌موقع ۷۲٪ است."},
+	}}
+	svc := NewService(newMemRepo(), ai, cat)
+	ctx := userCtx("mgr1", "MANAGER")
+	th, _ := svc.CreateThread(ctx, CreateThreadRequest{})
+	res, err := svc.SendMessage(ctx, th.ID, SendMessageRequest{Content: "گزارش عملکرد مشاوران این ماه"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(res.AssistantMessage.Content, "علی") {
+		t.Fatalf("reply: %s", res.AssistantMessage.Content)
+	}
+	if len(res.AssistantMessage.Citations) != 1 || res.AssistantMessage.Citations[0].Href != "/reports" {
+		t.Fatalf("citations: %#v", res.AssistantMessage.Citations)
+	}
+	if cat.searchCalls != 1 {
+		t.Fatalf("performance tool calls=%d", cat.searchCalls)
+	}
+}
+
+func TestScenario_StaffPerformanceByName(t *testing.T) {
+	cat := &fakeCatalog{}
+	ai := &scriptedAI{turns: []TurnResponse{
+		{
+			ToolCalls: []StoredToolCall{
+				{ID: "c1", Name: "get_staff_performance", Arguments: `{"consultantName":"سهیل فیضی","preset":"current_month"}`},
+			},
+		},
+		{Content: "عملکرد سهیل فیضی در ماه جاری: نرخ پاسخ ۷۲٪."},
+	}}
+	svc := NewService(newMemRepo(), ai, cat)
+	ctx := userCtx("mgr1", "MANAGER")
+	th, _ := svc.CreateThread(ctx, CreateThreadRequest{})
+	res, err := svc.SendMessage(ctx, th.ID, SendMessageRequest{Content: "عملکرد سهیل فیضی رو بهم گزارش بده"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(res.AssistantMessage.Content, "سهیل") {
+		t.Fatalf("reply: %s", res.AssistantMessage.Content)
+	}
+}
+
+func TestStaffNameMatches(t *testing.T) {
+	if !staffNameMatches("سهیل فیضی", normalizePersonName("سهیل فیضی")) {
+		t.Fatal("exact")
+	}
+	if !staffNameMatches("سهیل  فیضی", normalizePersonName("سهیل فیضی")) {
+		t.Fatal("collapsed spaces")
+	}
+	if !staffNameMatches("مهندس سهیل فیضی", normalizePersonName("سهیل فیضی")) {
+		t.Fatal("contains")
+	}
+}
+
+func TestResolvePerformanceRange_Presets(t *testing.T) {
+	from, to, err := resolvePerformanceRange("last_7_days", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if from == "" || to == "" {
+		t.Fatal("empty bounds")
+	}
+	_, _, err = resolvePerformanceRange("nope", "", "")
+	if err == nil {
+		t.Fatal("expected invalid preset error")
 	}
 }

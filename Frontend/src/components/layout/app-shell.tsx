@@ -115,16 +115,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [currentUser]);
 
   return (
-    <div className="flex min-h-screen w-full bg-background">
+    <div
+      className={cn(
+        "flex min-h-screen w-full bg-background",
+        // Desktop floating shell: canvas padding + fixed viewport height
+        "lg:h-dvh lg:gap-[var(--shell-gap)] lg:overflow-hidden lg:p-[var(--shell-gap)]",
+      )}
+    >
       <NavigationProgress />
       <Sidebar />
       <div
         className={cn(
           "flex min-w-0 flex-1 flex-col",
+          "lg:min-h-0 lg:gap-[var(--shell-gap)]",
           !assistantResizing &&
             "transition-[margin] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)]",
-          // RTL: drawer sits on physical left → margin-inline-end
-          insetMainForAssistant && "me-[var(--assistant-drawer-width)]",
+          // RTL: drawer sits on physical left → margin-inline-end.
+          // Include shell-gap so the floating drawer and main column stay separated.
+          insetMainForAssistant &&
+            "me-[calc(var(--assistant-drawer-width)+var(--shell-gap))]",
         )}
         style={
           {
@@ -134,7 +143,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       >
         <TopNav />
         {currentUser ? <LiveLocationTrackerHost /> : null}
-        <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+        <main
+          className={cn(
+            "min-w-0 flex-1 overflow-y-auto overflow-x-hidden",
+            "lg:rounded-[var(--shell-radius)] lg:border lg:border-border lg:bg-card",
+          )}
+        >
           <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6 p-4 md:p-6 lg:p-8">
             <PermissionGuard>{children}</PermissionGuard>
           </div>

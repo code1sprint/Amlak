@@ -92,8 +92,8 @@ export function MetricCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, ease: "easeOut" }}
       className={cn(
-        "group relative overflow-hidden rounded-2xl border bg-card transition-all duration-200",
-        "hover:-translate-y-0.5 hover:shadow-md",
+        "group relative overflow-hidden rounded-2xl border bg-card transition-colors duration-200",
+        "hover:border-foreground/20 hover:bg-muted/40",
         isPrimary ? "border-border p-6" : "border-border/60 p-5",
         isCompact && "p-4",
         className,

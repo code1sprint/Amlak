@@ -6,7 +6,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { BotIcon, Loader2Icon, MessageSquareIcon, PlusIcon, SendIcon } from "lucide-react";
+import {
+  BotIcon,
+  CheckIcon,
+  CopyIcon,
+  Loader2Icon,
+  MessageSquareIcon,
+  PlusIcon,
+  SendIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { MarkdownMessage } from "@/components/assistant/markdown-message";
@@ -18,6 +26,45 @@ import type { AssistantMessage, AssistantThread } from "@/services/assistant-ser
 import { formatRelativeTime } from "@/utils/format";
 
 export type AssistantPanelVariant = "drawer" | "page";
+
+async function copyMessageText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success("متن کپی شد");
+    return true;
+  } catch {
+    toast.error("کپی انجام نشد. دسترسی کلیپ‌بورد را بررسی کنید.");
+    return false;
+  }
+}
+
+function CopyMessageButton({ text }: { text: string }) {
+  const [copied, setCopied] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!copied) return;
+    const id = window.setTimeout(() => setCopied(false), 1600);
+    return () => window.clearTimeout(id);
+  }, [copied]);
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-xs"
+      className="size-6 shrink-0 text-muted-foreground opacity-70 transition-opacity hover:text-foreground hover:opacity-100"
+      aria-label={copied ? "کپی شد" : "کپی متن"}
+      title={copied ? "کپی شد" : "کپی متن"}
+      onClick={() => {
+        void copyMessageText(text).then((ok) => {
+          if (ok) setCopied(true);
+        });
+      }}
+    >
+      {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+    </Button>
+  );
+}
 
 export function AssistantPanel({
   variant = "drawer",
@@ -245,6 +292,11 @@ export function AssistantPanel({
                       </li>
                     ))}
                   </ul>
+                ) : null}
+                {m.role !== "user" ? (
+                  <div className="mt-1.5 flex justify-end">
+                    <CopyMessageButton text={m.content} />
+                  </div>
                 ) : null}
               </div>
             </div>

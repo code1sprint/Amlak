@@ -54,7 +54,7 @@ export function MetricCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
       className={cn(
-        "rounded-xl bg-card p-5 ring-1 ring-foreground/10 transition-shadow hover:shadow-sm",
+        "rounded-xl bg-card p-5 ring-1 ring-foreground/10 transition-colors hover:bg-muted/40 hover:ring-foreground/20",
         className,
       )}
     >
