@@ -41,6 +41,7 @@ import { navigateToLogin } from "@/lib/crm-url";
 import { resolveMediaUrl } from "@/utils/media";
 import { getPropertyById } from "@/services/property-service";
 import { NotificationsMenu } from "@/components/layout/notifications-menu";
+import { WhatsNewButton } from "@/components/changelog";
 
 const PATH_SEGMENT_LABELS: Record<string, string> = {
   new: "جدید",
@@ -309,6 +310,7 @@ export function TopNav() {
       {/* Right cluster */}
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
         <GlobalSearchPalette />
+        <WhatsNewButton />
         <NotificationsMenu />
         <LiveLocationToggle />
         <ThemeSwitcher />
