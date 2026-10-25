@@ -769,7 +769,7 @@ export function PropertyFieldExplorer() {
   }, [filteredGroups]);
 
   return (
-    <Card className="overflow-hidden border-primary/20 bg-card p-5 shadow-sm text-right">
+    <Card className="overflow-hidden rounded-xl border-primary/20 bg-card p-3.5 text-right shadow-sm sm:rounded-2xl sm:p-5">
       {/* Header */}
       <div className="flex flex-col gap-2 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>

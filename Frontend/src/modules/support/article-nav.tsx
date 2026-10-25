@@ -48,7 +48,8 @@ export function useArticleScrollSpy(sections: NavSectionItem[]) {
     if (isManualScrollRef.current) return;
     if (!sections || sections.length === 0) return;
 
-    const mainEl = document.querySelector("main");
+    const isDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
+    const mainEl = isDesktop ? document.querySelector("main") : null;
     const isMainScrollable = Boolean(
       mainEl && mainEl.scrollHeight > mainEl.clientHeight + 1,
     );
@@ -59,10 +60,10 @@ export function useArticleScrollSpy(sections: NavSectionItem[]) {
     let clientHeight = 0;
     let isMain = false;
 
-    if (isMainScrollable && (mainEl!.scrollTop > 0 || winScrollTop === 0)) {
-      scrollTop = mainEl!.scrollTop;
-      scrollHeight = mainEl!.scrollHeight;
-      clientHeight = mainEl!.clientHeight;
+    if (isDesktop && isMainScrollable && mainEl) {
+      scrollTop = mainEl.scrollTop;
+      scrollHeight = mainEl.scrollHeight;
+      clientHeight = mainEl.clientHeight;
       isMain = true;
     } else {
       scrollTop = winScrollTop;
@@ -85,7 +86,7 @@ export function useArticleScrollSpy(sections: NavSectionItem[]) {
 
     // 2. Active section detection
     // If at the very top of the article
-    if (scrollTop <= 15) {
+    if (scrollTop <= 20) {
       setSelectedId(sections[0]?.id || "");
       return;
     }
@@ -98,7 +99,9 @@ export function useArticleScrollSpy(sections: NavSectionItem[]) {
 
     const mainRectTop = isMain && mainEl ? mainEl.getBoundingClientRect().top : 0;
     // Offset threshold: when section heading approaches the top of visible area
-    const triggerOffset = isMain ? 120 : 140;
+    // Mobile: TopNav (~64px) + ArticleMobileNav (~48px) = ~112px, triggerOffset = 130
+    // Desktop: TopNav is static, triggerOffset = 120
+    const triggerOffset = isMain ? 120 : 130;
 
     let currentId = sections[0]?.id || "";
 
@@ -134,12 +137,13 @@ export function useArticleScrollSpy(sections: NavSectionItem[]) {
       const element = document.getElementById(id);
       if (!element) return;
 
-      const mainEl = document.querySelector("main");
+      const isDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
+      const mainEl = isDesktop ? document.querySelector("main") : null;
       const isMainScrollable = Boolean(
         mainEl && mainEl.scrollHeight > mainEl.clientHeight + 1,
       );
 
-      if (isMainScrollable && mainEl) {
+      if (isDesktop && isMainScrollable && mainEl) {
         const mainRect = mainEl.getBoundingClientRect();
         const elRect = element.getBoundingClientRect();
         const targetScrollTop =
@@ -149,7 +153,8 @@ export function useArticleScrollSpy(sections: NavSectionItem[]) {
           behavior: "smooth",
         });
       } else {
-        const yOffset = -90;
+        // Mobile offset accounts for sticky TopNav (64px) + sticky ArticleMobileNav (~48px) + buffer (16px)
+        const yOffset = -128;
         const y =
           element.getBoundingClientRect().top + window.pageYOffset + yOffset;
         window.scrollTo({
@@ -197,14 +202,17 @@ export function useArticleScrollSpy(sections: NavSectionItem[]) {
     };
   }, [sections, handleScroll]);
 
-  // Support initial hash navigation
+  // Support initial hash navigation (once on mount)
+  const hasScrolledToHashRef = React.useRef(false);
   React.useEffect(() => {
+    if (hasScrolledToHashRef.current) return;
     if (typeof window !== "undefined" && window.location.hash) {
       const hash = window.location.hash.replace("#", "");
       if (sections.some((s) => s.id === hash)) {
+        hasScrolledToHashRef.current = true;
         const hashTimer = setTimeout(() => {
           scrollToSection(hash);
-        }, 250);
+        }, 300);
         return () => clearTimeout(hashTimer);
       }
     }
@@ -222,7 +230,7 @@ export function useArticleScrollSpy(sections: NavSectionItem[]) {
 export function ArticleProgressBar({ progress }: { progress: number }) {
   return (
     <div
-      className="fixed top-0 left-0 right-0 z-50 h-1 bg-border/40 pointer-events-none"
+      className="fixed top-0 left-0 right-0 z-[70] h-1 bg-border/40 pointer-events-none"
       role="progressbar"
       aria-valuenow={Math.round(progress)}
       aria-valuemin={0}
@@ -321,14 +329,24 @@ export function ArticleMobileNav({
   const itemRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
 
   // Automatically center the active pill into view when activeId changes
+  // Uses horizontal scrolling on the container ONLY to prevent scrolling ancestor window
   React.useEffect(() => {
     if (!activeId) return;
+    const container = containerRef.current;
     const activeBtn = itemRefs.current.get(activeId);
-    if (activeBtn) {
-      activeBtn.scrollIntoView({
+    if (!container || !activeBtn) return;
+
+    const containerRect = container.getBoundingClientRect();
+    const btnRect = activeBtn.getBoundingClientRect();
+
+    const currentBtnCenter = btnRect.left + btnRect.width / 2;
+    const containerCenter = containerRect.left + containerRect.width / 2;
+    const diff = currentBtnCenter - containerCenter;
+
+    if (Math.abs(diff) > 4) {
+      container.scrollBy({
+        left: diff,
         behavior: "smooth",
-        inline: "center",
-        block: "nearest",
       });
     }
   }, [activeId]);
@@ -336,7 +354,7 @@ export function ArticleMobileNav({
   return (
     <div
       className={cn(
-        "sticky top-16 z-30 -mx-4 border-y border-border/70 bg-card/95 px-4 py-2.5 shadow-xs backdrop-blur-md",
+        "sticky top-[calc(4rem+env(safe-area-inset-top,0px))] z-30 -mx-4 border-y border-border/70 bg-card/95 px-4 py-2 shadow-xs backdrop-blur-md",
         className,
       )}
     >

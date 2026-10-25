@@ -4,8 +4,9 @@
  * Floating assistant launcher — cute robot that bobs at the bottom of the shell.
  */
 
+import * as React from "react";
 import { usePathname } from "next/navigation";
-import { motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 import { toast } from "sonner";
 
@@ -80,6 +81,34 @@ export function AssistantFab() {
   const open = useUIStore((s) => s.assistantOpen);
   const onAssistantPage = pathname === "/assistant" || pathname.startsWith("/assistant/");
 
+  const [hasOpenModal, setHasOpenModal] = React.useState(false);
+
+  React.useEffect(() => {
+    const checkModal = () => {
+      const activeModal = Boolean(
+        document.querySelector(
+          '[data-slot="drawer-portal"], [data-slot="dialog-portal"], [data-slot="sheet-portal"], [data-slot="drawer-popup"], [data-slot="dialog-popup"]'
+        ) ||
+        document.documentElement.hasAttribute("data-base-ui-scroll-locked")
+      );
+      setHasOpenModal(activeModal);
+    };
+
+    checkModal();
+
+    const observer = new MutationObserver(checkModal);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-base-ui-scroll-locked"],
+    });
+
+    return () => observer.disconnect();
+  }, []);
+
   if (open || onAssistantPage) return null;
 
   const handleClick = () => {
@@ -87,47 +116,57 @@ export function AssistantFab() {
   };
 
   return (
-    <motion.button
-      type="button"
-      aria-label="دستیار هوشمند (به زودی)"
-      title="دستیار هوشمند (به زودی)"
-      onClick={handleClick}
-      initial={reduceMotion ? false : { opacity: 0, y: 16, scale: 0.9 }}
-      animate={
-        reduceMotion
-          ? { opacity: 1 }
-          : {
-              opacity: 1,
-              y: [0, -6, 0],
-              scale: 1,
-            }
-      }
-      transition={
-        reduceMotion
-          ? { duration: 0.2 }
-          : {
-              opacity: { duration: 0.35 },
-              scale: { duration: 0.35 },
-              y: { duration: 3.2, repeat: Infinity, ease: "easeInOut" },
-            }
-      }
-      whileHover={reduceMotion ? undefined : { scale: 1.04 }}
-      whileTap={reduceMotion ? undefined : { scale: 0.96 }}
-      className={cn(
-        "fixed z-[55] flex size-[4.25rem] items-center justify-center rounded-full cursor-not-allowed select-none",
-        // Physical bottom-left — opposite RTL sidebar, clear of drawer edge
-        "bottom-5 left-5 sm:bottom-7 sm:left-7",
-        "bg-background/90 shadow-[0_10px_25px_-8px_color-mix(in_oklab,var(--brand-primary)_35%,transparent)]",
-        "ring-1 ring-border/70 backdrop-blur-md opacity-85",
-        "transition-shadow hover:shadow-[0_12px_28px_-8px_color-mix(in_oklab,var(--brand-primary)_40%,transparent)]",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    <AnimatePresence>
+      {!hasOpenModal && (
+        <motion.button
+          key="assistant-fab"
+          type="button"
+          aria-label="دستیار هوشمند (به زودی)"
+          title="دستیار هوشمند (به زودی)"
+          onClick={handleClick}
+          initial={reduceMotion ? false : { opacity: 0, y: 16, scale: 0.9 }}
+          animate={
+            reduceMotion
+              ? { opacity: 1 }
+              : {
+                  opacity: 1,
+                  y: [0, -6, 0],
+                  scale: 1,
+                }
+          }
+          exit={
+            reduceMotion
+              ? { opacity: 0 }
+              : { opacity: 0, scale: 0.8, y: 16, transition: { duration: 0.2 } }
+          }
+          transition={
+            reduceMotion
+              ? { duration: 0.2 }
+              : {
+                  opacity: { duration: 0.35 },
+                  scale: { duration: 0.35 },
+                  y: { duration: 3.2, repeat: Infinity, ease: "easeInOut" },
+                }
+          }
+          whileHover={reduceMotion ? undefined : { scale: 1.04 }}
+          whileTap={reduceMotion ? undefined : { scale: 0.96 }}
+          className={cn(
+            "fixed z-30 flex size-[4.25rem] items-center justify-center rounded-full cursor-not-allowed select-none",
+            // Physical bottom-left — opposite RTL sidebar, clear of drawer edge
+            "bottom-5 left-5 sm:bottom-7 sm:left-7",
+            "bg-background/90 shadow-[0_10px_25px_-8px_color-mix(in_oklab,var(--brand-primary)_35%,transparent)]",
+            "ring-1 ring-border/70 backdrop-blur-md opacity-85",
+            "transition-shadow hover:shadow-[0_12px_28px_-8px_color-mix(in_oklab,var(--brand-primary)_40%,transparent)]",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          )}
+        >
+          <span className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_25%,color-mix(in_oklab,var(--brand-tint)_80%,transparent),transparent_55%)]" />
+          <CuteRobotSvg className="relative size-12 drop-shadow-sm grayscale-[20%]" />
+          <span className="absolute -top-1.5 -end-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-sm ring-2 ring-background">
+            به زودی
+          </span>
+        </motion.button>
       )}
-    >
-      <span className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_25%,color-mix(in_oklab,var(--brand-tint)_80%,transparent),transparent_55%)]" />
-      <CuteRobotSvg className="relative size-12 drop-shadow-sm grayscale-[20%]" />
-      <span className="absolute -top-1.5 -end-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-sm ring-2 ring-background">
-        به زودی
-      </span>
-    </motion.button>
+    </AnimatePresence>
   );
 }

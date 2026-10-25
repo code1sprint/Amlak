@@ -111,7 +111,7 @@ export default function ArticleDetailPage() {
 
   if (!article) {
     return (
-      <div className="space-y-6 p-4 md:p-6">
+      <div className="space-y-6">
         <PageHeader
           title="مقاله یافت نشد"
           breadcrumbs={[
@@ -152,7 +152,7 @@ export default function ArticleDetailPage() {
   };
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="space-y-6">
       {/* Top Reading Progress Bar */}
       <ArticleProgressBar progress={readingProgress} />
 
@@ -192,7 +192,7 @@ export default function ArticleDetailPage() {
       />
 
       {/* Article Meta Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/70 bg-card p-4 text-xs shadow-xs">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card p-3 text-xs shadow-xs sm:rounded-2xl sm:p-4">
         <div className="flex flex-wrap items-center gap-3">
           <Badge
             variant="outline"
@@ -218,12 +218,12 @@ export default function ArticleDetailPage() {
       </div>
 
       {/* Main Grid: Content + ScrollSpy Sidebar */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
         {/* Main Article Content (Left in LTR, Right in RTL) */}
-        <article className="space-y-8 lg:col-span-8 xl:col-span-9">
+        <article className="space-y-6 lg:col-span-8 lg:space-y-8 xl:col-span-9">
           {/* Deal Type Tabs Switcher (when article has tabs) */}
           {article.tabs && article.tabs.length > 0 && (
-            <div className="space-y-3 rounded-2xl border border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.04] p-4 sm:p-5 shadow-xs">
+            <div className="space-y-3 rounded-xl border border-primary/20 bg-gradient-to-br from-card via-card to-primary/[0.04] p-3 shadow-xs sm:rounded-2xl sm:p-5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-foreground">
                   دسته‌بندی بر اساس نوع معامله (انتخاب کنید):
@@ -305,11 +305,11 @@ export default function ArticleDetailPage() {
             <section
               key={section.id}
               id={section.id}
-              className="scroll-mt-24 space-y-4 rounded-2xl border border-border/60 bg-card/60 p-5 shadow-xs transition-all hover:border-border sm:p-7"
+              className="scroll-mt-28 space-y-5 border-b border-border/50 pb-8 last:border-b-0 last:pb-0 sm:space-y-6 sm:pb-12"
             >
               {/* 1. Section Title */}
-              <div className="flex items-start gap-3 border-b border-border/40 pb-3">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 font-mono text-sm font-bold text-primary">
+              <div className="flex items-center gap-3">
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 font-mono text-sm font-bold text-primary sm:size-8 sm:rounded-xl">
                   {idx + 1}
                 </span>
                 <h2 className="text-lg font-bold leading-snug text-foreground sm:text-xl">
@@ -318,7 +318,7 @@ export default function ArticleDetailPage() {
               </div>
 
               {/* 2. Step 1: Short Explanation (توضیح کوتاه) */}
-              <div className="rounded-xl border-r-4 border-r-primary border-y border-l border-primary/20 bg-primary/[0.03] p-4 text-sm font-medium leading-relaxed text-foreground shadow-2xs">
+              <div className="rounded-xl border-r-4 border-r-primary border-y border-l border-primary/20 bg-primary/[0.03] p-3 text-sm font-medium leading-relaxed text-foreground shadow-2xs sm:p-4">
                 <div className="mb-1 flex items-center gap-1.5 text-xs font-bold text-primary">
                   <SparklesIcon className="size-3.5" />
                   خلاصه و کارکرد این بخش:
@@ -354,22 +354,22 @@ export default function ArticleDetailPage() {
                     <table className="w-full text-right text-xs">
                       <thead className="border-b bg-muted/60 text-muted-foreground font-semibold">
                         <tr>
-                          <th className="p-3">عنوان فیلد</th>
-                          <th className="p-3">الزام</th>
-                          <th className="p-3">نوع و فرمت</th>
-                          <th className="p-3">کاربرد و راهنمایی برای مشاور</th>
+                          <th className="p-2.5 sm:p-3">عنوان فیلد</th>
+                          <th className="p-2.5 sm:p-3">الزام</th>
+                          <th className="p-2.5 sm:p-3">نوع و فرمت</th>
+                          <th className="p-2.5 sm:p-3">کاربرد و راهنمایی برای مشاور</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/60">
                         {section.fieldsDetail.map((field) => (
                           <tr key={field.name} className="hover:bg-muted/30">
-                            <td className="p-3 font-semibold text-foreground whitespace-nowrap">
+                            <td className="p-2.5 sm:p-3 font-semibold text-foreground whitespace-nowrap">
                               {field.label}
                               <span className="block font-mono text-[10px] text-muted-foreground">
                                 {field.name}
                               </span>
                             </td>
-                            <td className="p-3">
+                            <td className="p-2.5 sm:p-3">
                               {field.required ? (
                                 <Badge variant="destructive" className="text-[10px]">
                                   الزامی
@@ -380,10 +380,10 @@ export default function ArticleDetailPage() {
                                 </Badge>
                               )}
                             </td>
-                            <td className="p-3 text-muted-foreground whitespace-nowrap">
+                            <td className="p-2.5 sm:p-3 text-muted-foreground whitespace-nowrap">
                               {field.type}
                             </td>
-                            <td className="p-3 leading-relaxed text-foreground/80 min-w-[280px]">
+                            <td className="p-2.5 sm:p-3 leading-relaxed text-foreground/80 min-w-[240px] sm:min-w-[280px]">
                               {field.consultantGuide}
                             </td>
                           </tr>
@@ -396,7 +396,7 @@ export default function ArticleDetailPage() {
 
               {/* 6. Optional: Advisor Tips Box (نکات کلیدی برای مشاور) */}
               {section.advisorTips && section.advisorTips.length > 0 && (
-                <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-right">
+                <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-right sm:p-4">
                   <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400">
                     <LightbulbIcon className="size-4 shrink-0" />
                     نکات کلیدی و راهکارهای مشاور املاک:
@@ -416,13 +416,13 @@ export default function ArticleDetailPage() {
 
           {/* Interactive Property Field Explorer (For Properties Guide) */}
           {slug === "properties-guide" && (
-            <div id="property-field-explorer" className="scroll-mt-24">
+            <div id="property-field-explorer" className="scroll-mt-28">
               <PropertyFieldExplorer />
             </div>
           )}
 
           {/* Feedback Section */}
-          <Card className="p-6 text-center shadow-xs">
+          <Card className="p-4 text-center shadow-xs sm:p-6">
             <h4 className="text-sm font-bold text-foreground">
               آیا این راهنمای آموزشی برای شما مفید بود؟
             </h4>
@@ -460,11 +460,11 @@ export default function ArticleDetailPage() {
           </Card>
 
           {/* Next / Previous Article Navigation */}
-          <div className="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2 sm:gap-4 sm:pt-4">
             {prevArticle ? (
               <Link
                 href={`/support/articles/${prevArticle.slug}`}
-                className="group flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-right transition-all hover:border-primary/50 hover:shadow-md"
+                className="group flex flex-col justify-between rounded-xl border border-border/80 bg-card p-3 sm:p-4 text-right transition-all hover:border-primary/50 hover:shadow-md"
               >
                 <span className="text-[11px] font-medium text-muted-foreground">
                   ← مقاله قبلی
@@ -478,7 +478,7 @@ export default function ArticleDetailPage() {
             {nextArticle ? (
               <Link
                 href={`/support/articles/${nextArticle.slug}`}
-                className="group flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-left transition-all hover:border-primary/50 hover:shadow-md sm:text-left"
+                className="group flex flex-col justify-between rounded-xl border border-border/80 bg-card p-3 sm:p-4 text-left transition-all hover:border-primary/50 hover:shadow-md sm:text-left"
               >
                 <span className="text-[11px] font-medium text-muted-foreground">
                   مقاله بعدی →

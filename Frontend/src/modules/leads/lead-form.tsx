@@ -801,7 +801,7 @@ export function LeadForm({
         </div>
       </div>
 
-      <div className="flex items-center justify-end gap-2 pt-2">
+      <div className="sticky -bottom-px z-10 -mx-1 flex items-center justify-end gap-2 border-t border-border/60 bg-popover/95 px-1 pt-3 pb-1 backdrop-blur-xs">
         {onCancel ? (
           <Button
             type="button"

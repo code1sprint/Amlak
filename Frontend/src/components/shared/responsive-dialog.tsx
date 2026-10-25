@@ -11,13 +11,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Drawer,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
 import { useMounted } from "@/hooks/use-mounted";
 import { cn } from "@/lib/utils";
 
@@ -64,9 +64,14 @@ function ResponsiveDialog({
   return (
     <ResponsiveDialogContext.Provider value={isMobile}>
       {isMobile ? (
-        <Sheet open={open} onOpenChange={onOpenChange}>
+        <Drawer
+          open={open}
+          onOpenChange={onOpenChange}
+          showSwipeHandle={true}
+          swipeDirection="down"
+        >
           {children}
-        </Sheet>
+        </Drawer>
       ) : (
         <Dialog open={open} onOpenChange={onOpenChange}>
           {children}
@@ -76,33 +81,33 @@ function ResponsiveDialog({
   );
 }
 
+type ResponsiveDialogContentProps = Omit<
+  React.ComponentProps<typeof DialogContent>,
+  "render"
+> & {
+  showCloseButton?: boolean;
+};
+
 function ResponsiveDialogContent({
   className,
   children,
   showCloseButton = true,
   ...props
-}: React.ComponentProps<typeof DialogContent> & {
-  showCloseButton?: boolean;
-}) {
+}: ResponsiveDialogContentProps) {
   const isMobile = useIsResponsiveMobile();
 
   if (isMobile) {
     return (
-      <SheetContent
-        side="bottom"
+      <DrawerContent
         showCloseButton={showCloseButton}
         className={cn(
-          "flex max-h-[92dvh] w-full flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-2xl border-t p-4",
+          "max-h-[92dvh] w-full rounded-t-[26px] border-t p-4 data-[swipe-axis=y]:[--drawer-content-max-height:92dvh]",
           className,
         )}
-        {...props}
+        {...(props as React.ComponentProps<typeof DrawerContent>)}
       >
-        <div
-          aria-hidden
-          className="mx-auto h-1 w-8 shrink-0 rounded-full bg-muted-foreground/30"
-        />
         {children}
-      </SheetContent>
+      </DrawerContent>
     );
   }
 
@@ -124,13 +129,24 @@ function ResponsiveDialogHeader({
   const isMobile = useIsResponsiveMobile();
   if (isMobile) {
     return (
-      <SheetHeader
-        className={cn("shrink-0 gap-2 p-0 pe-10 text-start", className)}
+      <DrawerHeader
+        className={cn(
+          "shrink-0 gap-1.5 px-3 pt-1.5 pb-3.5 mb-3.5 pe-12 text-right border-b border-border/60 group-data-[swipe-axis=y]/drawer-popup:text-right",
+          className,
+        )}
         {...props}
       />
     );
   }
-  return <DialogHeader className={className} {...props} />;
+  return (
+    <DialogHeader
+      className={cn(
+        "text-right pb-3.5 mb-3.5 border-b border-border/60",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
 function ResponsiveDialogFooter({
@@ -144,7 +160,7 @@ function ResponsiveDialogFooter({
   const isMobile = useIsResponsiveMobile();
   if (isMobile) {
     return (
-      <SheetFooter
+      <DrawerFooter
         className={cn(
           "mt-auto shrink-0 flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
           className,
@@ -152,7 +168,7 @@ function ResponsiveDialogFooter({
         {...props}
       >
         {children}
-      </SheetFooter>
+      </DrawerFooter>
     );
   }
   return (
@@ -172,9 +188,9 @@ function ResponsiveDialogTitle({
 }: React.ComponentProps<typeof DialogTitle>) {
   const isMobile = useIsResponsiveMobile();
   return isMobile ? (
-    <SheetTitle className={className} {...props} />
+    <DrawerTitle className={cn("text-right", className)} {...props} />
   ) : (
-    <DialogTitle className={className} {...props} />
+    <DialogTitle className={cn("text-right", className)} {...props} />
   );
 }
 
@@ -184,9 +200,9 @@ function ResponsiveDialogDescription({
 }: React.ComponentProps<typeof DialogDescription>) {
   const isMobile = useIsResponsiveMobile();
   return isMobile ? (
-    <SheetDescription className={className} {...props} />
+    <DrawerDescription className={cn("text-right", className)} {...props} />
   ) : (
-    <DialogDescription className={className} {...props} />
+    <DialogDescription className={cn("text-right", className)} {...props} />
   );
 }
 

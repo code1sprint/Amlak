@@ -60,24 +60,24 @@ interface MockupProps {
 
 export function ArticleMockup({ type, caption }: MockupProps) {
   return (
-    <div className="my-5 overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-b from-muted/30 to-muted/80 shadow-md">
+    <div className="my-4 overflow-hidden rounded-xl border border-border/80 bg-gradient-to-b from-muted/30 to-muted/80 shadow-md sm:my-5 sm:rounded-2xl">
       {/* Window Header */}
-      <div className="flex items-center justify-between border-b border-border/60 bg-card/60 px-4 py-2.5 backdrop-blur-sm">
+      <div className="flex items-center justify-between border-b border-border/60 bg-card/60 px-3 py-2 backdrop-blur-sm sm:px-4 sm:py-2.5">
         <div className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-full bg-rose-500/80" />
-          <span className="size-2.5 rounded-full bg-amber-500/80" />
-          <span className="size-2.5 rounded-full bg-emerald-500/80" />
-          <span className="mr-2 text-xs font-mono text-muted-foreground">
+          <span className="size-2 rounded-full bg-rose-500/80 sm:size-2.5" />
+          <span className="size-2 rounded-full bg-amber-500/80 sm:size-2.5" />
+          <span className="size-2 rounded-full bg-emerald-500/80 sm:size-2.5" />
+          <span className="mr-1.5 text-[11px] font-mono text-muted-foreground sm:mr-2 sm:text-xs">
             پیش‌نمایش زنده پنل املاک
           </span>
         </div>
-        <Badge variant="outline" className="text-[11px] font-normal tracking-wide">
+        <Badge variant="outline" className="text-[10px] font-normal tracking-wide sm:text-[11px]">
           نمای تعاملی آموزش
         </Badge>
       </div>
 
       {/* Mockup Canvas */}
-      <div className="p-4 sm:p-6">
+      <div className="overflow-x-auto p-2.5 sm:p-5 md:p-6">
         {type === "customer-overview" && <CustomerOverviewMockup />}
         {type === "customer-form" && <CustomerFormMockup />}
         {type === "customer-roles" && <CustomerRolesMockup />}
