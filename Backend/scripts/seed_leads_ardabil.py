@@ -40,7 +40,13 @@ ARDABIL_AREAS = [
 
 INTENTS = ["BUY", "RENT"]
 STAGES = ["NEW", "CONTACTED", "INTERESTED", "NEGOTIATION", "LOST"]
-SOURCES = ["PHONE", "WALK_IN", "ONLINE", "REFERRAL", "DIVAR"]
+SOURCES = [
+    "دیوار",
+    "تماس تلفنی مستقیم",
+    "مراجعه حضوری به دفتر",
+    "معرفی مشتریان و همکاران",
+    "وب‌سایت",
+]
 # Inventory from seed_properties_ardabil is ~99% APARTMENT; bias types to match
 # so «پیشنهاد فایل» is not systematically empty on type rejects.
 PROPERTY_TYPES_WEIGHTED = (

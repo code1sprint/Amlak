@@ -5,6 +5,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeftIcon } from "lucide-react";
+import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 import {
@@ -68,6 +69,8 @@ interface NavLinkProps {
   iconName: string;
   active: boolean;
   collapsed: boolean;
+  badge?: string;
+  disabled?: boolean;
   onClick?: () => void;
 }
 
@@ -76,11 +79,15 @@ function NavLinkBody({
   iconName,
   active,
   collapsed,
+  badge,
+  disabled,
 }: {
   label: string;
   iconName: string;
   active: boolean;
   collapsed: boolean;
+  badge?: string;
+  disabled?: boolean;
 }) {
   const Icon = resolveNavIcon(iconName);
   const { pending } = useLinkStatus();
@@ -97,15 +104,26 @@ function NavLinkBody({
       <Icon
         className={cn("size-[18px] shrink-0", pending && "animate-pulse")}
       />
-      {!collapsed ? <span className="truncate">{label}</span> : null}
-      <span
-        aria-hidden
-        className={cn(
-          "ms-auto size-1.5 shrink-0 rounded-full bg-current transition-opacity",
-          collapsed && "absolute end-1.5 top-1.5",
-          pending ? "opacity-70" : "opacity-0",
-        )}
-      />
+      {!collapsed ? (
+        <>
+          <span className="truncate">{label}</span>
+          {badge ? (
+            <span className="ms-auto rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400">
+              {badge}
+            </span>
+          ) : null}
+        </>
+      ) : null}
+      {!badge ? (
+        <span
+          aria-hidden
+          className={cn(
+            "ms-auto size-1.5 shrink-0 rounded-full bg-current transition-opacity",
+            collapsed && "absolute end-1.5 top-1.5",
+            pending ? "opacity-70" : "opacity-0",
+          )}
+        />
+      ) : null}
     </>
   );
 }
@@ -116,8 +134,55 @@ function NavLink({
   iconName,
   active,
   collapsed,
+  badge,
+  disabled,
   onClick,
 }: NavLinkProps) {
+  if (disabled) {
+    const disabledContent = (
+      <div
+        role="button"
+        tabIndex={0}
+        aria-disabled="true"
+        onClick={(e) => {
+          e.preventDefault();
+          toast.info(`${label} هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)`);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toast.info(`${label} هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)`);
+          }
+        }}
+        className={cn(
+          "group relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors cursor-not-allowed select-none opacity-60 text-sidebar-foreground/70 hover:bg-sidebar-accent/50",
+          collapsed && "justify-center px-0",
+        )}
+      >
+        <NavLinkBody
+          label={label}
+          iconName={iconName}
+          active={false}
+          collapsed={collapsed}
+          badge={badge}
+          disabled={disabled}
+        />
+      </div>
+    );
+
+    if (collapsed) {
+      return (
+        <Tooltip>
+          <TooltipTrigger render={disabledContent} />
+          <TooltipContent side="right">
+            {label} {badge ? `(${badge})` : ""}
+          </TooltipContent>
+        </Tooltip>
+      );
+    }
+    return disabledContent;
+  }
+
   const content = (
     <Link
       href={href}
@@ -136,6 +201,8 @@ function NavLink({
         iconName={iconName}
         active={active}
         collapsed={collapsed}
+        badge={badge}
+        disabled={disabled}
       />
     </Link>
   );
@@ -144,7 +211,9 @@ function NavLink({
     return (
       <Tooltip>
         <TooltipTrigger render={content} />
-        <TooltipContent side="right">{label}</TooltipContent>
+        <TooltipContent side="right">
+          {label} {badge ? `(${badge})` : ""}
+        </TooltipContent>
       </Tooltip>
     );
   }
@@ -174,7 +243,8 @@ function NavList({
           item.alwaysAllow ||
           item.href === "/dashboard" ||
           item.href === "/settings" ||
-          item.href === "/trash"
+          item.href === "/trash" ||
+          item.href === "/support"
         ) {
           return true;
         }
@@ -244,6 +314,8 @@ function NavList({
                 iconName={item.icon}
                 active={item.href === activeHref}
                 collapsed={collapsed}
+                badge={item.badge}
+                disabled={item.disabled}
                 onClick={onNavigate}
               />
             ))}

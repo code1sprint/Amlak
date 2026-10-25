@@ -42,17 +42,21 @@ type CreditResponse struct {
 }
 
 type PreviewAppointmentRequest struct {
-	CustomerID       string `json:"customerId"`
-	CustomerName     string `json:"customerName" validate:"required,min=1,max=80"`
-	Mobile           string `json:"mobile" validate:"required"`
-	ConsultantID     string `json:"consultantId"`
-	ConsultantName   string `json:"consultantName" validate:"omitempty,max=80"`
-	ConsultantMobile string `json:"consultantMobile"`
-	AppointmentAt    string `json:"appointmentAt" validate:"required"` // RFC3339
-	DateJalali       string `json:"dateJalali" validate:"required,max=25"`
-	TimeJalali       string `json:"timeJalali" validate:"required,max=25"`
-	ActivityID       string `json:"activityId"`
-	SendReminder     *bool  `json:"sendReminder"`
+	CustomerID            string `json:"customerId"`
+	CustomerName          string `json:"customerName" validate:"required,min=1,max=80"`
+	Mobile                string `json:"mobile" validate:"required"`
+	SecondPartyCustomerID string `json:"secondPartyCustomerId,omitempty"`
+	SecondPartyName       string `json:"secondPartyName,omitempty"`
+	SecondPartyMobile     string `json:"secondPartyMobile,omitempty"`
+	SecondPartyRole       string `json:"secondPartyRole,omitempty"`
+	ConsultantID          string `json:"consultantId"`
+	ConsultantName        string `json:"consultantName" validate:"omitempty,max=80"`
+	ConsultantMobile      string `json:"consultantMobile"`
+	AppointmentAt         string `json:"appointmentAt" validate:"required"` // RFC3339
+	DateJalali            string `json:"dateJalali" validate:"required,max=25"`
+	TimeJalali            string `json:"timeJalali" validate:"required,max=25"`
+	ActivityID            string `json:"activityId"`
+	SendReminder          *bool  `json:"sendReminder"`
 	// NotifySuperAdmin: when true (حضور حتمی مدیر ارشد), include SUPER_ADMIN in staff SMS.
 	NotifySuperAdmin *bool `json:"notifySuperAdmin"`
 }
@@ -60,7 +64,7 @@ type PreviewAppointmentRequest struct {
 type StaffRecipientPreview struct {
 	Name          string `json:"name"`
 	Mobile        string `json:"mobile,omitempty"`
-	Role          string `json:"role"` // consultant | super_admin
+	Role          string `json:"role"` // consultant | super_admin | second_party
 	WillSend      bool   `json:"willSend"`
 	SkippedReason string `json:"skippedReason,omitempty"`
 }
@@ -69,6 +73,12 @@ type PreviewAppointmentResponse struct {
 	Enabled                 bool                    `json:"enabled"`
 	Mobile                  string                  `json:"mobile"`
 	RecipientName           string                  `json:"recipientName"`
+	SecondPartyMobile       string                  `json:"secondPartyMobile,omitempty"`
+	SecondPartyName         string                  `json:"secondPartyName,omitempty"`
+	SecondPartyRole         string                  `json:"secondPartyRole,omitempty"`
+	WillSendSecondParty     bool                    `json:"willSendSecondParty"`
+	SecondPartySkippedReason string                 `json:"secondPartySkippedReason,omitempty"`
+	SecondPartyBodyPreview  string                  `json:"secondPartyBodyPreview,omitempty"`
 	ConsultantMobile        string                  `json:"consultantMobile,omitempty"`
 	ConsultantName          string                  `json:"consultantName,omitempty"`
 	WillSendConsultant      bool                    `json:"willSendConsultant"`
@@ -91,31 +101,38 @@ type PreviewAppointmentResponse struct {
 }
 
 type ScheduleAppointmentRequest struct {
-	CustomerID       string `json:"customerId"`
-	CustomerName     string `json:"customerName" validate:"required,min=1,max=80"`
-	Mobile           string `json:"mobile" validate:"required"`
-	ConsultantID     string `json:"consultantId"`
-	ConsultantName   string `json:"consultantName" validate:"omitempty,max=80"`
-	ConsultantMobile string `json:"consultantMobile"`
-	AppointmentAt    string `json:"appointmentAt" validate:"required"`
-	DateJalali       string `json:"dateJalali" validate:"required,max=25"`
-	TimeJalali       string `json:"timeJalali" validate:"required,max=25"`
-	ActivityID       string `json:"activityId"`
-	SendReminder     *bool  `json:"sendReminder"`
-	NotifySuperAdmin *bool  `json:"notifySuperAdmin"`
-	Confirmed        bool   `json:"confirmed"`
+	CustomerID            string `json:"customerId"`
+	CustomerName          string `json:"customerName" validate:"required,min=1,max=80"`
+	Mobile                string `json:"mobile" validate:"required"`
+	SecondPartyCustomerID string `json:"secondPartyCustomerId,omitempty"`
+	SecondPartyName       string `json:"secondPartyName,omitempty"`
+	SecondPartyMobile     string `json:"secondPartyMobile,omitempty"`
+	SecondPartyRole       string `json:"secondPartyRole,omitempty"`
+	ConsultantID          string `json:"consultantId"`
+	ConsultantName        string `json:"consultantName" validate:"omitempty,max=80"`
+	ConsultantMobile      string `json:"consultantMobile"`
+	AppointmentAt         string `json:"appointmentAt" validate:"required"`
+	DateJalali            string `json:"dateJalali" validate:"required,max=25"`
+	TimeJalali            string `json:"timeJalali" validate:"required,max=25"`
+	ActivityID            string `json:"activityId"`
+	SendReminder          *bool  `json:"sendReminder"`
+	NotifySuperAdmin      *bool  `json:"notifySuperAdmin"`
+	Confirmed             bool   `json:"confirmed"`
 }
 
 type ScheduleAppointmentResponse struct {
-	Confirmation              *LogResponse  `json:"confirmation"`
-	Reminder                  *LogResponse  `json:"reminder,omitempty"`
-	ConsultantConfirmation    *LogResponse  `json:"consultantConfirmation,omitempty"`
-	ConsultantReminder        *LogResponse  `json:"consultantReminder,omitempty"`
-	ConsultantSkippedReason   string        `json:"consultantSkippedReason,omitempty"`
-	SuperAdminConfirmations   []LogResponse `json:"superAdminConfirmations,omitempty"`
-	SuperAdminReminders       []LogResponse `json:"superAdminReminders,omitempty"`
-	SuperAdminSkippedReasons  []string      `json:"superAdminSkippedReasons,omitempty"`
-	StaffSkippedReasons       []string      `json:"staffSkippedReasons,omitempty"`
+	Confirmation             *LogResponse  `json:"confirmation"`
+	Reminder                 *LogResponse  `json:"reminder,omitempty"`
+	SecondPartyConfirmation  *LogResponse  `json:"secondPartyConfirmation,omitempty"`
+	SecondPartyReminder      *LogResponse  `json:"secondPartyReminder,omitempty"`
+	SecondPartySkippedReason string        `json:"secondPartySkippedReason,omitempty"`
+	ConsultantConfirmation   *LogResponse  `json:"consultantConfirmation,omitempty"`
+	ConsultantReminder       *LogResponse  `json:"consultantReminder,omitempty"`
+	ConsultantSkippedReason  string        `json:"consultantSkippedReason,omitempty"`
+	SuperAdminConfirmations  []LogResponse `json:"superAdminConfirmations,omitempty"`
+	SuperAdminReminders      []LogResponse `json:"superAdminReminders,omitempty"`
+	SuperAdminSkippedReasons []string      `json:"superAdminSkippedReasons,omitempty"`
+	StaffSkippedReasons      []string      `json:"staffSkippedReasons,omitempty"`
 }
 
 type LogResponse struct {

@@ -79,6 +79,29 @@ func ActivityAssigned(actorID, activityID, consultantID, title string) Event {
 	}
 }
 
+func ActivityCoWork(actorID, activityID, partnerConsultantID, customerName, title string) Event {
+	customerDesc := "یکی از مشتریان شما"
+	if strings.TrimSpace(customerName) != "" {
+		customerDesc = "مشتری شما («" + strings.TrimSpace(customerName) + "»)"
+	}
+	body := "فعالیتی برای " + customerDesc + " ثبت شد."
+	if strings.TrimSpace(title) != "" {
+		body = "فعالیت «" + strings.TrimSpace(title) + "» برای " + customerDesc + " ثبت شد."
+	}
+	return Event{
+		Type:        TypeActivityCoWork,
+		Priority:    PriorityNormal,
+		Title:       "هماهنگی فعالیت برای مشتری شما",
+		Body:        body,
+		EntityType:  EntityActivity,
+		EntityID:    activityID,
+		Href:        "/follow-ups",
+		DedupeKey:   "activity:" + activityID + ":cowork:" + partnerConsultantID,
+		ActorUserID: actorID,
+		Recipients:  []string{partnerConsultantID},
+	}
+}
+
 func ActivityOverdueDigest(userID string, count int, now time.Time) Event {
 	if count < 1 {
 		count = 1

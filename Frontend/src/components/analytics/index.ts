@@ -1,3 +1,9 @@
+"use client";
+
+import * as React from "react";
+import dynamic from "next/dynamic";
+import { ChartLoadingState } from "./ChartLoadingState";
+
 /**
  * AMLAK CRM — Analytics barrel export
  * -----------------------------------
@@ -19,11 +25,37 @@ export { ChartLoadingState, type ChartLoadingStateProps } from "./ChartLoadingSt
 export { ChartFilters, type ChartFiltersProps, type ChartFilterItem } from "./ChartFilters";
 export { Sparkline, type SparklineProps } from "./Sparkline";
 
-// Charts
-export { AreaChart, type AreaChartProps, type AreaChartSeries } from "./charts/AreaChart";
-export { LineChart, type LineChartProps, type LineChartSeries } from "./charts/LineChart";
-export { BarChart, type BarChartProps, type BarChartSeries } from "./charts/BarChart";
-export { DonutChart, type DonutChartProps } from "./charts/DonutChart";
+// Lazy-loaded Nivo Charts with Skeleton loading state to prevent CLS
+export type { AreaChartProps, AreaChartSeries } from "./charts/AreaChart";
+export const AreaChart = dynamic(
+  () => import("./charts/AreaChart").then((m) => m.AreaChart),
+  { loading: () => React.createElement(ChartLoadingState), ssr: false },
+);
+
+export type { LineChartProps, LineChartSeries } from "./charts/LineChart";
+export const LineChart = dynamic(
+  () => import("./charts/LineChart").then((m) => m.LineChart),
+  { loading: () => React.createElement(ChartLoadingState), ssr: false },
+);
+
+export type { BarChartProps, BarChartSeries } from "./charts/BarChart";
+export const BarChart = dynamic(
+  () => import("./charts/BarChart").then((m) => m.BarChart),
+  { loading: () => React.createElement(ChartLoadingState), ssr: false },
+);
+
+export type { DonutChartProps } from "./charts/DonutChart";
+export const DonutChart = dynamic(
+  () => import("./charts/DonutChart").then((m) => m.DonutChart),
+  { loading: () => React.createElement(ChartLoadingState), ssr: false },
+);
+
 export { RadialChart, type RadialChartProps } from "./charts/RadialChart";
-export { TrendChart, type TrendChartProps } from "./charts/TrendChart";
+
+export type { TrendChartProps } from "./charts/TrendChart";
+export const TrendChart = dynamic(
+  () => import("./charts/TrendChart").then((m) => m.TrendChart),
+  { loading: () => React.createElement(ChartLoadingState), ssr: false },
+);
+
 export { Heatmap, type HeatmapProps } from "./charts/Heatmap";

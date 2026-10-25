@@ -1,8 +1,14 @@
 import type { Metadata } from "next";
 
+import dynamic from "next/dynamic";
+
 import { Providers } from "@/components/providers";
 import { AppShell } from "@/components/layout/app-shell";
 import { AuthGuard } from "@/components/auth/auth-guard";
+
+const InstallPrompt = dynamic(
+  () => import("@/components/pwa/install-prompt").then((m) => m.InstallPrompt),
+);
 
 export const metadata: Metadata = {
   title: {
@@ -27,7 +33,10 @@ export default function DashboardLayout({
   return (
     <Providers>
       <AuthGuard>
-        <AppShell>{children}</AppShell>
+        <AppShell>
+          {children}
+          <InstallPrompt />
+        </AppShell>
       </AuthGuard>
     </Providers>
   );

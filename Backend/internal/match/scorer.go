@@ -54,6 +54,39 @@ func ExpandPropertyTypes(types []string) []string {
 	return out
 }
 
+// propertyMatchesLeadTypes checks if a property satisfies the lead's property type filter,
+// including expanding VILLA to HOUSE+VILLA, and expanding OLD_BUILDING to also match LAND
+// with dilapidated building (or existingBuildingArea > 0 or condition DILAPIDATED) or HOUSE/VILLA in dilapidated condition.
+func propertyMatchesLeadTypes(leadTypes []string, p *property.Property) bool {
+	if len(leadTypes) == 0 {
+		return true
+	}
+	if p == nil {
+		return false
+	}
+	expanded := ExpandPropertyTypes(leadTypes)
+	hasOldBuilding := false
+	for _, t := range expanded {
+		if t == p.PropertyType {
+			return true
+		}
+		if t == property.TypeOldBuilding {
+			hasOldBuilding = true
+		}
+	}
+	if hasOldBuilding {
+		// LAND with dilapidated building or building area > 0 or condition DILAPIDATED
+		if p.PropertyType == property.TypeLand && (p.HasDilapidatedBuilding || p.ExistingBuildingArea > 0 || p.PropertyCondition == property.ConditionDilapidated) {
+			return true
+		}
+		// HOUSE or VILLA with condition DILAPIDATED
+		if (p.PropertyType == property.TypeHouse || p.PropertyType == property.TypeVilla) && p.PropertyCondition == property.ConditionDilapidated {
+			return true
+		}
+	}
+	return false
+}
+
 // normalizeArea folds Persian/Arabic letter variants, strips ZWNJ/tatweel,
 // and collapses whitespace so «عالی قاپو» / «عالی‌قاپو» compare equal.
 func normalizeArea(s string) string {
@@ -290,29 +323,43 @@ func ScoreProperty(in ScoreInput, p *property.Property) ScoreResult {
 		score += ScorePropertyType
 	} else {
 		expanded := ExpandPropertyTypes(in.PropertyTypes)
+		matchedExact := false
 		for _, t := range expanded {
 			if t == p.PropertyType {
 				score += ScorePropertyType
 				reasons = append(reasons, propertyTypeReason(p.PropertyType))
+				matchedExact = true
 				break
+			}
+		}
+		if !matchedExact && propertyMatchesLeadTypes(in.PropertyTypes, p) {
+			score += ScorePropertyType
+			if p.PropertyType == property.TypeLand {
+				reasons = append(reasons, "زمین کلنگی مطابق")
+			} else {
+				reasons = append(reasons, "بنای کلنگی مطابق")
 			}
 		}
 	}
 
 	areaRoomsOK := true
-	hasAreaRooms := in.AreaMin != nil || in.AreaMax != nil || in.RoomsMin != nil
+	hasAreaRooms := in.AreaMin != nil || in.AreaMax != nil || (in.RoomsMin != nil && property.PropertySupportsRooms(p.PropertyType))
 	if in.AreaMin != nil && p.Area < *in.AreaMin {
 		areaRoomsOK = false
 	}
 	if in.AreaMax != nil && p.Area > *in.AreaMax {
 		areaRoomsOK = false
 	}
-	if in.RoomsMin != nil && p.Rooms < *in.RoomsMin {
+	if in.RoomsMin != nil && property.PropertySupportsRooms(p.PropertyType) && p.Rooms < *in.RoomsMin {
 		areaRoomsOK = false
 	}
 	if hasAreaRooms && areaRoomsOK {
 		score += ScoreAreaRooms
-		reasons = append(reasons, "متراژ/خواب مناسب")
+		if property.PropertySupportsRooms(p.PropertyType) {
+			reasons = append(reasons, "متراژ/خواب مناسب")
+		} else {
+			reasons = append(reasons, "متراژ مناسب")
+		}
 	} else if !hasAreaRooms {
 		// No criterion: partial credit so bare leads still rank by other signals.
 		score += ScoreAreaRooms / 3
@@ -339,15 +386,21 @@ func propertyTypeReason(t string) string {
 	case property.TypeApartment:
 		return "نوع آپارتمان"
 	case property.TypeHouse:
-		return "نوع خانه"
+		return "نوع ویلایی"
 	case property.TypeVilla:
-		return "نوع ویلا"
+		return "نوع ویلایی"
 	case property.TypeOffice:
 		return "نوع دفتر"
 	case property.TypeShop:
 		return "نوع مغازه"
 	case property.TypeLand:
 		return "نوع زمین"
+	case property.TypeOldBuilding:
+		return "نوع کلنگی"
+	case property.TypeCommercialResidential:
+		return "نوع تجاری مسکونی"
+	case property.TypeWholeBuilding:
+		return "نوع یکجا"
 	default:
 		return "نوع ملک مطابق"
 	}
@@ -426,17 +479,8 @@ func HardFilterRejectReason(in ScoreInput, p *property.Property, statuses []stri
 	if !dealOK {
 		return HardRejectDealType
 	}
-	if len(in.PropertyTypes) > 0 {
-		ok := false
-		for _, t := range ExpandPropertyTypes(in.PropertyTypes) {
-			if t == p.PropertyType {
-				ok = true
-				break
-			}
-		}
-		if !ok {
-			return HardRejectType
-		}
+	if len(in.PropertyTypes) > 0 && !propertyMatchesLeadTypes(in.PropertyTypes, p) {
+		return HardRejectType
 	}
 	// District/city before size/rooms so empty-state tallies reflect geography first.
 	if len(in.PreferredAreas) > 0 && !AreaMatches(in.PreferredAreas, p.District, p.City) {
@@ -468,7 +512,7 @@ func HardFilterRejectReason(in ScoreInput, p *property.Property, statuses []stri
 	if in.AreaMax != nil && p.Area > *in.AreaMax {
 		return HardRejectSize
 	}
-	if in.RoomsMin != nil && p.Rooms < *in.RoomsMin {
+	if in.RoomsMin != nil && property.PropertySupportsRooms(p.PropertyType) && p.Rooms < *in.RoomsMin {
 		return HardRejectRooms
 	}
 	return HardRejectNone

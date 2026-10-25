@@ -111,6 +111,33 @@ func TestBuildLeadEmbedText_IncludesNotes(t *testing.T) {
 	}
 }
 
+func TestBuildLeadEmbedText_PersianLabels(t *testing.T) {
+	rooms := 2
+	minArea := 100.0
+	maxArea := 200.0
+	l := &lead.Lead{
+		Intent:         lead.IntentBuy,
+		PreferredAreas: []string{"حافظ", "کارشناسان"},
+		PropertyTypes:  []string{property.TypeOldBuilding, property.TypeVilla, property.TypeCommercialResidential},
+		RoomsMin:       &rooms,
+		AreaMin:        &minArea,
+		AreaMax:        &maxArea,
+		Notes:          "سند تک برگ",
+	}
+	text := BuildLeadEmbedText(l)
+	for _, want := range []string{"خرید", "حافظ", "کارشناسان", "کلنگی", "ویلایی", "تجاری مسکونی", "حداقل 2 خواب", "متراژ 100 تا 200", "سند تک برگ"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("expected text to contain %q, got: %s", want, text)
+		}
+	}
+	// Verify raw English tokens are not in embed text
+	for _, forbidden := range []string{"BUY", "OLD_BUILDING", "VILLA", "COMMERCIAL_RESIDENTIAL"} {
+		if strings.Contains(text, forbidden) {
+			t.Fatalf("expected text NOT to contain raw English %q, got: %s", forbidden, text)
+		}
+	}
+}
+
 type failEmbedder struct{}
 
 func (failEmbedder) Embed(context.Context, []string) ([][]float64, string, error) {

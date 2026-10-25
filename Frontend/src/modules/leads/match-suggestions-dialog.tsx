@@ -36,10 +36,16 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { EmptyState } from "@/components/shared/empty-state";
-import { LEAD_INTENT_LABELS } from "@/constants";
+import { LEAD_INTENT_LABELS, PROPERTY_TYPE_LABELS } from "@/constants";
 import { cn } from "@/lib/utils";
 import { toPersianDigits } from "@/lib/jalali";
-import type { Lead, LeadIntent, LeadMatchCandidate, LeadMatchResponse } from "@/types";
+import type {
+  Lead,
+  LeadIntent,
+  LeadMatchCandidate,
+  LeadMatchResponse,
+  PropertyType,
+} from "@/types";
 import * as leadService from "@/services/lead-service";
 import { formatCompact } from "@/utils/format";
 
@@ -142,7 +148,7 @@ function MatchDeskContent({
     setAnalysisStep(0);
 
     void leadService
-      .suggestLeadMatches(lead.id, { limit: 20, includeAi: true })
+      .suggestLeadMatches(lead.id, { limit: 20, includeAi: false })
       .then((res) => {
         if (gen !== fetchGenRef.current) return;
         const normalized = normalizeMatchResponse(res);
@@ -278,14 +284,12 @@ function MatchDeskContent({
           <SheetTitle className="font-heading text-lg tracking-tight">
             میز پیشنهاد فایل
           </SheetTitle>
-          {showLlmBadge && showList ? (
-            <Badge
-              variant="outline"
-              className="border-primary/25 bg-primary/5 text-[11px] font-normal text-primary"
-            >
-              رتبه‌بندی با توضیح هوشمند
-            </Badge>
-          ) : null}
+          <Badge
+            variant="outline"
+            className="border-amber-500/30 bg-amber-500/10 text-[11px] font-normal text-amber-700 dark:text-amber-400"
+          >
+            تحلیل هوش مصنوعی: به زودی
+          </Badge>
         </div>
         <SheetDescription className="text-start">
           پیشنهادها تا تأیید شما روی لید ذخیره نمی‌شوند.
@@ -755,6 +759,17 @@ function buildCriteriaChips(
     chips.push(String(intent));
   }
 
+  const types = (criteria?.propertyTypes?.length
+    ? criteria.propertyTypes
+    : (lead?.propertyTypes ?? [])) as PropertyType[];
+  if (types.length) {
+    chips.push(
+      types
+        .map((t) => PROPERTY_TYPE_LABELS[t] || String(t))
+        .join("، "),
+    );
+  }
+
   const areas = criteria?.preferredAreas?.length
     ? criteria.preferredAreas
     : (lead?.preferredAreas ?? []);
@@ -764,6 +779,21 @@ function buildCriteriaChips(
 
   const budget = formatBudgetChip(lead, criteria);
   if (budget) chips.push(budget);
+
+  const areaMin = criteria?.areaMin ?? lead?.areaMin;
+  const areaMax = criteria?.areaMax ?? lead?.areaMax;
+  if (areaMin != null && areaMax != null) {
+    chips.push(`متراژ ${toPersianDigits(areaMin)} تا ${toPersianDigits(areaMax)} م²`);
+  } else if (areaMax != null) {
+    chips.push(`متراژ تا ${toPersianDigits(areaMax)} م²`);
+  } else if (areaMin != null) {
+    chips.push(`متراژ از ${toPersianDigits(areaMin)} م²`);
+  }
+
+  const roomsMin = criteria?.roomsMin ?? lead?.roomsMin;
+  if (roomsMin != null) {
+    chips.push(roomsMin === 0 ? "سوئیت" : `حداقل ${toPersianDigits(roomsMin)} خواب`);
+  }
 
   return chips;
 }
@@ -777,8 +807,8 @@ function formatBudgetChip(
     const rent = criteria?.rentMax ?? lead?.rentMax;
     const mortgage = criteria?.mortgageMax ?? lead?.mortgageMax;
     const parts = [
-      rent ? `اجاره تا ${formatCompact(rent)}` : null,
       mortgage ? `رهن تا ${formatCompact(mortgage)}` : null,
+      rent ? `اجاره تا ${formatCompact(rent)}` : null,
     ].filter(Boolean);
     return parts.length ? parts.join(" · ") : null;
   }
@@ -804,11 +834,14 @@ function emptyHint(
     : "مناطق ترجیحی";
 
   const blockers: string[] = [];
-  const types = criteria?.propertyTypes?.length
+  const types = (criteria?.propertyTypes?.length
     ? criteria.propertyTypes
-    : (lead?.propertyTypes ?? []);
+    : (lead?.propertyTypes ?? [])) as PropertyType[];
   if (types.length) {
-    blockers.push(`نوع ${types.slice(0, 2).join("، ")}`);
+    const typeNames = types
+      .slice(0, 2)
+      .map((t) => PROPERTY_TYPE_LABELS[t] || String(t));
+    blockers.push(`نوع ${typeNames.join("، ")}`);
   }
   const roomsMin = criteria?.roomsMin ?? lead?.roomsMin;
   if (roomsMin != null && roomsMin > 0) {

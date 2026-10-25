@@ -15,6 +15,7 @@ import type { ConsultantRanking } from "@/hooks/use-dashboard-data";
 export interface ConsultantLeaderboardProps {
   ranking: ConsultantRanking[];
   loading: boolean;
+  rangeLabel?: string;
 }
 
 const MEDAL_STYLES: Record<number, { ring: string; badge: string; label: string }> = {
@@ -35,16 +36,17 @@ const MEDAL_STYLES: Record<number, { ring: string; badge: string; label: string 
   },
 };
 
-export function ConsultantLeaderboard({ ranking, loading }: ConsultantLeaderboardProps) {
+export function ConsultantLeaderboard({ ranking, loading, rangeLabel }: ConsultantLeaderboardProps) {
   const showParticipation = ranking.some((row) => row.participationDeals > 0);
+  const periodText = rangeLabel ?? "ماه جاری";
 
   return (
     <SectionCard
       title="رتبه‌بندی مشاوران"
       description={
         ranking.length > 0
-          ? `${ranking.length.toLocaleString("fa-IR")} مشاور — فعالیت، فایل و معاملات بسته‌شده همین ماه`
-          : "فعالیت، فایل و معاملات بسته‌شده همین ماه — از تفکیک سازمانی گزارش"
+          ? `${ranking.length.toLocaleString("fa-IR")} مشاور — فعالیت، فایل و معاملات در ${periodText}`
+          : `فعالیت، فایل و معاملات در ${periodText} — از تفکیک سازمانی گزارش`
       }
       className="h-full min-h-0"
       contentClassName="flex min-h-0 flex-1 flex-col p-0 pt-0"

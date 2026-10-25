@@ -173,6 +173,9 @@ func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadRespo
 	if err := ValidateBuyBudgetScale(req.Intent, req.BudgetMin, req.BudgetMax); err != nil {
 		return nil, err
 	}
+	if req.AreaMin != nil && req.AreaMax != nil && *req.AreaMin > *req.AreaMax {
+		return nil, errormap.New(400, "areaMin نمی‌تواند از areaMax بیشتر باشد", errormap.ErrValidation)
+	}
 
 	now := time.Now().UTC()
 	propertyTypes := req.PropertyTypes
@@ -322,8 +325,44 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 	prevStage := l.Stage
 	prevAssignee := l.AssignedConsultantID
 
+	for _, f := range req.ClearFields {
+		switch strings.ToLower(strings.TrimSpace(f)) {
+		case "budgetmin":
+			l.BudgetMin = nil
+		case "budgetmax":
+			l.BudgetMax = nil
+		case "mortgagemax":
+			l.MortgageMax = nil
+		case "rentmax":
+			l.RentMax = nil
+		case "areamin":
+			l.AreaMin = nil
+		case "areamax":
+			l.AreaMax = nil
+		case "roomsmin":
+			l.RoomsMin = nil
+		case "notes":
+			l.Notes = ""
+		case "source":
+			l.Source = ""
+		case "preferredareas":
+			l.PreferredAreas = []string{}
+		case "propertytypes":
+			l.PropertyTypes = []string{}
+		case "nextcontactat":
+			l.NextContactAt = nil
+		}
+	}
+
 	if req.Intent != nil {
 		l.Intent = *req.Intent
+		if l.Intent == IntentRent {
+			l.BudgetMin = nil
+			l.BudgetMax = nil
+		} else if l.Intent == IntentBuy {
+			l.MortgageMax = nil
+			l.RentMax = nil
+		}
 	}
 	if req.Stage != nil {
 		stage := *req.Stage
@@ -371,7 +410,10 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 	if req.AssignedConsultantID != nil {
 		next := strings.TrimSpace(*req.AssignedConsultantID)
 		if next != "" && next != l.AssignedConsultantID {
-			return nil, errLeadReassignForbidden()
+			if err := s.assertCanAssign(ctx, next); err != nil {
+				return nil, err
+			}
+			l.AssignedConsultantID = next
 		}
 	}
 	if req.MatchedPropertyIDs != nil {
@@ -383,6 +425,10 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 			return nil, err
 		}
 		l.NextContactAt = next
+	}
+
+	if l.AreaMin != nil && l.AreaMax != nil && *l.AreaMin > *l.AreaMax {
+		return nil, errormap.New(400, "areaMin نمی‌تواند از areaMax بیشتر باشد", errormap.ErrValidation)
 	}
 
 	if err := ValidateBuyBudgetScale(l.Intent, l.BudgetMin, l.BudgetMax); err != nil {

@@ -23,12 +23,15 @@ var exportDealLabels = map[string]string{
 }
 
 var exportTypeLabels = map[string]string{
-	TypeApartment: "آپارتمان",
-	TypeHouse:     "ویلا",
-	TypeVilla:     "ویلا",
-	TypeOffice:    "اداری",
-	TypeShop:      "مغازه",
-	TypeLand:      "زمین",
+	TypeApartment:             "آپارتمان",
+	TypeHouse:                 "ویلایی",
+	TypeVilla:                 "ویلایی",
+	TypeOffice:                "اداری",
+	TypeShop:                  "مغازه",
+	TypeLand:                  "زمین",
+	TypeOldBuilding:           "کلنگی",
+	TypeCommercialResidential: "تجاری مسکونی",
+	TypeWholeBuilding:         "یکجا",
 }
 
 var exportStatusLabels = map[string]string{

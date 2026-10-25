@@ -58,25 +58,51 @@ const SuperAdminMandatoryDuration = 60 * time.Minute
 // DefaultDuration is used when requireSuperAdmin is false (informational only).
 const DefaultDuration = 30 * time.Minute
 
+const (
+	PartyBuyer    = "BUYER"
+	PartySeller   = "SELLER"
+	PartyTenant   = "TENANT"
+	PartyLandlord = "LANDLORD"
+	PartyOther    = "OTHER"
+)
+
+var ValidPartyRoles = []string{
+	PartyBuyer, PartySeller, PartyTenant, PartyLandlord, PartyOther,
+}
+
+func IsValidPartyRole(v string) bool {
+	if v == "" {
+		return true
+	}
+	for _, x := range ValidPartyRoles {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
 type Activity struct {
-	ID                string
-	CustomerID        string
-	LeadID            string // optional — demand intent / funnel card
-	PropertyID        string // optional — linked file (supply)
-	DealID            string // optional — formal transaction case
-	Type              string
-	Title             string
-	Description       string
-	Status            string
-	ScheduledAt       time.Time
-	CompletedAt       *time.Time
-	ConsultantID      string
-	RequireSuperAdmin bool
-	DurationMin       int // stored minutes; when RequireSuperAdmin and <60, treated as 60
-	Outcome           string
-	OutcomeNote       string
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	ID                  string
+	CustomerID          string
+	SecondaryCustomerID string // optional — second party (e.g. seller/landlord in joint meetings)
+	SecondPartyRole     string // optional — SELLER | LANDLORD | BUYER | TENANT | OTHER
+	LeadID              string // optional — demand intent / funnel card
+	PropertyID          string // optional — linked file (supply)
+	DealID              string // optional — formal transaction case
+	Type                string
+	Title               string
+	Description         string
+	Status              string
+	ScheduledAt         time.Time
+	CompletedAt         *time.Time
+	ConsultantID        string
+	RequireSuperAdmin   bool
+	DurationMin         int // stored minutes; when RequireSuperAdmin and <60, treated as 60
+	Outcome             string
+	OutcomeNote         string
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 func IsValidType(v string) bool {

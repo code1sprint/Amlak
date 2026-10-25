@@ -30,6 +30,7 @@ type Service interface {
 
 	ProcessDueReminders(ctx context.Context) (int, error)
 	SetNotifier(n notification.Emitter)
+	SetCustomerLookup(lookup CustomerLookup)
 	CountFailedBetween(ctx context.Context, from, to time.Time) (int64, error)
 	SetActivityRecorder(r ActivityRecorder)
 }
@@ -39,6 +40,11 @@ type ActorLookup interface {
 	ListActiveEntitiesByRole(ctx context.Context, role string) ([]*user.User, error)
 }
 
+// CustomerLookup resolves customer contact & assignee info for appointment SMS proxy.
+type CustomerLookup interface {
+	GetOwnerContact(ctx context.Context, id string) (name, mobile, assignedConsultantID string, err error)
+}
+
 type service struct {
 	repo      Repository
 	client    Client
@@ -46,6 +52,7 @@ type service struct {
 	baseURL   string
 	defaults  Settings
 	users     ActorLookup
+	customers CustomerLookup
 	notifier  notification.Emitter
 	alog      ActivityRecorder
 }
@@ -84,6 +91,10 @@ func NewService(repo Repository, client Client, apiKey, baseURL string, defaultT
 
 func (s *service) SetNotifier(n notification.Emitter) {
 	s.notifier = n
+}
+
+func (s *service) SetCustomerLookup(lookup CustomerLookup) {
+	s.customers = lookup
 }
 
 func (s *service) emitFailed(ctx context.Context, log *Log) {
@@ -280,6 +291,24 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 		return nil, err
 	}
 	mobile := NormalizeIranMobile(req.Mobile)
+	primaryRestricted := false
+	var primaryOwnerConsultantID string
+	if (mobile == "" || strings.Contains(req.Mobile, "*")) && req.CustomerID != "" && s.customers != nil {
+		cName, realMobile, ownerID, err := s.customers.GetOwnerContact(ctx, req.CustomerID)
+		if err == nil && realMobile != "" {
+			mobile = NormalizeIranMobile(realMobile)
+			primaryRestricted = true
+			primaryOwnerConsultantID = ownerID
+			if req.CustomerName == "" && cName != "" {
+				req.CustomerName = cName
+			}
+		}
+	} else if req.CustomerID != "" && s.customers != nil {
+		_, _, ownerID, err := s.customers.GetOwnerContact(ctx, req.CustomerID)
+		if err == nil {
+			primaryOwnerConsultantID = ownerID
+		}
+	}
 	if mobile == "" {
 		return nil, errormap.New(400, "شماره موبایل نامعتبر است", errormap.ErrValidation)
 	}
@@ -311,13 +340,41 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 		reminderStr = &rs
 	}
 
+	secondPartyMobile := NormalizeIranMobile(req.SecondPartyMobile)
+	secondPartyRestricted := false
+	var secOwnerConsultantID string
+	if (secondPartyMobile == "" || strings.Contains(req.SecondPartyMobile, "*")) && req.SecondPartyCustomerID != "" && s.customers != nil {
+		spName, spRealMobile, spOwnerID, err := s.customers.GetOwnerContact(ctx, req.SecondPartyCustomerID)
+		if err == nil && spRealMobile != "" {
+			secondPartyMobile = NormalizeIranMobile(spRealMobile)
+			secondPartyRestricted = true
+			secOwnerConsultantID = spOwnerID
+			if req.SecondPartyName == "" && spName != "" {
+				req.SecondPartyName = spName
+			}
+		}
+	} else if req.SecondPartyCustomerID != "" && s.customers != nil {
+		_, _, spOwnerID, err := s.customers.GetOwnerContact(ctx, req.SecondPartyCustomerID)
+		if err == nil {
+			secOwnerConsultantID = spOwnerID
+		}
+	}
+
+	partnerIDs := make([]string, 0, 2)
+	if primaryOwnerConsultantID != "" {
+		partnerIDs = append(partnerIDs, primaryOwnerConsultantID)
+	}
+	if secOwnerConsultantID != "" && secOwnerConsultantID != primaryOwnerConsultantID {
+		partnerIDs = append(partnerIDs, secOwnerConsultantID)
+	}
+
 	notifySA := false
 	if req.NotifySuperAdmin != nil {
 		notifySA = *req.NotifySuperAdmin
 	}
 
 	consultantUserID := strings.TrimSpace(req.ConsultantID)
-	staff, staffSkips := s.resolveStaffTargets(ctx, mobile, consultantUserID, req.ConsultantName, req.ConsultantMobile, notifySA)
+	staff, staffSkips := s.resolveStaffTargets(ctx, mobile, consultantUserID, req.ConsultantName, req.ConsultantMobile, notifySA, partnerIDs)
 	staffPreviews := make([]StaffRecipientPreview, 0, len(staff)+len(staffSkips))
 	willConsultant := false
 	consultantSkipped := ""
@@ -337,7 +394,7 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 			willConsultant = true
 			consultantMobile = t.Mobile
 			consultantName = t.Name
-		} else {
+		} else if t.Role == RecipientTypeSuperAdmin {
 			willSuperAdmins = true
 		}
 		if staffPreview == "" {
@@ -364,6 +421,21 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 		staffPreview = BuildStaffBodyPreview(n, date, tm, name, st.SenderName)
 	}
 
+	secondPartyName := TruncateParam(req.SecondPartyName, 25)
+	willSecondParty := false
+	secondPartySkipped := ""
+	var secondPartyBodyPreview string
+	if strings.TrimSpace(req.SecondPartyName) != "" || strings.TrimSpace(req.SecondPartyMobile) != "" || req.SecondPartyCustomerID != "" {
+		if secondPartyMobile == "" {
+			secondPartySkipped = "شماره موبایل طرف دوم نامعتبر است"
+		} else if secondPartyMobile == mobile {
+			secondPartySkipped = "شماره موبایل طرف اول و طرف دوم یکسان است"
+		} else {
+			willSecondParty = true
+			secondPartyBodyPreview = BuildBodyPreview(secondPartyName, date, tm, st.SenderName)
+		}
+	}
+
 	warning := ""
 	apiKey := s.resolveAPIKey(st)
 	if !st.Enabled {
@@ -372,6 +444,13 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 		warning = "کلید API پیامک تنظیم نشده است"
 	} else if reminderSkippedNear {
 		warning = "چون زمان تنظیم‌شده حداقل یک ساعت آینده نیست (کمتر از یک ساعت مانده)، فقط یک پیامک ارسال می‌شود — پیامک تأیید فوری. یادآوری یک‌ساعت‌قبل زمان‌بندی نخواهد شد."
+	}
+	if secondPartySkipped != "" {
+		if warning != "" {
+			warning = warning + " — " + secondPartySkipped
+		} else {
+			warning = secondPartySkipped
+		}
 	}
 	for _, sk := range staffSkips {
 		if sk.SkippedReason == "" {
@@ -388,6 +467,12 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 	if willReminder {
 		units++
 	}
+	if willSecondParty {
+		units++
+		if willReminder {
+			units++
+		}
+	}
 	staffCount := len(staff)
 	units += staffCount
 	if willReminder {
@@ -395,33 +480,47 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 	}
 	costHint := "هر پیامک تایید معمولاً ۱ واحد اعتبار کسر می‌کند (بسته به قالب)."
 	if units > 1 {
-		costHint = "حدوداً تا " + itoaPersian(units) + " واحد اعتبار کسر می‌شود (تأیید/یادآوری برای مشتری و کارکنان)."
+		costHint = "حدوداً تا " + itoaPersian(units) + " واحد اعتبار کسر می‌شود (تأیید/یادآوری برای طرفین و کارکنان)."
 	}
 
 	canSend := st.Enabled && apiKey != ""
+	respMobile := mobile
+	if primaryRestricted {
+		respMobile = maskIranPhone(mobile)
+	}
+	respSecondPartyMobile := secondPartyMobile
+	if secondPartyRestricted {
+		respSecondPartyMobile = maskIranPhone(secondPartyMobile)
+	}
 	return &PreviewAppointmentResponse{
-		Enabled:                 st.Enabled,
-		Mobile:                  mobile,
-		RecipientName:           name,
-		ConsultantMobile:        consultantMobile,
-		ConsultantName:          consultantName,
-		WillSendConsultant:      willConsultant && canSend,
-		ConsultantSkippedReason: consultantSkipped,
-		WillSendSuperAdmins:     willSuperAdmins && canSend,
-		StaffRecipients:         staffPreviews,
-		TemplateID:              st.TemplateID,
-		StaffTemplateID:         st.StaffTemplateID,
-		Params:                  params,
-		BodyPreview:             BuildBodyPreview(name, date, tm, st.SenderName),
-		ConsultantBodyPreview:   staffPreview,
-		StaffBodyPreview:        staffPreview,
-		AppointmentAt:           appt.UTC().Format(time.RFC3339),
-		ReminderAt:              reminderStr,
-		WillSendConfirm:         canSend,
-		WillSendReminder:        willReminder && canSend,
-		ReminderSkippedNear:     reminderSkippedNear,
-		EstimatedCostHint:       costHint,
-		Warning:                 warning,
+		Enabled:                  st.Enabled,
+		Mobile:                   respMobile,
+		RecipientName:            name,
+		SecondPartyMobile:        respSecondPartyMobile,
+		SecondPartyName:          secondPartyName,
+		SecondPartyRole:          req.SecondPartyRole,
+		WillSendSecondParty:      willSecondParty && canSend,
+		SecondPartySkippedReason: secondPartySkipped,
+		SecondPartyBodyPreview:   secondPartyBodyPreview,
+		ConsultantMobile:         consultantMobile,
+		ConsultantName:           consultantName,
+		WillSendConsultant:       willConsultant && canSend,
+		ConsultantSkippedReason:  consultantSkipped,
+		WillSendSuperAdmins:      willSuperAdmins && canSend,
+		StaffRecipients:          staffPreviews,
+		TemplateID:               st.TemplateID,
+		StaffTemplateID:          st.StaffTemplateID,
+		Params:                   params,
+		BodyPreview:              BuildBodyPreview(name, date, tm, st.SenderName),
+		ConsultantBodyPreview:    staffPreview,
+		StaffBodyPreview:         staffPreview,
+		AppointmentAt:            appt.UTC().Format(time.RFC3339),
+		ReminderAt:               reminderStr,
+		WillSendConfirm:          canSend,
+		WillSendReminder:         willReminder && canSend,
+		ReminderSkippedNear:      reminderSkippedNear,
+		EstimatedCostHint:        costHint,
+		Warning:                  warning,
 	}, nil
 }
 
@@ -438,10 +537,24 @@ func itoaPersian(n int) string {
 	return string(out)
 }
 
-// resolveStaffTargets builds unique staff SMS recipients (consultant + optional super admins).
+func maskIranPhone(phone string) string {
+	s := strings.TrimSpace(phone)
+	if s == "" {
+		return ""
+	}
+	if len(s) < 7 {
+		return "••••••••"
+	}
+	if len(s) >= 10 {
+		return s[:4] + "***" + s[len(s)-4:]
+	}
+	return s[:2] + "***" + s[len(s)-2:]
+}
+
+// resolveStaffTargets builds unique staff SMS recipients (consultant + optional partner consultants + optional super admins).
 // Super admins are included only when notifySuperAdmin is true (حضور حتمی مدیر ارشد).
 // Dedupes by user ID and normalized mobile. Skips invalid mobiles / same-as-customer.
-func (s *service) resolveStaffTargets(ctx context.Context, customerMobile, consultantUserID, consultantName, consultantMobileRaw string, notifySuperAdmin bool) (targets []staffTarget, skips []StaffRecipientPreview) {
+func (s *service) resolveStaffTargets(ctx context.Context, customerMobile, consultantUserID, consultantName, consultantMobileRaw string, notifySuperAdmin bool, partnerConsultantIDs []string) (targets []staffTarget, skips []StaffRecipientPreview) {
 	seenPhones := map[string]struct{}{}
 	seenUsers := map[string]struct{}{}
 	if customerMobile != "" {
@@ -486,6 +599,65 @@ func (s *service) resolveStaffTargets(ctx context.Context, customerMobile, consu
 			if consultantUserID != "" {
 				seenUsers[consultantUserID] = struct{}{}
 			}
+		}
+	}
+
+	for _, partnerID := range partnerConsultantIDs {
+		partnerID = strings.TrimSpace(partnerID)
+		if partnerID == "" || partnerID == consultantUserID {
+			continue
+		}
+		if _, ok := seenUsers[partnerID]; ok {
+			continue
+		}
+		if s.users == nil {
+			continue
+		}
+		pUser, err := s.users.FindEntityByID(ctx, partnerID)
+		if err != nil || pUser == nil {
+			continue
+		}
+		pName := TruncateParam(pUser.Name, 25)
+		if pName == "" {
+			pName = "همکار مسئول مشتری"
+		}
+		pMobile := NormalizeIranMobile(pUser.Phone)
+		switch {
+		case pMobile == "":
+			skips = append(skips, StaffRecipientPreview{
+				Name:          pName,
+				Role:          RecipientTypeConsultantPartner,
+				WillSend:      false,
+				SkippedReason: "همکار مسئول مشتری «" + pName + "» موبایل معتبر ندارد؛ پیامک ارسال نمی‌شود",
+			})
+		case pMobile == customerMobile:
+			skips = append(skips, StaffRecipientPreview{
+				Name:          pName,
+				Mobile:        pMobile,
+				Role:          RecipientTypeConsultantPartner,
+				WillSend:      false,
+				SkippedReason: "شماره همکار مسئول مشتری با مشتری یکسان است",
+			})
+			seenUsers[partnerID] = struct{}{}
+		default:
+			if _, ok := seenPhones[pMobile]; ok {
+				skips = append(skips, StaffRecipientPreview{
+					Name:          pName,
+					Mobile:        pMobile,
+					Role:          RecipientTypeConsultantPartner,
+					WillSend:      false,
+					SkippedReason: "شماره همکار مسئول مشتری تکراری است؛ یک پیامک ارسال می‌شود",
+				})
+				continue
+			}
+			targets = append(targets, staffTarget{
+				UserID: pUser.ID,
+				Name:   pName,
+				Mobile: pMobile,
+				Role:   RecipientTypeConsultantPartner,
+			})
+			seenPhones[pMobile] = struct{}{}
+			seenUsers[partnerID] = struct{}{}
 		}
 	}
 
@@ -569,6 +741,22 @@ func (s *service) ScheduleAppointment(ctx context.Context, req ScheduleAppointme
 		return nil, errormap.New(400, "کلید API پیامک تنظیم نشده است", errormap.ErrValidation)
 	}
 	mobile := NormalizeIranMobile(req.Mobile)
+	var primaryOwnerConsultantID string
+	if (mobile == "" || strings.Contains(req.Mobile, "*")) && req.CustomerID != "" && s.customers != nil {
+		cName, realMobile, ownerID, err := s.customers.GetOwnerContact(ctx, req.CustomerID)
+		if err == nil && realMobile != "" {
+			mobile = NormalizeIranMobile(realMobile)
+			primaryOwnerConsultantID = ownerID
+			if req.CustomerName == "" && cName != "" {
+				req.CustomerName = cName
+			}
+		}
+	} else if req.CustomerID != "" && s.customers != nil {
+		_, _, ownerID, err := s.customers.GetOwnerContact(ctx, req.CustomerID)
+		if err == nil {
+			primaryOwnerConsultantID = ownerID
+		}
+	}
 	if mobile == "" {
 		return nil, errormap.New(400, "شماره موبایل نامعتبر است", errormap.ErrValidation)
 	}
@@ -674,16 +862,118 @@ func (s *service) ScheduleAppointment(ctx context.Context, req ScheduleAppointme
 		reminderResp = &rr
 	}
 
+	var secondPartyConfirmResp *LogResponse
+	var secondPartyReminderResp *LogResponse
+	secondPartySkippedReason := ""
+
+	secMobile := NormalizeIranMobile(req.SecondPartyMobile)
+	var secOwnerConsultantID string
+	if (secMobile == "" || strings.Contains(req.SecondPartyMobile, "*")) && req.SecondPartyCustomerID != "" && s.customers != nil {
+		spName, spRealMobile, spOwnerID, err := s.customers.GetOwnerContact(ctx, req.SecondPartyCustomerID)
+		if err == nil && spRealMobile != "" {
+			secMobile = NormalizeIranMobile(spRealMobile)
+			secOwnerConsultantID = spOwnerID
+			if req.SecondPartyName == "" && spName != "" {
+				req.SecondPartyName = spName
+			}
+		}
+	} else if req.SecondPartyCustomerID != "" && s.customers != nil {
+		_, _, spOwnerID, err := s.customers.GetOwnerContact(ctx, req.SecondPartyCustomerID)
+		if err == nil {
+			secOwnerConsultantID = spOwnerID
+		}
+	}
+	secName := TruncateParam(req.SecondPartyName, 25)
+	if strings.TrimSpace(req.SecondPartyName) != "" || strings.TrimSpace(req.SecondPartyMobile) != "" || req.SecondPartyCustomerID != "" {
+		if secMobile == "" {
+			secondPartySkippedReason = "شماره موبایل طرف دوم نامعتبر است"
+		} else if secMobile == mobile {
+			secondPartySkippedReason = "شماره موبایل طرف اول و طرف دوم یکسان است"
+		} else {
+			secParams := map[string]string{"NAME": secName, "DATE": date, "TIME": tm}
+			secPreview := BuildBodyPreview(secName, date, tm, st.SenderName)
+			secConfirm := &Log{
+				Kind:             KindConfirmation,
+				Status:           StatusPending,
+				Mobile:           secMobile,
+				RecipientName:    secName,
+				RecipientType:    RecipientTypeCustomer,
+				TemplateID:       st.TemplateID,
+				Params:           secParams,
+				BodyPreview:      secPreview,
+				SentByUserID:     actorID,
+				SentByName:       actorName,
+				SentByRole:       actorRole,
+				CustomerID:       strings.TrimSpace(req.SecondPartyCustomerID),
+				CustomerName:     secName,
+				ActivityID:       strings.TrimSpace(req.ActivityID),
+				ConsultantUserID: consultantUserID,
+				AppointmentAt:    appt.UTC(),
+				CreatedAt:        time.Now().UTC(),
+				UpdatedAt:        time.Now().UTC(),
+			}
+			if err := s.repo.InsertLog(ctx, secConfirm); err == nil {
+				if err := s.dispatch(ctx, secConfirm); err != nil {
+					secConfirm.Status = StatusFailed
+					secConfirm.Error = err.Error()
+					secConfirm.UpdatedAt = time.Now().UTC()
+					_ = s.repo.UpdateLog(ctx, secConfirm)
+				}
+				scres := ToLogResponse(secConfirm)
+				secondPartyConfirmResp = &scres
+			}
+			if willScheduleReminder {
+				rs := reminderAt.UTC()
+				secReminder := &Log{
+					Kind:             KindReminder,
+					Status:           StatusPending,
+					Mobile:           secMobile,
+					RecipientName:    secName,
+					RecipientType:    RecipientTypeCustomer,
+					TemplateID:       st.TemplateID,
+					Params:           secParams,
+					BodyPreview:      secPreview,
+					SentByUserID:     actorID,
+					SentByName:       actorName,
+					SentByRole:       actorRole,
+					CustomerID:       strings.TrimSpace(req.SecondPartyCustomerID),
+					CustomerName:     secName,
+					ActivityID:       strings.TrimSpace(req.ActivityID),
+					ConsultantUserID: consultantUserID,
+					AppointmentAt:    appt.UTC(),
+					ScheduledFor:     &rs,
+					CreatedAt:        time.Now().UTC(),
+					UpdatedAt:        time.Now().UTC(),
+				}
+				if err := s.repo.InsertLog(ctx, secReminder); err == nil {
+					srres := ToLogResponse(secReminder)
+					secondPartyReminderResp = &srres
+				}
+			}
+		}
+	}
+
 	out := &ScheduleAppointmentResponse{
-		Confirmation: func() *LogResponse { r := ToLogResponse(confirm); return &r }(),
-		Reminder:     reminderResp,
+		Confirmation:             func() *LogResponse { r := ToLogResponse(confirm); return &r }(),
+		Reminder:                 reminderResp,
+		SecondPartyConfirmation:  secondPartyConfirmResp,
+		SecondPartyReminder:      secondPartyReminderResp,
+		SecondPartySkippedReason: secondPartySkippedReason,
+	}
+
+	partnerIDs := make([]string, 0, 2)
+	if primaryOwnerConsultantID != "" {
+		partnerIDs = append(partnerIDs, primaryOwnerConsultantID)
+	}
+	if secOwnerConsultantID != "" && secOwnerConsultantID != primaryOwnerConsultantID {
+		partnerIDs = append(partnerIDs, secOwnerConsultantID)
 	}
 
 	notifySA := false
 	if req.NotifySuperAdmin != nil {
 		notifySA = *req.NotifySuperAdmin
 	}
-	staff, staffSkips := s.resolveStaffTargets(ctx, mobile, consultantUserID, req.ConsultantName, req.ConsultantMobile, notifySA)
+	staff, staffSkips := s.resolveStaffTargets(ctx, mobile, consultantUserID, req.ConsultantName, req.ConsultantMobile, notifySA, partnerIDs)
 	for _, sk := range staffSkips {
 		if sk.SkippedReason == "" {
 			continue

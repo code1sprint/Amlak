@@ -90,6 +90,8 @@ export interface ActivityCardProps {
   activity: Activity;
   /** Optional linked customer (resolved by the parent for the name + link + tel). */
   customer?: Pick<Customer, "id" | "name" | "mobile" | "phone" | "contactRestricted">;
+  /** Optional second party customer in joint meetings/visits. */
+  secondaryCustomer?: Pick<Customer, "id" | "name" | "mobile" | "phone" | "contactRestricted">;
   /** Optional consultant user shown as the avatar. */
   consultant?: Pick<User, "id" | "name">;
   /** Short label for linked lead (e.g. «خرید · علاقه‌مند · سعادت‌آباد»). */
@@ -123,6 +125,7 @@ export interface ActivityCardProps {
 export function ActivityCard({
   activity,
   customer,
+  secondaryCustomer,
   consultant,
   leadLabel,
   propertyLabel,
@@ -298,6 +301,17 @@ export function ActivityCard({
             ) : (
               <span>—</span>
             )}
+            {secondaryCustomer ? (
+              <span className="inline-flex max-w-full min-w-0 items-center gap-1 truncate rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">
+                طرف دوم:{" "}
+                <Link
+                  href={`/customers/${secondaryCustomer.id}`}
+                  className="font-semibold hover:underline"
+                >
+                  {secondaryCustomer.name}
+                </Link>
+              </span>
+            ) : null}
             {leadLabel ? (
               <span
                 className="inline-flex max-w-full min-w-0 truncate rounded-md bg-muted/80 px-1.5 py-0.5 text-[11px] font-medium text-foreground/80"

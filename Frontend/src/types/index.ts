@@ -40,6 +40,9 @@ export enum PropertyType {
   OFFICE = "OFFICE",
   SHOP = "SHOP",
   LAND = "LAND",
+  OLD_BUILDING = "OLD_BUILDING",
+  COMMERCIAL_RESIDENTIAL = "COMMERCIAL_RESIDENTIAL",
+  WHOLE_BUILDING = "WHOLE_BUILDING",
 }
 
 /**
@@ -601,6 +604,8 @@ export interface Customer {
   isActive: boolean;
   /** True when owner contact is hidden for the current viewer. */
   contactRestricted?: boolean;
+  /** Masked representation of phone/mobile when restricted (e.g. 0912***4567). */
+  maskedMobile?: string;
   createdAt: ISODateString;
   updatedAt: ISODateString;
 }
@@ -1107,6 +1112,7 @@ export interface Property {
   coordinates: Coordinates;
   status: PropertyStatus;
   ownerId: string;
+  ownerCustomerId?: string;
   consultantId: string;
   description: string;
   createdAt: ISODateString;
@@ -1318,6 +1324,10 @@ export interface PublicTeamMember {
 export interface Activity {
   id: string;
   customerId: string;
+  /** Optional second party customer (e.g. seller/landlord in joint meetings). */
+  secondaryCustomerId?: string;
+  /** Optional role of the second party: BUYER | SELLER | TENANT | LANDLORD | OTHER */
+  secondPartyRole?: string;
   /** Optional demand-intent / funnel card this follow-up belongs to. */
   leadId?: string;
   /** Optional linked property file. */
@@ -1917,7 +1927,9 @@ export type CreateLeadInput = Omit<Lead, "id" | "createdAt" | "updatedAt"> & {
   /** Proof of knowledge when the customer contact is restricted. Omit otherwise. */
   ownerMobile?: string;
 };
-export type UpdateLeadInput = Partial<CreateLeadInput>;
+export type UpdateLeadInput = Partial<CreateLeadInput> & {
+  clearFields?: string[];
+};
 
 export type CreatePropertyInput = Omit<Property, "id" | "createdAt" | "updatedAt"> & {
   /** Optional pre-allocated publicId from image upload (not Mongo ObjectId). */

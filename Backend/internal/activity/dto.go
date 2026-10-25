@@ -1,76 +1,84 @@
 package activity
 
 type CreateActivityRequest struct {
-	CustomerID        string  `json:"customerId" validate:"required"`
-	LeadID            string  `json:"leadId" validate:"omitempty"`
-	PropertyID        string  `json:"propertyId" validate:"omitempty"`
-	DealID            string  `json:"dealId" validate:"omitempty"`
-	Type              string  `json:"type" validate:"required,oneof=CALL MEETING VISIT REMINDER NOTE EMAIL WHATSAPP"`
-	Title             string  `json:"title" validate:"required,min=2,max=200"`
-	Description       string  `json:"description" validate:"omitempty,max=4000"`
-	Status            string  `json:"status" validate:"omitempty,oneof=PENDING COMPLETED CANCELLED"`
-	ScheduledAt       string  `json:"scheduledAt" validate:"required"` // RFC3339
-	CompletedAt       *string `json:"completedAt" validate:"omitempty"`
-	ConsultantID      string  `json:"consultantId" validate:"omitempty"`
-	RequireSuperAdmin bool    `json:"requireSuperAdmin"`
-	DurationMin       *int    `json:"durationMin" validate:"omitempty,min=15,max=480"`
-	Outcome           string  `json:"outcome" validate:"omitempty,oneof=CONNECTED NO_ANSWER INTERESTED NOT_INTERESTED RESCHEDULED VISIT_DONE CALLBACK_REQUESTED"`
-	OutcomeNote       string  `json:"outcomeNote" validate:"omitempty,max=2000"`
+	CustomerID          string  `json:"customerId" validate:"required"`
+	SecondaryCustomerID string  `json:"secondaryCustomerId" validate:"omitempty"`
+	SecondPartyRole     string  `json:"secondPartyRole" validate:"omitempty,oneof=BUYER SELLER TENANT LANDLORD OTHER"`
+	LeadID              string  `json:"leadId" validate:"omitempty"`
+	PropertyID          string  `json:"propertyId" validate:"omitempty"`
+	DealID              string  `json:"dealId" validate:"omitempty"`
+	Type                string  `json:"type" validate:"required,oneof=CALL MEETING VISIT REMINDER NOTE EMAIL WHATSAPP"`
+	Title               string  `json:"title" validate:"required,min=2,max=200"`
+	Description         string  `json:"description" validate:"omitempty,max=4000"`
+	Status              string  `json:"status" validate:"omitempty,oneof=PENDING COMPLETED CANCELLED"`
+	ScheduledAt         string  `json:"scheduledAt" validate:"required"` // RFC3339
+	CompletedAt         *string `json:"completedAt" validate:"omitempty"`
+	ConsultantID        string  `json:"consultantId" validate:"omitempty"`
+	RequireSuperAdmin   bool    `json:"requireSuperAdmin"`
+	DurationMin         *int    `json:"durationMin" validate:"omitempty,min=15,max=480"`
+	Outcome             string  `json:"outcome" validate:"omitempty,oneof=CONNECTED NO_ANSWER INTERESTED NOT_INTERESTED RESCHEDULED VISIT_DONE CALLBACK_REQUESTED"`
+	OutcomeNote         string  `json:"outcomeNote" validate:"omitempty,max=2000"`
 }
 
 type UpdateActivityRequest struct {
-	CustomerID        *string `json:"customerId" validate:"omitempty"`
-	LeadID            *string `json:"leadId" validate:"omitempty"`
-	PropertyID        *string `json:"propertyId" validate:"omitempty"`
-	DealID            *string `json:"dealId" validate:"omitempty"`
-	Type              *string `json:"type" validate:"omitempty,oneof=CALL MEETING VISIT REMINDER NOTE EMAIL WHATSAPP"`
-	Title             *string `json:"title" validate:"omitempty,min=2,max=200"`
-	Description       *string `json:"description" validate:"omitempty,max=4000"`
-	Status            *string `json:"status" validate:"omitempty,oneof=PENDING COMPLETED CANCELLED"`
-	ScheduledAt       *string `json:"scheduledAt" validate:"omitempty"`
-	CompletedAt       *string `json:"completedAt" validate:"omitempty"`
-	ConsultantID      *string `json:"consultantId" validate:"omitempty"`
-	RequireSuperAdmin *bool   `json:"requireSuperAdmin"`
-	DurationMin       *int    `json:"durationMin" validate:"omitempty,min=15,max=480"`
-	Outcome           *string `json:"outcome" validate:"omitempty,oneof=CONNECTED NO_ANSWER INTERESTED NOT_INTERESTED RESCHEDULED VISIT_DONE CALLBACK_REQUESTED"`
-	OutcomeNote       *string `json:"outcomeNote" validate:"omitempty,max=2000"`
+	CustomerID          *string `json:"customerId" validate:"omitempty"`
+	SecondaryCustomerID *string `json:"secondaryCustomerId" validate:"omitempty"`
+	SecondPartyRole     *string `json:"secondPartyRole" validate:"omitempty,oneof=BUYER SELLER TENANT LANDLORD OTHER"`
+	LeadID              *string `json:"leadId" validate:"omitempty"`
+	PropertyID          *string `json:"propertyId" validate:"omitempty"`
+	DealID              *string `json:"dealId" validate:"omitempty"`
+	Type                *string `json:"type" validate:"omitempty,oneof=CALL MEETING VISIT REMINDER NOTE EMAIL WHATSAPP"`
+	Title               *string `json:"title" validate:"omitempty,min=2,max=200"`
+	Description         *string `json:"description" validate:"omitempty,max=4000"`
+	Status              *string `json:"status" validate:"omitempty,oneof=PENDING COMPLETED CANCELLED"`
+	ScheduledAt         *string `json:"scheduledAt" validate:"omitempty"`
+	CompletedAt         *string `json:"completedAt" validate:"omitempty"`
+	ConsultantID        *string `json:"consultantId" validate:"omitempty"`
+	RequireSuperAdmin   *bool   `json:"requireSuperAdmin"`
+	DurationMin         *int    `json:"durationMin" validate:"omitempty,min=15,max=480"`
+	Outcome             *string `json:"outcome" validate:"omitempty,oneof=CONNECTED NO_ANSWER INTERESTED NOT_INTERESTED RESCHEDULED VISIT_DONE CALLBACK_REQUESTED"`
+	OutcomeNote         *string `json:"outcomeNote" validate:"omitempty,max=2000"`
 }
 
 type ListActivitiesQuery struct {
-	Page         int
-	Limit        int
-	Search       string
-	SortBy       string
-	SortOrder    string
-	CustomerID   string
-	LeadID       string
-	DealID       string
-	ConsultantID string
-	Type         string
-	Status       string
-	From         string // RFC3339 optional
-	To           string
+	Page                int
+	Limit               int
+	Search              string
+	SortBy              string
+	SortOrder           string
+	CustomerID          string
+	SecondaryCustomerID string
+	LeadID              string
+	PropertyID          string
+	DealID              string
+	ConsultantID        string
+	Type                string
+	Status              string
+	From                string // RFC3339 optional
+	To                  string
 }
 
 type ActivityResponse struct {
-	ID                string  `json:"id"`
-	CustomerID        string  `json:"customerId"`
-	LeadID            string  `json:"leadId,omitempty"`
-	PropertyID        string  `json:"propertyId,omitempty"`
-	DealID            string  `json:"dealId,omitempty"`
-	Type              string  `json:"type"`
-	Title             string  `json:"title"`
-	Description       string  `json:"description"`
-	Status            string  `json:"status"`
-	ScheduledAt       string  `json:"scheduledAt"`
-	CompletedAt       *string `json:"completedAt"`
-	ConsultantID      string  `json:"consultantId"`
-	RequireSuperAdmin bool    `json:"requireSuperAdmin"`
-	DurationMin       int     `json:"durationMin"`
-	Outcome           string  `json:"outcome,omitempty"`
-	OutcomeNote       string  `json:"outcomeNote,omitempty"`
-	CreatedAt         string  `json:"createdAt"`
-	UpdatedAt         string  `json:"updatedAt"`
+	ID                  string  `json:"id"`
+	CustomerID          string  `json:"customerId"`
+	SecondaryCustomerID string  `json:"secondaryCustomerId,omitempty"`
+	SecondPartyRole     string  `json:"secondPartyRole,omitempty"`
+	LeadID              string  `json:"leadId,omitempty"`
+	PropertyID          string  `json:"propertyId,omitempty"`
+	DealID              string  `json:"dealId,omitempty"`
+	Type                string  `json:"type"`
+	Title               string  `json:"title"`
+	Description         string  `json:"description"`
+	Status              string  `json:"status"`
+	ScheduledAt         string  `json:"scheduledAt"`
+	CompletedAt         *string `json:"completedAt"`
+	ConsultantID        string  `json:"consultantId"`
+	RequireSuperAdmin   bool    `json:"requireSuperAdmin"`
+	DurationMin         int     `json:"durationMin"`
+	Outcome             string  `json:"outcome,omitempty"`
+	OutcomeNote         string  `json:"outcomeNote,omitempty"`
+	CreatedAt           string  `json:"createdAt"`
+	UpdatedAt           string  `json:"updatedAt"`
 }
 
 type PaginationMeta struct {

@@ -2,9 +2,11 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircleIcon, LayoutDashboardIcon } from "lucide-react";
+import { AlertCircleIcon, InfoIcon, LayoutDashboardIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/shared";
+import { SelectField } from "@/components/ui/select-field";
+import { REPORT_DATE_RANGES, reportRangeLabel } from "@/modules/reports/report-range";
 import { useDashboardData } from "@/hooks/use-dashboard-data";
 import { DashboardMetrics } from "@/modules/dashboard/dashboard-metrics";
 import { RecentActivity } from "@/modules/dashboard/recent-activity";
@@ -38,6 +40,7 @@ function dealLabel(type: string): string {
 }
 
 export default function DashboardPage() {
+  const [dateRange, setDateRange] = React.useState<string>("month");
   const {
     kpiLoading,
     listsLoading,
@@ -51,7 +54,7 @@ export default function DashboardPage() {
     customerNameById,
     activities,
     users,
-  } = useDashboardData();
+  } = useDashboardData(dateRange);
   const currentUser = useUserStore((s) => s.currentUser);
   const isManager = isCrmManagerRole(currentUser?.role);
 
@@ -75,22 +78,72 @@ export default function DashboardPage() {
   );
   const dealTypeColors = DEAL_TYPES.map((_, i) => PALETTE[i % PALETTE.length]);
 
+  const isCurrentMonthEmpty =
+    dateRange === "month" &&
+    !kpiLoading &&
+    (kpi?.activitiesByType?.length ?? 0) === 0 &&
+    (kpi?.propertiesRegistered?.count ?? 0) === 0 &&
+    (kpi?.closedDeals?.byType?.SALE?.count ?? 0) === 0 &&
+    (kpi?.closedDeals?.byType?.RENT?.count ?? 0) === 0;
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="داشبورد"
-        description="شاخص‌های قفل‌شدهٔ ماه جاری جلالی از گزارش KPI، به‌همراه خلاصهٔ عملیاتی."
+        description={`شاخص‌های عملکرد ${reportRangeLabel(dateRange)}، به‌همراه خلاصهٔ عملیاتی تیم.`}
         breadcrumbs={[{ label: "خانه", href: "/dashboard" }, { label: "داشبورد" }]}
         actions={
-          <Link
-            href="/reports"
-            className="inline-flex items-center gap-2 rounded-lg bg-muted px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <LayoutDashboardIcon className="size-3.5" />
-            گزارش کامل
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <SelectField
+              value={dateRange}
+              onValueChange={setDateRange}
+              triggerClassName="h-8 w-[150px] text-xs bg-background"
+              options={REPORT_DATE_RANGES.map((r) => ({ value: r.value, label: r.label }))}
+            />
+            <Link
+              href="/reports"
+              className="inline-flex items-center gap-2 rounded-lg bg-muted px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <LayoutDashboardIcon className="size-3.5" />
+              گزارش کامل
+            </Link>
+          </div>
         }
       />
+
+      {isCurrentMonthEmpty ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-xs text-foreground/90">
+          <div className="flex items-center gap-2">
+            <InfoIcon className="size-4 shrink-0 text-primary" />
+            <span>ماه جدید جلالی به‌تازگی آغاز شده و هنوز رکوردی در ماه جاری ثبت نشده است.</span>
+          </div>
+          <div className="flex items-center gap-2 font-medium">
+            <button
+              type="button"
+              onClick={() => setDateRange("prev_month")}
+              className="text-primary hover:underline"
+            >
+              مشاهده ماه گذشته
+            </button>
+            <span className="text-muted-foreground">•</span>
+            <button
+              type="button"
+              onClick={() => setDateRange("30")}
+              className="text-primary hover:underline"
+            >
+              ۳۰ روز اخیر
+            </button>
+            <span className="text-muted-foreground">•</span>
+            <button
+              type="button"
+              onClick={() => setDateRange("all")}
+              className="text-primary hover:underline"
+            >
+              کل سوابق
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {error ? (
         <div className="flex items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
@@ -136,7 +189,7 @@ export default function DashboardPage() {
         <div className={isManager ? "lg:col-span-2" : undefined}>
           <BarChart
             title="فعالیت‌های تکمیل‌شده"
-            subtitle="بر اساس نوع فعالیت در ماه جاری جلالی"
+            subtitle={`بر اساس نوع فعالیت در ${reportRangeLabel(dateRange)}`}
             data={
               activityChartData.length > 0
                 ? activityChartData
@@ -154,7 +207,7 @@ export default function DashboardPage() {
         {isManager ? (
           <DonutChart
             title="معاملات بر اساس نوع"
-            subtitle="تعداد بسته‌شده همین ماه — مشارکت جدا نمایش داده می‌شود"
+            subtitle={`تعداد بسته‌شده در ${reportRangeLabel(dateRange)} — مشارکت جدا نمایش داده می‌شود`}
             data={dealTypeData}
             colors={dealTypeColors}
             centerLabel="معاملات"
@@ -170,7 +223,11 @@ export default function DashboardPage() {
           />
         </div>
         {isManager ? (
-          <ConsultantLeaderboard ranking={leaderboard} loading={kpiLoading || listsLoading} />
+          <ConsultantLeaderboard
+            ranking={leaderboard}
+            loading={kpiLoading || listsLoading}
+            rangeLabel={reportRangeLabel(dateRange)}
+          />
         ) : null}
       </div>
 

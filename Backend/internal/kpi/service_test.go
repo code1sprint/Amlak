@@ -36,6 +36,37 @@ func TestResolveRange_DefaultJalaliMonth(t *testing.T) {
 	}
 }
 
+func TestResolveRange_AllTime(t *testing.T) {
+	loc := bizhours.Location()
+	now := time.Date(2026, time.October, 23, 12, 0, 0, 0, loc)
+	from, to, err := resolveRange("all", "", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !from.IsZero() {
+		t.Fatalf("expected zero from for all-time, got %v", from)
+	}
+	if !to.Equal(now.UTC()) {
+		t.Fatalf("expected to=%v, got %v", now.UTC(), to)
+	}
+}
+
+func TestResolveRange_PreviousMonth(t *testing.T) {
+	loc := bizhours.Location()
+	// 1 Aban 1405 -> Prev month should be Mehr 1405 (23 Sept to 22 Oct)
+	now := time.Date(2026, time.October, 23, 12, 0, 0, 0, loc)
+	from, to, err := resolveRange("prev_month", "", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if from.In(loc).Day() != 23 || from.In(loc).Month() != time.September {
+		t.Fatalf("from = %v, want 23 Sept", from.In(loc))
+	}
+	if to.In(loc).Day() != 22 || to.In(loc).Month() != time.October {
+		t.Fatalf("to = %v, want 22 Oct", to.In(loc))
+	}
+}
+
 func TestComputeLeadKPIs(t *testing.T) {
 	loc := bizhours.Location()
 	created := time.Date(2026, time.September, 26, 10, 0, 0, 0, loc)

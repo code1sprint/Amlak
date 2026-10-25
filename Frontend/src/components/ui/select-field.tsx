@@ -74,6 +74,7 @@ export function SelectField({
         remain usable in tight layouts.
       */}
       <SelectContent
+        alignItemWithTrigger={false}
         side="bottom"
         sideOffset={4}
         align="start"

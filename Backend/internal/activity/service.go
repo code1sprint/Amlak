@@ -26,6 +26,11 @@ type DealLookup interface {
 	GetByID(ctx context.Context, id string) (*deal.DealResponse, error)
 }
 
+// CustomerLookup resolves customer contact & assignee info for co-work notifications.
+type CustomerLookup interface {
+	GetOwnerContact(ctx context.Context, id string) (name, mobile, assignedConsultantID string, err error)
+}
+
 type Service interface {
 	EnsureIndexes(ctx context.Context) error
 	Create(ctx context.Context, req CreateActivityRequest) (*ActivityResponse, error)
@@ -35,21 +40,27 @@ type Service interface {
 	List(ctx context.Context, q ListActivitiesQuery) (*PaginatedActivitiesResponse, error)
 	CheckSAAvailability(ctx context.Context, req SAAvailabilityRequest) (*SAAvailabilityResponse, error)
 	SetNotifier(n notification.Emitter)
+	SetCustomerLookup(lookup CustomerLookup)
 	ListPendingOverdue(ctx context.Context, now time.Time, limit int) ([]*Activity, error)
 	ListPendingSoon(ctx context.Context, from, to time.Time, limit int) ([]*Activity, error)
 	SetActivityRecorder(r ActivityRecorder)
 }
 
 type service struct {
-	repo     Repository
-	leads    LeadLookup
-	deals    DealLookup
-	notifier notification.Emitter
-	alog     ActivityRecorder
+	repo      Repository
+	leads     LeadLookup
+	deals     DealLookup
+	customers CustomerLookup
+	notifier  notification.Emitter
+	alog      ActivityRecorder
 }
 
 func NewService(repo Repository, leads LeadLookup, deals DealLookup) Service {
 	return &service{repo: repo, leads: leads, deals: deals}
+}
+
+func (s *service) SetCustomerLookup(lookup CustomerLookup) {
+	s.customers = lookup
 }
 
 func (s *service) SetNotifier(n notification.Emitter) {
@@ -229,6 +240,15 @@ func (s *service) Create(ctx context.Context, req CreateActivityRequest) (*Activ
 	if customerID == "" {
 		return nil, errormap.New(400, "انتخاب مشتری الزامی است", errormap.ErrValidation)
 	}
+	secondaryCustomerID := strings.TrimSpace(req.SecondaryCustomerID)
+	secondPartyRole := strings.TrimSpace(req.SecondPartyRole)
+	if secondPartyRole != "" && !IsValidPartyRole(secondPartyRole) {
+		return nil, errormap.New(400, "نقش طرف دوم نامعتبر است", errormap.ErrValidation)
+	}
+	if secondaryCustomerID != "" && secondaryCustomerID == customerID {
+		return nil, errormap.New(400, "طرف اول و طرف دوم نمی‌توانند یکسان باشند", errormap.ErrValidation)
+	}
+
 	dealID, err := s.resolveDealLink(ctx, customerID, req.DealID)
 	if err != nil {
 		return nil, err
@@ -271,23 +291,25 @@ func (s *service) Create(ctx context.Context, req CreateActivityRequest) (*Activ
 
 	now := time.Now().UTC()
 	a := &Activity{
-		CustomerID:        customerID,
-		LeadID:            leadID,
-		PropertyID:        strings.TrimSpace(req.PropertyID),
-		DealID:            dealID,
-		Type:              req.Type,
-		Title:             strings.TrimSpace(req.Title),
-		Description:       strings.TrimSpace(req.Description),
-		Status:            status,
-		ScheduledAt:       scheduledAt,
-		CompletedAt:       completedAt,
-		ConsultantID:      consultantID,
-		RequireSuperAdmin: req.RequireSuperAdmin,
-		DurationMin:       durationMin,
-		Outcome:           outcome,
-		OutcomeNote:       outcomeNote,
-		CreatedAt:         now,
-		UpdatedAt:         now,
+		CustomerID:          customerID,
+		SecondaryCustomerID: secondaryCustomerID,
+		SecondPartyRole:     secondPartyRole,
+		LeadID:              leadID,
+		PropertyID:          strings.TrimSpace(req.PropertyID),
+		DealID:              dealID,
+		Type:                req.Type,
+		Title:               strings.TrimSpace(req.Title),
+		Description:         strings.TrimSpace(req.Description),
+		Status:              status,
+		ScheduledAt:         scheduledAt,
+		CompletedAt:         completedAt,
+		ConsultantID:        consultantID,
+		RequireSuperAdmin:   req.RequireSuperAdmin,
+		DurationMin:         durationMin,
+		Outcome:             outcome,
+		OutcomeNote:         outcomeNote,
+		CreatedAt:           now,
+		UpdatedAt:           now,
 	}
 	if err := s.repo.Create(ctx, a); err != nil {
 		return nil, err
@@ -297,6 +319,18 @@ func (s *service) Create(ctx context.Context, req CreateActivityRequest) (*Activ
 	}
 	if consultantID != viewerID {
 		s.emit(ctx, notification.ActivityAssigned(viewerID, a.ID, consultantID, a.Title))
+	}
+	if s.customers != nil {
+		custName, _, custAssignee, err := s.customers.GetOwnerContact(ctx, customerID)
+		if err == nil && custAssignee != "" && custAssignee != viewerID && custAssignee != consultantID {
+			s.emit(ctx, notification.ActivityCoWork(viewerID, a.ID, custAssignee, custName, a.Title))
+		}
+		if secondaryCustomerID != "" {
+			secName, _, secAssignee, err := s.customers.GetOwnerContact(ctx, secondaryCustomerID)
+			if err == nil && secAssignee != "" && secAssignee != viewerID && secAssignee != consultantID && secAssignee != custAssignee {
+				s.emit(ctx, notification.ActivityCoWork(viewerID, a.ID, secAssignee, secName, a.Title))
+			}
+		}
 	}
 	s.record(ctx, activitylog.Input{
 		Action:      activitylog.ActionCreate,
@@ -338,6 +372,20 @@ func (s *service) Update(ctx context.Context, id string, req UpdateActivityReque
 	if req.CustomerID != nil {
 		a.CustomerID = strings.TrimSpace(*req.CustomerID)
 	}
+	if req.SecondaryCustomerID != nil {
+		secID := strings.TrimSpace(*req.SecondaryCustomerID)
+		if secID != "" && secID == a.CustomerID {
+			return nil, errormap.New(400, "طرف اول و طرف دوم نمی‌توانند یکسان باشند", errormap.ErrValidation)
+		}
+		a.SecondaryCustomerID = secID
+	}
+	if req.SecondPartyRole != nil {
+		role := strings.TrimSpace(*req.SecondPartyRole)
+		if role != "" && !IsValidPartyRole(role) {
+			return nil, errormap.New(400, "نقش طرف دوم نامعتبر است", errormap.ErrValidation)
+		}
+		a.SecondPartyRole = role
+	}
 	if req.LeadID != nil {
 		a.LeadID = strings.TrimSpace(*req.LeadID)
 	}
@@ -353,6 +401,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdateActivityReque
 		return nil, err
 	}
 	a.CustomerID = customerID
+	if a.SecondaryCustomerID != "" && a.SecondaryCustomerID == a.CustomerID {
+		return nil, errormap.New(400, "طرف اول و طرف دوم نمی‌توانند یکسان باشند", errormap.ErrValidation)
+	}
 	a.LeadID = leadID
 	dealID, err := s.resolveDealLink(ctx, a.CustomerID, a.DealID)
 	if err != nil {

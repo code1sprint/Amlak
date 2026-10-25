@@ -176,9 +176,16 @@ function TimelineItem({
       {/* Content */}
       <div className="min-w-0 flex-1 rounded-lg bg-muted/40 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium text-foreground">
-            {activity.title}
-          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="text-sm font-medium text-foreground">
+              {activity.title}
+            </p>
+            {activity.secondaryCustomerId ? (
+              <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                نشست مشترک
+              </span>
+            ) : null}
+          </div>
           <StatusBadge
             status={activity.status}
             label={ACTIVITY_STATUS_LABELS[activity.status]}

@@ -247,7 +247,7 @@ export function CustomerForm({
           customerId: created.id,
           intent: leadIntent,
           stage: FollowUpStatus.NEW,
-          source: "WALK_IN",
+          source: "مراجعه حضوری به دفتر",
           budgetMax: leadIntent === LeadIntent.BUY ? budget : undefined,
           rentMax: leadIntent === LeadIntent.RENT ? budget : undefined,
           propertyTypes: [leadPropertyType],

@@ -7,6 +7,8 @@
 import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 
+import { toast } from "sonner";
+
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/store/ui-store";
 
@@ -76,24 +78,27 @@ export function AssistantFab() {
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
   const open = useUIStore((s) => s.assistantOpen);
-  const toggle = useUIStore((s) => s.toggleAssistantOpen);
   const onAssistantPage = pathname === "/assistant" || pathname.startsWith("/assistant/");
 
   if (open || onAssistantPage) return null;
 
+  const handleClick = () => {
+    toast.info("دستیار هوشمند هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)");
+  };
+
   return (
     <motion.button
       type="button"
-      aria-label="دستیار هوشمند املاک بزرگ پالیز"
-      title="دستیار هوشمند املاک بزرگ پالیز"
-      onClick={toggle}
+      aria-label="دستیار هوشمند (به زودی)"
+      title="دستیار هوشمند (به زودی)"
+      onClick={handleClick}
       initial={reduceMotion ? false : { opacity: 0, y: 16, scale: 0.9 }}
       animate={
         reduceMotion
           ? { opacity: 1 }
           : {
               opacity: 1,
-              y: [0, -8, 0],
+              y: [0, -6, 0],
               scale: 1,
             }
       }
@@ -103,23 +108,26 @@ export function AssistantFab() {
           : {
               opacity: { duration: 0.35 },
               scale: { duration: 0.35 },
-              y: { duration: 2.8, repeat: Infinity, ease: "easeInOut" },
+              y: { duration: 3.2, repeat: Infinity, ease: "easeInOut" },
             }
       }
-      whileHover={reduceMotion ? undefined : { scale: 1.06 }}
+      whileHover={reduceMotion ? undefined : { scale: 1.04 }}
       whileTap={reduceMotion ? undefined : { scale: 0.96 }}
       className={cn(
-        "fixed z-[55] flex size-[4.25rem] items-center justify-center rounded-full",
+        "fixed z-[55] flex size-[4.25rem] items-center justify-center rounded-full cursor-not-allowed select-none",
         // Physical bottom-left — opposite RTL sidebar, clear of drawer edge
         "bottom-5 left-5 sm:bottom-7 sm:left-7",
-        "bg-background/90 shadow-[0_10px_30px_-8px_color-mix(in_oklab,var(--brand-primary)_45%,transparent)]",
-        "ring-1 ring-border/70 backdrop-blur-md",
-        "transition-shadow hover:shadow-[0_14px_36px_-8px_color-mix(in_oklab,var(--brand-primary)_55%,transparent)]",
+        "bg-background/90 shadow-[0_10px_25px_-8px_color-mix(in_oklab,var(--brand-primary)_35%,transparent)]",
+        "ring-1 ring-border/70 backdrop-blur-md opacity-85",
+        "transition-shadow hover:shadow-[0_12px_28px_-8px_color-mix(in_oklab,var(--brand-primary)_40%,transparent)]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
       )}
     >
       <span className="pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle_at_30%_25%,color-mix(in_oklab,var(--brand-tint)_80%,transparent),transparent_55%)]" />
-      <CuteRobotSvg className="relative size-12 drop-shadow-sm" />
+      <CuteRobotSvg className="relative size-12 drop-shadow-sm grayscale-[20%]" />
+      <span className="absolute -top-1.5 -end-1.5 rounded-full bg-amber-500 px-1.5 py-0.5 text-[9px] font-bold text-white shadow-sm ring-2 ring-background">
+        به زودی
+      </span>
     </motion.button>
   );
 }

@@ -518,6 +518,11 @@ export default function FollowUpsPage() {
       key={activity.id}
       activity={activity}
       customer={customerById.get(activity.customerId)}
+      secondaryCustomer={
+        activity.secondaryCustomerId
+          ? customerById.get(activity.secondaryCustomerId)
+          : undefined
+      }
       consultant={
         activity.consultantId ? userById.get(activity.consultantId) : undefined
       }

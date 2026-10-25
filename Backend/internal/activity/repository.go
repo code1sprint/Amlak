@@ -33,24 +33,26 @@ type mongoRepository struct {
 }
 
 type activityDoc struct {
-	ID                primitive.ObjectID `bson:"_id,omitempty"`
-	CustomerID        string             `bson:"customerId"`
-	LeadID            string             `bson:"leadId,omitempty"`
-	PropertyID        string             `bson:"propertyId,omitempty"`
-	DealID            string             `bson:"dealId,omitempty"`
-	Type              string             `bson:"type"`
-	Title             string             `bson:"title"`
-	Description       string             `bson:"description"`
-	Status            string             `bson:"status"`
-	ScheduledAt       time.Time          `bson:"scheduledAt"`
-	CompletedAt       *time.Time         `bson:"completedAt,omitempty"`
-	ConsultantID      string             `bson:"consultantId"`
-	RequireSuperAdmin bool               `bson:"requireSuperAdmin"`
-	DurationMin       int                `bson:"durationMin"`
-	Outcome           string             `bson:"outcome,omitempty"`
-	OutcomeNote       string             `bson:"outcomeNote,omitempty"`
-	CreatedAt         time.Time          `bson:"createdAt"`
-	UpdatedAt         time.Time          `bson:"updatedAt"`
+	ID                  primitive.ObjectID `bson:"_id,omitempty"`
+	CustomerID          string             `bson:"customerId"`
+	SecondaryCustomerID string             `bson:"secondaryCustomerId,omitempty"`
+	SecondPartyRole     string             `bson:"secondPartyRole,omitempty"`
+	LeadID              string             `bson:"leadId,omitempty"`
+	PropertyID          string             `bson:"propertyId,omitempty"`
+	DealID              string             `bson:"dealId,omitempty"`
+	Type                string             `bson:"type"`
+	Title               string             `bson:"title"`
+	Description         string             `bson:"description"`
+	Status              string             `bson:"status"`
+	ScheduledAt         time.Time          `bson:"scheduledAt"`
+	CompletedAt         *time.Time         `bson:"completedAt,omitempty"`
+	ConsultantID        string             `bson:"consultantId"`
+	RequireSuperAdmin   bool               `bson:"requireSuperAdmin"`
+	DurationMin         int                `bson:"durationMin"`
+	Outcome             string             `bson:"outcome,omitempty"`
+	OutcomeNote         string             `bson:"outcomeNote,omitempty"`
+	CreatedAt           time.Time          `bson:"createdAt"`
+	UpdatedAt           time.Time          `bson:"updatedAt"`
 }
 
 func NewRepository(db *database.Mongo) Repository {
@@ -66,6 +68,7 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 	}
 	_, err := r.col.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "customerId", Value: 1}}},
+		{Keys: bson.D{{Key: "secondaryCustomerId", Value: 1}}},
 		{Keys: bson.D{{Key: "leadId", Value: 1}}},
 		{Keys: bson.D{{Key: "propertyId", Value: 1}}},
 		{Keys: bson.D{{Key: "dealId", Value: 1}}},
@@ -160,11 +163,24 @@ func (r *mongoRepository) List(ctx context.Context, q ListActivitiesQuery) ([]*A
 		return nil, 0, errormap.ErrInternal
 	}
 	filter := bson.M{}
+	var andClauses []bson.M
+
 	if q.CustomerID != "" {
-		filter["customerId"] = q.CustomerID
+		andClauses = append(andClauses, bson.M{
+			"$or": []bson.M{
+				{"customerId": q.CustomerID},
+				{"secondaryCustomerId": q.CustomerID},
+			},
+		})
+	} else if q.SecondaryCustomerID != "" {
+		filter["secondaryCustomerId"] = q.SecondaryCustomerID
 	}
+
 	if q.LeadID != "" {
 		filter["leadId"] = q.LeadID
+	}
+	if q.PropertyID != "" {
+		filter["propertyId"] = q.PropertyID
 	}
 	if q.DealID != "" {
 		filter["dealId"] = q.DealID
@@ -180,11 +196,17 @@ func (r *mongoRepository) List(ctx context.Context, q ListActivitiesQuery) ([]*A
 	}
 	if q.Search != "" {
 		re := primitive.Regex{Pattern: escapeRegex(q.Search), Options: "i"}
-		filter["$or"] = []bson.M{
-			{"title": re},
-			{"description": re},
-		}
+		andClauses = append(andClauses, bson.M{
+			"$or": []bson.M{
+				{"title": re},
+				{"description": re},
+			},
+		})
 	}
+	if len(andClauses) > 0 {
+		filter["$and"] = andClauses
+	}
+
 	rangeFilter := bson.M{}
 	if t, err := time.Parse(time.RFC3339, strings.TrimSpace(q.From)); err == nil {
 		rangeFilter["$gte"] = t.UTC()
@@ -343,47 +365,51 @@ func (r *mongoRepository) findActivities(ctx context.Context, filter bson.M, opt
 func toDoc(a *Activity) *activityDoc {
 	oid, _ := primitive.ObjectIDFromHex(a.ID)
 	return &activityDoc{
-		ID:                oid,
-		CustomerID:        a.CustomerID,
-		LeadID:            a.LeadID,
-		PropertyID:        a.PropertyID,
-		DealID:            a.DealID,
-		Type:              a.Type,
-		Title:             a.Title,
-		Description:       a.Description,
-		Status:            a.Status,
-		ScheduledAt:       a.ScheduledAt.UTC(),
-		CompletedAt:       a.CompletedAt,
-		ConsultantID:      a.ConsultantID,
-		RequireSuperAdmin: a.RequireSuperAdmin,
-		DurationMin:       a.DurationMin,
-		Outcome:           a.Outcome,
-		OutcomeNote:       a.OutcomeNote,
-		CreatedAt:         a.CreatedAt.UTC(),
-		UpdatedAt:         a.UpdatedAt.UTC(),
+		ID:                  oid,
+		CustomerID:          a.CustomerID,
+		SecondaryCustomerID: a.SecondaryCustomerID,
+		SecondPartyRole:     a.SecondPartyRole,
+		LeadID:              a.LeadID,
+		PropertyID:          a.PropertyID,
+		DealID:              a.DealID,
+		Type:                a.Type,
+		Title:               a.Title,
+		Description:         a.Description,
+		Status:              a.Status,
+		ScheduledAt:         a.ScheduledAt.UTC(),
+		CompletedAt:         a.CompletedAt,
+		ConsultantID:        a.ConsultantID,
+		RequireSuperAdmin:   a.RequireSuperAdmin,
+		DurationMin:         a.DurationMin,
+		Outcome:             a.Outcome,
+		OutcomeNote:         a.OutcomeNote,
+		CreatedAt:           a.CreatedAt.UTC(),
+		UpdatedAt:           a.UpdatedAt.UTC(),
 	}
 }
 
 func fromDoc(doc *activityDoc) *Activity {
 	return &Activity{
-		ID:                doc.ID.Hex(),
-		CustomerID:        doc.CustomerID,
-		LeadID:            doc.LeadID,
-		PropertyID:        doc.PropertyID,
-		DealID:            doc.DealID,
-		Type:              doc.Type,
-		Title:             doc.Title,
-		Description:       doc.Description,
-		Status:            doc.Status,
-		ScheduledAt:       doc.ScheduledAt,
-		CompletedAt:       doc.CompletedAt,
-		ConsultantID:      doc.ConsultantID,
-		RequireSuperAdmin: doc.RequireSuperAdmin,
-		DurationMin:       doc.DurationMin,
-		Outcome:           doc.Outcome,
-		OutcomeNote:       doc.OutcomeNote,
-		CreatedAt:         doc.CreatedAt,
-		UpdatedAt:         doc.UpdatedAt,
+		ID:                  doc.ID.Hex(),
+		CustomerID:          doc.CustomerID,
+		SecondaryCustomerID: doc.SecondaryCustomerID,
+		SecondPartyRole:     doc.SecondPartyRole,
+		LeadID:              doc.LeadID,
+		PropertyID:          doc.PropertyID,
+		DealID:              doc.DealID,
+		Type:                doc.Type,
+		Title:               doc.Title,
+		Description:         doc.Description,
+		Status:              doc.Status,
+		ScheduledAt:         doc.ScheduledAt,
+		CompletedAt:         doc.CompletedAt,
+		ConsultantID:        doc.ConsultantID,
+		RequireSuperAdmin:   doc.RequireSuperAdmin,
+		DurationMin:         doc.DurationMin,
+		Outcome:             doc.Outcome,
+		OutcomeNote:         doc.OutcomeNote,
+		CreatedAt:           doc.CreatedAt,
+		UpdatedAt:           doc.UpdatedAt,
 	}
 }
 

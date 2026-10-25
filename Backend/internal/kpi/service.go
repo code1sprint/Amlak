@@ -109,8 +109,13 @@ func (s *service) Get(ctx context.Context, q Query) (*Response, error) {
 		dealsByType = fillDealTypes(dealsByType)
 	}
 
+	fromStr := "all"
+	if !from.IsZero() {
+		fromStr = from.UTC().Format(time.RFC3339)
+	}
+
 	out := &Response{
-		From:                 from.UTC().Format(time.RFC3339),
+		From:                 fromStr,
 		To:                   to.UTC().Format(time.RFC3339),
 		Scope:                scope,
 		ConsultantID:         consultantID,

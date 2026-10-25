@@ -175,6 +175,10 @@ export interface NavItem {
    * in the sidebar (e.g. inbox — already in the top-nav bell).
    */
   hideFromSidebar?: boolean;
+  /** Optional badge displayed alongside the item label (e.g. "به زودی"). */
+  badge?: string;
+  /** When true, the navigation item is visually disabled and prevents direct navigation. */
+  disabled?: boolean;
 }
 
 /** Primary sidebar navigation entries. */
@@ -201,6 +205,8 @@ export const NAV_ITEMS: NavItem[] = [
     module: PermissionModule.SETTINGS,
     group: "daily",
     alwaysAllow: true,
+    badge: "به زودی",
+    disabled: true,
   },
   { label: "نقشه املاک", href: "/map", icon: "MapPin", module: PermissionModule.PROPERTIES, group: "tools" },
   {
@@ -223,7 +229,14 @@ export const NAV_ITEMS: NavItem[] = [
     roles: [UserRole.SUPER_ADMIN],
     group: "system",
   },
-  { label: "پشتیبانی", href: "/support", icon: "LifeBuoy", module: PermissionModule.SETTINGS, group: "system" },
+  {
+    label: "پشتیبانی",
+    href: "/support",
+    icon: "LifeBuoy",
+    module: PermissionModule.SETTINGS,
+    alwaysAllow: true,
+    group: "system",
+  },
   { label: "تنظیمات", href: "/settings", icon: "Settings", module: PermissionModule.SETTINGS, group: "system" },
   { label: "سطل زباله", href: "/trash", icon: "Trash2", module: PermissionModule.SETTINGS, alwaysAllow: true, group: "system" },
   {
@@ -314,11 +327,14 @@ export const PROPERTY_STATUS_LABELS: Record<PropertyStatus, string> = {
 export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
   [PropertyType.APARTMENT]: "آپارتمان",
   /** Legacy HOUSE records share the villa label; new listings use VILLA only. */
-  [PropertyType.HOUSE]: "ویلا",
-  [PropertyType.VILLA]: "ویلا",
+  [PropertyType.HOUSE]: "ویلایی",
+  [PropertyType.VILLA]: "ویلایی",
   [PropertyType.OFFICE]: "اداری",
   [PropertyType.SHOP]: "مغازه",
   [PropertyType.LAND]: "زمین",
+  [PropertyType.OLD_BUILDING]: "کلنگی",
+  [PropertyType.COMMERCIAL_RESIDENTIAL]: "تجاری مسکونی",
+  [PropertyType.WHOLE_BUILDING]: "یکجا",
 };
 
 /**
@@ -553,6 +569,20 @@ export const USAGE_TYPES_BY_PROPERTY_TYPE: Record<PropertyType, UsageType[]> = {
     UsageType.MEDICAL,
     UsageType.RELIGIOUS,
   ],
+  [PropertyType.OLD_BUILDING]: [
+    UsageType.RESIDENTIAL,
+    UsageType.COMMERCIAL,
+    UsageType.CONSTRUCTION,
+    UsageType.OFFICE,
+    UsageType.WAREHOUSE,
+  ],
+  [PropertyType.COMMERCIAL_RESIDENTIAL]: [
+    UsageType.RESIDENTIAL,
+    UsageType.COMMERCIAL,
+    UsageType.OFFICE,
+    UsageType.SERVICE,
+  ],
+  [PropertyType.WHOLE_BUILDING]: BUILDING_USAGES,
 };
 
 export function allowedUsagesForPropertyType(
@@ -1260,6 +1290,59 @@ export const LEAD_INTENT_LABELS: Record<LeadIntent, string> = {
 
 /** Funnel stage labels (same as follow-up status labels). */
 export const LEAD_STAGE_LABELS = FOLLOW_UP_STATUS_LABELS;
+
+/** گزینه‌های پیش‌فرض منبع ورودی سرنخ (لید) */
+export const LEAD_SOURCE_OPTIONS = [
+  "دیوار",
+  "شیپور",
+  "تماس تلفنی مستقیم",
+  "مراجعه حضوری به دفتر",
+  "بیلبورد و تبلیغات محیطی",
+  "معرفی مشتریان و همکاران",
+  "شبکه‌های اجتماعی (اینستاگرام / تلگرام)",
+  "وب‌سایت",
+  "پیامک تبلیغاتی",
+  "سایر",
+] as const;
+
+/** نقشه‌برداری شناسه‌ها و کدهای انگلیسی یا سیستمی به عناوین فارسی منبع لید */
+export const LEAD_SOURCE_LABELS: Record<string, string> = {
+  PHONE: "تماس تلفنی مستقیم",
+  TELEPHONE: "تماس تلفنی مستقیم",
+  CALL: "تماس تلفنی مستقیم",
+  WALK_IN: "مراجعه حضوری به دفتر",
+  OWNER_WALK_IN: "مراجعه حضوری به دفتر",
+  WALKIN: "مراجعه حضوری به دفتر",
+  IN_PERSON: "مراجعه حضوری به دفتر",
+  REFERRAL: "معرفی مشتریان و همکاران",
+  REFERENCE: "معرفی مشتریان و همکاران",
+  REF: "معرفی مشتریان و همکاران",
+  ONLINE: "وب‌سایت",
+  WEBSITE: "وب‌سایت",
+  DIVAR: "دیوار",
+  SHEEPOOR: "شیپور",
+  SOCIAL: "شبکه‌های اجتماعی (اینستاگرام / تلگرام)",
+  INSTAGRAM: "شبکه‌های اجتماعی (اینستاگرام / تلگرام)",
+  TELEGRAM: "شبکه‌های اجتماعی (اینستاگرام / تلگرام)",
+  SMS: "پیامک تبلیغاتی",
+  BILLBOARD: "بیلبورد و تبلیغات محیطی",
+  FIELD: "جستجوی میدانی",
+  OTHER: "سایر",
+};
+
+/**
+ * تبدیل منبع لید (کدهای انگلیسی سیستمی یا رشته‌های متنی) به عنوان فارسی و استاندارد
+ */
+export function formatLeadSource(source?: string | null): string {
+  if (!source) return "";
+  const trimmed = source.trim();
+  if (!trimmed) return "";
+  const normalizedKey = trimmed.toUpperCase().replace(/[\s-]+/g, "_");
+  if (LEAD_SOURCE_LABELS[normalizedKey]) {
+    return LEAD_SOURCE_LABELS[normalizedKey];
+  }
+  return trimmed;
+}
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
   [UserRole.SUPER_ADMIN]: "مدیر ارشد",

@@ -50,7 +50,7 @@ func PropertyTypesForFilter(propertyType string) []string {
 	if propertyType == "" {
 		return nil
 	}
-	if propertyType == TypeVilla {
+	if propertyType == TypeVilla || propertyType == TypeHouse {
 		return []string{TypeHouse, TypeVilla}
 	}
 	return []string{propertyType}

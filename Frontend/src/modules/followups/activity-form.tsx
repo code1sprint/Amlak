@@ -18,7 +18,7 @@ import {
 import * as React from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2Icon, UserPlusIcon } from "lucide-react";
+import { Loader2Icon, LockIcon, UserPlusIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -29,6 +29,7 @@ import {
   DEAL_TYPE_LABELS,
   LEAD_INTENT_LABELS,
   USER_ROLE_LABELS,
+  formatLeadSource,
 } from "@/constants";
 import {
   ActivityStatus,
@@ -39,6 +40,7 @@ import {
   type Customer,
   type DealListItem,
   type Lead,
+  type Property,
   type User,
   normalizeDealStatus,
 } from "@/types";
@@ -47,6 +49,7 @@ import { useActivityStore } from "@/store/activity-store";
 import { useUserStore } from "@/store/user-store";
 import * as dealService from "@/services/deal-service";
 import * as leadService from "@/services/lead-service";
+import * as propertyService from "@/services/property-service";
 import { formatLeadShortLabel, isActiveLead } from "./lead-link-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -100,12 +103,28 @@ const TITLE_TEMPLATES: ReadonlyArray<{ title: string; type: ActivityType }> = [
   { title: "تماس پیگیری بودجه", type: ActivityType.CALL },
 ];
 
+export const SECOND_PARTY_ROLE_OPTIONS = [
+  { value: "SELLER", label: "فروشنده (مالک فروش)" },
+  { value: "LANDLORD", label: "موجر (مالک اجاره)" },
+  { value: "BUYER", label: "خریدار" },
+  { value: "TENANT", label: "مستأجر" },
+  { value: "OTHER", label: "سایر حاضرین" },
+] as const;
+
 function formatDealShortLabel(deal: DealListItem): string {
   const typeLabel = DEAL_TYPE_LABELS[deal.type] ?? deal.type;
   const statusLabel = DEAL_STATUS_LABELS[normalizeDealStatus(deal.status)] ?? deal.status;
   const title = deal.title?.trim();
   const head = title && title !== deal.code ? `${deal.code} · ${title}` : deal.code;
   return `${head} — ${typeLabel} (${statusLabel})`;
+}
+
+function formatCustomerOptionLabel(c: Customer): string {
+  if (c.contactRestricted) {
+    return `${c.name} — شماره محفوظ`;
+  }
+  const phone = c.mobile || c.phone;
+  return phone ? `${c.name} (${phone})` : c.name;
 }
 
 export interface ActivityFormProps {
@@ -203,6 +222,7 @@ export function ActivityForm({
 
   const [sendSms, setSendSms] = React.useState(true);
   const [overrideMobile, setOverrideMobile] = React.useState("");
+  const [overrideSecondPartyMobile, setOverrideSecondPartyMobile] = React.useState("");
   const [createCustomerOpen, setCreateCustomerOpen] = React.useState(false);
   const [smsPreview, setSmsPreview] = React.useState<SmsPreviewResponse | null>(
     null,
@@ -264,10 +284,38 @@ export function ActivityForm({
   const titleValue = watch("title");
   const statusValue = watch("status");
   const customerValue = watch("customerId");
+  const secondaryCustomerIdValue = watch("secondaryCustomerId");
+  const secondPartyRoleValue = watch("secondPartyRole");
+  const propertyValue = watch("propertyId");
   const leadValue = watch("leadId");
   const dealValue = watch("dealId");
   const consultantValue = watch("consultantId");
   const requireSuperAdminValue = watch("requireSuperAdmin");
+
+  const [properties, setProperties] = React.useState<Property[]>([]);
+  const [propertiesLoading, setPropertiesLoading] = React.useState(false);
+  const [showSecondParty, setShowSecondParty] = React.useState(
+    Boolean(defaults.secondaryCustomerId),
+  );
+
+  React.useEffect(() => {
+    let cancelled = false;
+    setPropertiesLoading(true);
+    void propertyService
+      .getProperties({ page: 1, limit: 150, sortBy: "updatedAt", sortOrder: "desc" })
+      .then((res) => {
+        if (!cancelled) setProperties(res.data);
+      })
+      .catch(() => {
+        if (!cancelled) setProperties([]);
+      })
+      .finally(() => {
+        if (!cancelled) setPropertiesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [customerLeads, setCustomerLeads] = React.useState<Lead[]>([]);
   const [leadsLoading, setLeadsLoading] = React.useState(false);
@@ -328,7 +376,7 @@ export function ActivityForm({
     const opts = activeLeads.map((l) => ({
       value: l.id,
       label: formatLeadShortLabel(l),
-      keywords: `${LEAD_INTENT_LABELS[l.intent] ?? ""} ${l.preferredAreas?.join(" ") ?? ""} ${l.source ?? ""}`,
+      keywords: `${LEAD_INTENT_LABELS[l.intent] ?? ""} ${l.preferredAreas?.join(" ") ?? ""} ${formatLeadSource(l.source)} ${l.source ?? ""}`,
     }));
     // Keep current lead visible even if CLOSED/LOST (edit mode).
     if (leadValue && !opts.some((o) => o.value === leadValue)) {
@@ -441,11 +489,90 @@ export function ActivityForm({
     () =>
       customers.map((c) => ({
         value: c.id,
-        label: c.name,
-        keywords: `${c.mobile ?? ""} ${c.phone ?? ""}`,
+        label: formatCustomerOptionLabel(c),
+        keywords: `${c.name} ${c.contactRestricted ? "شماره محفوظ محفوظ" : ""} ${c.maskedMobile ?? ""} ${c.mobile ?? ""} ${c.phone ?? ""}`,
       })),
     [customers],
   );
+
+  const selectedProperty = React.useMemo(
+    () => properties.find((p) => p.id === propertyValue),
+    [properties, propertyValue],
+  );
+
+  const propertySelectOptions = React.useMemo(() => {
+    const opts = properties.map((p) => ({
+      value: p.id,
+      label: `${p.code ? p.code + " — " : ""}${p.title}${p.ownerName ? ` (مالک: ${p.ownerName})` : ""}`,
+      keywords: `${p.code ?? ""} ${p.title} ${p.ownerName ?? ""} ${p.ownerMobile ?? ""}`,
+    }));
+    return [{ value: "", label: "بدون انتخاب فایل ملک" }, ...opts];
+  }, [properties]);
+
+  const propertyOwnerId = selectedProperty?.ownerCustomerId || selectedProperty?.ownerId;
+  const isSecondPartyPropertyOwner = Boolean(
+    selectedProperty &&
+      secondaryCustomerIdValue &&
+      secondaryCustomerIdValue === propertyOwnerId,
+  );
+
+  const selectedSecondPartyCustomer = React.useMemo(() => {
+    if (!secondaryCustomerIdValue) return undefined;
+    const found = customers.find((c) => c.id === secondaryCustomerIdValue);
+    if (found) return found;
+
+    if (isSecondPartyPropertyOwner && selectedProperty) {
+      return {
+        id: propertyOwnerId || "",
+        name: selectedProperty.ownerName || "مالک فایل",
+        mobile: selectedProperty.ownerMobile || "",
+        phone: selectedProperty.ownerMobile || "",
+      } as Customer;
+    }
+    return undefined;
+  }, [customers, secondaryCustomerIdValue, isSecondPartyPropertyOwner, selectedProperty, propertyOwnerId]);
+
+  const secondPartyDefaultMobile =
+    selectedSecondPartyCustomer?.mobile ||
+    selectedSecondPartyCustomer?.phone ||
+    (isSecondPartyPropertyOwner ? selectedProperty?.ownerMobile : "") ||
+    "";
+
+  React.useEffect(() => {
+    if (secondaryCustomerIdValue) {
+      setOverrideSecondPartyMobile(secondPartyDefaultMobile);
+    } else {
+      setOverrideSecondPartyMobile("");
+    }
+  }, [secondaryCustomerIdValue, secondPartyDefaultMobile]);
+
+  const resolvedSecondPartyMobile = normalizeIranMobile(
+    overrideSecondPartyMobile || secondPartyDefaultMobile,
+  );
+
+  const secondPartyCustomerSelectOptions = React.useMemo(() => {
+    const list = customers
+      .filter((c) => c.id !== customerValue)
+      .map((c) => ({
+        value: c.id,
+        label: formatCustomerOptionLabel(c),
+        keywords: `${c.name} ${c.contactRestricted ? "شماره محفوظ محفوظ" : ""} ${c.maskedMobile ?? ""} ${c.mobile ?? ""} ${c.phone ?? ""}`,
+      }));
+
+    if (
+      propertyOwnerId &&
+      propertyOwnerId !== customerValue &&
+      !list.some((opt) => opt.value === propertyOwnerId)
+    ) {
+      list.unshift({
+        value: propertyOwnerId,
+        label: `${selectedProperty?.ownerName || "مالک فایل ملکی"} (مالک فایل ${selectedProperty?.code || ""})${selectedProperty?.ownerMobile ? ` — ${selectedProperty.ownerMobile}` : ""}`,
+        keywords: `${selectedProperty?.ownerMobile ?? ""}`,
+      });
+    }
+
+    return list;
+  }, [customers, customerValue, propertyOwnerId, selectedProperty]);
 
   const consultantSelectOptions = React.useMemo(
     () =>
@@ -468,10 +595,42 @@ export function ActivityForm({
       overrideMobile || customer?.mobile || customer?.phone || "",
     );
     const when = new Date(payload.scheduledAt);
+
+    const secondCustomer = payload.secondaryCustomerId
+      ? (customers.find((c) => c.id === payload.secondaryCustomerId) ?? selectedSecondPartyCustomer)
+      : undefined;
+    const isOwner = Boolean(
+      selectedProperty && payload.secondaryCustomerId === propertyOwnerId,
+    );
+    const secondName =
+      secondCustomer?.name ||
+      (isOwner ? selectedProperty?.ownerName : "") ||
+      "";
+    const secondMobile = normalizeIranMobile(
+      overrideSecondPartyMobile ||
+        secondCustomer?.mobile ||
+        secondCustomer?.phone ||
+        (isOwner ? selectedProperty?.ownerMobile : "") ||
+        "",
+    );
+
+    const isPrimaryRestricted = Boolean(customer?.contactRestricted);
+    const resolvedPayloadMobile =
+      mobile || (isPrimaryRestricted ? customer?.maskedMobile || "PROTECTED" : "");
+
+    const isSecondRestricted = Boolean(secondCustomer?.contactRestricted);
+    const resolvedSecondPayloadMobile =
+      secondMobile ||
+      (isSecondRestricted ? secondCustomer?.maskedMobile || "PROTECTED" : undefined);
+
     return {
       customerId: payload.customerId,
       customerName: name,
-      mobile,
+      mobile: resolvedPayloadMobile,
+      secondPartyCustomerId: payload.secondaryCustomerId || undefined,
+      secondPartyName: secondName || undefined,
+      secondPartyMobile: resolvedSecondPayloadMobile,
+      secondPartyRole: payload.secondPartyRole || undefined,
       consultantId: consultant?.id ?? payload.consultantId ?? "",
       consultantName: consultant?.name ?? "",
       consultantMobile: normalizeIranMobile(consultant?.phone ?? ""),
@@ -580,7 +739,13 @@ export function ActivityForm({
     }
 
     const smsPayload = buildSmsPayload(payload);
-    if (!isValidIranMobile(smsPayload.mobile)) {
+    const targetCustomer =
+      customers.find((c) => c.id === payload.customerId) ?? selectedCustomer;
+    const isPrimarySecure = Boolean(
+      targetCustomer?.contactRestricted &&
+        (targetCustomer.maskedMobile || targetCustomer.id),
+    );
+    if (!isValidIranMobile(smsPayload.mobile) && !isPrimarySecure) {
       toast.error("برای ارسال پیامک، شماره موبایل معتبر ایرانی لازم است");
       return;
     }
@@ -927,6 +1092,140 @@ export function ActivityForm({
         ) : null}
 
         <Field
+          label="فایل ملک مرتبط (اختیاری)"
+          htmlFor="propertyId"
+          error={errors.propertyId?.message}
+        >
+          <SearchableSelect
+            id="propertyId"
+            aria-label="فایل ملک مرتبط"
+            value={propertyValue || ""}
+            onValueChange={(v) => {
+              setValue("propertyId", v, { shouldDirty: true });
+              const prop = properties.find((p) => p.id === v);
+              const propOwnerId = prop?.ownerCustomerId || prop?.ownerId;
+              if (propOwnerId && !secondaryCustomerIdValue) {
+                setValue("secondaryCustomerId", propOwnerId, { shouldDirty: true });
+                setValue("secondPartyRole", prop?.dealType === "RENT" ? "LANDLORD" : "SELLER", { shouldDirty: true });
+                setShowSecondParty(true);
+              }
+            }}
+            options={propertySelectOptions}
+            placeholder={
+              propertiesLoading ? "در حال بارگذاری فایل‌ها…" : "انتخاب فایل ملک مرتبط"
+            }
+            searchPlaceholder="جستجوی فایل ملک…"
+            emptyText="ملکی یافت نشد"
+            disabled={propertiesLoading}
+          />
+          {selectedProperty?.ownerName && !secondaryCustomerIdValue ? (
+            <div className="mt-1.5 flex items-center justify-between rounded-lg bg-primary/5 p-2 text-xs text-primary">
+              <span>مالک فایل: <strong>{selectedProperty.ownerName}</strong></span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 text-xs text-primary hover:bg-primary/10"
+                onClick={() => {
+                  const propOwnerId = selectedProperty.ownerCustomerId || selectedProperty.ownerId;
+                  if (propOwnerId) {
+                    setValue("secondaryCustomerId", propOwnerId, { shouldDirty: true });
+                  }
+                  setValue("secondPartyRole", selectedProperty.dealType === "RENT" ? "LANDLORD" : "SELLER", { shouldDirty: true });
+                  setShowSecondParty(true);
+                }}
+              >
+                + دعوت مالک به نشست
+              </Button>
+            </div>
+          ) : null}
+        </Field>
+
+        {/* Dual-Party / Joint Meeting Attendance */}
+        {!showSecondParty && !secondaryCustomerIdValue ? (
+          <div className="pt-0.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowSecondParty(true)}
+              className="w-full justify-center gap-1.5 border-dashed py-2 text-xs text-muted-foreground hover:border-primary/50 hover:text-foreground"
+            >
+              + افزودن طرف دوم به جلسه (نشست مشترک خریدار و فروشنده)
+            </Button>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-primary/20 bg-primary/[0.02] p-3 text-right space-y-3">
+            <div className="flex items-center justify-between border-b border-primary/10 pb-2">
+              <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                👥 طرف دوم جلسه / نشست مشترک
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 text-xs text-muted-foreground hover:text-destructive"
+                onClick={() => {
+                  setValue("secondaryCustomerId", "", { shouldDirty: true });
+                  setShowSecondParty(false);
+                }}
+              >
+                حذف طرف دوم
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <Field
+                label="مشتری طرف دوم"
+                htmlFor="secondaryCustomerId"
+                error={errors.secondaryCustomerId?.message}
+              >
+                <SearchableSelect
+                  id="secondaryCustomerId"
+                  aria-label="مشتری طرف دوم"
+                  value={secondaryCustomerIdValue || ""}
+                  onValueChange={(v) =>
+                    setValue("secondaryCustomerId", v, { shouldDirty: true, shouldValidate: true })
+                  }
+                  options={secondPartyCustomerSelectOptions}
+                  placeholder="انتخاب مشتری طرف دوم"
+                  searchPlaceholder="جستجوی طرف دوم…"
+                  emptyText="مشتری دیگری یافت نشد"
+                />
+              </Field>
+
+              <Field
+                label="نقش طرف دوم در نشست"
+                htmlFor="secondPartyRole"
+                error={errors.secondPartyRole?.message}
+              >
+                <Select
+                  value={secondPartyRoleValue || "SELLER"}
+                  onValueChange={(v) =>
+                    setValue("secondPartyRole", v ?? undefined, { shouldDirty: true })
+                  }
+                  items={SECOND_PARTY_ROLE_OPTIONS}
+                >
+                  <SelectTrigger id="secondPartyRole" className="w-full">
+                    <SelectValue placeholder="انتخاب نقش" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SECOND_PARTY_ROLE_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              با انتخاب طرف دوم، جلسه در پرونده هر دو مشتری نمایش داده شده و پیامک هماهنگی برای هر دو ارسال می‌شود.
+            </p>
+          </div>
+        )}
+
+        <Field
           label="تاریخ و زمان زمان‌بندی"
           htmlFor="scheduledAt"
           error={errors.scheduledAt?.message}
@@ -983,17 +1282,107 @@ export function ActivityForm({
               />
             </div>
             {sendSms ? (
-              <Field label="موبایل گیرنده پیامک (مشتری)" htmlFor="smsMobile">
-                <PhoneInput
-                  id="smsMobile"
-                  value={overrideMobile}
-                  onChange={setOverrideMobile}
-                />
-                {resolvedMobile ? (
-                  <p className="text-xs text-muted-foreground" dir="ltr">
-                    نرمال‌شده: {resolvedMobile}
-                  </p>
+              <div className="space-y-3">
+                <Field
+                  label={
+                    secondaryCustomerIdValue
+                      ? `موبایل گیرنده پیامک (طرف اول: ${selectedCustomer?.name || "مشتری"})`
+                      : "موبایل گیرنده پیامک (مشتری)"
+                  }
+                  htmlFor="smsMobile"
+                >
+                  {selectedCustomer?.contactRestricted ? (
+                    <div className="mb-2 rounded-lg border border-amber-200/80 bg-amber-50/60 p-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+                      <div className="flex items-center gap-1.5 font-medium">
+                        <LockIcon className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                        <span>شماره تماس نزد آژانس محفوظ است</span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-muted-foreground leading-relaxed">
+                        جهت حفظ امنیت دیتای همکار، شماره خام نمایش داده نمی‌شود. پیامک هماهنگی به‌صورت مستقیم و امن از سرور به مشتری ارسال خواهد شد.
+                      </p>
+                    </div>
+                  ) : null}
+                  <PhoneInput
+                    id="smsMobile"
+                    value={overrideMobile}
+                    onChange={setOverrideMobile}
+                    placeholder={
+                      selectedCustomer?.contactRestricted
+                        ? "شماره محفوظ در سیستم"
+                        : undefined
+                    }
+                  />
+                  {resolvedMobile ? (
+                    <p className="text-xs text-muted-foreground" dir="ltr">
+                      نرمال‌شده: {resolvedMobile}
+                    </p>
+                  ) : selectedCustomer?.contactRestricted ? (
+                    <p className="text-xs text-muted-foreground">
+                      ارسال خودکار سرور به شماره ثبتی مشتری فعال است.
+                    </p>
+                  ) : null}
+                </Field>
+
+                {secondaryCustomerIdValue ? (
+                  <Field
+                    label={`موبایل گیرنده پیامک (طرف دوم: ${
+                      secondPartyRoleValue === "SELLER"
+                        ? "فروشنده"
+                        : secondPartyRoleValue === "LANDLORD"
+                          ? "موجر"
+                          : secondPartyRoleValue === "TENANT"
+                            ? "مستأجر"
+                            : secondPartyRoleValue === "BUYER"
+                              ? "خریدار"
+                              : "طرف دوم"
+                    }${
+                      selectedSecondPartyCustomer?.name ||
+                      (isSecondPartyPropertyOwner ? selectedProperty?.ownerName : "")
+                        ? ` — ${
+                            selectedSecondPartyCustomer?.name ||
+                            selectedProperty?.ownerName
+                          }`
+                        : ""
+                    })`}
+                    htmlFor="secondPartySmsMobile"
+                  >
+                    {selectedSecondPartyCustomer?.contactRestricted ? (
+                      <div className="mb-2 rounded-lg border border-amber-200/80 bg-amber-50/60 p-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+                        <div className="flex items-center gap-1.5 font-medium">
+                          <LockIcon className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                          <span>شماره طرف دوم نزد آژانس محفوظ است</span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-muted-foreground leading-relaxed">
+                          پیامک هماهنگی به‌صورت مستقیم و امن از سرور به طرف دوم ارسال می‌شود. در صورت تمایل، می‌توانید شماره جایگزین در زیر وارد کنید.
+                        </p>
+                      </div>
+                    ) : null}
+                    <PhoneInput
+                      id="secondPartySmsMobile"
+                      value={overrideSecondPartyMobile}
+                      onChange={setOverrideSecondPartyMobile}
+                      placeholder={
+                        selectedSecondPartyCustomer?.contactRestricted
+                          ? "شماره محفوظ در سیستم"
+                          : undefined
+                      }
+                    />
+                    {resolvedSecondPartyMobile ? (
+                      <p className="text-xs text-muted-foreground" dir="ltr">
+                        نرمال‌شده: {resolvedSecondPartyMobile}
+                      </p>
+                    ) : selectedSecondPartyCustomer?.contactRestricted ? (
+                      <p className="text-xs text-muted-foreground">
+                        ارسال خودکار سرور به شماره ثبتی طرف دوم فعال است.
+                      </p>
+                    ) : (
+                      <p className="text-xs text-amber-600 dark:text-amber-400">
+                        شماره موبایل برای طرف دوم وارد نشده است. در صورت تمایل می‌توانید شماره را دستی وارد کنید یا در صورت خالی ماندن، پیامک فقط به طرف اول ارسال خواهد شد.
+                      </p>
+                    )}
+                  </Field>
                 ) : null}
+
                 {selectedConsultant?.phone ? (
                   <p className="text-xs text-muted-foreground">
                     موبایل مشاور:{" "}
@@ -1004,10 +1393,10 @@ export function ActivityForm({
                   </p>
                 ) : selectedConsultant ? (
                   <p className="text-xs text-amber-700 dark:text-amber-300">
-                    مشاور موبایل ندارد — فقط به مشتری ارسال می‌شود.
+                    مشاور موبایل ندارد — فقط به مشتریان ارسال می‌شود.
                   </p>
                 ) : null}
-              </Field>
+              </div>
             ) : null}
           </div>
         ) : null}

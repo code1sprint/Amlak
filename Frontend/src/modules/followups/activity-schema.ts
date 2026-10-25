@@ -56,6 +56,10 @@ export const activitySchema = z
       .string({ message: "انتخاب مشتری الزامی است" })
       .trim()
       .min(1, "انتخاب مشتری الزامی است"),
+    /** Optional linked second party customer (e.g. seller/landlord in joint meetings). */
+    secondaryCustomerId: z.string().trim().optional().or(z.literal("")),
+    /** Optional role of the second party: BUYER | SELLER | TENANT | LANDLORD | OTHER */
+    secondPartyRole: z.string().trim().optional().or(z.literal("")),
     /** Optional linked lead (demand intent). Empty = none. */
     leadId: z.string().trim().optional().or(z.literal("")),
     /** Optional linked property file. Empty = none. */
@@ -77,6 +81,13 @@ export const activitySchema = z
     requireSuperAdmin: z.boolean().default(false),
   })
   .superRefine((data, ctx) => {
+    if (data.secondaryCustomerId && data.secondaryCustomerId.trim() === data.customerId.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["secondaryCustomerId"],
+        message: "طرف اول و طرف دوم نمی‌توانند یکسان باشند",
+      });
+    }
     // Past times are fine for completed / cancelled records being edited.
     if (
       data.status === ActivityStatus.COMPLETED ||
@@ -104,6 +115,8 @@ export const activityDefaultValues: ActivityFormValues = {
   title: "",
   description: "",
   customerId: "",
+  secondaryCustomerId: "",
+  secondPartyRole: "SELLER",
   leadId: "",
   propertyId: "",
   dealId: "",
@@ -151,6 +164,8 @@ export function formValuesToCreateInput(
     title: values.title,
     description: values.description ?? "",
     customerId: values.customerId,
+    secondaryCustomerId: values.secondaryCustomerId?.trim() || undefined,
+    secondPartyRole: values.secondPartyRole?.trim() || undefined,
     leadId: values.leadId?.trim() || "",
     propertyId: values.propertyId?.trim() || "",
     dealId: values.dealId?.trim() || "",
@@ -178,6 +193,8 @@ export function activityToFormValues(
     title: activity.title,
     description: activity.description ?? "",
     customerId: activity.customerId,
+    secondaryCustomerId: activity.secondaryCustomerId ?? "",
+    secondPartyRole: activity.secondPartyRole ?? "SELLER",
     leadId: activity.leadId ?? "",
     propertyId: activity.propertyId ?? "",
     dealId: activity.dealId ?? "",

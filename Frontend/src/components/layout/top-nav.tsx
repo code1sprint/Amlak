@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Building2Icon,
+  ChevronRightIcon,
+  LifeBuoyIcon,
   LogOutIcon,
   MailIcon,
   MenuIcon,
@@ -27,7 +29,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -52,14 +53,28 @@ const PATH_SEGMENT_LABELS: Record<string, string> = {
   "activity-log": "لاگ فعالیت‌ها",
   settings: "تنظیمات",
   support: "پشتیبانی",
+  articles: "مقالات",
   assistant: "دستیار",
   map: "نقشه",
   "live-location": "موقعیت زنده",
   permissions: "دسترسی‌ها",
   customers: "مشتریان",
   leads: "سرنخ‌ها",
+  deals: "معاملات",
+  properties: "املاک",
   users: "کاربران",
   dashboard: "داشبورد",
+  trash: "سطل زباله",
+  notifications: "اعلان‌ها",
+};
+
+const ARTICLE_BREADCRUMB_LABELS: Record<string, string> = {
+  "customer-management": "مدیریت مشتریان",
+  "properties-guide": "راهنمای املاک و فایلینگ",
+  "leads-and-funnel": "قیف فروش و تقاضا",
+  "smart-matching": "تطبیق هوشمند",
+  "activities-and-followup": "پیگیری‌ها و تسک‌ها",
+  "deals-management": "قرارداد و معامله",
 };
 
 /** Build a breadcrumb trail from the current pathname using NAV_ITEMS. */
@@ -71,7 +86,7 @@ function useBreadcrumbs() {
     const match = pathname.match(/^\/properties\/([^/]+)(?:\/edit)?\/?$/);
     const id = match?.[1];
     if (!id || id === "new") {
-      setPropertyCode(null);
+      queueMicrotask(() => setPropertyCode(null));
       return;
     }
     let cancelled = false;
@@ -107,7 +122,15 @@ function useBreadcrumbs() {
         label = propertyCode;
       }
 
-      trail.push({ label, href: acc });
+      // /support/articles/:slug → show Persian article label
+      if (segments[i - 1] === "articles") {
+        label = ARTICLE_BREADCRUMB_LABELS[segment] ?? segment;
+      }
+
+      // /support/articles has no dedicated index page, redirect breadcrumb click to /support
+      const href = acc === "/support/articles" ? "/support" : acc;
+
+      trail.push({ label, href });
     }
     return trail;
   }, [pathname, propertyCode]);
@@ -228,6 +251,10 @@ function UserMenu() {
               <ShieldCheckIcon className="size-4" />
               امنیت حساب
             </DropdownMenuItem>
+            <DropdownMenuItem render={<Link href="/support" />}>
+              <LifeBuoyIcon className="size-4" />
+              مرکز پشتیبانی
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"
@@ -254,20 +281,69 @@ function UserMenu() {
   );
 }
 
+function subscribeToStandalone(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const media = window.matchMedia("(display-mode: standalone)");
+  media.addEventListener?.("change", callback);
+  return () => media.removeEventListener?.("change", callback);
+}
+
+function getStandaloneSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true ||
+    document.referrer.includes("android-app://")
+  );
+}
+
+function useIsStandalone(): boolean {
+  return React.useSyncExternalStore(
+    subscribeToStandalone,
+    getStandaloneSnapshot,
+    () => false,
+  );
+}
+
 /** Application top navigation bar. */
 export function TopNav() {
   const setMobileOpen = useUIStore((s) => s.setMobileOpen);
   const breadcrumbs = useBreadcrumbs();
+  const pathname = usePathname();
+  const router = useRouter();
+  const isStandalone = useIsStandalone();
+  const isDeepRoute = pathname !== "/dashboard" && pathname !== "/";
+
+  const handleBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/dashboard");
+    }
+  };
 
   return (
     // z-[60] keeps the live clock above dialog/sheet overlays (z-50)
     <header
       className={cn(
-        "sticky top-0 z-[60] flex h-16 shrink-0 items-center gap-2 border-b border-border/60 bg-background/90 px-3 backdrop-blur-md md:gap-3 md:px-6",
+        "sticky top-0 z-[60] flex min-h-16 h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] shrink-0 items-center gap-2 border-b border-border/60 bg-background/90 px-3 backdrop-blur-md md:gap-3 md:px-6",
         // Desktop floating shell: separate rounded bar on the canvas
-        "lg:static lg:rounded-[var(--shell-radius)] lg:border lg:border-border lg:bg-card lg:backdrop-blur-none",
+        "lg:static lg:h-16 lg:pt-0 lg:rounded-[var(--shell-radius)] lg:border lg:border-border lg:bg-card lg:backdrop-blur-none",
       )}
     >
+      {/* Mobile standalone back button for sub-routes */}
+      {isStandalone && isDeepRoute ? (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="lg:hidden text-foreground hover:bg-muted"
+          onClick={handleBack}
+          aria-label="بازگشت به صفحه قبل"
+        >
+          <ChevronRightIcon className="size-5" />
+        </Button>
+      ) : null}
+
       {/* Mobile menu trigger */}
       <Button
         variant="ghost"

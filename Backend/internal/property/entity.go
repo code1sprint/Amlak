@@ -30,12 +30,15 @@ var ValidStatuses = []string{
 }
 
 const (
-	TypeApartment = "APARTMENT"
-	TypeHouse     = "HOUSE"
-	TypeVilla     = "VILLA"
-	TypeOffice    = "OFFICE"
-	TypeShop      = "SHOP"
-	TypeLand      = "LAND"
+	TypeApartment             = "APARTMENT"
+	TypeHouse                 = "HOUSE"
+	TypeVilla                 = "VILLA"
+	TypeOffice                = "OFFICE"
+	TypeShop                  = "SHOP"
+	TypeLand                  = "LAND"
+	TypeOldBuilding           = "OLD_BUILDING"
+	TypeCommercialResidential = "COMMERCIAL_RESIDENTIAL"
+	TypeWholeBuilding         = "WHOLE_BUILDING"
 )
 
 var ValidPropertyTypes = []string{
@@ -45,6 +48,20 @@ var ValidPropertyTypes = []string{
 	TypeOffice,
 	TypeShop,
 	TypeLand,
+	TypeOldBuilding,
+	TypeCommercialResidential,
+	TypeWholeBuilding,
+}
+
+// PropertySupportsRooms reports whether the property type typically has bedrooms / rooms.
+// Non-room types (LAND, SHOP, OLD_BUILDING) should not be hard-rejected by bedroom count.
+func PropertySupportsRooms(propertyType string) bool {
+	switch propertyType {
+	case TypeLand, TypeShop, TypeOldBuilding:
+		return false
+	default:
+		return true
+	}
 }
 
 type Coordinates struct {

@@ -13,6 +13,7 @@ import {
   PROPERTY_STATUS_LABELS,
   USER_ROLE_LABELS,
   UserRole,
+  formatLeadSource,
 } from "@/constants";
 import { getDeals } from "@/services/deal-service";
 import { getLeads } from "@/services/lead-service";
@@ -163,7 +164,7 @@ function toLeadPick(l: Lead): LinkPick {
   return {
     id: l.id,
     title: LEAD_INTENT_LABELS[l.intent] ?? l.intent,
-    subtitle: areas || l.source || "",
+    subtitle: areas || formatLeadSource(l.source) || "",
     href: `/customers/${l.customerId}`,
     groupKey: l.stage,
     groupLabel: LEAD_STAGE_LABELS[l.stage] ?? l.stage,

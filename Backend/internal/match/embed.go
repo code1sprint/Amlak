@@ -14,15 +14,56 @@ const (
 	MaxEmbedBonus = 15
 )
 
+func propertyTypeLabelFa(t string) string {
+	switch strings.TrimSpace(t) {
+	case property.TypeApartment:
+		return "آپارتمان"
+	case property.TypeHouse, property.TypeVilla:
+		return "ویلایی"
+	case property.TypeOffice:
+		return "اداری"
+	case property.TypeShop:
+		return "مغازه تجاری"
+	case property.TypeLand:
+		return "زمین"
+	case property.TypeOldBuilding:
+		return "کلنگی"
+	case property.TypeCommercialResidential:
+		return "تجاری مسکونی"
+	case property.TypeWholeBuilding:
+		return "یکجا"
+	default:
+		return strings.TrimSpace(t)
+	}
+}
+
+func intentLabelFa(intent string) string {
+	switch strings.TrimSpace(intent) {
+	case lead.IntentBuy:
+		return "خرید"
+	case lead.IntentRent:
+		return "رهن و اجاره"
+	default:
+		return strings.TrimSpace(intent)
+	}
+}
+
 // BuildLeadEmbedText builds the query string for lead↔property cosine (never owner contact).
 func BuildLeadEmbedText(l *lead.Lead) string {
 	if l == nil {
 		return ""
 	}
+	var typeLabels []string
+	for _, pt := range l.PropertyTypes {
+		lbl := propertyTypeLabelFa(pt)
+		if lbl != "" {
+			typeLabels = append(typeLabels, lbl)
+		}
+	}
 	parts := []string{
-		strings.TrimSpace(l.Intent),
+		intentLabelFa(l.Intent),
 		strings.Join(l.PreferredAreas, "، "),
-		strings.Join(l.PropertyTypes, "، "),
+		strings.Join(typeLabels, "، "),
 	}
 	if l.RoomsMin != nil {
 		parts = append(parts, fmt.Sprintf("حداقل %d خواب", *l.RoomsMin))

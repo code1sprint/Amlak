@@ -27,17 +27,19 @@ func activityAuditFields(a *Activity) map[string]any {
 		return nil
 	}
 	return map[string]any{
-		"customerId":        a.CustomerID,
-		"leadId":            a.LeadID,
-		"propertyId":        a.PropertyID,
-		"dealId":            a.DealID,
-		"type":              a.Type,
-		"title":             a.Title,
-		"status":            a.Status,
-		"consultantId":      a.ConsultantID,
-		"scheduledAt":       a.ScheduledAt,
-		"outcome":           a.Outcome,
-		"requireSuperAdmin": a.RequireSuperAdmin,
+		"customerId":          a.CustomerID,
+		"secondaryCustomerId": a.SecondaryCustomerID,
+		"secondPartyRole":     a.SecondPartyRole,
+		"leadId":              a.LeadID,
+		"propertyId":          a.PropertyID,
+		"dealId":              a.DealID,
+		"type":                a.Type,
+		"title":               a.Title,
+		"status":              a.Status,
+		"consultantId":        a.ConsultantID,
+		"scheduledAt":         a.ScheduledAt,
+		"outcome":             a.Outcome,
+		"requireSuperAdmin":   a.RequireSuperAdmin,
 	}
 }
 

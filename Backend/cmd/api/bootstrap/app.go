@@ -167,6 +167,7 @@ func NewApp(ctx context.Context) (*App, error) {
 	dealHandler := deal.NewHandler(dealService)
 
 	activityService := activity.NewService(activityRepo, leadService, dealService)
+	activityService.SetCustomerLookup(customerService)
 	activityHandler := activity.NewHandler(activityService)
 
 	kpiRepo := kpi.NewRepository(mongoDB)
@@ -189,6 +190,7 @@ func NewApp(ctx context.Context) (*App, error) {
 		BaseURL: cfg.SMS.BaseURL,
 	})
 	smsService := sms.NewService(smsRepo, smsClient, cfg.SMS.APIKey, cfg.SMS.BaseURL, cfg.SMS.TemplateID, cfg.SMS.StaffTemplateID, cfg.SMS.AllowedIP, cfg.SMS.Enabled, userService)
+	smsService.SetCustomerLookup(customerService)
 	smsHandler := sms.NewHandler(smsService)
 
 	notifyRepo := notification.NewRepository(mongoDB)

@@ -4,11 +4,15 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import {
-  AssistantDrawer,
-  assistantDrawerWidthCss,
-} from "@/components/assistant/assistant-drawer";
+import dynamic from "next/dynamic";
+
+import { assistantDrawerWidthCss } from "@/components/assistant/assistant-drawer";
 import { AssistantFab } from "@/components/assistant/assistant-fab";
+
+const AssistantDrawer = dynamic(
+  () => import("@/components/assistant/assistant-drawer").then((m) => m.AssistantDrawer),
+  { ssr: false },
+);
 import { Sidebar } from "@/components/layout/sidebar";
 import { TopNav } from "@/components/layout/top-nav";
 import { NavigationProgress } from "@/components/layout/navigation-progress";
@@ -117,9 +121,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div
       className={cn(
-        "flex min-h-screen w-full bg-background",
+        "flex min-h-[100dvh] w-full bg-background pb-[env(safe-area-inset-bottom)]",
         // Desktop floating shell: canvas padding + fixed viewport height
-        "lg:h-dvh lg:gap-[var(--shell-gap)] lg:overflow-hidden lg:p-[var(--shell-gap)]",
+        "lg:h-dvh lg:gap-[var(--shell-gap)] lg:overflow-hidden lg:p-[var(--shell-gap)] lg:pb-[var(--shell-gap)]",
       )}
     >
       <NavigationProgress />

@@ -46,6 +46,46 @@ export const leadSchema = z.object({
   /** Form-only. Mirrors the selected customer's contactRestricted flag. */
   contactRestricted: z.boolean().default(false),
 }).superRefine((data, ctx) => {
+  if (data.intent === LeadIntent.BUY) {
+    if (data.budgetMin !== undefined && data.budgetMin < 10_000_000) {
+      ctx.addIssue({
+        code: "custom",
+        message: "کف بودجه باید حداقل ۱۰,۰۰۰,۰۰۰ تومان باشد",
+        path: ["budgetMin"],
+      });
+    }
+    if (data.budgetMax !== undefined && data.budgetMax < 10_000_000) {
+      ctx.addIssue({
+        code: "custom",
+        message: "سقف بودجه باید حداقل ۱۰,۰۰۰,۰۰۰ تومان باشد",
+        path: ["budgetMax"],
+      });
+    }
+    if (
+      data.budgetMin !== undefined &&
+      data.budgetMax !== undefined &&
+      data.budgetMin > data.budgetMax
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        message: "کف بودجه نمی‌تواند بیشتر از سقف بودجه باشد",
+        path: ["budgetMin"],
+      });
+    }
+  }
+
+  if (
+    data.areaMin !== undefined &&
+    data.areaMax !== undefined &&
+    data.areaMin > data.areaMax
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      message: "حداقل متراژ نمی‌تواند بیشتر از حداکثر متراژ باشد",
+      path: ["areaMin"],
+    });
+  }
+
   if (!data.contactRestricted) return;
   if (!data.ownerMobile?.trim()) {
     ctx.addIssue({
@@ -114,3 +154,75 @@ export function formValuesToCreateLeadInput(
   }
   return payload;
 }
+
+export function formValuesToUpdateLeadInput(
+  values: LeadFormValues,
+  _currentLead?: import("@/types").Lead,
+): import("@/types").UpdateLeadInput {
+  const clearFields: string[] = [];
+
+  const payload: import("@/types").UpdateLeadInput = {
+    intent: values.intent,
+    stage: values.stage,
+    source: values.source || "",
+    notes: values.notes,
+    propertyTypes: values.propertyTypes,
+    preferredAreas: values.preferredAreas.filter(Boolean),
+    assignedConsultantId: values.assignedConsultantId,
+  };
+
+  if (values.intent === LeadIntent.RENT) {
+    clearFields.push("budgetMin", "budgetMax");
+    if (values.mortgageMax !== undefined) {
+      payload.mortgageMax = values.mortgageMax;
+    } else {
+      clearFields.push("mortgageMax");
+    }
+    if (values.rentMax !== undefined) {
+      payload.rentMax = values.rentMax;
+    } else {
+      clearFields.push("rentMax");
+    }
+  } else {
+    clearFields.push("mortgageMax", "rentMax");
+    if (values.budgetMin !== undefined) {
+      payload.budgetMin = values.budgetMin;
+    } else {
+      clearFields.push("budgetMin");
+    }
+    if (values.budgetMax !== undefined) {
+      payload.budgetMax = values.budgetMax;
+    } else {
+      clearFields.push("budgetMax");
+    }
+  }
+
+  if (values.areaMin !== undefined) {
+    payload.areaMin = values.areaMin;
+  } else {
+    clearFields.push("areaMin");
+  }
+
+  if (values.areaMax !== undefined) {
+    payload.areaMax = values.areaMax;
+  } else {
+    clearFields.push("areaMax");
+  }
+
+  if (values.roomsMin !== undefined) {
+    payload.roomsMin = values.roomsMin;
+  } else {
+    clearFields.push("roomsMin");
+  }
+
+  if (!values.source) {
+    clearFields.push("source");
+  }
+
+  if (clearFields.length > 0) {
+    payload.clearFields = clearFields;
+  }
+
+  return payload;
+}
+

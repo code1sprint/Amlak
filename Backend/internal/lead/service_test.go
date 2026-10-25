@@ -38,7 +38,13 @@ func (m *memLeads) FindByID(context.Context, string) (*Lead, error) {
 	return &cp, nil
 }
 
-func (m *memLeads) Update(context.Context, *Lead) error { return nil }
+func (m *memLeads) Update(_ context.Context, l *Lead) error {
+	if m.byID != nil && m.byID.ID == l.ID {
+		cp := *l
+		m.byID = &cp
+	}
+	return nil
+}
 
 func (m *memLeads) List(context.Context, ListLeadsQuery) ([]*Lead, int64, error) {
 	return nil, 0, nil
@@ -353,5 +359,174 @@ func TestGetAndUpdate_ContactRestrictedStillForbidden(t *testing.T) {
 	}
 	if customers.claimCalls != 0 {
 		t.Fatal("read path must not claim")
+	}
+}
+
+func TestUpdateLead_FieldsAndClearFields(t *testing.T) {
+	bMin := 15_000_000.0
+	bMax := 30_000_000.0
+	aMin := 80.0
+	aMax := 120.0
+	rooms := 2
+	repo := &memLeads{byID: &Lead{
+		ID:                   "lead-1",
+		CustomerID:           "cust-1",
+		AssignedConsultantID: "consultant-1",
+		Intent:               IntentBuy,
+		Stage:                StageNew,
+		BudgetMin:            &bMin,
+		BudgetMax:            &bMax,
+		AreaMin:              &aMin,
+		AreaMax:              &aMax,
+		RoomsMin:             &rooms,
+		Notes:                "old notes",
+		Source:               "دیوار",
+	}}
+	customers := &stubCustomers{
+		resp: &customer.CustomerResponse{
+			ID:                   "cust-1",
+			Name:                 "Ali",
+			ContactRestricted:    false,
+			AssignedConsultantID: "consultant-1",
+		},
+	}
+	svc := &service{repo: repo, customers: customers}
+	ctx := userCtx("consultant-1", user.RoleConsultant)
+
+	newNotes := "updated notes"
+	newMax := 40_000_000.0
+	res, err := svc.Update(ctx, "lead-1", UpdateLeadRequest{
+		Notes:       &newNotes,
+		BudgetMax:   &newMax,
+		ClearFields: []string{"budgetMin", "roomsMin"},
+	})
+	if err != nil {
+		t.Fatalf("update failed: %v", err)
+	}
+	if res.Notes != newNotes {
+		t.Fatalf("expected notes %q, got %q", newNotes, res.Notes)
+	}
+	if res.BudgetMin != nil {
+		t.Fatalf("expected budgetMin to be cleared, got %v", *res.BudgetMin)
+	}
+	if res.BudgetMax == nil || *res.BudgetMax != newMax {
+		t.Fatalf("expected budgetMax %v, got %v", newMax, res.BudgetMax)
+	}
+	if res.RoomsMin != nil {
+		t.Fatalf("expected roomsMin to be cleared, got %v", *res.RoomsMin)
+	}
+}
+
+func TestUpdateLead_IntentSwitchClearsBudget(t *testing.T) {
+	bMin := 20_000_000.0
+	bMax := 50_000_000.0
+	repo := &memLeads{byID: &Lead{
+		ID:                   "lead-1",
+		CustomerID:           "cust-1",
+		AssignedConsultantID: "consultant-1",
+		Intent:               IntentBuy,
+		Stage:                StageNew,
+		BudgetMin:            &bMin,
+		BudgetMax:            &bMax,
+	}}
+	customers := &stubCustomers{
+		resp: &customer.CustomerResponse{
+			ID:                "cust-1",
+			Name:              "Ali",
+			ContactRestricted: false,
+		},
+	}
+	svc := &service{repo: repo, customers: customers}
+	ctx := userCtx("consultant-1", user.RoleConsultant)
+
+	newIntent := IntentRent
+	mortgageMax := 100_000_000.0
+	rentMax := 10_000_000.0
+	res, err := svc.Update(ctx, "lead-1", UpdateLeadRequest{
+		Intent:      &newIntent,
+		MortgageMax: &mortgageMax,
+		RentMax:     &rentMax,
+	})
+	if err != nil {
+		t.Fatalf("intent switch update failed: %v", err)
+	}
+	if res.Intent != IntentRent {
+		t.Fatalf("expected intent %q, got %q", IntentRent, res.Intent)
+	}
+	if res.BudgetMin != nil || res.BudgetMax != nil {
+		t.Fatalf("expected buy budgets to be cleared, got min=%v max=%v", res.BudgetMin, res.BudgetMax)
+	}
+	if res.MortgageMax == nil || *res.MortgageMax != mortgageMax {
+		t.Fatalf("expected mortgageMax %v, got %v", mortgageMax, res.MortgageMax)
+	}
+}
+
+func TestUpdateLead_Reassignment(t *testing.T) {
+	repo := &memLeads{byID: &Lead{
+		ID:                   "lead-1",
+		CustomerID:           "cust-1",
+		AssignedConsultantID: "consultant-1",
+		Intent:               IntentBuy,
+		Stage:                StageNew,
+	}}
+	customers := &stubCustomers{
+		resp: &customer.CustomerResponse{
+			ID:                "cust-1",
+			Name:              "Ali",
+			ContactRestricted: false,
+		},
+	}
+	svc := &service{repo: repo, customers: customers, perms: permStub{reassign: false}}
+
+	nextAssignee := "consultant-2"
+
+	// 1) Consultant without reassign permission fails
+	ctxConsultant := userCtx("consultant-1", user.RoleConsultant)
+	_, err := svc.Update(ctxConsultant, "lead-1", UpdateLeadRequest{
+		AssignedConsultantID: &nextAssignee,
+	})
+	if err == nil {
+		t.Fatal("expected forbidden error for consultant reassignment")
+	}
+
+	// 2) Manager succeeds
+	ctxManager := userCtx("manager-1", user.RoleManager)
+	res, err := svc.Update(ctxManager, "lead-1", UpdateLeadRequest{
+		AssignedConsultantID: &nextAssignee,
+	})
+	if err != nil {
+		t.Fatalf("manager reassignment failed: %v", err)
+	}
+	if res.AssignedConsultantID != nextAssignee {
+		t.Fatalf("expected assignee %q, got %q", nextAssignee, res.AssignedConsultantID)
+	}
+}
+
+func TestUpdateLead_AreaValidation(t *testing.T) {
+	repo := &memLeads{byID: &Lead{
+		ID:                   "lead-1",
+		CustomerID:           "cust-1",
+		AssignedConsultantID: "consultant-1",
+		Intent:               IntentBuy,
+		Stage:                StageNew,
+	}}
+	customers := &stubCustomers{
+		resp: &customer.CustomerResponse{
+			ID:                "cust-1",
+			Name:              "Ali",
+			ContactRestricted: false,
+		},
+	}
+	svc := &service{repo: repo, customers: customers}
+	ctx := userCtx("consultant-1", user.RoleConsultant)
+
+	aMin := 150.0
+	aMax := 100.0
+	_, err := svc.Update(ctx, "lead-1", UpdateLeadRequest{
+		AreaMin: &aMin,
+		AreaMax: &aMax,
+	})
+	if err == nil {
+		t.Fatal("expected error when areaMin > areaMax")
 	}
 }

@@ -484,6 +484,10 @@ func resolvePerformanceRange(preset, fromRaw, toRaw string) (from, to string, er
 	switch preset {
 	case "current_month":
 		f, t = jalali.CurrentMonth(now, loc)
+	case "prev_month", "last_month":
+		f, t = jalali.PreviousMonth(now, loc)
+	case "all", "all_time":
+		return "all", now.UTC().Format(time.RFC3339), nil
 	case "last_7_days":
 		t = now
 		f = now.AddDate(0, 0, -7)
@@ -494,7 +498,7 @@ func resolvePerformanceRange(preset, fromRaw, toRaw string) (from, to string, er
 		t = now
 		f = now.AddDate(0, 0, -90)
 	default:
-		return "", "", fmt.Errorf("invalid preset %q (use current_month|last_7_days|last_30_days|last_90_days)", preset)
+		return "", "", fmt.Errorf("invalid preset %q (use current_month|prev_month|all|last_7_days|last_30_days|last_90_days)", preset)
 	}
 	return f.UTC().Format(time.RFC3339), t.UTC().Format(time.RFC3339), nil
 }

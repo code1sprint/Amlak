@@ -342,6 +342,8 @@ function CompleteActivityForm({
           ...(activity.leadId ? { leadId: activity.leadId } : {}),
           ...(activity.propertyId ? { propertyId: activity.propertyId } : {}),
           ...(activity.dealId ? { dealId: activity.dealId } : {}),
+          ...(activity.secondaryCustomerId ? { secondaryCustomerId: activity.secondaryCustomerId } : {}),
+          ...(activity.secondPartyRole ? { secondPartyRole: activity.secondPartyRole } : {}),
         });
       }
 

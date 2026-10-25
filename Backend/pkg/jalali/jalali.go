@@ -130,6 +130,25 @@ func CurrentMonth(now time.Time, loc *time.Location) (from, to time.Time) {
 	return from, next.Add(-time.Nanosecond)
 }
 
+// PreviousMonth returns inclusive [from, to] covering the Jalali month immediately
+// preceding now in loc (e.g. Mehr if now is in Aban, or Esfand of previous year if now is in Farvardin).
+func PreviousMonth(now time.Time, loc *time.Location) (from, to time.Time) {
+	if loc == nil {
+		loc = time.UTC
+	}
+	local := now.In(loc)
+	jy, jm, _ := FromGregorian(local.Year(), int(local.Month()), local.Day())
+	pjm := jm - 1
+	pjy := jy
+	if pjm < 1 {
+		pjm = 12
+		pjy--
+	}
+	from = jalaliDate(pjy, pjm, 1, loc)
+	next := jalaliDate(jy, jm, 1, loc)
+	return from, next.Add(-time.Nanosecond)
+}
+
 func jalaliDate(jy, jm, jd int, loc *time.Location) time.Time {
 	gy, gm, gd := ToGregorian(jy, jm, jd)
 	return time.Date(gy, time.Month(gm), gd, 0, 0, 0, 0, loc)

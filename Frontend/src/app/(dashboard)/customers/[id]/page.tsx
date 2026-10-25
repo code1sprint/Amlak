@@ -14,6 +14,7 @@ import { motion } from "framer-motion";
 import {
   ArrowRightIcon,
   Building2Icon,
+  CalendarIcon,
   CalendarDaysIcon,
   FolderSearchIcon,
   HandshakeIcon,
@@ -38,6 +39,7 @@ import {
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
   USER_ROLE_LABELS,
+  formatLeadSource,
   ActivityStatus,
   ActivityType,
   ACTIVITY_STATUS_COLORS as ACTIVITY_STATUS_COLOR_MAP,
@@ -83,6 +85,7 @@ import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import {
   formatCompact,
   formatCurrency,
+  formatDate,
   formatRelativeTime,
   getInitials,
 } from "@/utils/format";
@@ -98,6 +101,42 @@ import {
   dealTypeFromLeadIntent,
   isLeadOpenForDeal,
 } from "@/modules/deals/deal-entry";
+
+function formatLeadBudget(lead: Lead): string {
+  if (lead.intent === "RENT") {
+    const parts: string[] = [];
+    if (lead.mortgageMax) parts.push(`سقف رهن: ${formatCompact(lead.mortgageMax)}`);
+    if (lead.rentMax) parts.push(`سقف اجاره: ${formatCompact(lead.rentMax)}`);
+    return parts.length > 0 ? parts.join(" · ") : "بودجه نامشخص";
+  }
+  if (lead.budgetMin && lead.budgetMax) {
+    return `بودجه: ${formatCompact(lead.budgetMin)} تا ${formatCompact(lead.budgetMax)}`;
+  }
+  if (lead.budgetMax) {
+    return `سقف بودجه: ${formatCompact(lead.budgetMax)}`;
+  }
+  if (lead.budgetMin) {
+    return `کف بودجه: ${formatCompact(lead.budgetMin)}`;
+  }
+  return "بودجه نامشخص";
+}
+
+function formatLeadSpecs(lead: Lead): string | null {
+  const parts: string[] = [];
+  if (lead.areaMin && lead.areaMax) {
+    parts.push(`متراژ ${lead.areaMin} تا ${lead.areaMax} متر`);
+  } else if (lead.areaMax) {
+    parts.push(`حداکثر ${lead.areaMax} متر`);
+  } else if (lead.areaMin) {
+    parts.push(`حداقل ${lead.areaMin} متر`);
+  }
+
+  if (lead.roomsMin !== undefined && lead.roomsMin !== null) {
+    parts.push(lead.roomsMin === 0 ? "سوئیت" : `حداقل ${lead.roomsMin} خواب`);
+  }
+
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
 
 export default function CustomerDetailPage() {
   const params = useParams<{ id: string }>();
@@ -116,6 +155,7 @@ export default function CustomerDetailPage() {
   const canUpdate = hasPermission(PermissionModule.CUSTOMERS, PermissionAction.UPDATE);
   const canDelete = hasPermission(PermissionModule.CUSTOMERS, PermissionAction.DELETE);
   const canCreateLead = hasPermission(PermissionModule.LEADS, PermissionAction.CREATE);
+  const canUpdateLead = hasPermission(PermissionModule.LEADS, PermissionAction.UPDATE);
   const canReassignLead =
     isCrmManagerRole(currentUser?.role) ||
     hasPermission(PermissionModule.LEADS, PermissionAction.REASSIGN);
@@ -137,6 +177,7 @@ export default function CustomerDetailPage() {
   const [notFound, setNotFound] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
   const [leadOpen, setLeadOpen] = React.useState(false);
+  const [editingLead, setEditingLead] = React.useState<Lead | null>(null);
   const [activityTarget, setActivityTarget] = React.useState<Lead | null>(null);
   const [activityNestedBusy, setActivityNestedBusy] = React.useState(false);
   const [matchTarget, setMatchTarget] = React.useState<Lead | null>(null);
@@ -479,26 +520,55 @@ export default function CustomerDetailPage() {
                         label={FOLLOW_UP_STATUS_LABELS[lead.stage]}
                         colorClassName={FOLLOW_UP_STATUS_COLORS[lead.stage]}
                       />
+                      {lead.source ? (
+                        <Badge variant="secondary" className="font-normal text-xs">
+                          منبع: {formatLeadSource(lead.source)}
+                        </Badge>
+                      ) : null}
+                      {lead.nextContactAt ? (
+                        <Badge
+                          variant="outline"
+                          className="font-normal text-xs text-amber-700 dark:text-amber-400 border-amber-500/30 bg-amber-500/10"
+                        >
+                          <CalendarIcon className="size-3 me-1" />
+                          تماس بعدی: {formatDate(lead.nextContactAt)}
+                        </Badge>
+                      ) : null}
                     </div>
                     <p className="text-sm text-muted-foreground">
                       {lead.preferredAreas.join("، ") || "محله نامشخص"}
-                      {lead.propertyTypes[0]
-                        ? ` · ${PROPERTY_TYPE_LABELS[lead.propertyTypes[0]]}`
+                      {lead.propertyTypes.length > 0
+                        ? ` · ${lead.propertyTypes.map((t) => PROPERTY_TYPE_LABELS[t]).join("، ")}`
                         : ""}
                     </p>
-                    <p className="text-sm font-medium">
-                      {lead.intent === "RENT"
-                        ? lead.rentMax
-                          ? `سقف اجاره: ${formatCompact(lead.rentMax)}`
-                          : lead.mortgageMax
-                            ? `سقف رهن: ${formatCompact(lead.mortgageMax)}`
-                            : "بودجه نامشخص"
-                        : lead.budgetMax
-                          ? `سقف بودجه: ${formatCompact(lead.budgetMax)}`
-                          : "بودجه نامشخص"}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
+                      <span className="font-medium text-foreground">
+                        {formatLeadBudget(lead)}
+                      </span>
+                      {formatLeadSpecs(lead) ? (
+                        <span className="text-muted-foreground">
+                          · {formatLeadSpecs(lead)}
+                        </span>
+                      ) : null}
+                    </div>
+                    {lead.notes ? (
+                      <p className="text-xs text-muted-foreground/90 line-clamp-2 pt-0.5">
+                        <span className="font-medium text-foreground/80">یادداشت: </span>
+                        {lead.notes}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {canUpdateLead ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setEditingLead(lead)}
+                      >
+                        <PencilIcon className="size-4" />
+                        ویرایش
+                      </Button>
+                    ) : null}
                     {canCreateActivity && isActiveLead(lead) ? (
                       <Button
                         variant="outline"
@@ -624,7 +694,46 @@ export default function CustomerDetailPage() {
                 setLeadOpen(false);
                 await loadCustomer();
               }}
+              onCancel={() => setLeadOpen(false)}
             />
+          </div>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
+
+      <ResponsiveDialog
+        open={Boolean(editingLead)}
+        onOpenChange={(open) => {
+          if (!open) setEditingLead(null);
+        }}
+      >
+        <ResponsiveDialogContent className="sm:max-w-2xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>ویرایش لید برای {customer.name}</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
+              ویرایش جزئیات تقاضای خرید یا اجاره مشتری.
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <div className="max-h-[70vh] overflow-y-auto pr-1">
+            {editingLead ? (
+              <LeadForm
+                key={editingLead.id}
+                lead={editingLead}
+                customers={[customer]}
+                consultants={users}
+                defaultCustomerId={customer.id}
+                defaultConsultantId={
+                  canReassignLead
+                    ? customer.assignedConsultantId || currentUser?.id
+                    : currentUser?.id
+                }
+                canReassign={canReassignLead}
+                onSuccess={async () => {
+                  setEditingLead(null);
+                  await loadCustomer();
+                }}
+                onCancel={() => setEditingLead(null)}
+              />
+            ) : null}
           </div>
         </ResponsiveDialogContent>
       </ResponsiveDialog>

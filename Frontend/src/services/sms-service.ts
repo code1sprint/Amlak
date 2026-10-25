@@ -89,6 +89,10 @@ export interface SmsPreviewRequest {
   customerId?: string;
   customerName: string;
   mobile: string;
+  secondPartyCustomerId?: string;
+  secondPartyName?: string;
+  secondPartyMobile?: string;
+  secondPartyRole?: string;
   consultantId?: string;
   consultantName?: string;
   consultantMobile?: string;
@@ -113,6 +117,12 @@ export interface SmsPreviewResponse {
   enabled: boolean;
   mobile: string;
   recipientName: string;
+  secondPartyMobile?: string;
+  secondPartyName?: string;
+  secondPartyRole?: string;
+  willSendSecondParty?: boolean;
+  secondPartySkippedReason?: string;
+  secondPartyBodyPreview?: string;
   consultantMobile?: string;
   consultantName?: string;
   willSendConsultant?: boolean;
@@ -142,6 +152,9 @@ export interface SmsScheduleRequest extends SmsPreviewRequest {
 export interface SmsScheduleResponse {
   confirmation: SmsLog;
   reminder?: SmsLog;
+  secondPartyConfirmation?: SmsLog;
+  secondPartyReminder?: SmsLog;
+  secondPartySkippedReason?: string;
   consultantConfirmation?: SmsLog;
   consultantReminder?: SmsLog;
   consultantSkippedReason?: string;

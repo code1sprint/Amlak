@@ -12,6 +12,7 @@ const (
 	TypeActivityAssigned      = "activity.assigned"
 	TypeActivityOverdue       = "activity.overdue"
 	TypeActivitySoon          = "activity.soon"
+	TypeActivityCoWork        = "activity.cowork"
 	TypeLeadSLAWarning        = "lead.sla_warning"
 	TypeLeadSLABreach         = "lead.sla_breach"
 	TypeLeadLost              = "lead.lost"
@@ -31,6 +32,7 @@ var AllTypes = []string{
 	TypeActivityAssigned,
 	TypeActivityOverdue,
 	TypeActivitySoon,
+	TypeActivityCoWork,
 	TypeLeadSLAWarning,
 	TypeLeadSLABreach,
 	TypeLeadLost,

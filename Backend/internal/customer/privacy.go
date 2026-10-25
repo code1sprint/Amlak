@@ -39,6 +39,22 @@ func CanViewOwnerContact(viewerID, viewerRole, assignedConsultantID string, cons
 	return false
 }
 
+// MaskIranPhone returns a safe masked representation of an Iranian phone/mobile
+// e.g. "09123456789" -> "0912***6789".
+func MaskIranPhone(phone string) string {
+	s := strings.TrimSpace(phone)
+	if s == "" {
+		return ""
+	}
+	if len(s) < 7 {
+		return "••••••••"
+	}
+	if len(s) >= 10 {
+		return s[:4] + "***" + s[len(s)-4:]
+	}
+	return s[:2] + "***" + s[len(s)-2:]
+}
+
 func applyContactPrivacy(resp *CustomerResponse, viewerID, viewerRole string, consultantIDs []string) {
 	if resp == nil {
 		return
@@ -46,8 +62,16 @@ func applyContactPrivacy(resp *CustomerResponse, viewerID, viewerRole string, co
 	// Assignee comes from the stored customer record mapped onto the response.
 	if CanViewOwnerContact(viewerID, viewerRole, resp.AssignedConsultantID, consultantIDs) {
 		resp.ContactRestricted = false
+		resp.MaskedMobile = ""
 		return
 	}
+	// Compute masked mobile before clearing direct contact channels
+	contact := resp.Mobile
+	if strings.TrimSpace(contact) == "" {
+		contact = resp.Phone
+	}
+	resp.MaskedMobile = MaskIranPhone(contact)
+
 	// Restricted viewers: identity + listing agent only. No direct contact channels.
 	resp.Phone = ""
 	resp.Mobile = ""

@@ -315,3 +315,132 @@ func TestCollectNearMisses_TypeDominant(t *testing.T) {
 		t.Fatalf("near misses: %+v", near)
 	}
 }
+
+func TestPassesHardFilter_PropertySupportsRooms(t *testing.T) {
+	in := baseBuyInput()
+	in.RoomsMin = ptrI(3)
+	in.PropertyTypes = nil
+
+	// Apartment with 1 room should fail RoomsMin
+	apt := baseSaleProp()
+	apt.Rooms = 1
+	apt.PropertyType = property.TypeApartment
+	if PassesHardFilter(in, apt, []string{property.StatusAvailable}, DealTypesForIntent(lead.IntentBuy)) {
+		t.Fatal("apartment with rooms < roomsMin should fail")
+	}
+
+	// Shop with 0 rooms should pass because Shop does not support rooms
+	shop := baseSaleProp()
+	shop.Rooms = 0
+	shop.PropertyType = property.TypeShop
+	if !PassesHardFilter(in, shop, []string{property.StatusAvailable}, DealTypesForIntent(lead.IntentBuy)) {
+		t.Fatal("shop with 0 rooms should pass roomsMin hard filter")
+	}
+
+	// Land with 0 rooms should pass
+	land := baseSaleProp()
+	land.Rooms = 0
+	land.PropertyType = property.TypeLand
+	if !PassesHardFilter(in, land, []string{property.StatusAvailable}, DealTypesForIntent(lead.IntentBuy)) {
+		t.Fatal("land with 0 rooms should pass roomsMin hard filter")
+	}
+
+	// Old building with 0 rooms should pass
+	oldBldg := baseSaleProp()
+	oldBldg.Rooms = 0
+	oldBldg.PropertyType = property.TypeOldBuilding
+	if !PassesHardFilter(in, oldBldg, []string{property.StatusAvailable}, DealTypesForIntent(lead.IntentBuy)) {
+		t.Fatal("old building with 0 rooms should pass roomsMin hard filter")
+	}
+}
+
+func TestPassesHardFilter_OldBuildingMatching(t *testing.T) {
+	in := baseBuyInput()
+	in.PropertyTypes = []string{property.TypeOldBuilding}
+	statuses := []string{property.StatusAvailable}
+	deals := DealTypesForIntent(lead.IntentBuy)
+
+	// 1. Exact TypeOldBuilding matches
+	pExact := baseSaleProp()
+	pExact.PropertyType = property.TypeOldBuilding
+	if !PassesHardFilter(in, pExact, statuses, deals) {
+		t.Fatal("exact OLD_BUILDING should pass")
+	}
+	resExact := ScoreProperty(in, pExact)
+	hasReason := false
+	for _, r := range resExact.Reasons {
+		if r == "نوع کلنگی" {
+			hasReason = true
+		}
+	}
+	if !hasReason {
+		t.Fatalf("expected 'نوع کلنگی' reason, got %v", resExact.Reasons)
+	}
+
+	// 2. LAND with HasDilapidatedBuilding matches
+	pLandDilapidated := baseSaleProp()
+	pLandDilapidated.PropertyType = property.TypeLand
+	pLandDilapidated.HasDilapidatedBuilding = true
+	if !PassesHardFilter(in, pLandDilapidated, statuses, deals) {
+		t.Fatal("land with HasDilapidatedBuilding should match OLD_BUILDING")
+	}
+	resLand := ScoreProperty(in, pLandDilapidated)
+	hasLandReason := false
+	for _, r := range resLand.Reasons {
+		if r == "زمین کلنگی مطابق" {
+			hasLandReason = true
+		}
+	}
+	if !hasLandReason {
+		t.Fatalf("expected 'زمین کلنگی مطابق' reason, got %v", resLand.Reasons)
+	}
+
+	// 3. LAND with ExistingBuildingArea > 0 matches
+	pLandArea := baseSaleProp()
+	pLandArea.PropertyType = property.TypeLand
+	pLandArea.ExistingBuildingArea = 150
+	if !PassesHardFilter(in, pLandArea, statuses, deals) {
+		t.Fatal("land with ExistingBuildingArea > 0 should match OLD_BUILDING")
+	}
+
+	// 4. LAND with ConditionDilapidated matches
+	pLandCond := baseSaleProp()
+	pLandCond.PropertyType = property.TypeLand
+	pLandCond.PropertyCondition = property.ConditionDilapidated
+	if !PassesHardFilter(in, pLandCond, statuses, deals) {
+		t.Fatal("land with ConditionDilapidated should match OLD_BUILDING")
+	}
+
+	// 5. HOUSE with ConditionDilapidated matches
+	pHouse := baseSaleProp()
+	pHouse.PropertyType = property.TypeHouse
+	pHouse.PropertyCondition = property.ConditionDilapidated
+	if !PassesHardFilter(in, pHouse, statuses, deals) {
+		t.Fatal("house with ConditionDilapidated should match OLD_BUILDING")
+	}
+	resHouse := ScoreProperty(in, pHouse)
+	hasHouseReason := false
+	for _, r := range resHouse.Reasons {
+		if r == "بنای کلنگی مطابق" {
+			hasHouseReason = true
+		}
+	}
+	if !hasHouseReason {
+		t.Fatalf("expected 'بنای کلنگی مطابق' reason, got %v", resHouse.Reasons)
+	}
+
+	// 6. Normal LAND without dilapidated building should NOT match OLD_BUILDING
+	pNormalLand := baseSaleProp()
+	pNormalLand.PropertyType = property.TypeLand
+	if PassesHardFilter(in, pNormalLand, statuses, deals) {
+		t.Fatal("normal land should NOT match OLD_BUILDING")
+	}
+
+	// 7. Normal APARTMENT should NOT match OLD_BUILDING
+	pNormalApt := baseSaleProp()
+	pNormalApt.PropertyType = property.TypeApartment
+	if PassesHardFilter(in, pNormalApt, statuses, deals) {
+		t.Fatal("normal apartment should NOT match OLD_BUILDING")
+	}
+}
+

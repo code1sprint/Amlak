@@ -9,9 +9,11 @@ import * as React from "react";
 import Link from "next/link";
 import {
   BellRingIcon,
+  CalendarIcon,
   ChevronDownIcon,
   KanbanIcon,
   HandshakeIcon,
+  PencilIcon,
   PlusIcon,
   ShieldOffIcon,
   SparklesIcon,
@@ -26,6 +28,7 @@ import {
   PermissionAction,
   PermissionModule,
   PROPERTY_TYPE_LABELS,
+  formatLeadSource,
 } from "@/constants";
 import { FollowUpStatus, LeadIntent, type Customer, type Lead } from "@/types";
 import { useLeadStore } from "@/store/lead-store";
@@ -70,13 +73,49 @@ import {
   dealTypeFromLeadIntent,
   isLeadOpenForDeal,
 } from "@/modules/deals/deal-entry";
-import { formatCompact } from "@/utils/format";
+import { formatCompact, formatDate } from "@/utils/format";
 import { cn } from "@/lib/utils";
 import { isCrmManagerRole } from "@/lib/crm-access";
 import { isActiveLead } from "@/modules/followups/lead-link-utils";
 
 const SENTINEL = "__all__";
 const STAGES = Object.values(FollowUpStatus);
+
+function formatLeadBudget(lead: Lead): string {
+  if (lead.intent === LeadIntent.RENT) {
+    const parts: string[] = [];
+    if (lead.mortgageMax) parts.push(`سقف رهن: ${formatCompact(lead.mortgageMax)}`);
+    if (lead.rentMax) parts.push(`سقف اجاره: ${formatCompact(lead.rentMax)}`);
+    return parts.length > 0 ? parts.join(" · ") : "بودجه نامشخص";
+  }
+  if (lead.budgetMin && lead.budgetMax) {
+    return `بودجه: ${formatCompact(lead.budgetMin)} تا ${formatCompact(lead.budgetMax)}`;
+  }
+  if (lead.budgetMax) {
+    return `سقف بودجه: ${formatCompact(lead.budgetMax)}`;
+  }
+  if (lead.budgetMin) {
+    return `کف بودجه: ${formatCompact(lead.budgetMin)}`;
+  }
+  return "بودجه نامشخص";
+}
+
+function formatLeadSpecs(lead: Lead): string | null {
+  const parts: string[] = [];
+  if (lead.areaMin && lead.areaMax) {
+    parts.push(`متراژ ${lead.areaMin} تا ${lead.areaMax} متر`);
+  } else if (lead.areaMax) {
+    parts.push(`حداکثر ${lead.areaMax} متر`);
+  } else if (lead.areaMin) {
+    parts.push(`حداقل ${lead.areaMin} متر`);
+  }
+
+  if (lead.roomsMin !== undefined && lead.roomsMin !== null) {
+    parts.push(lead.roomsMin === 0 ? "سوئیت" : `حداقل ${lead.roomsMin} خواب`);
+  }
+
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
 
 export default function LeadsPage() {
   const currentUser = useUserStore((s) => s.currentUser);
@@ -100,6 +139,7 @@ export default function LeadsPage() {
   const [searchBox, setSearchBox] = React.useState(search);
   const [customers, setCustomers] = React.useState<Customer[]>([]);
   const [formOpen, setFormOpen] = React.useState(false);
+  const [editingLead, setEditingLead] = React.useState<Lead | null>(null);
   const [activityTarget, setActivityTarget] = React.useState<Lead | null>(null);
   const [activityNestedBusy, setActivityNestedBusy] = React.useState(false);
   const [matchTarget, setMatchTarget] = React.useState<Lead | null>(null);
@@ -342,26 +382,45 @@ export default function LeadsPage() {
                     label={FOLLOW_UP_STATUS_LABELS[lead.stage]}
                     colorClassName={FOLLOW_UP_STATUS_COLORS[lead.stage]}
                   />
+                  {lead.source ? (
+                    <Badge variant="secondary" className="font-normal text-xs">
+                      منبع: {formatLeadSource(lead.source)}
+                    </Badge>
+                  ) : null}
+                  {lead.nextContactAt ? (
+                    <Badge
+                      variant="outline"
+                      className="font-normal text-xs text-amber-700 dark:text-amber-400 border-amber-500/30 bg-amber-500/10"
+                    >
+                      <CalendarIcon className="size-3 me-1" />
+                      تماس بعدی: {formatDate(lead.nextContactAt)}
+                    </Badge>
+                  ) : null}
                 </div>
                 <p className="text-sm text-muted-foreground">
                   {lead.preferredAreas.join("، ") || "محله نامشخص"}
-                  {lead.propertyTypes[0]
-                    ? ` · ${PROPERTY_TYPE_LABELS[lead.propertyTypes[0]]}`
+                  {lead.propertyTypes.length > 0
+                    ? ` · ${lead.propertyTypes.map((t) => PROPERTY_TYPE_LABELS[t]).join("، ")}`
                     : ""}
                   {" · "}
                   مشاور: {userById.get(lead.assignedConsultantId) ?? "—"}
                 </p>
-                <p className="text-sm">
-                  {lead.intent === LeadIntent.RENT
-                    ? lead.rentMax
-                      ? `سقف اجاره ${formatCompact(lead.rentMax)}`
-                      : lead.mortgageMax
-                        ? `سقف رهن ${formatCompact(lead.mortgageMax)}`
-                        : "بودجه نامشخص"
-                    : lead.budgetMax
-                      ? `سقف بودجه ${formatCompact(lead.budgetMax)}`
-                      : "بودجه نامشخص"}
-                </p>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm">
+                  <span className="font-medium text-foreground">
+                    {formatLeadBudget(lead)}
+                  </span>
+                  {formatLeadSpecs(lead) ? (
+                    <span className="text-muted-foreground">
+                      · {formatLeadSpecs(lead)}
+                    </span>
+                  ) : null}
+                </div>
+                {lead.notes ? (
+                  <p className="text-xs text-muted-foreground/90 line-clamp-2 pt-0.5">
+                    <span className="font-medium text-foreground/80">یادداشت: </span>
+                    {lead.notes}
+                  </p>
+                ) : null}
                 {(lead.matchedPropertyIds?.length ?? 0) > 0 ? (
                   <div className="flex flex-wrap gap-1 pt-1">
                     {lead.matchedPropertyIds!.map((pid) => (
@@ -383,6 +442,19 @@ export default function LeadsPage() {
               (canCreateDeal && isLeadOpenForDeal(lead.stage)) ||
               (canCreateActivity && isActiveLead(lead)) ? (
                 <div className="flex w-full flex-col gap-2 lg:w-auto lg:flex-row lg:items-center">
+                  {canUpdate ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setEditingLead(lead)}
+                      className="w-full justify-center lg:w-auto"
+                      title="ویرایش لید"
+                    >
+                      <PencilIcon className="size-3.5" />
+                      ویرایش
+                    </Button>
+                  ) : null}
+
                   {(canCreateActivity && isActiveLead(lead)) ||
                   (canSuggestMatch && isActiveLead(lead)) ||
                   (canCreateDeal && isLeadOpenForDeal(lead.stage)) ? (
@@ -413,10 +485,23 @@ export default function LeadsPage() {
                         ) : null}
                         {canSuggestMatch && isActiveLead(lead) ? (
                           <DropdownMenuItem
-                            onClick={() => setMatchTarget(lead)}
+                            disabled
+                            className="opacity-60 cursor-not-allowed justify-between"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              toast.info("تطابق هوشمند هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)");
+                            }}
                           >
-                            <SparklesIcon />
-                            تطابق هوشمند
+                            <span className="flex items-center gap-2">
+                              <SparklesIcon className="size-4" />
+                              تطابق هوشمند
+                            </span>
+                            <Badge
+                              variant="secondary"
+                              className="text-[10px] px-1.5 py-0 h-4 font-normal text-muted-foreground"
+                            >
+                              به زودی
+                            </Badge>
                           </DropdownMenuItem>
                         ) : null}
                         {canCreateDeal && isLeadOpenForDeal(lead.stage) ? (
@@ -493,7 +578,41 @@ export default function LeadsPage() {
                 setFormOpen(false);
                 void customerService.getAllCustomers().then(setCustomers);
               }}
+              onCancel={() => setFormOpen(false)}
             />
+          </div>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
+
+      <ResponsiveDialog
+        open={Boolean(editingLead)}
+        onOpenChange={(open) => {
+          if (!open) setEditingLead(null);
+        }}
+      >
+        <ResponsiveDialogContent className="sm:max-w-2xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>ویرایش لید</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
+              ویرایش جزئیات تقاضا، بودجه، متراژ، محله‌ها و مرحله قیف فروش.
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <div className="max-h-[70vh] overflow-y-auto pr-1">
+            {editingLead ? (
+              <LeadForm
+                key={editingLead.id}
+                lead={editingLead}
+                customers={customers}
+                consultants={users}
+                defaultConsultantId={currentUser?.id}
+                canReassign={canReassign}
+                onSuccess={() => {
+                  setEditingLead(null);
+                  void fetchLeads();
+                }}
+                onCancel={() => setEditingLead(null)}
+              />
+            ) : null}
           </div>
         </ResponsiveDialogContent>
       </ResponsiveDialog>

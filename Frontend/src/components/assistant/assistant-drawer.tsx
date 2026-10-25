@@ -13,6 +13,7 @@ import Link from "next/link";
 import { Maximize2Icon, XIcon } from "lucide-react";
 
 import { AssistantPanel } from "@/components/assistant/assistant-panel";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -172,7 +173,15 @@ export function AssistantDrawer() {
         {!isMobile ? <AssistantResizeHandle /> : null}
         <DrawerHeader className="flex flex-row items-start justify-between gap-3 pb-3 text-right md:text-right">
           <div className="min-w-0 flex-1 space-y-0.5">
-            <DrawerTitle>دستیار هوشمند املاک بزرگ پالیز</DrawerTitle>
+            <div className="flex items-center gap-2">
+              <DrawerTitle>دستیار هوشمند املاک بزرگ پالیز</DrawerTitle>
+              <Badge
+                variant="outline"
+                className="border-amber-500/30 bg-amber-500/10 text-[10px] font-medium text-amber-700 dark:text-amber-400"
+              >
+                به زودی
+              </Badge>
+            </div>
             <DrawerDescription>
               پرسش روی لید، فایل، معامله و پیگیری‌های قابل‌مشاهدهٔ شما
             </DrawerDescription>

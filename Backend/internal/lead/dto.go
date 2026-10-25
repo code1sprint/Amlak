@@ -39,6 +39,7 @@ type UpdateLeadRequest struct {
 	AssignedConsultantID *string  `json:"assignedConsultantId" validate:"omitempty"`
 	MatchedPropertyIDs   []string `json:"matchedPropertyIds" validate:"omitempty"`
 	NextContactAt        *string  `json:"nextContactAt" validate:"omitempty"` // RFC3339; empty string clears
+	ClearFields          []string `json:"clearFields" validate:"omitempty"`
 }
 
 type ListLeadsQuery struct {

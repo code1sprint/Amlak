@@ -72,17 +72,22 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 	return nil
 }
 
+func timeBoundFilter(from, to time.Time) bson.M {
+	m := bson.M{"$lte": to}
+	if !from.IsZero() {
+		m["$gte"] = from
+	}
+	return m
+}
+
 func (r *mongoRepository) CountActivities(ctx context.Context, from, to time.Time, consultantID string, byConsultant bool) ([]TypeCount, []ConsultantTypeCount, error) {
 	col := r.col(colActivities)
 	if col == nil {
 		return nil, nil, errormap.ErrInternal
 	}
 	filter := bson.M{
-		"status": activity.StatusCompleted,
-		"completedAt": bson.M{
-			"$gte": from,
-			"$lte": to,
-		},
+		"status":      activity.StatusCompleted,
+		"completedAt": timeBoundFilter(from, to),
 	}
 	if consultantID != "" {
 		filter["consultantId"] = consultantID
@@ -157,7 +162,7 @@ func (r *mongoRepository) CountProperties(ctx context.Context, from, to time.Tim
 	filter := bson.M{
 		"deletedAt": nil,
 		"status":    bson.M{"$ne": property.StatusDraft},
-		"createdAt": bson.M{"$gte": from, "$lte": to},
+		"createdAt": timeBoundFilter(from, to),
 	}
 	if consultantID != "" {
 		filter["consultantId"] = consultantID
@@ -199,7 +204,7 @@ func (r *mongoRepository) ClosedDeals(ctx context.Context, from, to time.Time, c
 	filter := bson.M{
 		"status":    deal.StatusClosed,
 		"deletedAt": nil,
-		"closedAt":  bson.M{"$gte": from, "$lte": to},
+		"closedAt":  timeBoundFilter(from, to),
 	}
 	if consultantID != "" {
 		filter["primaryConsultantId"] = consultantID
@@ -282,7 +287,7 @@ func (r *mongoRepository) ListCohortLeads(ctx context.Context, from, to time.Tim
 	if col == nil {
 		return nil, errormap.ErrInternal
 	}
-	filter := bson.M{"createdAt": bson.M{"$gte": from, "$lte": to}}
+	filter := bson.M{"createdAt": timeBoundFilter(from, to)}
 	if consultantID != "" {
 		filter["assignedConsultantId"] = consultantID
 	}
@@ -438,7 +443,7 @@ func (r *mongoRepository) ListClosedDealCycles(ctx context.Context, from, to tim
 	filter := bson.M{
 		"status":    deal.StatusClosed,
 		"deletedAt": nil,
-		"closedAt":  bson.M{"$gte": from, "$lte": to},
+		"closedAt":  timeBoundFilter(from, to),
 	}
 	if consultantID != "" {
 		filter["primaryConsultantId"] = consultantID
@@ -496,7 +501,7 @@ func (r *mongoRepository) CountFollowUpOnTime(ctx context.Context, from, to time
 	for k, v := range base {
 		sampleFilter[k] = v
 	}
-	sampleFilter["completedAt"] = bson.M{"$gte": from, "$lte": to}
+	sampleFilter["completedAt"] = timeBoundFilter(from, to)
 
 	sample, err = col.CountDocuments(ctx, sampleFilter)
 	if err != nil {
@@ -517,7 +522,7 @@ func (r *mongoRepository) CountFollowUpOnTime(ctx context.Context, from, to time
 	for k, v := range base {
 		excludedFilter[k] = v
 	}
-	excludedFilter["scheduledAt"] = bson.M{"$gte": from, "$lte": to}
+	excludedFilter["scheduledAt"] = timeBoundFilter(from, to)
 	excludedFilter["$or"] = []bson.M{
 		{"completedAt": bson.M{"$exists": false}},
 		{"completedAt": nil},

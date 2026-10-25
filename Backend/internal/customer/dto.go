@@ -54,6 +54,7 @@ type CustomerResponse struct {
 	Tags                 []string `json:"tags"`
 	IsActive             bool     `json:"isActive"`
 	ContactRestricted    bool     `json:"contactRestricted"`
+	MaskedMobile         string   `json:"maskedMobile,omitempty"`
 	CreatedAt            string   `json:"createdAt"`
 	UpdatedAt            string   `json:"updatedAt"`
 }

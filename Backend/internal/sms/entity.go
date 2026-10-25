@@ -18,9 +18,10 @@ const (
 	DefaultStaffTemplateID = 233799
 	DefaultBaseURL         = "https://api.sms.ir/v1"
 
-	RecipientTypeCustomer   = "customer"
-	RecipientTypeConsultant = "consultant"
-	RecipientTypeSuperAdmin = "super_admin"
+	RecipientTypeCustomer          = "customer"
+	RecipientTypeConsultant        = "consultant"
+	RecipientTypeSuperAdmin        = "super_admin"
+	RecipientTypeConsultantPartner = "consultant_partner"
 )
 
 // Settings is the singleton SMS panel configuration.

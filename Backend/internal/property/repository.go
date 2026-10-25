@@ -938,10 +938,36 @@ func (r *mongoRepository) ListForMatch(ctx context.Context, q MatchCandidatesQue
 		}
 	}
 
-	if len(q.PropertyTypes) == 1 {
-		filter["propertyType"] = q.PropertyTypes[0]
-	} else if len(q.PropertyTypes) > 1 {
-		filter["propertyType"] = bson.M{"$in": q.PropertyTypes}
+	if len(q.PropertyTypes) > 0 {
+		hasOldBuilding := false
+		for _, pt := range q.PropertyTypes {
+			if pt == TypeOldBuilding {
+				hasOldBuilding = true
+				break
+			}
+		}
+		if hasOldBuilding {
+			typeOr := []bson.M{
+				{"propertyType": bson.M{"$in": q.PropertyTypes}},
+				{
+					"propertyType": TypeLand,
+					"$or": []bson.M{
+						{"hasDilapidatedBuilding": true},
+						{"existingBuildingArea": bson.M{"$gt": 0}},
+						{"propertyCondition": ConditionDilapidated},
+					},
+				},
+				{
+					"propertyType":      bson.M{"$in": []string{TypeHouse, TypeVilla}},
+					"propertyCondition": ConditionDilapidated,
+				},
+			}
+			filter = mergeAndFilter(filter, bson.M{"$or": typeOr})
+		} else if len(q.PropertyTypes) == 1 {
+			filter["propertyType"] = q.PropertyTypes[0]
+		} else {
+			filter["propertyType"] = bson.M{"$in": q.PropertyTypes}
+		}
 	}
 
 	if len(q.PreferredAreas) > 0 {
@@ -998,7 +1024,13 @@ func (r *mongoRepository) ListForMatch(ctx context.Context, q MatchCandidatesQue
 		filter["area"] = areaFilter
 	}
 	if q.RoomsMin != nil {
-		filter["rooms"] = bson.M{"$gte": *q.RoomsMin}
+		roomsClause := bson.M{
+			"$or": []bson.M{
+				{"rooms": bson.M{"$gte": *q.RoomsMin}},
+				{"propertyType": bson.M{"$in": []string{TypeLand, TypeShop, TypeOldBuilding}}},
+			},
+		}
+		filter = mergeAndFilter(filter, roomsClause)
 	}
 
 	limit := q.Limit
@@ -1381,7 +1413,17 @@ func mergeAndFilter(filter, extra bson.M) bson.M {
 		return filter
 	}
 	if existing, ok := filter["$and"].([]bson.M); ok {
-		return bson.M{"$and": append(existing, extra)}
+		if len(filter) == 1 {
+			return bson.M{"$and": append(existing, extra)}
+		}
+		other := bson.M{}
+		for k, v := range filter {
+			if k != "$and" {
+				other[k] = v
+			}
+		}
+		return bson.M{"$and": append(existing, other, extra)}
 	}
 	return bson.M{"$and": []bson.M{filter, extra}}
 }
+

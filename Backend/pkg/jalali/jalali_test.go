@@ -34,6 +34,36 @@ func TestCurrentMonth_Mehr1405(t *testing.T) {
 	}
 }
 
+func TestPreviousMonth_AbanToMehr(t *testing.T) {
+	loc := time.FixedZone("IRST", 3*3600+30*60)
+	// 1 Aban 1405 = 23 October 2026
+	now := time.Date(2026, time.October, 23, 12, 0, 0, 0, loc)
+	from, to := PreviousMonth(now, loc)
+	wantFrom := time.Date(2026, time.September, 23, 0, 0, 0, 0, loc) // 1 Mehr 1405
+	if !from.Equal(wantFrom) {
+		t.Fatalf("from = %v, want %v", from, wantFrom)
+	}
+	if to.Year() != 2026 || to.Month() != time.October || to.Day() != 22 {
+		t.Fatalf("to date = %v, want 2026-10-22 (30 Mehr)", to)
+	}
+}
+
+func TestPreviousMonth_FarvardinToEsfand(t *testing.T) {
+	loc := time.FixedZone("IRST", 3*3600+30*60)
+	// 5 Farvardin 1405 = 25 March 2026
+	now := time.Date(2026, time.March, 25, 12, 0, 0, 0, loc)
+	from, to := PreviousMonth(now, loc)
+	// Previous month is Esfand 1404: 1 Esfand 1404 = 20 February 2026
+	wantFrom := time.Date(2026, time.February, 20, 0, 0, 0, 0, loc)
+	if !from.Equal(wantFrom) {
+		t.Fatalf("from = %v, want %v", from, wantFrom)
+	}
+	// 1 Farvardin 1405 = 21 March 2026, so Esfand ends 20 March 2026 23:59:59
+	if to.Year() != 2026 || to.Month() != time.March || to.Day() != 20 {
+		t.Fatalf("to date = %v, want 2026-03-20", to)
+	}
+}
+
 func TestCalendarDays_SameDayZero(t *testing.T) {
 	loc := Location()
 	from := time.Date(2026, time.September, 23, 0, 15, 0, 0, loc)

@@ -49,7 +49,7 @@ type CreatePropertyRequest struct {
 	PetsAllowed             string      `json:"petsAllowed" validate:"omitzero,oneof=ALLOWED NOT_ALLOWED"`
 	UtilitiesPayer          string      `json:"utilitiesPayer" validate:"omitzero,oneof=TENANT LANDLORD SHARED"`
 	CommercialRentSubject   string      `json:"commercialRentSubject" validate:"omitzero,oneof=PROPERTY GOODWILL PROPERTY_AND_GOODWILL"`
-	PropertyType            string      `json:"propertyType" validate:"required,oneof=APARTMENT HOUSE VILLA OFFICE SHOP LAND"`
+	PropertyType            string      `json:"propertyType" validate:"required,oneof=APARTMENT HOUSE VILLA OFFICE SHOP LAND OLD_BUILDING COMMERCIAL_RESIDENTIAL WHOLE_BUILDING"`
 	Rooms                   int         `json:"rooms" validate:"omitempty"`
 	MasterRooms             int         `json:"masterRooms" validate:"omitempty"`
 	Floor                   int         `json:"floor" validate:"omitempty"`
@@ -179,7 +179,7 @@ type UpdatePropertyRequest struct {
 	PetsAllowed             *string      `json:"petsAllowed" validate:"omitzero,oneof=ALLOWED NOT_ALLOWED"`
 	UtilitiesPayer          *string      `json:"utilitiesPayer" validate:"omitzero,oneof=TENANT LANDLORD SHARED"`
 	CommercialRentSubject   *string      `json:"commercialRentSubject" validate:"omitzero,oneof=PROPERTY GOODWILL PROPERTY_AND_GOODWILL"`
-	PropertyType            *string      `json:"propertyType" validate:"omitzero,oneof=APARTMENT HOUSE VILLA OFFICE SHOP LAND"`
+	PropertyType            *string      `json:"propertyType" validate:"omitzero,oneof=APARTMENT HOUSE VILLA OFFICE SHOP LAND OLD_BUILDING COMMERCIAL_RESIDENTIAL WHOLE_BUILDING"`
 	Rooms                   *int         `json:"rooms" validate:"omitempty"`
 	MasterRooms             *int         `json:"masterRooms" validate:"omitempty"`
 	Floor                   *int         `json:"floor" validate:"omitempty"`

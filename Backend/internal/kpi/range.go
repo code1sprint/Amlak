@@ -19,6 +19,23 @@ func resolveRange(fromRaw, toRaw string, now time.Time) (from, to time.Time, err
 		return from.UTC(), to.UTC(), nil
 	}
 
+	if strings.EqualFold(fromRaw, "all") || strings.EqualFold(fromRaw, "all_time") {
+		from = time.Time{}
+		if toRaw != "" {
+			to, err = parseBound(toRaw, loc, true)
+			if err != nil {
+				return time.Time{}, time.Time{}, err
+			}
+			return from, to.UTC(), nil
+		}
+		return from, now.UTC(), nil
+	}
+
+	if strings.EqualFold(fromRaw, "prev_month") || strings.EqualFold(fromRaw, "last_month") {
+		from, to = jalali.PreviousMonth(now, loc)
+		return from.UTC(), to.UTC(), nil
+	}
+
 	if fromRaw == "" || toRaw == "" {
 		return time.Time{}, time.Time{}, errormap.New(400, "هر دو پارامتر from و to لازم است", errormap.ErrValidation)
 	}

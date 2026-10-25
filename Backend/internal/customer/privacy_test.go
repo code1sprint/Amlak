@@ -52,6 +52,9 @@ func TestApplyContactPrivacy_RedactsSensitiveFields(t *testing.T) {
 	if !resp.ContactRestricted {
 		t.Fatal("expected restricted")
 	}
+	if resp.MaskedMobile != "0912***1111" {
+		t.Fatalf("expected masked mobile 0912***1111, got %q", resp.MaskedMobile)
+	}
 	if resp.Phone != "" || resp.Mobile != "" || resp.Email != "" || resp.NationalCode != "" || resp.Notes != "" {
 		t.Fatalf("sensitive fields not cleared: %+v", resp)
 	}

@@ -14,7 +14,7 @@ import {
   ResponsiveDialogTitle,
 } from "@/components/shared";
 import * as React from "react";
-import { Loader2Icon, MessageSquareWarningIcon } from "lucide-react";
+import { Loader2Icon, LockIcon, MessageSquareWarningIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { SmsPreviewResponse } from "@/services/sms-service";
@@ -36,6 +36,15 @@ export interface SmsConfirmDialogProps {
 const ROLE_LABELS: Record<string, string> = {
   consultant: "مشاور",
   super_admin: "مدیر ارشد",
+  consultant_partner: "همکار مسئول مشتری",
+};
+
+const PARTY_ROLE_LABELS: Record<string, string> = {
+  SELLER: "فروشنده",
+  LANDLORD: "موجر",
+  BUYER: "خریدار",
+  TENANT: "مستأجر",
+  OTHER: "سایر",
 };
 
 function MetaRow({
@@ -124,10 +133,47 @@ export function SmsConfirmDialog({
                 {customerLabel ? (
                   <MetaRow label="مشتری">{customerLabel}</MetaRow>
                 ) : null}
-                <MetaRow label="گیرنده (مشتری)">{preview.recipientName}</MetaRow>
-                <MetaRow label="موبایل مشتری">
-                  <span dir="ltr">{preview.mobile}</span>
+                <MetaRow label={preview.secondPartyName || preview.secondPartyMobile ? "گیرنده طرف اول" : "گیرنده (مشتری)"}>{preview.recipientName}</MetaRow>
+                <MetaRow label={preview.secondPartyName || preview.secondPartyMobile ? "موبایل طرف اول" : "موبایل مشتری"}>
+                  {preview.mobile?.includes("*") || preview.mobile === "PROTECTED" ? (
+                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <LockIcon className="size-3 text-amber-600 dark:text-amber-400" />
+                      شماره محفوظ نزد آژانس
+                    </span>
+                  ) : (
+                    <span dir="ltr">{preview.mobile}</span>
+                  )}
                 </MetaRow>
+
+                {preview.secondPartyName || preview.secondPartyMobile ? (
+                  <div className="space-y-1 border-t pt-2">
+                    <MetaRow label="گیرنده طرف دوم">
+                      {preview.secondPartyName || "طرف دوم"}
+                      {preview.secondPartyRole ? (
+                        <span className="mr-1 text-[11px] text-muted-foreground">
+                          ({PARTY_ROLE_LABELS[preview.secondPartyRole] ?? preview.secondPartyRole})
+                        </span>
+                      ) : null}
+                    </MetaRow>
+                    <MetaRow label="موبایل طرف دوم">
+                      {preview.secondPartyMobile?.includes("*") || preview.secondPartyMobile === "PROTECTED" ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <LockIcon className="size-3 text-amber-600 dark:text-amber-400" />
+                          شماره محفوظ نزد آژانس
+                        </span>
+                      ) : preview.secondPartyMobile ? (
+                        <span dir="ltr">{preview.secondPartyMobile}</span>
+                      ) : (
+                        <span className="text-muted-foreground">ثبت نشده</span>
+                      )}
+                    </MetaRow>
+                    {preview.secondPartySkippedReason ? (
+                      <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                        {preview.secondPartySkippedReason}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
 
                 {staffSending.length > 0 ? (
                   <div className="space-y-1.5 border-t pt-2">
@@ -200,12 +246,23 @@ export function SmsConfirmDialog({
 
               <div>
                 <p className="mb-1 font-medium sm:mb-1.5">
-                  پیش‌نمایش پیام (مشتری)
+                  پیش‌نمایش پیام ({preview.secondPartyName || preview.secondPartyMobile ? "طرف اول" : "مشتری"})
                 </p>
                 <pre className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-lg border bg-muted/40 p-2 text-[11px] leading-relaxed sm:max-h-36 sm:p-2.5 sm:text-xs">
                   {preview.bodyPreview}
                 </pre>
               </div>
+
+              {preview.secondPartyBodyPreview ? (
+                <div>
+                  <p className="mb-1 font-medium sm:mb-1.5">
+                    پیش‌نمایش پیام (طرف دوم{preview.secondPartyName ? ` / ${preview.secondPartyName}` : ""})
+                  </p>
+                  <pre className="max-h-28 overflow-y-auto whitespace-pre-wrap rounded-lg border bg-muted/40 p-2 text-[11px] leading-relaxed sm:max-h-36 sm:p-2.5 sm:text-xs">
+                    {preview.secondPartyBodyPreview}
+                  </pre>
+                </div>
+              ) : null}
               {hasStaffPreview ? (
                 <div>
                   <p className="mb-1 font-medium sm:mb-1.5">

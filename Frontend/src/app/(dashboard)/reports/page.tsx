@@ -369,7 +369,7 @@ export default function ReportsPage() {
               <SelectField
                 value={dateRange}
                 onValueChange={setDateRange}
-                triggerClassName="h-9 w-[160px]"
+                triggerClassName="h-9 w-[170px]"
                 options={REPORT_DATE_RANGES.map((r) => ({ value: r.value, label: r.label }))}
               />
             ),

@@ -12,21 +12,21 @@ import {
   useForm,
 } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2Icon } from "lucide-react";
+import { Loader2Icon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import {
   LEAD_INTENT_LABELS,
+  LEAD_SOURCE_OPTIONS,
   LEAD_STAGE_LABELS,
   PROPERTY_TYPE_LABELS,
   SELECTABLE_PROPERTY_TYPES,
   USER_ROLE_LABELS,
-  selectablePropertyTypeValue,
+  formatLeadSource,
 } from "@/constants";
 import {
   FollowUpStatus,
   LeadIntent,
-  PropertyType,
   type Customer,
   type Lead,
   type User,
@@ -45,9 +45,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  SearchableSelect,
+  type SearchableSelectOption,
+} from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import {
   formValuesToCreateLeadInput,
+  formValuesToUpdateLeadInput,
   leadDefaultValues,
   leadSchema,
   parseOptionalAmount,
@@ -57,14 +62,72 @@ import {
 export interface LeadFormProps {
   customers: Customer[];
   consultants: User[];
+  /** When provided, the form operates in edit mode for this lead. */
+  lead?: Lead | null;
   /** Prefill customer when opened from a customer profile. */
   defaultCustomerId?: string;
   defaultConsultantId?: string;
   /** When false, consultant field is locked to default/self. */
   canReassign?: boolean;
   onSuccess?: (lead: Lead) => void;
+  onCancel?: () => void;
   className?: string;
 }
+
+export { LEAD_SOURCE_OPTIONS };
+
+/** لیست محله‌های معروف و پرتقاضای شهر اردبیل */
+export const ARDEBIL_NEIGHBORHOODS: readonly string[] = [
+  "کارشناسان",
+  "حافظ",
+  "شریعتی",
+  "شهرک آزادی",
+  "دانشگاه",
+  "والی",
+  "میدان یحیوی",
+  "شورابیل",
+  "کوثر",
+  "نیایش",
+  "شهرک سبلان",
+  "شهرک رضوان",
+  "شهرک مخابرات",
+  "بعثت",
+  "بسیج",
+  "شهید رجایی",
+  "معلم",
+  "قدس",
+  "میدان سرچشمه",
+  "میدان ارتش",
+  "میدان قیام",
+  "پیرعبدالملک",
+  "عالی‌قاپو",
+  "تازه شهر",
+  "طوی",
+  "دانش",
+  "گلستان",
+  "فدک",
+  "باغمیشه",
+  "دروازه مشگین",
+  "ایستگاه سرعین",
+  "ژاندارمری",
+  "پشت مصلای اردبیل",
+  "سعدی",
+  "ملامومن",
+  "منصوریه",
+  "یعقوبیه",
+  "ابراهیم‌آباد",
+  "سینا",
+  "جامی",
+] as const;
+
+const ROOMS_OPTIONS = [
+  { value: "0", label: "بدون خواب (سوئیت)" },
+  { value: "1", label: "حداقل ۱ خواب" },
+  { value: "2", label: "حداقل ۲ خواب" },
+  { value: "3", label: "حداقل ۳ خواب" },
+  { value: "4", label: "حداقل ۴ خواب" },
+  { value: "5", label: "حداقل ۵ خواب به بالا" },
+] as const;
 
 function customerOptionLabel(customer: Customer): string {
   if (customer.contactRestricted) return `${customer.name} — شماره محفوظ`;
@@ -81,6 +144,23 @@ function mapLeadCreateError(err: unknown): string {
   };
   if (message && map[message]) return map[message];
   return message || "ثبت لید ناموفق بود";
+}
+
+function mapLeadUpdateError(err: unknown): string {
+  const message = err instanceof Error ? err.message : "";
+  const map: Record<string, string> = {
+    "انتقال مالکیت لید فعلاً غیرفعال است":
+      "شما مجوز انتقال مالکیت این لید به مشاور دیگر را ندارید",
+    "lead access denied": "شما به این لید دسترسی ندارید",
+    "budgetMin نمی‌تواند از budgetMax بیشتر باشد":
+      "کف بودجه نمی‌تواند از سقف بودجه بیشتر باشد",
+    "areaMin نمی‌تواند از areaMax بیشتر باشد":
+      "حداقل متراژ نمی‌تواند از حداکثر متراژ بیشتر باشد",
+    "owner contact is restricted":
+      "اطلاعات تماس مشتری محفوظ است و امکان ویرایش لید وجود ندارد",
+  };
+  if (message && map[message]) return map[message];
+  return message || "ویرایش لید ناموفق بود";
 }
 
 function Field({
@@ -113,21 +193,74 @@ function Field({
 export function LeadForm({
   customers,
   consultants,
+  lead,
   defaultCustomerId,
   defaultConsultantId,
   canReassign = false,
   onSuccess,
+  onCancel,
   className,
 }: LeadFormProps) {
+  const isEdit = Boolean(lead);
   const createLead = useLeadStore((s) => s.createLead);
-  const [areaDraft, setAreaDraft] = React.useState("");
-  const initialCustomer = customers.find((c) => c.id === defaultCustomerId);
+  const updateLead = useLeadStore((s) => s.updateLead);
+  const [customAreaDraft, setCustomAreaDraft] = React.useState("");
 
   const consultantPool = React.useMemo(() => {
     if (canReassign) return consultants;
-    const self = consultants.find((u) => u.id === defaultConsultantId);
+    const targetId = lead?.assignedConsultantId ?? defaultConsultantId;
+    const self = consultants.find((u) => u.id === targetId);
     return self ? [self] : consultants.slice(0, 1);
-  }, [canReassign, consultants, defaultConsultantId]);
+  }, [canReassign, consultants, defaultConsultantId, lead?.assignedConsultantId]);
+
+  const customerSelectOptions = React.useMemo<SearchableSelectOption[]>(() => {
+    return customers.map((c) => ({
+      value: c.id,
+      label: customerOptionLabel(c),
+      keywords: `${c.name} ${c.mobile}`,
+    }));
+  }, [customers]);
+
+  const neighborhoodOptions = React.useMemo<SearchableSelectOption[]>(() => {
+    return ARDEBIL_NEIGHBORHOODS.map((name) => ({
+      value: name,
+      label: name,
+      keywords: `اردبیل محله ${name}`,
+    }));
+  }, []);
+
+  const buildInitialValues = React.useCallback((): LeadFormValues => {
+    if (lead) {
+      return {
+        customerId: lead.customerId,
+        intent: lead.intent,
+        stage: lead.stage,
+        source: lead.source ? formatLeadSource(lead.source) : "",
+        budgetMin: lead.budgetMin ?? undefined,
+        budgetMax: lead.budgetMax ?? undefined,
+        mortgageMax: lead.mortgageMax ?? undefined,
+        rentMax: lead.rentMax ?? undefined,
+        propertyTypes: lead.propertyTypes ?? [],
+        preferredAreas: lead.preferredAreas ?? [],
+        areaMin: lead.areaMin ?? undefined,
+        areaMax: lead.areaMax ?? undefined,
+        roomsMin: lead.roomsMin ?? undefined,
+        notes: lead.notes || "",
+        assignedConsultantId: lead.assignedConsultantId,
+        ownerMobile: "",
+        contactRestricted: false,
+      };
+    }
+    const initialCustomer = customers.find((c) => c.id === defaultCustomerId);
+    return {
+      ...leadDefaultValues,
+      customerId: defaultCustomerId ?? "",
+      assignedConsultantId: defaultConsultantId ?? "",
+      stage: FollowUpStatus.NEW,
+      contactRestricted: Boolean(initialCustomer?.contactRestricted),
+      ownerMobile: "",
+    };
+  }, [lead, customers, defaultCustomerId, defaultConsultantId]);
 
   const {
     register,
@@ -135,18 +268,16 @@ export function LeadForm({
     handleSubmit,
     watch,
     setValue,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<LeadFormValues>({
     resolver: zodResolver(leadSchema) as Resolver<LeadFormValues>,
-    defaultValues: {
-      ...leadDefaultValues,
-      customerId: defaultCustomerId ?? "",
-      assignedConsultantId: defaultConsultantId ?? "",
-      stage: FollowUpStatus.NEW,
-      contactRestricted: Boolean(initialCustomer?.contactRestricted),
-      ownerMobile: "",
-    },
+    defaultValues: buildInitialValues(),
   });
+
+  React.useEffect(() => {
+    reset(buildInitialValues());
+  }, [lead, reset, buildInitialValues]);
 
   const intent = watch("intent");
   const preferredAreas = watch("preferredAreas") ?? [];
@@ -156,6 +287,7 @@ export function LeadForm({
   const prevCustomerId = React.useRef(customerId);
 
   React.useEffect(() => {
+    if (isEdit) return;
     const selected = customers.find((c) => c.id === customerId);
     const nextRestricted = Boolean(selected?.contactRestricted);
     setValue("contactRestricted", nextRestricted);
@@ -163,95 +295,89 @@ export function LeadForm({
       if (nextRestricted) setValue("ownerMobile", "");
       prevCustomerId.current = customerId;
     }
-  }, [customerId, customers, setValue]);
+  }, [customerId, customers, isEdit, setValue]);
 
   const onSubmit = async (values: LeadFormValues) => {
     try {
-      const payload = formValuesToCreateLeadInput(values);
-      if (values.intent === LeadIntent.RENT) {
-        payload.budgetMax = undefined;
-        payload.budgetMin = undefined;
+      if (isEdit && lead) {
+        const payload = formValuesToUpdateLeadInput(values, lead);
+        const updated = await updateLead(lead.id, payload);
+        toast.success("لید با موفقیت به‌روزرسانی شد");
+        onSuccess?.(updated);
       } else {
-        payload.rentMax = undefined;
-        payload.mortgageMax = undefined;
+        const payload = formValuesToCreateLeadInput(values);
+        if (values.intent === LeadIntent.RENT) {
+          payload.budgetMax = undefined;
+          payload.budgetMin = undefined;
+        } else {
+          payload.rentMax = undefined;
+          payload.mortgageMax = undefined;
+        }
+        const created = await createLead(payload);
+        toast.success("لید با موفقیت ثبت شد");
+        onSuccess?.(created);
       }
-      const created = await createLead(payload);
-      toast.success("لید با موفقیت ثبت شد");
-      onSuccess?.(created);
     } catch (err) {
-      toast.error(mapLeadCreateError(err));
+      toast.error(isEdit ? mapLeadUpdateError(err) : mapLeadCreateError(err));
     }
   };
 
-  const addArea = () => {
-    const value = areaDraft.trim();
-    if (!value || preferredAreas.includes(value)) return;
-    setValue("preferredAreas", [...preferredAreas, value], { shouldValidate: true });
-    setAreaDraft("");
+  const handleAddArea = (area: string) => {
+    const clean = area.trim();
+    if (!clean || preferredAreas.includes(clean)) return;
+    setValue("preferredAreas", [...preferredAreas, clean], {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
+  };
+
+  const handleRemoveArea = (area: string) => {
+    setValue(
+      "preferredAreas",
+      preferredAreas.filter((a) => a !== area),
+      { shouldValidate: true, shouldDirty: true },
+    );
   };
 
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className={cn("space-y-4", className)}
+      className={cn("space-y-5", className)}
       noValidate
     >
+      {/* ردیف ۱: اطلاعات پایه و انتساب */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="مشتری" required error={errors.customerId?.message}>
-          <Controller
-            control={control}
-            name="customerId"
-            render={({ field }) => (
-              <Select
-                value={field.value || null}
-                onValueChange={(v) => field.onChange(v ?? "")}
-                items={customers.map((c) => ({
-                  value: c.id,
-                  label: customerOptionLabel(c),
-                }))}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue placeholder="انتخاب مشتری" />
-                </SelectTrigger>
-                <SelectContent>
-                  {customers.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {customerOptionLabel(c)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          />
+          {isEdit ? (
+            <div className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-muted/60 px-3 py-1 text-sm text-foreground">
+              <span className="font-medium">
+                {customers.find((c) => c.id === (lead?.customerId ?? customerId))?.name ||
+                  lead?.customerId ||
+                  customerId}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                (مشتری لید قابل تغییر نیست)
+              </span>
+            </div>
+          ) : (
+            <Controller
+              control={control}
+              name="customerId"
+              render={({ field }) => (
+                <SearchableSelect
+                  id="customerId"
+                  aria-label="مشتری"
+                  value={field.value || undefined}
+                  onValueChange={(v) => field.onChange(v)}
+                  options={customerSelectOptions}
+                  placeholder="انتخاب یا جستجوی مشتری…"
+                  searchPlaceholder="جستجوی نام یا شماره مشتری…"
+                  emptyText="مشتری‌ای یافت نشد"
+                />
+              )}
+            />
+          )}
         </Field>
-
-        {contactRestricted ? (
-          <div className="space-y-2 sm:col-span-2">
-            <Field
-              label="شماره موبایل مشتری"
-              htmlFor="ownerMobile"
-              required
-              error={errors.ownerMobile?.message}
-            >
-              <Controller
-                control={control}
-                name="ownerMobile"
-                render={({ field }) => (
-                  <PhoneInput
-                    id="ownerMobile"
-                    value={field.value}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    name={field.name}
-                  />
-                )}
-              />
-            </Field>
-            <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-950 dark:text-amber-100">
-              شماره این مشتری محفوظ است؛ برای ثبت لید باید همان شماره را خودتان وارد کنید. در صورت تطابق، این مشتری به شما منتقل می‌شود.
-            </p>
-          </div>
-        ) : null}
 
         <Field label="مشاور مسئول" required error={errors.assignedConsultantId?.message}>
           <Controller
@@ -282,35 +408,35 @@ export function LeadForm({
           />
         </Field>
 
-        <Field label="نوع قصد" required error={errors.intent?.message}>
-          <Controller
-            control={control}
-            name="intent"
-            render={({ field }) => (
-              <Select
-                value={field.value}
-                onValueChange={field.onChange}
-                items={Object.values(LeadIntent).map((v) => ({
-                  value: v,
-                  label: LEAD_INTENT_LABELS[v],
-                }))}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.values(LeadIntent).map((v) => (
-                    <SelectItem key={v} value={v}>
-                      {LEAD_INTENT_LABELS[v]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          />
-        </Field>
+        {!isEdit && contactRestricted ? (
+          <div className="space-y-2 sm:col-span-2">
+            <Field
+              label="شماره موبایل مشتری"
+              htmlFor="ownerMobile"
+              required
+              error={errors.ownerMobile?.message}
+            >
+              <Controller
+                control={control}
+                name="ownerMobile"
+                render={({ field }) => (
+                  <PhoneInput
+                    id="ownerMobile"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    name={field.name}
+                  />
+                )}
+              />
+            </Field>
+            <p className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-950 dark:text-amber-100">
+              شماره این مشتری محفوظ است؛ برای ثبت لید باید همان شماره را خودتان وارد کنید. در صورت تطابق، این مشتری به شما منتقل می‌شود.
+            </p>
+          </div>
+        ) : null}
 
-        <Field label="مرحله قیف" required error={errors.stage?.message}>
+        <Field label="مرحله قیف تقاضا" required error={errors.stage?.message}>
           <Controller
             control={control}
             name="stage"
@@ -338,100 +464,357 @@ export function LeadForm({
           />
         </Field>
 
-        <Field label="نوع ملک">
-          <Select
-            value={
-              selectablePropertyTypeValue(propertyTypes[0]) ||
-              PropertyType.APARTMENT
-            }
-            onValueChange={(v) =>
-              setValue("propertyTypes", [v as PropertyType], { shouldValidate: true })
-            }
-            items={SELECTABLE_PROPERTY_TYPES.map((v) => ({
-              value: v,
-              label: PROPERTY_TYPE_LABELS[v],
-            }))}
-          >
-            <SelectTrigger className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SELECTABLE_PROPERTY_TYPES.map((v) => (
-                <SelectItem key={v} value={v}>
-                  {PROPERTY_TYPE_LABELS[v]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        <Field label="منبع ورودی سرنخ" htmlFor="source" error={errors.source?.message}>
+          <Controller
+            control={control}
+            name="source"
+            render={({ field }) => {
+              const formattedCurrent = field.value ? formatLeadSource(field.value) : "";
+              const options = formattedCurrent && !LEAD_SOURCE_OPTIONS.includes(formattedCurrent as any)
+                ? [formattedCurrent, ...LEAD_SOURCE_OPTIONS]
+                : LEAD_SOURCE_OPTIONS;
 
-        <Field
-          label={intent === LeadIntent.RENT ? "سقف اجاره / رهن" : "سقف بودجه"}
-          htmlFor="budget"
-          error={
-            intent === LeadIntent.RENT
-              ? errors.rentMax?.message
-              : errors.budgetMax?.message
-          }
-        >
-          <NumberInput
-            id="budget"
-            placeholder="0"
-            groupThousands
-            {...register(intent === LeadIntent.RENT ? "rentMax" : "budgetMax", {
-              setValueAs: parseOptionalAmount,
-            })}
+              return (
+                <Select
+                  value={formattedCurrent || null}
+                  onValueChange={(v) => field.onChange(v ?? "")}
+                  items={options.map((s) => ({
+                    value: s,
+                    label: s,
+                  }))}
+                >
+                  <SelectTrigger id="source" className="w-full">
+                    <SelectValue placeholder="انتخاب منبع سرنخ (اختیاری)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {options.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {s}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              );
+            }}
           />
         </Field>
       </div>
 
-      <Field label="محله‌های موردنظر">
-        <div className="flex gap-2">
-          <Input
-            value={areaDraft}
-            onChange={(e) => setAreaDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addArea();
-              }
-            }}
-            placeholder="مثلاً سعادت‌آباد + Enter"
-          />
-          <Button type="button" variant="outline" onClick={addArea}>
-            افزودن
-          </Button>
-        </div>
-        {preferredAreas.length > 0 ? (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {preferredAreas.map((area) => (
-              <button
-                key={area}
-                type="button"
-                className="rounded-md border px-2 py-0.5 text-xs hover:bg-muted"
-                onClick={() =>
-                  setValue(
-                    "preferredAreas",
-                    preferredAreas.filter((a) => a !== area),
-                    { shouldValidate: true },
-                  )
-                }
-              >
-                {area} ×
-              </button>
-            ))}
+      <div className="border-t pt-4">
+        {/* ردیف ۲: نوع قصد و انواع ملک */}
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="نوع قصد تقاضا" required error={errors.intent?.message}>
+              <Controller
+                control={control}
+                name="intent"
+                render={({ field }) => (
+                  <Select
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    items={Object.values(LeadIntent).map((v) => ({
+                      value: v,
+                      label: LEAD_INTENT_LABELS[v],
+                    }))}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.values(LeadIntent).map((v) => (
+                        <SelectItem key={v} value={v}>
+                          {LEAD_INTENT_LABELS[v]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </Field>
+
+            <Field
+              label="انواع ملک مورد قبول"
+              error={errors.propertyTypes?.message}
+            >
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {SELECTABLE_PROPERTY_TYPES.map((type) => {
+                  const isSelected = propertyTypes.includes(type);
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => {
+                        const next = isSelected
+                          ? propertyTypes.filter((t) => t !== type)
+                          : [...propertyTypes, type];
+                        setValue("propertyTypes", next, {
+                          shouldValidate: true,
+                          shouldDirty: true,
+                        });
+                      }}
+                      className={cn(
+                        "flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
+                        isSelected
+                          ? "border-primary bg-primary/10 text-primary font-semibold ring-1 ring-primary"
+                          : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "inline-flex size-3 items-center justify-center rounded-sm border text-[9px]",
+                          isSelected
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-muted-foreground/40",
+                        )}
+                      >
+                        {isSelected ? "✓" : ""}
+                      </span>
+                      {PROPERTY_TYPE_LABELS[type]}
+                    </button>
+                  );
+                })}
+              </div>
+            </Field>
           </div>
+
+          {/* ردیف ۳: بودجه مالی متناسب با قصد */}
+          {intent === LeadIntent.BUY ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field
+                label="کف بودجه خرید (تومان)"
+                htmlFor="budgetMin"
+                error={errors.budgetMin?.message}
+              >
+                <NumberInput
+                  id="budgetMin"
+                  placeholder="مثلاً ۱,۵۰۰,۰۰۰,۰۰۰"
+                  groupThousands
+                  {...register("budgetMin", {
+                    setValueAs: parseOptionalAmount,
+                  })}
+                />
+              </Field>
+              <Field
+                label="سقف بودجه خرید (تومان)"
+                htmlFor="budgetMax"
+                error={errors.budgetMax?.message}
+              >
+                <NumberInput
+                  id="budgetMax"
+                  placeholder="مثلاً ۳,۰۰۰,۰۰۰,۰۰۰"
+                  groupThousands
+                  {...register("budgetMax", {
+                    setValueAs: parseOptionalAmount,
+                  })}
+                />
+              </Field>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field
+                label="سقف ودیعه / رهن (تومان)"
+                htmlFor="mortgageMax"
+                error={errors.mortgageMax?.message}
+              >
+                <NumberInput
+                  id="mortgageMax"
+                  placeholder="مثلاً ۴۰۰,۰۰۰,۰۰۰"
+                  groupThousands
+                  {...register("mortgageMax", {
+                    setValueAs: parseOptionalAmount,
+                  })}
+                />
+              </Field>
+              <Field
+                label="سقف اجاره ماهیانه (تومان)"
+                htmlFor="rentMax"
+                error={errors.rentMax?.message}
+              >
+                <NumberInput
+                  id="rentMax"
+                  placeholder="مثلاً ۱۵,۰۰۰,۰۰۰"
+                  groupThousands
+                  {...register("rentMax", {
+                    setValueAs: parseOptionalAmount,
+                  })}
+                />
+              </Field>
+            </div>
+          )}
+
+          {/* ردیف ۴: متراژ و تعداد خواب */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Field
+              label="حداقل متراژ (مترمربع)"
+              htmlFor="areaMin"
+              error={errors.areaMin?.message}
+            >
+              <NumberInput
+                id="areaMin"
+                placeholder="مثلاً ۸۰"
+                groupThousands
+                {...register("areaMin", {
+                  setValueAs: parseOptionalAmount,
+                })}
+              />
+            </Field>
+
+            <Field
+              label="حداکثر متراژ (مترمربع)"
+              htmlFor="areaMax"
+              error={errors.areaMax?.message}
+            >
+              <NumberInput
+                id="areaMax"
+                placeholder="مثلاً ۱۶۰"
+                groupThousands
+                {...register("areaMax", {
+                  setValueAs: parseOptionalAmount,
+                })}
+              />
+            </Field>
+
+            <Field
+              label="حداقل تعداد خواب"
+              htmlFor="roomsMin"
+              error={errors.roomsMin?.message}
+            >
+              <Controller
+                control={control}
+                name="roomsMin"
+                render={({ field }) => (
+                  <Select
+                    value={
+                      field.value !== undefined && field.value !== null
+                        ? String(field.value)
+                        : "any"
+                    }
+                    onValueChange={(v) => {
+                      field.onChange(v === "any" ? undefined : Number(v));
+                    }}
+                    items={[
+                      { value: "any", label: "بدون محدودیت" },
+                      ...ROOMS_OPTIONS,
+                    ]}
+                  >
+                    <SelectTrigger id="roomsMin" className="w-full">
+                      <SelectValue placeholder="بدون محدودیت" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="any">بدون محدودیت</SelectItem>
+                      {ROOMS_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </Field>
+          </div>
+
+          {/* ردیف ۵: محله‌های مدنظر (سلکت‌باکس با قابلیت جستجو در محله‌های معروف اردبیل) */}
+          <Field label="محله‌های مدنظر (شهر اردبیل)">
+            <div className="space-y-2.5">
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="flex-1">
+                  <SearchableSelect
+                    options={neighborhoodOptions}
+                    onValueChange={(val) => {
+                      if (val) handleAddArea(val);
+                    }}
+                    placeholder="جستجو و انتخاب از محله‌های معروف اردبیل…"
+                    searchPlaceholder="جستجوی محله در اردبیل (حافظ، کارشناسان، …)…"
+                    emptyText="محله‌ای یافت نشد"
+                  />
+                </div>
+                <div className="flex gap-1.5 sm:w-auto">
+                  <Input
+                    value={customAreaDraft}
+                    onChange={(e) => setCustomAreaDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (customAreaDraft.trim()) {
+                          handleAddArea(customAreaDraft.trim());
+                          setCustomAreaDraft("");
+                        }
+                      }
+                    }}
+                    placeholder="سایر محله‌ها…"
+                    className="h-8 text-xs sm:w-36"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 shrink-0 text-xs"
+                    onClick={() => {
+                      if (customAreaDraft.trim()) {
+                        handleAddArea(customAreaDraft.trim());
+                        setCustomAreaDraft("");
+                      }
+                    }}
+                  >
+                    افزودن
+                  </Button>
+                </div>
+              </div>
+
+              {preferredAreas.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {preferredAreas.map((area) => (
+                    <span
+                      key={area}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary"
+                    >
+                      <span>{area}</span>
+                      <button
+                        type="button"
+                        className="rounded-full text-muted-foreground hover:bg-primary/20 hover:text-foreground"
+                        onClick={() => handleRemoveArea(area)}
+                        aria-label={`حذف محله ${area}`}
+                      >
+                        <XIcon className="size-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-muted-foreground">
+                  محله‌های پرتقاضا را از سلکت‌باکس جستجو کنید تا سیستم در ماژول تطابق هوشمند این محله‌ها را در اولویت بالاتر قرار دهد.
+                </p>
+              )}
+            </div>
+          </Field>
+
+          {/* ردیف ۶: یادداشت و جزئیات */}
+          <Field label="یادداشت و نیازمندی‌های خاص" htmlFor="notes" error={errors.notes?.message}>
+            <Textarea
+              id="notes"
+              rows={2}
+              placeholder="مثلاً: طبقه اول تا سوم آسانسوردار، حتماً پارکینگ اختصاصی داشته باشد…"
+              {...register("notes")}
+            />
+          </Field>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-end gap-2 pt-2">
+        {onCancel ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onCancel}
+            disabled={isSubmitting}
+          >
+            انصراف
+          </Button>
         ) : null}
-      </Field>
-
-      <Field label="یادداشت" htmlFor="notes" error={errors.notes?.message}>
-        <Textarea id="notes" rows={3} placeholder="جزئیات نیاز مشتری…" {...register("notes")} />
-      </Field>
-
-      <div className="flex justify-end pt-2">
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? <Loader2Icon className="animate-spin" /> : null}
-          ثبت لید
+          {isEdit ? "ذخیره تغییرات لید" : "ثبت لید در قیف"}
         </Button>
       </div>
     </form>

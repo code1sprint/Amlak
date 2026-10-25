@@ -25,6 +25,9 @@ const PROPERTY_GRADIENTS: Record<PropertyType, string> = {
   [PropertyType.OFFICE]: "from-[var(--chart-slate)]/80 to-[var(--foreground)]/70",
   [PropertyType.SHOP]: "from-[var(--chart-rose)]/80 to-[var(--brand-secondary)]/80",
   [PropertyType.LAND]: "from-[var(--chart-emerald)]/80 to-[var(--success)]/80",
+  [PropertyType.OLD_BUILDING]: "from-[var(--chart-amber)]/80 to-[var(--destructive)]/70",
+  [PropertyType.COMMERCIAL_RESIDENTIAL]: "from-[var(--chart-cyan)]/80 to-[var(--brand-primary)]/80",
+  [PropertyType.WHOLE_BUILDING]: "from-[var(--brand-primary)]/80 to-[var(--chart-slate)]/80",
 };
 
 /** Lucide icon per property type for placeholder overlays. */
@@ -35,6 +38,9 @@ const PROPERTY_ICONS: Record<PropertyType, LucideIcon> = {
   [PropertyType.OFFICE]: Building2Icon,
   [PropertyType.SHOP]: StoreIcon,
   [PropertyType.LAND]: LandPlotIcon,
+  [PropertyType.OLD_BUILDING]: HomeIcon,
+  [PropertyType.COMMERCIAL_RESIDENTIAL]: Building2Icon,
+  [PropertyType.WHOLE_BUILDING]: BuildingIcon,
 };
 
 /** Deterministic gradient for a property (falls back to its type). */

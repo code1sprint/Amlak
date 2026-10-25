@@ -9,7 +9,7 @@
  */
 
 import * as React from "react";
-import { endOfMonth, startOfMonth } from "date-fns-jalali";
+import { reportRangeBounds } from "@/modules/reports/report-range";
 
 import { isCrmManagerRole } from "@/lib/crm-access";
 import * as activityService from "@/services/activity-service";
@@ -228,7 +228,7 @@ async function resolveCustomerNames(
  * Hook
  * -------------------------------------------------------------------------- */
 
-export function useDashboardData(): DashboardData {
+export function useDashboardData(rangePreset: string = "month"): DashboardData {
   const currentUser = useUserStore((s) => s.currentUser);
   const isManager = isCrmManagerRole(currentUser?.role);
 
@@ -243,9 +243,7 @@ export function useDashboardData(): DashboardData {
 
   React.useEffect(() => {
     let cancelled = false;
-    const now = new Date();
-    const from = startOfMonth(now).toISOString();
-    const to = endOfMonth(now).toISOString();
+    const { from, to } = reportRangeBounds(rangePreset);
 
     async function loadKpi(): Promise<void> {
       setKpiLoading(true);
@@ -262,6 +260,17 @@ export function useDashboardData(): DashboardData {
         if (!cancelled) setKpiLoading(false);
       }
     }
+
+    void loadKpi();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [rangePreset]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const now = new Date();
 
     async function loadLists(): Promise<void> {
       setListsLoading(true);
@@ -318,8 +327,6 @@ export function useDashboardData(): DashboardData {
       }
     }
 
-    setError(null);
-    void loadKpi();
     void loadLists();
 
     return () => {

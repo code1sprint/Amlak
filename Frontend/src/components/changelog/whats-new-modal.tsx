@@ -192,7 +192,7 @@ export function WhatsNewModal({
                   <div className="flex items-center gap-2">
                     <span
                       className={cn(
-                        "rounded px-1.5 py-0.5 text-[10px] font-medium border",
+                        "rounded px-1.5 py-0.5 text-[10px] font-medium border shrink-0 whitespace-nowrap",
                         config.badgeClass
                       )}
                     >

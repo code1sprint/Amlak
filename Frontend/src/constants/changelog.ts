@@ -9,7 +9,7 @@ export const CHANGELOG_STORAGE_KEY = "amlak_crm_last_seen_changelog_version";
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
     version: "1.2.0",
-    date: "۱۴۰۳/۰۸/۰۲",
+    date: "۱۴۰۵/۰۷/۲۶",
     title: "سیستم اطلاع‌رسانی آخرین تغییرات و بهینه‌سازی پنل",
     badge: "جدید",
     summary:
@@ -43,7 +43,7 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   },
   {
     version: "1.1.0",
-    date: "۱۴۰۳/۰۷/۲۵",
+    date: "۱۴۰۵/۰۷/۱۹",
     title: "دستیار هوشمند املاک و ردیابی زنده مشاوران",
     badge: "مهم",
     summary:
@@ -51,9 +51,9 @@ export const CHANGELOG_RELEASES: ChangelogRelease[] = [
     items: [
       {
         type: "feature",
-        title: "دستیار هوش مصنوعی (AI Assistant)",
+        title: "دستیار هوش مصنوعی (AI Assistant) — به زودی",
         description:
-          "قابلیت گفتگوی زنده با دستیار هوشمند برای تحلیل فایل‌های ملکی و پاسخگویی سریع.",
+          "قابلیت گفتگوی زنده با دستیار هوشمند برای تحلیل فایل‌های ملکی و پاسخگویی سریع (در حال توسعه).",
       },
       {
         type: "feature",

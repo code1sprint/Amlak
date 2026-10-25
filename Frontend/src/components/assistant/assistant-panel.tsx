@@ -241,9 +241,24 @@ export function AssistantPanel({
 
   const chatBody = (
     <>
-      <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-4 py-2.5">
-        <MessageSquareIcon className="size-4 text-primary" />
-        <span className="text-sm font-medium">گفتگو با دستیار</span>
+      <div className="flex shrink-0 items-center justify-between border-b border-border/60 px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <MessageSquareIcon className="size-4 text-primary" />
+          <span className="text-sm font-medium">گفتگو با دستیار</span>
+        </div>
+        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+          به زودی
+        </span>
+      </div>
+
+      <div className="mx-4 mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
+        <div className="flex items-center gap-2 font-medium">
+          <BotIcon className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>دستیار هوشمند در حال توسعه است (به زودی)</span>
+        </div>
+        <p className="mt-1 text-[11px] leading-relaxed text-amber-800/80 dark:text-amber-300/80">
+          سرویس هوش مصنوعی هنوز به صورت کامل توسعه نیافته است و این قابلیت به زودی در دسترس قرار می‌گیرد.
+        </p>
       </div>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
@@ -254,8 +269,8 @@ export function AssistantPanel({
         ) : messages.length === 0 ? (
           <EmptyState
             icon={BotIcon}
-            title="سوال بپرسید"
-            description="مثلاً: لیدهای من در مذاکره، فایل‌های سعادت‌آباد، پیگیری‌های امروز"
+            title="دستیار هوشمند — به زودی"
+            description="سرویس هوش مصنوعی هنوز در حال توسعه است و پس از تکمیل، پاسخگوی پرسش‌های شما درباره لیدها، املاک و معاملات خواهد بود."
           />
         ) : (
           messages.map((m) => (
@@ -314,22 +329,21 @@ export function AssistantPanel({
       </div>
 
       <form
-        onSubmit={(e) => void handleSend(e)}
+        onSubmit={(e) => {
+          e.preventDefault();
+          toast.info("این بخش هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)");
+        }}
         className="flex shrink-0 gap-2 border-t border-border/60 p-3"
       >
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="سوال خود را بنویسید…"
-          disabled={sending}
-          className="h-10 flex-1 rounded-lg border border-border bg-background px-3 text-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+          placeholder="این بخش هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)…"
+          disabled={true}
+          className="h-10 flex-1 rounded-lg border border-border bg-muted/40 px-3 text-sm cursor-not-allowed text-muted-foreground outline-none ring-offset-background"
         />
-        <Button type="submit" disabled={sending || !input.trim()} size="icon">
-          {sending ? (
-            <Loader2Icon className="size-4 animate-spin" />
-          ) : (
-            <SendIcon className="size-4" />
-          )}
+        <Button type="submit" disabled={true} size="icon">
+          <SendIcon className="size-4" />
         </Button>
       </form>
     </>
@@ -341,7 +355,14 @@ export function AssistantPanel({
         <aside className="flex min-h-0 flex-col rounded-xl border border-border/70 bg-card">
           <div className="flex items-center justify-between border-b border-border/60 px-3 py-2">
             <span className="text-xs font-medium text-muted-foreground">گفتگوها</span>
-            <Button type="button" size="sm" variant="ghost" onClick={() => void handleNewThread()}>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={true}
+              className="opacity-50 cursor-not-allowed text-xs"
+              onClick={() => toast.info("این بخش هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)")}
+            >
               جدید
             </Button>
           </div>
@@ -361,8 +382,9 @@ export function AssistantPanel({
           type="button"
           size="sm"
           variant="ghost"
-          className="shrink-0"
-          onClick={() => void handleNewThread()}
+          disabled={true}
+          className="shrink-0 opacity-50 cursor-not-allowed text-xs"
+          onClick={() => toast.info("این بخش هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)")}
         >
           <PlusIcon className="size-3.5" />
           جدید
