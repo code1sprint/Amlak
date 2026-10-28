@@ -670,7 +670,7 @@ export default function ActivityLogPage() {
       )}
 
       <ResponsiveDialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
-        <ResponsiveDialogContent className="max-h-[85vh] w-[calc(100%-1.5rem)] overflow-y-auto sm:max-w-xl">
+        <ResponsiveDialogContent className="max-h-[min(76vh,calc(100dvh-7.5rem))] w-[calc(100%-1.5rem)] overflow-y-auto sm:max-w-xl">
           <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>جزئیات فعالیت</ResponsiveDialogTitle>
           </ResponsiveDialogHeader>

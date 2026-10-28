@@ -95,7 +95,7 @@ export default function PermissionsPage() {
   ];
 
   return (
-    <div className="space-y-4 p-3 sm:space-y-6 sm:p-4 md:p-6">
+    <div className="space-y-6">
       <PageHeader
         title="مدیریت مجوزها"
         description="کنترل دسترسی نقش‌ها به ماژول‌ها و عملیات‌های مختلف"
@@ -113,7 +113,7 @@ export default function PermissionsPage() {
         }
       />
 
-      <div className="-mx-3 overflow-x-auto px-3 sm:mx-0 sm:overflow-visible sm:px-0">
+      <div className="overflow-x-auto pb-1">
         <div className="flex w-max min-w-full gap-2 sm:w-auto sm:flex-wrap">
           {ROLES.map((role) => (
             <button

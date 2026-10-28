@@ -350,7 +350,7 @@ function AddActivityForm({
       </form>
 
       <ResponsiveDialog open={smsFormOpen} onOpenChange={setSmsFormOpen}>
-        <ResponsiveDialogContent className="flex max-h-[min(82vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
+        <ResponsiveDialogContent className="flex max-h-[min(76vh,calc(100dvh-7.5rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
           <ResponsiveDialogHeader className="shrink-0">
             <ResponsiveDialogTitle>ثبت {smsTypeLabel} با پیامک</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>

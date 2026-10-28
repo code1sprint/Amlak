@@ -1462,7 +1462,7 @@ export function ActivityForm({
         }}
       />
       <ResponsiveDialog open={createCustomerOpen} onOpenChange={setCreateCustomerOpen}>
-        <ResponsiveDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <ResponsiveDialogContent className="max-h-[min(76vh,calc(100dvh-7.5rem))] overflow-y-auto sm:max-w-lg">
           <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>افزودن مشتری جدید</ResponsiveDialogTitle>
           </ResponsiveDialogHeader>

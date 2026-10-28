@@ -95,7 +95,7 @@ export function SmsConfirmDialog({
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="flex max-h-[min(82vh,calc(100dvh-2rem))] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+      <ResponsiveDialogContent className="flex max-h-[min(76vh,calc(100dvh-7.5rem))] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
         <ResponsiveDialogHeader className="shrink-0 gap-1.5 px-3 pt-3 pe-10 sm:gap-2 sm:px-4 sm:pt-4">
           <ResponsiveDialogTitle className="flex items-center gap-2 text-sm sm:text-base">
             <MessageSquareWarningIcon className="size-4 shrink-0 text-amber-600 sm:size-5" />

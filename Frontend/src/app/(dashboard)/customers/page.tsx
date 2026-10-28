@@ -175,6 +175,23 @@ export default function CustomersPage() {
     setFormOpen(true);
   };
 
+  // Listen for create customer shortcut (Alt+C) or ?new=1 deep-link
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && window.location.search.includes("new=1")) {
+      queueMicrotask(() => {
+        setEditing(null);
+        setFormOpen(true);
+        window.history.replaceState({}, "", window.location.pathname);
+      });
+    }
+    const onNewCustomer = () => {
+      setEditing(null);
+      setFormOpen(true);
+    };
+    window.addEventListener("crm:new-customer", onNewCustomer);
+    return () => window.removeEventListener("crm:new-customer", onNewCustomer);
+  }, []);
+
   // --- Delete flow ------------------------------------------------------
   const [deleteTarget, setDeleteTarget] = React.useState<Customer | null>(null);
   const handleConfirmDelete = async () => {
@@ -436,7 +453,7 @@ export default function CustomersPage() {
                 : "برای افزودن مشتری جدید، اطلاعات را تکمیل کنید."}
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[70vh] overflow-y-auto pr-1">
+          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
             <CustomerForm
               customer={editing ?? undefined}
               consultants={users}

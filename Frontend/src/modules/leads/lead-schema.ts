@@ -23,7 +23,69 @@ const optionalAmount = z.preprocess(
 
 export const LEAD_INTENT_VALUES = Object.values(LeadIntent);
 export const LEAD_STAGE_VALUES = Object.values(FollowUpStatus);
-export const PROPERTY_TYPE_VALUES = Object.values(PropertyType);
+export const PROPERTY_TYPE_VALUES = Object.values(PropertyType) as [
+  PropertyType,
+  ...PropertyType[],
+];
+
+export interface PropertyTypeOption {
+  value: PropertyType;
+  label: string;
+}
+
+export interface PropertyTypeGroup {
+  group: string;
+  options: PropertyTypeOption[];
+}
+
+export const PROPERTY_TYPE_GROUPS: readonly PropertyTypeGroup[] = [
+  {
+    group: "مسکونی",
+    options: [
+      { value: PropertyType.APARTMENT, label: "آپارتمان" },
+      { value: PropertyType.VILLA, label: "ویلایی" },
+      { value: PropertyType.WHOLE_BUILDING, label: "یکجا / مجتمع کامل" },
+    ],
+  },
+  {
+    group: "تجاری و اداری",
+    options: [
+      { value: PropertyType.SHOP, label: "مغازه / تجاری" },
+      { value: PropertyType.OFFICE, label: "دفتر کار / اداری" },
+      { value: PropertyType.COMMERCIAL_RESIDENTIAL, label: "تجاری مسکونی" },
+    ],
+  },
+  {
+    group: "زمین و ساخت‌وساز",
+    options: [
+      { value: PropertyType.LAND, label: "زمین" },
+      { value: PropertyType.OLD_BUILDING, label: "کلنگی / قدیمی" },
+    ],
+  },
+] as const;
+
+export const PROPERTY_TYPE_SELECT_ITEMS: readonly PropertyTypeOption[] =
+  PROPERTY_TYPE_GROUPS.flatMap((g) => g.options);
+
+export function isPropertyTypeWithoutRooms(type?: PropertyType | string): boolean {
+  return (
+    type === PropertyType.LAND ||
+    type === PropertyType.SHOP ||
+    type === PropertyType.OLD_BUILDING
+  );
+}
+
+export function isPropertyTypeOffice(type?: PropertyType | string): boolean {
+  return type === PropertyType.OFFICE;
+}
+
+export function isPropertyTypeLand(type?: PropertyType | string): boolean {
+  return type === PropertyType.LAND || type === PropertyType.OLD_BUILDING;
+}
+
+export function isPropertyTypeShop(type?: PropertyType | string): boolean {
+  return type === PropertyType.SHOP;
+}
 
 export const leadSchema = z.object({
   customerId: z.string().trim().min(1, "مشتری الزامی است"),
@@ -34,6 +96,9 @@ export const leadSchema = z.object({
   budgetMax: optionalAmount,
   mortgageMax: optionalAmount,
   rentMax: optionalAmount,
+  propertyType: z
+    .enum(PROPERTY_TYPE_VALUES)
+    .default(PropertyType.APARTMENT),
   propertyTypes: z.array(z.enum(PROPERTY_TYPE_VALUES)).default([]),
   preferredAreas: z.array(z.string()).default([]),
   areaMin: optionalAmount,
@@ -115,6 +180,7 @@ export const leadDefaultValues: LeadFormValues = {
   budgetMax: undefined,
   mortgageMax: undefined,
   rentMax: undefined,
+  propertyType: PropertyType.APARTMENT,
   propertyTypes: [PropertyType.APARTMENT],
   preferredAreas: [],
   areaMin: undefined,
@@ -129,6 +195,10 @@ export const leadDefaultValues: LeadFormValues = {
 export function formValuesToCreateLeadInput(
   values: LeadFormValues,
 ): import("@/types").CreateLeadInput {
+  const selectedType =
+    values.propertyType || values.propertyTypes?.[0] || PropertyType.APARTMENT;
+  const noRooms = isPropertyTypeWithoutRooms(selectedType);
+
   const payload: import("@/types").CreateLeadInput = {
     customerId: values.customerId,
     intent: values.intent,
@@ -138,11 +208,11 @@ export function formValuesToCreateLeadInput(
     budgetMax: values.budgetMax,
     mortgageMax: values.mortgageMax,
     rentMax: values.rentMax,
-    propertyTypes: values.propertyTypes,
+    propertyTypes: [selectedType],
     preferredAreas: values.preferredAreas.filter(Boolean),
     areaMin: values.areaMin,
     areaMax: values.areaMax,
-    roomsMin: values.roomsMin,
+    roomsMin: noRooms ? undefined : values.roomsMin,
     notes: values.notes,
     assignedConsultantId: values.assignedConsultantId,
     matchedPropertyIds: [],
@@ -160,13 +230,16 @@ export function formValuesToUpdateLeadInput(
   _currentLead?: import("@/types").Lead,
 ): import("@/types").UpdateLeadInput {
   const clearFields: string[] = [];
+  const selectedType =
+    values.propertyType || values.propertyTypes?.[0] || PropertyType.APARTMENT;
+  const noRooms = isPropertyTypeWithoutRooms(selectedType);
 
   const payload: import("@/types").UpdateLeadInput = {
     intent: values.intent,
     stage: values.stage,
     source: values.source || "",
     notes: values.notes,
-    propertyTypes: values.propertyTypes,
+    propertyTypes: [selectedType],
     preferredAreas: values.preferredAreas.filter(Boolean),
     assignedConsultantId: values.assignedConsultantId,
   };
@@ -209,7 +282,9 @@ export function formValuesToUpdateLeadInput(
     clearFields.push("areaMax");
   }
 
-  if (values.roomsMin !== undefined) {
+  if (noRooms) {
+    clearFields.push("roomsMin");
+  } else if (values.roomsMin !== undefined) {
     payload.roomsMin = values.roomsMin;
   } else {
     clearFields.push("roomsMin");

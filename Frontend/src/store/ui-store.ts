@@ -31,6 +31,8 @@ interface UIState {
   mobileOpen: boolean;
   /** Staff assistant chatbot drawer open state. */
   assistantOpen: boolean;
+  /** Keyboard shortcuts help dialog open state. */
+  shortcutsModalOpen: boolean;
   /** Desktop assistant drawer width in pixels. */
   assistantDrawerWidth: number;
   /** True while the user is drag-resizing the assistant drawer. */
@@ -41,6 +43,8 @@ interface UIState {
   setMobileOpen: (open: boolean) => void;
   setAssistantOpen: (open: boolean) => void;
   toggleAssistantOpen: () => void;
+  setShortcutsModalOpen: (open: boolean) => void;
+  toggleShortcutsModalOpen: () => void;
   setAssistantDrawerWidth: (width: number) => void;
   setAssistantResizing: (resizing: boolean) => void;
 }
@@ -51,6 +55,7 @@ export const useUIStore = create<UIState>()(
       collapsed: false,
       mobileOpen: false,
       assistantOpen: false,
+      shortcutsModalOpen: false,
       assistantDrawerWidth: ASSISTANT_DRAWER_WIDTH_DEFAULT,
       assistantResizing: false,
       toggleCollapsed: () => set((s) => ({ collapsed: !s.collapsed })),
@@ -58,6 +63,9 @@ export const useUIStore = create<UIState>()(
       setMobileOpen: (mobileOpen) => set({ mobileOpen }),
       setAssistantOpen: (assistantOpen) => set({ assistantOpen }),
       toggleAssistantOpen: () => set((s) => ({ assistantOpen: !s.assistantOpen })),
+      setShortcutsModalOpen: (shortcutsModalOpen) => set({ shortcutsModalOpen }),
+      toggleShortcutsModalOpen: () =>
+        set((s) => ({ shortcutsModalOpen: !s.shortcutsModalOpen })),
       setAssistantDrawerWidth: (width) =>
         set({ assistantDrawerWidth: clampAssistantDrawerWidth(width) }),
       setAssistantResizing: (assistantResizing) => set({ assistantResizing }),

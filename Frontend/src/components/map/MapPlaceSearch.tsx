@@ -198,7 +198,7 @@ export function MapPlaceSearch({
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
 
-          <div className="space-y-3">
+          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] space-y-3 overflow-y-auto pr-1">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <SelectField
                 value={province}

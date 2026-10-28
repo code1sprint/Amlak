@@ -1216,11 +1216,21 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
     "code",
     "area",
     "landArea",
+    "landWidth",
+    "landDepth",
+    "passageWidth",
+    "buildingDensity",
+    "occupancyRatio",
+    "landPlacement",
+    "landUseType",
+    "hasMunicipalCorrection",
+    "municipalCorrectionArea",
     "shopFrontage",
     "shopFloor",
     "shopPlacement",
     "rooms",
     "masterRooms",
+    "buildingAge",
     "usageType",
     "additionalUsageTypes",
     "usageSections",
@@ -1349,7 +1359,7 @@ export function standardStep4Fields(
 
 /** Fields validated when advancing each participation wizard step. */
 export const PARTICIPATION_STEP_FIELDS: string[][] = [
-  ["dealType", "title", "code", "propertyType"],
+  ["dealType", "title", "code"],
   [
     "city",
     "district",
@@ -1427,7 +1437,7 @@ export function standardStep0Fields(
   }
   fields.push("rooms", "masterRooms");
   if (isHouseOrVilla(propertyType)) {
-    fields.push("landArea", "villaStructureType", "villaPosition");
+    fields.push("landArea");
     if (dealType !== DealType.PRE_SALE) {
       fields.push("buildingAge");
     }

@@ -65,11 +65,11 @@ func DefaultPermissions() []*permission.Permission {
 		{user.RoleManager, permission.ModuleUsers, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate}},
 		{user.RoleManager, permission.ModuleSettings, []string{permission.ActionView, permission.ActionUpdate}},
 
-		{user.RoleConsultant, permission.ModuleCustomers, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionCopy, permission.ActionPrint}},
-		{user.RoleConsultant, permission.ModuleProperties, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionDownload, permission.ActionCopy, permission.ActionPrint}},
+		{user.RoleConsultant, permission.ModuleCustomers, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionPrint}},
+		{user.RoleConsultant, permission.ModuleProperties, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionDownload, permission.ActionPrint}},
 		{user.RoleConsultant, permission.ModuleActivities, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport}},
-		{user.RoleConsultant, permission.ModuleLeads, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionCopy, permission.ActionPrint}},
-		{user.RoleConsultant, permission.ModuleDeals, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionCopy, permission.ActionPrint}},
+		{user.RoleConsultant, permission.ModuleLeads, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionPrint}},
+		{user.RoleConsultant, permission.ModuleDeals, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionPrint}},
 		{user.RoleConsultant, permission.ModuleReports, []string{permission.ActionView, permission.ActionDownload}},
 		{user.RoleConsultant, permission.ModuleUsers, []string{permission.ActionView}},
 		{user.RoleConsultant, permission.ModuleSettings, []string{}},
@@ -124,7 +124,6 @@ func Run(ctx context.Context, users user.Service, perms permission.Service) erro
 	for _, action := range []string{
 		permission.ActionExport,
 		permission.ActionDownload,
-		permission.ActionCopy,
 		permission.ActionPrint,
 	} {
 		if err := perms.EnsureActions(ctx, user.RoleConsultant, permission.ModuleProperties, action); err != nil {

@@ -27,6 +27,7 @@ import {
 import {
   FollowUpStatus,
   LeadIntent,
+  PropertyType,
   type Customer,
   type Lead,
   type User,
@@ -41,7 +42,9 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -51,8 +54,14 @@ import {
 } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import {
+  PROPERTY_TYPE_GROUPS,
+  PROPERTY_TYPE_SELECT_ITEMS,
   formValuesToCreateLeadInput,
   formValuesToUpdateLeadInput,
+  isPropertyTypeLand,
+  isPropertyTypeOffice,
+  isPropertyTypeShop,
+  isPropertyTypeWithoutRooms,
   leadDefaultValues,
   leadSchema,
   parseOptionalAmount,
@@ -120,7 +129,7 @@ export const ARDEBIL_NEIGHBORHOODS: readonly string[] = [
   "جامی",
 ] as const;
 
-const ROOMS_OPTIONS = [
+export const RESIDENTIAL_ROOMS_OPTIONS = [
   { value: "0", label: "بدون خواب (سوئیت)" },
   { value: "1", label: "حداقل ۱ خواب" },
   { value: "2", label: "حداقل ۲ خواب" },
@@ -128,6 +137,16 @@ const ROOMS_OPTIONS = [
   { value: "4", label: "حداقل ۴ خواب" },
   { value: "5", label: "حداقل ۵ خواب به بالا" },
 ] as const;
+
+export const OFFICE_ROOMS_OPTIONS = [
+  { value: "0", label: "بدون اتاق (فلت / یکپارچه)" },
+  { value: "1", label: "حداقل ۱ اتاق" },
+  { value: "2", label: "حداقل ۲ اتاق" },
+  { value: "3", label: "حداقل ۳ اتاق" },
+  { value: "4", label: "حداقل ۴ اتاق به بالا" },
+] as const;
+
+export const ROOMS_OPTIONS = RESIDENTIAL_ROOMS_OPTIONS;
 
 function customerOptionLabel(customer: Customer): string {
   if (customer.contactRestricted) return `${customer.name} — شماره محفوظ`;
@@ -230,6 +249,11 @@ export function LeadForm({
   }, []);
 
   const buildInitialValues = React.useCallback((): LeadFormValues => {
+    const rawType = lead?.propertyTypes?.[0];
+    const resolvedType =
+      (rawType === PropertyType.HOUSE ? PropertyType.VILLA : rawType) ??
+      PropertyType.APARTMENT;
+
     if (lead) {
       return {
         customerId: lead.customerId,
@@ -240,7 +264,8 @@ export function LeadForm({
         budgetMax: lead.budgetMax ?? undefined,
         mortgageMax: lead.mortgageMax ?? undefined,
         rentMax: lead.rentMax ?? undefined,
-        propertyTypes: lead.propertyTypes ?? [],
+        propertyType: resolvedType as PropertyType,
+        propertyTypes: [resolvedType as PropertyType],
         preferredAreas: lead.preferredAreas ?? [],
         areaMin: lead.areaMin ?? undefined,
         areaMax: lead.areaMax ?? undefined,
@@ -259,6 +284,8 @@ export function LeadForm({
       stage: FollowUpStatus.NEW,
       contactRestricted: Boolean(initialCustomer?.contactRestricted),
       ownerMobile: "",
+      propertyType: PropertyType.APARTMENT,
+      propertyTypes: [PropertyType.APARTMENT],
     };
   }, [lead, customers, defaultCustomerId, defaultConsultantId]);
 
@@ -280,11 +307,51 @@ export function LeadForm({
   }, [lead, reset, buildInitialValues]);
 
   const intent = watch("intent");
+  const propertyType = watch("propertyType") ?? PropertyType.APARTMENT;
   const preferredAreas = watch("preferredAreas") ?? [];
-  const propertyTypes = watch("propertyTypes") ?? [];
   const customerId = watch("customerId");
   const contactRestricted = watch("contactRestricted");
   const prevCustomerId = React.useRef(customerId);
+
+  const hasNoRooms = isPropertyTypeWithoutRooms(propertyType);
+  const isOffice = isPropertyTypeOffice(propertyType);
+  const isLand = isPropertyTypeLand(propertyType);
+  const isShop = isPropertyTypeShop(propertyType);
+
+  const roomsOptions = isOffice ? OFFICE_ROOMS_OPTIONS : RESIDENTIAL_ROOMS_OPTIONS;
+  const roomsLabel = isOffice ? "حداقل تعداد اتاق / فضا" : "حداقل تعداد خواب";
+
+  const areaMinLabel = isLand
+    ? "حداقل متراژ زمین / عرصه (مترمربع)"
+    : isShop
+      ? "حداقل متراژ کف مغازه (مترمربع)"
+      : isOffice
+        ? "حداقل متراژ اداری (مترمربع)"
+        : "حداقل متراژ (مترمربع)";
+
+  const areaMaxLabel = isLand
+    ? "حداکثر متراژ زمین / عرصه (مترمربع)"
+    : isShop
+      ? "حداکثر متراژ کف مغازه (مترمربع)"
+      : isOffice
+        ? "حداکثر متراژ اداری (مترمربع)"
+        : "حداکثر متراژ (مترمربع)";
+
+  const areaMinPlaceholder = isLand
+    ? "مثلاً ۲۰۰"
+    : isShop
+      ? "مثلاً ۲۰"
+      : isOffice
+        ? "مثلاً ۶۰"
+        : "مثلاً ۸۰";
+
+  const areaMaxPlaceholder = isLand
+    ? "مثلاً ۵۰۰"
+    : isShop
+      ? "مثلاً ۶۰"
+      : isOffice
+        ? "مثلاً ۱۲۰"
+        : "مثلاً ۱۶۰";
 
   React.useEffect(() => {
     if (isEdit) return;
@@ -533,47 +600,46 @@ export function LeadForm({
             </Field>
 
             <Field
-              label="انواع ملک مورد قبول"
-              error={errors.propertyTypes?.message}
+              label="نوع ملک مورد تقاضا"
+              required
+              error={errors.propertyType?.message}
             >
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {SELECTABLE_PROPERTY_TYPES.map((type) => {
-                  const isSelected = propertyTypes.includes(type);
-                  return (
-                    <button
-                      key={type}
-                      type="button"
-                      onClick={() => {
-                        const next = isSelected
-                          ? propertyTypes.filter((t) => t !== type)
-                          : [...propertyTypes, type];
-                        setValue("propertyTypes", next, {
-                          shouldValidate: true,
-                          shouldDirty: true,
-                        });
-                      }}
-                      className={cn(
-                        "flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors",
-                        isSelected
-                          ? "border-primary bg-primary/10 text-primary font-semibold ring-1 ring-primary"
-                          : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "inline-flex size-3 items-center justify-center rounded-sm border text-[9px]",
-                          isSelected
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-muted-foreground/40",
-                        )}
-                      >
-                        {isSelected ? "✓" : ""}
-                      </span>
-                      {PROPERTY_TYPE_LABELS[type]}
-                    </button>
-                  );
-                })}
-              </div>
+              <Controller
+                control={control}
+                name="propertyType"
+                render={({ field }) => (
+                  <Select
+                    value={field.value}
+                    items={PROPERTY_TYPE_SELECT_ITEMS}
+                    onValueChange={(val) => {
+                      if (!val) return;
+                      field.onChange(val);
+                      setValue("propertyTypes", [val as PropertyType]);
+                      if (isPropertyTypeWithoutRooms(val as PropertyType)) {
+                        setValue("roomsMin", undefined);
+                      }
+                    }}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="انتخاب نوع ملک">
+                        {PROPERTY_TYPE_LABELS[field.value as PropertyType] ?? field.value}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PROPERTY_TYPE_GROUPS.map((group) => (
+                        <SelectGroup key={group.group}>
+                          <SelectLabel>{group.group}</SelectLabel>
+                          {group.options.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
             </Field>
           </div>
 
@@ -642,16 +708,21 @@ export function LeadForm({
             </div>
           )}
 
-          {/* ردیف ۴: متراژ و تعداد خواب */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          {/* ردیف ۴: متراژ و تعداد خواب / اتاق */}
+          <div
+            className={cn(
+              "grid grid-cols-1 gap-4",
+              hasNoRooms ? "sm:grid-cols-2" : "sm:grid-cols-3",
+            )}
+          >
             <Field
-              label="حداقل متراژ (مترمربع)"
+              label={areaMinLabel}
               htmlFor="areaMin"
               error={errors.areaMin?.message}
             >
               <NumberInput
                 id="areaMin"
-                placeholder="مثلاً ۸۰"
+                placeholder={areaMinPlaceholder}
                 groupThousands
                 {...register("areaMin", {
                   setValueAs: parseOptionalAmount,
@@ -660,13 +731,13 @@ export function LeadForm({
             </Field>
 
             <Field
-              label="حداکثر متراژ (مترمربع)"
+              label={areaMaxLabel}
               htmlFor="areaMax"
               error={errors.areaMax?.message}
             >
               <NumberInput
                 id="areaMax"
-                placeholder="مثلاً ۱۶۰"
+                placeholder={areaMaxPlaceholder}
                 groupThousands
                 {...register("areaMax", {
                   setValueAs: parseOptionalAmount,
@@ -674,44 +745,46 @@ export function LeadForm({
               />
             </Field>
 
-            <Field
-              label="حداقل تعداد خواب"
-              htmlFor="roomsMin"
-              error={errors.roomsMin?.message}
-            >
-              <Controller
-                control={control}
-                name="roomsMin"
-                render={({ field }) => (
-                  <Select
-                    value={
-                      field.value !== undefined && field.value !== null
-                        ? String(field.value)
-                        : "any"
-                    }
-                    onValueChange={(v) => {
-                      field.onChange(v === "any" ? undefined : Number(v));
-                    }}
-                    items={[
-                      { value: "any", label: "بدون محدودیت" },
-                      ...ROOMS_OPTIONS,
-                    ]}
-                  >
-                    <SelectTrigger id="roomsMin" className="w-full">
-                      <SelectValue placeholder="بدون محدودیت" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="any">بدون محدودیت</SelectItem>
-                      {ROOMS_OPTIONS.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </Field>
+            {!hasNoRooms ? (
+              <Field
+                label={roomsLabel}
+                htmlFor="roomsMin"
+                error={errors.roomsMin?.message}
+              >
+                <Controller
+                  control={control}
+                  name="roomsMin"
+                  render={({ field }) => (
+                    <Select
+                      value={
+                        field.value !== undefined && field.value !== null
+                          ? String(field.value)
+                          : "any"
+                      }
+                      onValueChange={(v) => {
+                        field.onChange(v === "any" ? undefined : Number(v));
+                      }}
+                      items={[
+                        { value: "any", label: "بدون محدودیت" },
+                        ...roomsOptions,
+                      ]}
+                    >
+                      <SelectTrigger id="roomsMin" className="w-full">
+                        <SelectValue placeholder="بدون محدودیت" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="any">بدون محدودیت</SelectItem>
+                        {roomsOptions.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </Field>
+            ) : null}
           </div>
 
           {/* ردیف ۵: محله‌های مدنظر (سلکت‌باکس با قابلیت جستجو در محله‌های معروف اردبیل) */}

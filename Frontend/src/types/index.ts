@@ -566,7 +566,6 @@ export enum PermissionAction {
   DELETE = "DELETE",
   EXPORT = "EXPORT",
   DOWNLOAD = "DOWNLOAD",
-  COPY = "COPY",
   PRINT = "PRINT",
   REASSIGN = "REASSIGN",
 }
@@ -650,6 +649,7 @@ export interface LeadMatchCandidate {
   propertyId: string;
   code: string;
   title: string;
+  propertyType?: string;
   dealType: string;
   status: string;
   price: number;

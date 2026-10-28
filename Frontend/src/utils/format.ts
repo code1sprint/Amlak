@@ -138,3 +138,41 @@ export function formatFileSize(bytes: number): string {
   const value = bytes / Math.pow(1024, i);
   return `${value.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 }
+
+const LEAD_SOURCE_MAP: Record<string, string> = {
+  PHONE: "تماس تلفنی مستقیم",
+  TELEPHONE: "تماس تلفنی مستقیم",
+  CALL: "تماس تلفنی مستقیم",
+  WALK_IN: "مراجعه حضوری به دفتر",
+  OWNER_WALK_IN: "مراجعه حضوری به دفتر",
+  WALKIN: "مراجعه حضوری به دفتر",
+  IN_PERSON: "مراجعه حضوری به دفتر",
+  REFERRAL: "معرفی مشتریان و همکاران",
+  REFERENCE: "معرفی مشتریان و همکاران",
+  REF: "معرفی مشتریان و همکاران",
+  ONLINE: "وب‌سایت",
+  WEBSITE: "وب‌سایت",
+  DIVAR: "دیوار",
+  SHEEPOOR: "شیپور",
+  SOCIAL: "شبکه‌های اجتماعی (اینستاگرام / تلگرام)",
+  INSTAGRAM: "شبکه‌های اجتماعی (اینستاگرام / تلگرام)",
+  TELEGRAM: "شبکه‌های اجتماعی (اینستاگرام / تلگرام)",
+  SMS: "پیامک تبلیغاتی",
+  BILLBOARD: "بیلبورد و تبلیغات محیطی",
+  FIELD: "جستجوی میدانی",
+  OTHER: "سایر",
+};
+
+/**
+ * تبدیل منبع لید (کدهای انگلیسی سیستمی یا رشته‌های متنی) به عنوان فارسی و استاندارد
+ */
+export function formatLeadSource(source?: string | null): string {
+  if (!source || typeof source !== "string") return "";
+  const trimmed = source.trim();
+  if (!trimmed) return "";
+  const normalizedKey = trimmed.toUpperCase().replace(/[\s-]+/g, "_");
+  if (LEAD_SOURCE_MAP[normalizedKey]) {
+    return LEAD_SOURCE_MAP[normalizedKey];
+  }
+  return trimmed;
+}

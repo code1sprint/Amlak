@@ -200,7 +200,7 @@ export default function ArchivePage() {
   ];
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="space-y-6">
       <PageHeader
         title="آرشیو"
         description="مدیریت اسناد، قراردادها، تصاویر و مدارک"
@@ -421,7 +421,7 @@ export default function ArchivePage() {
             <ResponsiveDialogTitle>پیش‌نمایش فایل</ResponsiveDialogTitle>
           </ResponsiveDialogHeader>
           {previewItem && (
-            <div className="space-y-4">
+            <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] space-y-4 overflow-y-auto pr-1">
               <div className="flex h-40 items-center justify-center overflow-hidden rounded-lg bg-muted">
                 {previewItem.category === ArchiveCategory.IMAGE &&
                 previewItem.url ? (

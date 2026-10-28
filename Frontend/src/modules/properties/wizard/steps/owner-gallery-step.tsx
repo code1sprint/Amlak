@@ -469,7 +469,7 @@ export function OwnerGalleryStep({
               پس از ذخیره، مالک به‌صورت خودکار در فرم انتخاب می‌شود.
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[70vh] overflow-y-auto pr-1">
+          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
             <CustomerForm
               consultants={consultants}
               onSuccess={handleOwnerCreated}

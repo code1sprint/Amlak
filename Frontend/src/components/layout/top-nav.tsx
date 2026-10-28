@@ -13,6 +13,7 @@ import {
   MenuIcon,
   PhoneIcon,
   ShieldCheckIcon,
+  SparklesIcon,
   UserIcon,
 } from "lucide-react";
 
@@ -35,14 +36,15 @@ import {
 import { GlobalSearchPalette } from "@/components/layout/global-search-palette";
 import { PanelDateTime } from "@/components/layout/panel-datetime";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
-import { LiveLocationToggle } from "@/components/layout/live-location-toggle";
+import { LiveLocationMenuItem } from "@/components/layout/live-location-toggle";
 import { ConfirmDialog } from "@/components/shared";
 import { cn } from "@/lib/utils";
 import { navigateToLogin } from "@/lib/crm-url";
 import { resolveMediaUrl } from "@/utils/media";
 import { getPropertyById } from "@/services/property-service";
 import { NotificationsMenu } from "@/components/layout/notifications-menu";
-import { WhatsNewButton } from "@/components/changelog";
+import { WhatsNewModal } from "@/components/changelog";
+import { useChangelog } from "@/hooks/use-changelog";
 
 const PATH_SEGMENT_LABELS: Record<string, string> = {
   new: "جدید",
@@ -143,6 +145,15 @@ function UserMenu() {
   const loggingOut = useUserStore((s) => s.loggingOut);
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const {
+    isOpen: whatsNewOpen,
+    setIsOpen: setWhatsNewOpen,
+    hasUnread,
+    markAsRead,
+    releases,
+    latestRelease,
+  } = useChangelog();
+
   const name = currentUser?.name ?? "کاربر مهمان";
   const initials = name
     .split(" ")
@@ -171,7 +182,7 @@ function UserMenu() {
             <Button
               variant="ghost"
               size="icon-sm"
-              className="rounded-full"
+              className="relative rounded-full"
               aria-label="منوی کاربر"
               disabled={loggingOut}
             >
@@ -181,6 +192,12 @@ function UserMenu() {
                 ) : null}
                 <AvatarFallback>{initials}</AvatarFallback>
               </Avatar>
+              {hasUnread ? (
+                <span className="absolute -top-0.5 -end-0.5 flex size-2.5">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/70 opacity-75" />
+                  <span className="relative inline-flex size-2.5 rounded-full border border-background bg-primary" />
+                </span>
+              ) : null}
             </Button>
           }
         />
@@ -240,7 +257,29 @@ function UserMenu() {
             </Link>
           </div>
 
-          <div className="p-1.5">
+          <div className="p-1.5 space-y-1">
+            <LiveLocationMenuItem />
+            <DropdownMenuSeparator />
+
+            <DropdownMenuItem
+              onClick={() => setWhatsNewOpen(true)}
+              className="flex items-center justify-between cursor-pointer"
+            >
+              <div className="flex items-center gap-2">
+                <SparklesIcon className="size-4 text-amber-500" />
+                <span>تغییرات جدید و بروزرسانی‌ها</span>
+              </div>
+              {hasUnread ? (
+                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                  جدید
+                </span>
+              ) : latestRelease?.version ? (
+                <span className="text-[10px] text-muted-foreground font-mono">
+                  v{latestRelease.version}
+                </span>
+              ) : null}
+            </DropdownMenuItem>
+
             <DropdownMenuItem render={<Link href="/settings?tab=profile" />}>
               <UserIcon className="size-4" />
               پروفایل
@@ -267,6 +306,13 @@ function UserMenu() {
           </div>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <WhatsNewModal
+        open={whatsNewOpen}
+        onOpenChange={setWhatsNewOpen}
+        releases={releases}
+        onAcknowledge={markAsRead}
+      />
 
       <ConfirmDialog
         open={confirmOpen}
@@ -323,10 +369,9 @@ export function TopNav() {
   };
 
   return (
-    // z-[60] keeps the live clock above dialog/sheet overlays (z-50)
     <header
       className={cn(
-        "sticky top-0 z-[60] flex min-h-16 h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] shrink-0 items-center gap-2 border-b border-border/60 bg-background/90 px-3 backdrop-blur-md md:gap-3 md:px-6",
+        "sticky top-0 z-30 flex min-h-16 h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] shrink-0 items-center gap-2 border-b border-border/60 bg-background/90 px-3 backdrop-blur-md md:gap-3 md:px-6",
         // Desktop floating shell: separate rounded bar on the canvas
         "lg:static lg:h-16 lg:pt-0 lg:rounded-[var(--shell-radius)] lg:border lg:border-border lg:bg-card lg:backdrop-blur-none",
       )}
@@ -386,9 +431,7 @@ export function TopNav() {
       {/* Right cluster */}
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
         <GlobalSearchPalette />
-        <WhatsNewButton />
         <NotificationsMenu />
-        <LiveLocationToggle />
         <ThemeSwitcher />
         <div className="mx-1 h-6 w-px bg-border" />
         <UserMenu />

@@ -177,6 +177,33 @@ const FIELD_LABELS: Partial<Record<string, string>> = {
   introductionMethod: "طریقه معرفی ملک",
   publicNotes: "توضیحات عمومی",
   images: "تصاویر ملک",
+  "participation.fileRange": "رانج / محدوده فایل",
+  "participation.neighborhood": "محله",
+  "participation.street": "خیابان",
+  "participation.alley": "کوچه",
+  "participation.plaque": "پلاک",
+  "participation.landArea": "متراژ زمین",
+  "participation.landFrontage": "بر ملک",
+  "participation.landPosition": "موقعیت زمین",
+  "participation.currentUsage": "کاربری فعلی",
+  "participation.ownershipModel": "مدل مالکیت",
+  "participation.owners": "اطلاعات مالکین",
+  "participation.permitStatus": "وضعیت دستور نقشه / پروانه",
+  "participation.allowedFloors": "تعداد طبقات مجاز",
+  "participation.allowedDensity": "تراکم مجاز",
+  "participation.occupancyRatio": "سطح اشغال",
+  "participation.buildableUnits": "تعداد واحد قابل احداث",
+  "participation.approxUsefulArea": "متراژ مفید تقریبی",
+  "participation.ownersSharePercent": "درصد سهم مالکین",
+  "participation.builderSharePercent": "درصد سهم سازنده",
+  "participation.totalBlaavaz": "مبلغ بلاعوض کل",
+  "participation.valuationAddendum": "متمم ارزش‌گذاری",
+  "participation.buildProposalTime": "مدت ساخت پیشنهادی",
+  "participation.expectedMaterialCost": "هزینه ساخت هر متر",
+  "participation.proposedContractType": "نوع قرارداد پیشنهادی",
+  "participation.consultantNotes": "یادداشت کارشناس",
+  "participation.documents": "مدارک تحویلی",
+  "participation.giftSuite": "سوئیت هدیه",
 };
 
 function resolveFieldLabel(
@@ -246,15 +273,40 @@ function finalizeGalleryUrls(
   };
 }
 
-function labelsFromErrors(
+export function getNestedError(
+  errors: Record<string, unknown>,
+  path: string,
+): unknown {
+  const parts = path.split(".");
+  let current: unknown = errors;
+  for (const part of parts) {
+    if (!current || typeof current !== "object") return undefined;
+    current = (current as Record<string, unknown>)[part];
+  }
+  return current;
+}
+
+export function labelsFromErrors(
   errors: FieldErrors<PropertyFormValues>,
   propertyType?: PropertyFormValues["propertyType"],
+  allowedFields?: readonly (string | Path<PropertyFormValues>)[],
 ): string[] {
   const labels: string[] = [];
+  const errorsObj = errors as unknown as Record<string, unknown>;
+  const allowedSet = allowedFields
+    ? new Set<string>(allowedFields.map(String))
+    : null;
   for (const key of Object.keys(FIELD_LABELS)) {
-    const err = errors[key as keyof FieldErrors<PropertyFormValues>];
-    if (err && typeof err === "object" && "message" in err && err.message) {
-      labels.push(resolveFieldLabel(key, propertyType));
+    if (allowedSet && !allowedSet.has(key)) continue;
+    const err = getNestedError(errorsObj, key);
+    if (err && typeof err === "object") {
+      if ("message" in err && err.message) {
+        const label = resolveFieldLabel(key, propertyType);
+        if (!labels.includes(label)) labels.push(label);
+      } else if (Array.isArray(err) && err.some(Boolean)) {
+        const label = resolveFieldLabel(key, propertyType);
+        if (!labels.includes(label)) labels.push(label);
+      }
     }
   }
   return labels;
@@ -609,7 +661,10 @@ export function PropertyWizard({
     for (const field of fields) {
       const { error } = getFieldState(field, form.formState);
       if (error) {
-        missing.push(resolveFieldLabel(field, propertyType));
+        const label = resolveFieldLabel(field, propertyType);
+        if (!missing.includes(label)) {
+          missing.push(label);
+        }
       }
     }
     return missing;
@@ -636,6 +691,14 @@ export function PropertyWizard({
       ) as Path<PropertyFormValues>[];
       const ok = await trigger(stepFieldsList);
       const missing = ok ? [] : collectMissing(stepFieldsList);
+      if (!ok && missing.length === 0) {
+        missing.push(
+          ...labelsFromErrors(form.formState.errors, propertyType, stepFieldsList),
+        );
+      }
+      if (!ok && missing.length === 0) {
+        missing.push("فیلدهای الزامی این مرحله");
+      }
 
       const code = watch("code")?.trim() ?? "";
       if (code && code !== "P-") {
@@ -709,7 +772,7 @@ export function PropertyWizard({
         }
       }
 
-      if (missing.length > 0) {
+      if (!ok || missing.length > 0) {
         return { ok: false, missing };
       }
       return { ok: true, missing: [] };
@@ -730,9 +793,14 @@ export function PropertyWizard({
     const ok = await trigger(fields);
     const missing = ok ? [] : collectMissing(fields);
     if (!ok && missing.length === 0) {
-      missing.push(...labelsFromErrors(form.formState.errors, watch("propertyType")));
+      missing.push(
+        ...labelsFromErrors(form.formState.errors, watch("propertyType"), fields),
+      );
     }
-    return { ok: missing.length === 0, missing };
+    if (!ok && missing.length === 0) {
+      missing.push("فیلدهای الزامی این مرحله");
+    }
+    return { ok: ok && missing.length === 0, missing };
   };
 
   const goNext = async () => {
@@ -909,16 +977,28 @@ export function PropertyWizard({
             return;
           }
           void handleSubmit(onSubmit, (formErrors) => {
-            toastRequiredFields(
-              labelsFromErrors(formErrors, getValues("propertyType")),
+            const missing = labelsFromErrors(
+              formErrors,
+              getValues("propertyType"),
             );
+            if (missing.length === 0) {
+              missing.push("فیلدهای الزامی این فرم");
+            }
+            toastRequiredFields(missing);
             // Jump toward first failing standard step when possible
             if (!isParticipation) {
+              const pt = getValues("propertyType");
               if (
                 formErrors.dealType ||
                 formErrors.title ||
                 formErrors.code ||
                 formErrors.propertyType ||
+                formErrors.area ||
+                formErrors.usageType ||
+                formErrors.additionalUsageTypes ||
+                formErrors.usageSections ||
+                formErrors.rooms ||
+                formErrors.masterRooms ||
                 formErrors.landArea ||
                 formErrors.landWidth ||
                 formErrors.landDepth ||
@@ -927,48 +1007,152 @@ export function PropertyWizard({
                 formErrors.occupancyRatio ||
                 formErrors.landPlacement ||
                 formErrors.landUseType ||
+                formErrors.hasMunicipalCorrection ||
                 formErrors.municipalCorrectionArea ||
                 formErrors.shopFrontage ||
                 formErrors.shopFloor ||
                 formErrors.shopPlacement ||
-                formErrors.area ||
-                (formErrors.buildingAge && isHouseOrVilla(getValues("propertyType")))
+                formErrors.rentContractType ||
+                formErrors.projectName ||
+                formErrors.developerName ||
+                formErrors.projectPhase ||
+                formErrors.unitUnassigned ||
+                formErrors.expectedDeliveryJalali ||
+                formErrors.expectedDeliverySeason ||
+                formErrors.constructionProgress ||
+                formErrors.progressPercent ||
+                (formErrors.buildingAge && isHouseOrVilla(pt))
               )
                 setStep(0);
               else if (
                 formErrors.province ||
                 formErrors.city ||
-                formErrors.floor ||
+                formErrors.district ||
+                formErrors.street ||
+                formErrors.alley ||
+                formErrors.plaque ||
                 formErrors.unitNumber ||
-                formErrors.buildingAge
+                formErrors.buildingFloors ||
+                formErrors.unitsPerFloor ||
+                formErrors.floor ||
+                formErrors.buildingAge ||
+                formErrors.fullAddress ||
+                formErrors.coordinates
               )
                 setStep(1);
-              else if (formErrors.price) setStep(2);
               else if (
+                formErrors.pricePerMeter ||
+                formErrors.price ||
+                formErrors.priceNegotiable ||
+                formErrors.mortgage ||
+                formErrors.rent ||
+                formErrors.rentConvertible ||
+                formErrors.conversionRate ||
+                formErrors.monthlyCharge ||
+                formErrors.rentPaymentDue ||
+                formErrors.paymentCash ||
+                formErrors.paymentInstallment ||
+                formErrors.paymentBarter ||
+                formErrors.priceNotes ||
+                formErrors.downPayment ||
+                formErrors.installmentCount ||
+                formErrors.installmentAmount ||
+                formErrors.deliveryPayment
+              )
+                setStep(2);
+              else if (
+                formErrors.architectureStyle ||
+                formErrors.parkingType ||
+                formErrors.parking ||
+                formErrors.elevator ||
+                formErrors.elevatorType ||
+                formErrors.warehouse ||
+                formErrors.facadeMaterial ||
+                formErrors.flooringType ||
+                formErrors.cabinetType ||
+                formErrors.guardName ||
+                formErrors.guardPhone ||
+                formErrors.propertyCondition ||
+                formErrors.unitPosition ||
                 formErrors.villaStructureType ||
                 formErrors.villaPosition ||
                 formErrors.landSuitabilities ||
                 formErrors.constructionPermit ||
                 formErrors.existingBuildingArea ||
                 formErrors.allowedFloors ||
+                formErrors.hasThreePhasePower ||
+                formErrors.commercialGroundFloor ||
                 formErrors.requiredParkingCount ||
                 formErrors.shopTenure ||
                 formErrors.shopOccupancy ||
+                formErrors.vacancyStatus ||
+                formErrors.leaseDuration ||
+                formErrors.furnishing ||
                 formErrors.commercialRentSubject ||
-                formErrors.facadeMaterial ||
-                formErrors.flooringType ||
-                (formErrors.deedStatuses &&
-                  isShop(getValues("propertyType")))
+                formErrors.petsAllowed ||
+                formErrors.utilitiesPayer ||
+                formErrors.hasDilapidatedBuilding ||
+                formErrors.exchangeable ||
+                formErrors.preSaleContractStatus ||
+                formErrors.hasBuildingPermit ||
+                (formErrors.deedStatuses && isShop(pt))
               )
                 setStep(3);
               else if (
                 formErrors.deliveryStatus ||
                 formErrors.amenities ||
-                (formErrors.deedStatuses &&
-                  !isShop(getValues("propertyType")))
+                (formErrors.deedStatuses && !isShop(pt))
               )
                 setStep(4);
-              else if (formErrors.ownerName || formErrors.ownerMobile) setStep(5);
+              else
+                setStep(5);
+            } else {
+              const pErrors = formErrors.participation;
+              if (formErrors.dealType || formErrors.title || formErrors.code) {
+                setStep(0);
+              } else if (
+                formErrors.city ||
+                formErrors.district ||
+                pErrors?.fileRange ||
+                pErrors?.neighborhood ||
+                pErrors?.street ||
+                pErrors?.alley ||
+                pErrors?.plaque ||
+                pErrors?.landArea ||
+                pErrors?.landFrontage ||
+                pErrors?.landPosition ||
+                pErrors?.currentUsage ||
+                pErrors?.ownershipModel
+              ) {
+                setStep(1);
+              } else if (pErrors?.owners) {
+                setStep(2);
+              } else if (
+                pErrors?.permitStatus ||
+                pErrors?.allowedFloors ||
+                pErrors?.allowedDensity ||
+                pErrors?.occupancyRatio ||
+                pErrors?.buildableUnits ||
+                pErrors?.approxUsefulArea ||
+                pErrors?.ownersSharePercent ||
+                pErrors?.builderSharePercent ||
+                pErrors?.totalBlaavaz ||
+                pErrors?.valuationAddendum ||
+                pErrors?.buildProposalTime ||
+                pErrors?.expectedMaterialCost ||
+                pErrors?.proposedContractType
+              ) {
+                setStep(3);
+              } else if (
+                formErrors.fileOwnership ||
+                pErrors?.consultantNotes ||
+                pErrors?.documents ||
+                formErrors.status ||
+                pErrors?.giftSuite ||
+                formErrors.images
+              ) {
+                setStep(4);
+              }
             }
           })(event);
         }}

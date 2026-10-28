@@ -18,7 +18,6 @@ const (
 	ActionDelete   = "DELETE"
 	ActionExport   = "EXPORT"
 	ActionDownload = "DOWNLOAD"
-	ActionCopy     = "COPY"
 	ActionPrint    = "PRINT"
 	ActionReassign = "REASSIGN"
 )
@@ -41,7 +40,6 @@ var AllActions = []string{
 	ActionDelete,
 	ActionExport,
 	ActionDownload,
-	ActionCopy,
 	ActionPrint,
 	ActionReassign,
 }

@@ -242,6 +242,19 @@ export default function FollowUpsPage() {
   const closeForm = () =>
     setFormState((s) => ({ ...s, open: false, activity: null, presetDate: undefined }));
 
+  // Listen for create followup shortcut (Alt+F) or ?new=1 deep-link
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && window.location.search.includes("new=1")) {
+      queueMicrotask(() => {
+        setFormState({ open: true, activity: null });
+        window.history.replaceState({}, "", window.location.pathname);
+      });
+    }
+    const onNewFollowup = () => setFormState({ open: true, activity: null });
+    window.addEventListener("crm:new-followup", onNewFollowup);
+    return () => window.removeEventListener("crm:new-followup", onNewFollowup);
+  }, []);
+
   // --- Delete flow ---------------------------------------------------------
   const [deleteTarget, setDeleteTarget] = React.useState<Activity | null>(null);
   const handleConfirmDelete = async () => {
@@ -546,7 +559,7 @@ export default function FollowUpsPage() {
   );
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="space-y-6">
       <PageHeader
         title="پیگیری‌ها"
         description="میزکار روزانه: سررسید گذشته، امروز و فردا — به‌علاوه پیگیری‌های تکمیل‌شده و تقویم تیم."
@@ -803,7 +816,7 @@ export default function FollowUpsPage() {
         }}
       >
         <ResponsiveDialogContent
-          className="flex max-h-[min(82vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg"
+          className="flex max-h-[min(76vh,calc(100dvh-7.5rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg"
           // Keep the create dialog mounted while nested SMS confirm may be open.
         >
           <ResponsiveDialogHeader className="shrink-0">

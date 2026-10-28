@@ -392,7 +392,7 @@ function CompleteActivityForm({
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="flex max-h-[min(90vh,calc(100dvh-2rem))] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+      <ResponsiveDialogContent className="flex max-h-[min(76vh,calc(100dvh-7.5rem))] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
         <ResponsiveDialogHeader className="shrink-0 gap-1.5 px-4 pt-4 pe-12 sm:gap-2 sm:px-5 sm:pt-5">
           <ResponsiveDialogTitle className="flex items-center gap-2 text-sm sm:text-base">
             <CheckCircle2Icon className="size-4 shrink-0 text-success sm:size-5" />

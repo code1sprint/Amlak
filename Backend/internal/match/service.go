@@ -245,11 +245,12 @@ func (s *service) Suggest(ctx context.Context, leadID string, req SuggestRequest
 			reasons = []string{}
 		}
 		candidates = append(candidates, Candidate{
-			PropertyID: p.ID,
-			Code:       p.Code,
-			Title:      p.Title,
-			DealType:   p.DealType,
-			Status:     p.Status,
+			PropertyID:   p.ID,
+			Code:         p.Code,
+			Title:        p.Title,
+			PropertyType: p.PropertyType,
+			DealType:     p.DealType,
+			Status:       p.Status,
 			Price:      p.Price,
 			Mortgage:   p.Mortgage,
 			Rent:       p.Rent,

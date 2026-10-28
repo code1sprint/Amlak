@@ -6,6 +6,7 @@ import {
   Building2Icon,
   HandshakeIcon,
   KanbanIcon,
+  KeyboardIcon,
   SearchIcon,
   UsersIcon,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { usePermissionStore } from "@/store/permission-store";
+import { useUIStore } from "@/store/ui-store";
 import {
   hasAnyResults,
   modulesFromPermissions,
@@ -49,6 +51,9 @@ function isMacPlatform(): boolean {
 export function GlobalSearchPalette() {
   const router = useRouter();
   const hasPermission = usePermissionStore((s) => s.hasPermission);
+  const toggleShortcutsModalOpen = useUIStore(
+    (s) => s.toggleShortcutsModalOpen,
+  );
 
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
@@ -176,8 +181,28 @@ export function GlobalSearchPalette() {
           </div>
           <CommandList className="max-h-80">
             {trimmed.length === 0 ? (
-              <div className="px-3 py-8 text-center text-sm text-muted-foreground">
-                کد ملک، نام مشتری، موبایل یا عنوان معامله را بنویسید.
+              <div className="p-2 space-y-1">
+                <div className="px-3 py-5 text-center text-sm text-muted-foreground">
+                  کد ملک، نام مشتری، موبایل یا عنوان معامله را بنویسید.
+                </div>
+                <CommandGroup heading="دسترسی سریع">
+                  <CommandItem
+                    value="shortcuts راهنما کلیدهای میانبر"
+                    onSelect={() => {
+                      setOpen(false);
+                      toggleShortcutsModalOpen();
+                    }}
+                    className="flex items-center justify-between py-2 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2">
+                      <KeyboardIcon className="size-4 text-muted-foreground" />
+                      <span>راهنمای کلیدهای میانبر سیستم</span>
+                    </div>
+                    <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                      ?
+                    </kbd>
+                  </CommandItem>
+                </CommandGroup>
               </div>
             ) : null}
 
@@ -221,6 +246,26 @@ export function GlobalSearchPalette() {
               />
             ) : null}
           </CommandList>
+
+          <div className="flex items-center justify-between border-t border-border/60 bg-muted/20 px-3 py-2 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                toggleShortcutsModalOpen();
+              }}
+              className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+            >
+              <KeyboardIcon className="size-3.5" />
+              <span>کلیدهای میانبر</span>
+              <kbd className="ms-1 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                ?
+              </kbd>
+            </button>
+            <span className="text-[11px] text-muted-foreground/70 hidden sm:inline">
+              بستن با <kbd className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-[10px]">Esc</kbd>
+            </span>
+          </div>
         </Command>
       </CommandDialog>
     </>

@@ -39,12 +39,12 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { LEAD_INTENT_LABELS, PROPERTY_TYPE_LABELS } from "@/constants";
 import { cn } from "@/lib/utils";
 import { toPersianDigits } from "@/lib/jalali";
+import { PropertyType } from "@/types";
 import type {
   Lead,
   LeadIntent,
   LeadMatchCandidate,
   LeadMatchResponse,
-  PropertyType,
 } from "@/types";
 import * as leadService from "@/services/lead-service";
 import { formatCompact } from "@/utils/format";
@@ -578,6 +578,19 @@ function CandidateRow({
   const reasons = (c.reasons ?? []).slice(0, 3);
   const cautions = c.cautions ?? [];
 
+  const isOfficeCandidate = c.propertyType === "OFFICE";
+  const isNoRoomCandidate =
+    c.propertyType === "LAND" ||
+    c.propertyType === "SHOP" ||
+    c.propertyType === "OLD_BUILDING";
+
+  const roomsLabel =
+    c.rooms && !isNoRoomCandidate
+      ? isOfficeCandidate
+        ? `${toPersianDigits(c.rooms)} اتاق`
+        : `${toPersianDigits(c.rooms)} خواب`
+      : null;
+
   return (
     <motion.li
       initial={reduceMotion ? false : { opacity: 0, y: 10 }}
@@ -642,7 +655,7 @@ function CandidateRow({
             {[
               location,
               c.area ? `${toPersianDigits(c.area)} متر` : null,
-              c.rooms ? `${toPersianDigits(c.rooms)} خواب` : null,
+              roomsLabel,
               priceLabel,
             ]
               .filter(Boolean)
@@ -790,9 +803,30 @@ function buildCriteriaChips(
     chips.push(`متراژ از ${toPersianDigits(areaMin)} م²`);
   }
 
+  const isOffice = types.includes(PropertyType.OFFICE);
+  const isWithoutRooms = types.some((t) =>
+    (
+      [
+        PropertyType.LAND,
+        PropertyType.SHOP,
+        PropertyType.OLD_BUILDING,
+      ] as PropertyType[]
+    ).includes(t),
+  );
+
   const roomsMin = criteria?.roomsMin ?? lead?.roomsMin;
-  if (roomsMin != null) {
-    chips.push(roomsMin === 0 ? "سوئیت" : `حداقل ${toPersianDigits(roomsMin)} خواب`);
+  if (roomsMin != null && !isWithoutRooms) {
+    if (isOffice) {
+      chips.push(
+        roomsMin === 0
+          ? "فلت / سالن یکپارچه"
+          : `حداقل ${toPersianDigits(roomsMin)} اتاق`,
+      );
+    } else {
+      chips.push(
+        roomsMin === 0 ? "سوئیت" : `حداقل ${toPersianDigits(roomsMin)} خواب`,
+      );
+    }
   }
 
   return chips;
@@ -843,9 +877,24 @@ function emptyHint(
       .map((t) => PROPERTY_TYPE_LABELS[t] || String(t));
     blockers.push(`نوع ${typeNames.join("، ")}`);
   }
+  const isOffice = types.includes(PropertyType.OFFICE);
+  const isWithoutRooms = types.some((t) =>
+    (
+      [
+        PropertyType.LAND,
+        PropertyType.SHOP,
+        PropertyType.OLD_BUILDING,
+      ] as PropertyType[]
+    ).includes(t),
+  );
+
   const roomsMin = criteria?.roomsMin ?? lead?.roomsMin;
-  if (roomsMin != null && roomsMin > 0) {
-    blockers.push(`حداقل ${toPersianDigits(roomsMin)} خواب`);
+  if (roomsMin != null && roomsMin > 0 && !isWithoutRooms) {
+    blockers.push(
+      isOffice
+        ? `حداقل ${toPersianDigits(roomsMin)} اتاق`
+        : `حداقل ${toPersianDigits(roomsMin)} خواب`,
+    );
   }
   const areaMin = criteria?.areaMin ?? lead?.areaMin;
   const areaMax = criteria?.areaMax ?? lead?.areaMax;
@@ -870,7 +919,15 @@ function emptyHint(
     : "";
   const nearNote = nearMissHint(nearMisses);
 
-  return `با بودجه و ${areaNote} فایلی در وضعیت قابل‌پیشنهاد پیدا نشد.${criteriaNote}${rejectNote}${nearNote} بودجه، خواب یا متراژ را بازتر کنید، یا فایل‌های رزرو را در فیلترها بررسی کنید.`;
+  const adjustFactors = [
+    "بودجه",
+    !isWithoutRooms ? (isOffice ? "تعداد اتاق" : "خواب") : null,
+    "متراژ",
+  ]
+    .filter(Boolean)
+    .join("، ");
+
+  return `با بودجه و ${areaNote} فایلی در وضعیت قابل‌پیشنهاد پیدا نشد.${criteriaNote}${rejectNote}${nearNote} ${adjustFactors} را بازتر کنید، یا فایل‌های رزرو را در فیلترها بررسی کنید.`;
 }
 
 function nearMissHint(

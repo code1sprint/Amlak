@@ -63,7 +63,7 @@ export function DivarAdDialog({
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
 
-        <div className="space-y-3">
+        <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] space-y-3 overflow-y-auto pr-1">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <label className="text-sm font-medium" htmlFor="divar-ad-title">

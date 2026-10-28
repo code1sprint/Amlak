@@ -30,11 +30,12 @@ type CriteriaEcho struct {
 
 // Candidate is one scored property suggestion (draft only).
 type Candidate struct {
-	PropertyID string   `json:"propertyId"`
-	Code       string   `json:"code"`
-	Title      string   `json:"title"`
-	DealType   string   `json:"dealType"`
-	Status     string   `json:"status"`
+	PropertyID   string   `json:"propertyId"`
+	Code         string   `json:"code"`
+	Title        string   `json:"title"`
+	PropertyType string   `json:"propertyType,omitempty"`
+	DealType     string   `json:"dealType"`
+	Status       string   `json:"status"`
 	Price      float64  `json:"price"`
 	Mortgage   float64  `json:"mortgage,omitempty"`
 	Rent       float64  `json:"rent,omitempty"`

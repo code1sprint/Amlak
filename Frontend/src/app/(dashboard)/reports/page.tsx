@@ -338,7 +338,7 @@ export default function ReportsPage() {
   ];
 
   return (
-    <div className="space-y-8 p-4 md:p-6">
+    <div className="space-y-8">
       <PageHeader
         title="گزارش‌ها و تحلیل داده‌ها"
         description="شاخص‌های کلیدی نسخه ۱ و ۲ بر اساس aggregation سمت سرور و بازهٔ انتخاب‌شده."

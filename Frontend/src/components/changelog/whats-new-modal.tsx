@@ -90,7 +90,7 @@ export function WhatsNewModal({
   return (
     <ResponsiveDialog open={open} onOpenChange={handleOpenChange}>
       <ResponsiveDialogContent
-        className="w-full sm:max-w-2xl md:max-w-3xl h-[85vh] sm:h-[620px] max-h-[90dvh] flex flex-col p-0 overflow-hidden text-right gap-0"
+        className="w-full sm:max-w-2xl md:max-w-3xl h-[min(76vh,calc(100dvh-7.5rem))] max-h-[min(76vh,calc(100dvh-7.5rem))] flex flex-col p-0 overflow-hidden text-right gap-0"
         dir="rtl"
       >
         {/* Header with decorative banner */}

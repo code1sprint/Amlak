@@ -185,9 +185,9 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   { label: "داشبورد", href: "/dashboard", icon: "LayoutDashboard", module: PermissionModule.CUSTOMERS, group: "daily" },
   { label: "مشتریان", href: "/customers", icon: "Users", module: PermissionModule.CUSTOMERS, group: "daily" },
+  { label: "املاک", href: "/properties", icon: "Building2", module: PermissionModule.PROPERTIES, group: "daily" },
   { label: "قیف و لید", href: "/leads", icon: "Kanban", module: PermissionModule.LEADS, group: "daily" },
   { label: "پیگیری‌ها", href: "/follow-ups", icon: "BellRing", module: PermissionModule.ACTIVITIES, group: "daily" },
-  { label: "املاک", href: "/properties", icon: "Building2", module: PermissionModule.PROPERTIES, group: "daily" },
   { label: "معاملات", href: "/deals", icon: "Handshake", module: PermissionModule.DEALS, group: "daily" },
   {
     label: "صندوق اعلان",
@@ -1330,19 +1330,7 @@ export const LEAD_SOURCE_LABELS: Record<string, string> = {
   OTHER: "سایر",
 };
 
-/**
- * تبدیل منبع لید (کدهای انگلیسی سیستمی یا رشته‌های متنی) به عنوان فارسی و استاندارد
- */
-export function formatLeadSource(source?: string | null): string {
-  if (!source) return "";
-  const trimmed = source.trim();
-  if (!trimmed) return "";
-  const normalizedKey = trimmed.toUpperCase().replace(/[\s-]+/g, "_");
-  if (LEAD_SOURCE_LABELS[normalizedKey]) {
-    return LEAD_SOURCE_LABELS[normalizedKey];
-  }
-  return trimmed;
-}
+export { formatLeadSource } from "@/utils/format";
 
 export const USER_ROLE_LABELS: Record<UserRole, string> = {
   [UserRole.SUPER_ADMIN]: "مدیر ارشد",
@@ -1365,7 +1353,6 @@ export const PERMISSION_ACTION_LABELS: Record<PermissionAction, string> = {
   [PermissionAction.DELETE]: "حذف",
   [PermissionAction.EXPORT]: "خروجی",
   [PermissionAction.DOWNLOAD]: "دانلود",
-  [PermissionAction.COPY]: "کپی",
   [PermissionAction.PRINT]: "چاپ",
   [PermissionAction.REASSIGN]: "انتقال مالکیت",
 };

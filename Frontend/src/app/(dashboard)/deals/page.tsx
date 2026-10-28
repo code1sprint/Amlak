@@ -197,6 +197,15 @@ export default function DealsPage() {
     prefill.customerId,
   ]);
 
+  // Listen for create deal shortcut (Alt+D) when already on deals page
+  React.useEffect(() => {
+    const onNewDeal = () => {
+      if (canCreate) setFormOpen(true);
+    };
+    window.addEventListener("crm:new-deal", onNewDeal);
+    return () => window.removeEventListener("crm:new-deal", onNewDeal);
+  }, [canCreate]);
+
   function clearPrefillQuery() {
     if (
       !prefill.openNew &&
@@ -547,7 +556,7 @@ export default function DealsPage() {
               خودکار اضافه می‌شود.
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[70vh] overflow-y-auto pr-1">
+          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
             {formLoading ? (
               <ListSkeleton items={3} />
             ) : (

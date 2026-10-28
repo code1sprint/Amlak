@@ -171,7 +171,6 @@ export default function PropertyDetailPage() {
 
   const canUpdate = hasPermission(PermissionModule.PROPERTIES, PermissionAction.UPDATE);
   const canDelete = hasPermission(PermissionModule.PROPERTIES, PermissionAction.DELETE);
-  const canCopy = hasPermission(PermissionModule.PROPERTIES, PermissionAction.COPY);
   const canDownload = hasPermission(PermissionModule.PROPERTIES, PermissionAction.DOWNLOAD);
   const canPrint = hasPermission(PermissionModule.PROPERTIES, PermissionAction.PRINT);
   const canCreateDeal = hasPermission(PermissionModule.DEALS, PermissionAction.CREATE);
@@ -357,9 +356,8 @@ export default function PropertyDetailPage() {
     (property.images?.length ?? 0) > 0;
   const hasMoreActions =
     canDeal ||
-    (canCopy && property.canFullManage) ||
+    property.canFullManage ||
     canImages ||
-    (canPrint && property.canFullManage) ||
     (canDelete && property.canFullManage);
 
   return (
@@ -463,7 +461,7 @@ export default function PropertyDetailPage() {
                       ایجاد معامله
                     </DropdownMenuItem>
                   ) : null}
-                  {canCopy && property.canFullManage ? (
+                  {property.canFullManage ? (
                     <DropdownMenuItem onClick={() => setDivarOpen(true)}>
                       <MegaphoneIcon />
                       کپی آگهی دیوار

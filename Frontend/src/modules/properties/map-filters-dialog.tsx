@@ -102,7 +102,7 @@ export function MapFiltersDialog({
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <ResponsiveDialogContent className="max-h-[min(76vh,calc(100dvh-7.5rem))] overflow-y-auto sm:max-w-lg">
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>فیلتر نقشه</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>

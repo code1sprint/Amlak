@@ -44,7 +44,7 @@
 `CUSTOMERS` · `PROPERTIES` · `ACTIVITIES` · `LEADS` · `DEALS` · `REPORTS` · `USERS` · `SETTINGS`
 
 ### Actions
-`VIEW` · `CREATE` · `UPDATE` · `DELETE` · `EXPORT` · `DOWNLOAD` · `COPY` · `PRINT` · `REASSIGN`
+`VIEW` · `CREATE` · `UPDATE` · `DELETE` · `EXPORT` · `DOWNLOAD` · `PRINT` · `REASSIGN`
 
 `REASSIGN` روی ماژول‌های `LEADS` و `DEALS`: انتقال مالکیت (`assignedConsultantId` / `primaryConsultantId`) به کاربر دیگر. Seed پیش‌فرض فقط برای `SUPER_ADMIN` و `MANAGER`.
 
@@ -496,7 +496,7 @@ JWT — بدون نیاز به `USERS.VIEW`
     "id": "...",
     "role": "MANAGER",
     "module": "CUSTOMERS",
-    "actions": ["VIEW", "CREATE", "UPDATE", "DELETE", "EXPORT", "DOWNLOAD", "COPY", "PRINT"]
+    "actions": ["VIEW", "CREATE", "UPDATE", "DELETE", "EXPORT", "DOWNLOAD", "PRINT"]
   }
 ]
 ```

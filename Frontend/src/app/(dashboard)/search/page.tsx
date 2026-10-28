@@ -460,7 +460,7 @@ export default function SmartSearchPage() {
   ];
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="space-y-6">
       <PageHeader
         title="جستجوی هوشمند املاک"
         description="جستجوی پیشرفته بر اساس مشخصات ملک برای مشاوران و دفاتر املاک"

@@ -124,7 +124,7 @@ export default function UsersPage() {
   ];
 
   return (
-    <div className="space-y-4 p-3 sm:space-y-6 sm:p-4 md:p-6">
+    <div className="space-y-6">
       <PageHeader
         title="مدیریت کاربران"
         description="مدیریت کارکنان، مشاوران و نقش‌های سازمانی"
@@ -579,6 +579,7 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
   const currentUser = useUserStore((s) => s.currentUser);
   const uploadUserAvatar = useUserStore((s) => s.uploadUserAvatar);
   const deleteUserAvatar = useUserStore((s) => s.deleteUserAvatar);
+  const hasPermission = usePermissionStore((s) => s.hasPermission);
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [phone, setPhone] = React.useState("");
@@ -600,6 +601,12 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [passwordPolicy, setPasswordPolicy] =
     React.useState<SecurityPolicy | null>(null);
+
+  const isSuperAdmin = currentUser?.role === UserRole.SUPER_ADMIN;
+  const canManageLanding =
+    isSuperAdmin ||
+    hasPermission(PermissionModule.SETTINGS, PermissionAction.UPDATE) ||
+    hasPermission(PermissionModule.SETTINGS, PermissionAction.VIEW);
 
   const canResetPassword =
     currentUser?.role === UserRole.SUPER_ADMIN &&
@@ -728,12 +735,23 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
           role,
           department: department.trim(),
           isActive: editing.isActive,
-          jobTitle: jobTitle.trim(),
-          specialty: specialty.trim(),
-          experience: experience.trim(),
-          languages: langs,
-          rating: Number.isFinite(ratingNum) ? ratingNum : undefined,
-          deals: Number.isFinite(dealsNum) ? dealsNum : undefined,
+          ...(canManageLanding
+            ? {
+                jobTitle: jobTitle.trim(),
+                specialty: specialty.trim(),
+                experience: experience.trim(),
+                languages: langs,
+                rating: Number.isFinite(ratingNum) ? ratingNum : undefined,
+                deals: Number.isFinite(dealsNum) ? dealsNum : undefined,
+              }
+            : {
+                jobTitle: editing.jobTitle,
+                specialty: editing.specialty,
+                experience: editing.experience,
+                languages: editing.languages,
+                rating: editing.rating,
+                deals: editing.deals,
+              }),
         };
         const nextPassword = password.trim();
         if (nextPassword) {
@@ -750,12 +768,16 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
           department: department.trim(),
           isActive: true,
           avatar: "",
-          jobTitle: jobTitle.trim(),
-          specialty: specialty.trim(),
-          experience: experience.trim(),
-          languages: langs,
-          rating: Number.isFinite(ratingNum) ? ratingNum : undefined,
-          deals: Number.isFinite(dealsNum) ? dealsNum : undefined,
+          ...(canManageLanding
+            ? {
+                jobTitle: jobTitle.trim(),
+                specialty: specialty.trim(),
+                experience: experience.trim(),
+                languages: langs,
+                rating: Number.isFinite(ratingNum) ? ratingNum : undefined,
+                deals: Number.isFinite(dealsNum) ? dealsNum : undefined,
+              }
+            : {}),
         } satisfies CreateUserInput);
       }
 
@@ -799,14 +821,18 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
   return (
     <>
       <ResponsiveDialog open={open} onOpenChange={(o) => !o && onClose()}>
-        <ResponsiveDialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-          <ResponsiveDialogHeader>
+        <ResponsiveDialogContent className="z-[70] flex max-h-[min(76vh,calc(100dvh-7.5rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+          <ResponsiveDialogHeader className="shrink-0 border-b border-border/60 p-4 pe-12">
             <ResponsiveDialogTitle>
               {editing ? "ویرایش کاربر" : "افزودن کاربر جدید"}
             </ResponsiveDialogTitle>
           </ResponsiveDialogHeader>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="flex items-center gap-4">
+          <form
+            onSubmit={handleSubmit}
+            className="flex min-h-0 flex-1 flex-col overflow-hidden"
+          >
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+              <div className="flex items-center gap-4">
               <div className="relative shrink-0">
                 <Avatar className="size-16">
                   {avatarSrc ? (
@@ -979,99 +1005,103 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
             </div>
           </div>
 
-          <div className="space-y-3 rounded-lg border border-border/60 p-3">
-            <div>
-              <Label>اطلاعات نمایشی لندینگ</Label>
-              <p className="text-xs text-muted-foreground">
-                انتخاب نمایش در صفحهٔ اصلی از تنظیمات ← محتوای سایت ← مشاوران
-                انجام می‌شود.
-              </p>
+          {canManageLanding ? (
+            <div className="space-y-3 rounded-lg border border-border/60 p-3">
+              <div>
+                <Label>اطلاعات نمایشی لندینگ</Label>
+                <p className="text-xs text-muted-foreground">
+                  انتخاب نمایش در صفحهٔ اصلی از تنظیمات ← محتوای سایت ← مشاوران
+                  انجام می‌شود.
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="u-job">عنوان شغلی (عمومی)</Label>
+                  <Input
+                    id="u-job"
+                    value={jobTitle}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    placeholder="مثلاً مشاور ارشد فروش"
+                  />
+                </div>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="u-specialty">تخصص / منطقه</Label>
+                  <Input
+                    id="u-specialty"
+                    value={specialty}
+                    onChange={(e) => setSpecialty(e.target.value)}
+                    placeholder="مثلاً مناطق شمال تهران"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="u-exp">سابقه</Label>
+                  <Input
+                    id="u-exp"
+                    value={experience}
+                    onChange={(e) => setExperience(e.target.value)}
+                    placeholder="مثلاً ۱۰ سال تجربه"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="u-langs">زبان‌ها</Label>
+                  <Input
+                    id="u-langs"
+                    value={languages}
+                    onChange={(e) => setLanguages(e.target.value)}
+                    placeholder="فارسی، انگلیسی"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="u-rating">امتیاز (۰–۵)</Label>
+                  <Input
+                    id="u-rating"
+                    type="number"
+                    min={0}
+                    max={5}
+                    step={0.1}
+                    dir="ltr"
+                    value={rating}
+                    onChange={(e) => setRating(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="u-deals">تعداد ملک مدیریت‌شده</Label>
+                  <Input
+                    id="u-deals"
+                    type="number"
+                    min={0}
+                    step={1}
+                    dir="ltr"
+                    value={deals}
+                    onChange={(e) => setDeals(e.target.value)}
+                  />
+                </div>
+              </div>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="u-job">عنوان شغلی (عمومی)</Label>
-                <Input
-                  id="u-job"
-                  value={jobTitle}
-                  onChange={(e) => setJobTitle(e.target.value)}
-                  placeholder="مثلاً مشاور ارشد فروش"
-                />
-              </div>
-              <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="u-specialty">تخصص / منطقه</Label>
-                <Input
-                  id="u-specialty"
-                  value={specialty}
-                  onChange={(e) => setSpecialty(e.target.value)}
-                  placeholder="مثلاً مناطق شمال تهران"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="u-exp">سابقه</Label>
-                <Input
-                  id="u-exp"
-                  value={experience}
-                  onChange={(e) => setExperience(e.target.value)}
-                  placeholder="مثلاً ۱۰ سال تجربه"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="u-langs">زبان‌ها</Label>
-                <Input
-                  id="u-langs"
-                  value={languages}
-                  onChange={(e) => setLanguages(e.target.value)}
-                  placeholder="فارسی، انگلیسی"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="u-rating">امتیاز (۰–۵)</Label>
-                <Input
-                  id="u-rating"
-                  type="number"
-                  min={0}
-                  max={5}
-                  step={0.1}
-                  dir="ltr"
-                  value={rating}
-                  onChange={(e) => setRating(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="u-deals">تعداد ملک مدیریت‌شده</Label>
-                <Input
-                  id="u-deals"
-                  type="number"
-                  min={0}
-                  step={1}
-                  dir="ltr"
-                  value={deals}
-                  onChange={(e) => setDeals(e.target.value)}
-                />
-              </div>
-            </div>
-          </div>
+          ) : null}
 
-          <ResponsiveDialogFooter className="flex-col-reverse gap-2 sm:flex-row">
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full sm:w-auto"
-              onClick={onClose}
-            >
-              انصراف
-            </Button>
-            <Button
-              type="submit"
-              className="w-full sm:w-auto"
-              disabled={submitting}
-            >
-              {editing ? "ذخیره" : "ایجاد"}
-            </Button>
-          </ResponsiveDialogFooter>
-        </form>
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+            </div>
+
+            <ResponsiveDialogFooter className="m-0 sm:m-0 mx-0 mb-0 shrink-0 border-t border-border/60 bg-muted/30 px-5 py-3.5 flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full sm:w-auto"
+                onClick={onClose}
+              >
+                انصراف
+              </Button>
+              <Button
+                type="submit"
+                className="w-full sm:w-auto"
+                disabled={submitting}
+              >
+                {editing ? "ذخیره" : "ایجاد"}
+              </Button>
+            </ResponsiveDialogFooter>
+          </form>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       <AvatarCropDialog
         open={cropOpen}

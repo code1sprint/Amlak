@@ -20,10 +20,11 @@ import { toast } from "sonner";
 import {
   CUSTOMER_ROLE_LABELS,
   LEAD_INTENT_LABELS,
+  LEAD_SOURCE_OPTIONS,
+  LEAD_STAGE_LABELS,
   PROPERTY_TYPE_LABELS,
   SELECTABLE_PROPERTY_TYPES,
   USER_ROLE_LABELS,
-  selectablePropertyTypeValue,
 } from "@/constants";
 import {
   CustomerRole,
@@ -38,13 +39,39 @@ import { canAssignStaffToOthers } from "@/lib/crm-access";
 import { useCustomerStore } from "@/store/customer-store";
 import { useUserStore } from "@/store/user-store";
 import * as leadService from "@/services/lead-service";
+import {
+  ARDEBIL_NEIGHBORHOODS,
+  OFFICE_ROOMS_OPTIONS,
+  RESIDENTIAL_ROOMS_OPTIONS,
+} from "@/modules/leads/lead-form";
+import {
+  PROPERTY_TYPE_GROUPS,
+  PROPERTY_TYPE_SELECT_ITEMS,
+  isPropertyTypeLand,
+  isPropertyTypeOffice,
+  isPropertyTypeShop,
+  isPropertyTypeWithoutRooms,
+  parseOptionalAmount,
+} from "@/modules/leads/lead-schema";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { SearchableSelect } from "@/components/ui/searchable-select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  SearchableSelect,
+  type SearchableSelectOption,
+} from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import {
   CUSTOMER_ROLE_VALUES,
@@ -91,28 +118,6 @@ function Field({
   );
 }
 
-function RHFSelect<T extends string>({
-  value,
-  onChange,
-  placeholder,
-  options,
-}: {
-  value: T;
-  onChange: (value: T) => void;
-  placeholder?: string;
-  options: { value: T; label: string }[];
-}) {
-  return (
-    <SearchableSelect
-      value={value}
-      onValueChange={(v) => onChange(v as T)}
-      placeholder={placeholder}
-      options={options}
-      searchPlaceholder="جستجو…"
-    />
-  );
-}
-
 const DEMAND_ROLES: CustomerRole[] = [
   CustomerRole.BUYER,
   CustomerRole.TENANT,
@@ -141,12 +146,85 @@ export function CustomerForm({
   const [tagDraft, setTagDraft] = React.useState("");
   const [areaDraft, setAreaDraft] = React.useState("");
   const [createInitialLead, setCreateInitialLead] = React.useState(!isEdit);
-  const [leadIntent, setLeadIntent] = React.useState<LeadIntent>(LeadIntent.BUY);
-  const [leadBudgetMax, setLeadBudgetMax] = React.useState<string>("");
-  const [leadAreas, setLeadAreas] = React.useState<string[]>([]);
+  const [leadStage, setLeadStage] = React.useState<FollowUpStatus>(
+    FollowUpStatus.NEW,
+  );
+  const [leadSource, setLeadSource] = React.useState<string>(
+    "مراجعه حضوری به دفتر",
+  );
+  const initialRoles =
+    customer?.roles && customer.roles.length > 0
+      ? customer.roles
+      : customerDefaultValues.roles;
+  const initialIntent =
+    initialRoles.includes(CustomerRole.TENANT) &&
+    !initialRoles.includes(CustomerRole.BUYER)
+      ? LeadIntent.RENT
+      : LeadIntent.BUY;
+
+  const [leadIntent, setLeadIntent] = React.useState<LeadIntent>(initialIntent);
   const [leadPropertyType, setLeadPropertyType] = React.useState<PropertyType>(
     PropertyType.APARTMENT,
   );
+  const [leadBudgetMin, setLeadBudgetMin] = React.useState<string>("");
+  const [leadBudgetMax, setLeadBudgetMax] = React.useState<string>("");
+  const [leadMortgageMax, setLeadMortgageMax] = React.useState<string>("");
+  const [leadRentMax, setLeadRentMax] = React.useState<string>("");
+  const [leadAreaMin, setLeadAreaMin] = React.useState<string>("");
+  const [leadAreaMax, setLeadAreaMax] = React.useState<string>("");
+  const [leadRoomsMin, setLeadRoomsMin] = React.useState<number | undefined>(
+    undefined,
+  );
+  const [leadAreas, setLeadAreas] = React.useState<string[]>([]);
+  const [leadNotes, setLeadNotes] = React.useState<string>("");
+
+  const hasNoRooms = isPropertyTypeWithoutRooms(leadPropertyType);
+  const isOffice = isPropertyTypeOffice(leadPropertyType);
+  const isLand = isPropertyTypeLand(leadPropertyType);
+  const isShop = isPropertyTypeShop(leadPropertyType);
+
+  const roomsOptions = isOffice ? OFFICE_ROOMS_OPTIONS : RESIDENTIAL_ROOMS_OPTIONS;
+  const roomsLabel = isOffice ? "حداقل تعداد اتاق / فضا" : "حداقل تعداد خواب";
+
+  const areaMinLabel = isLand
+    ? "حداقل متراژ زمین / عرصه (مترمربع)"
+    : isShop
+      ? "حداقل متراژ کف مغازه (مترمربع)"
+      : isOffice
+        ? "حداقل متراژ اداری (مترمربع)"
+        : "حداقل متراژ (مترمربع)";
+
+  const areaMaxLabel = isLand
+    ? "حداکثر متراژ زمین / عرصه (مترمربع)"
+    : isShop
+      ? "حداکثر متراژ کف مغازه (مترمربع)"
+      : isOffice
+        ? "حداکثر متراژ اداری (مترمربع)"
+        : "حداکثر متراژ (مترمربع)";
+
+  const areaMinPlaceholder = isLand
+    ? "مثلاً ۲۰۰"
+    : isShop
+      ? "مثلاً ۲۰"
+      : isOffice
+        ? "مثلاً ۶۰"
+        : "مثلاً ۸۰";
+
+  const areaMaxPlaceholder = isLand
+    ? "مثلاً ۵۰۰"
+    : isShop
+      ? "مثلاً ۶۰"
+      : isOffice
+        ? "مثلاً ۱۲۰"
+        : "مثلاً ۱۶۰";
+
+  const neighborhoodOptions = React.useMemo<SearchableSelectOption[]>(() => {
+    return ARDEBIL_NEIGHBORHOODS.map((name) => ({
+      value: name,
+      label: name,
+      keywords: `اردبیل محله ${name}`,
+    }));
+  }, []);
 
   const defaultConsultantId =
     customer?.assignedConsultantId || currentUser?.id || "";
@@ -184,19 +262,16 @@ export function CustomerForm({
     createInitialLead &&
     roles.some((r) => DEMAND_ROLES.includes(r));
 
-  React.useEffect(() => {
-    if (roles.includes(CustomerRole.TENANT) && !roles.includes(CustomerRole.BUYER)) {
-      setLeadIntent(LeadIntent.RENT);
-    } else if (roles.includes(CustomerRole.BUYER)) {
-      setLeadIntent(LeadIntent.BUY);
-    }
-  }, [roles]);
-
   const toggleRole = (role: CustomerRole) => {
     const next = roles.includes(role)
       ? roles.filter((r) => r !== role)
       : [...roles, role];
     setValue("roles", next, { shouldValidate: true });
+    if (next.includes(CustomerRole.TENANT) && !next.includes(CustomerRole.BUYER)) {
+      setLeadIntent(LeadIntent.RENT);
+    } else if (next.includes(CustomerRole.BUYER)) {
+      setLeadIntent(LeadIntent.BUY);
+    }
   };
 
   const addTag = () => {
@@ -214,15 +289,14 @@ export function CustomerForm({
     );
   };
 
-  const addArea = () => {
-    const value = areaDraft.trim();
-    if (!value || leadAreas.includes(value)) return;
-    setLeadAreas([...leadAreas, value]);
-    setAreaDraft("");
+  const handleAddArea = (area: string) => {
+    const clean = area.trim();
+    if (!clean || leadAreas.includes(clean)) return;
+    setLeadAreas((prev) => [...prev, clean]);
   };
 
-  const removeArea = (area: string) => {
-    setLeadAreas(leadAreas.filter((a) => a !== area));
+  const handleRemoveArea = (area: string) => {
+    setLeadAreas((prev) => prev.filter((a) => a !== area));
   };
 
   const onSubmit = async (values: CustomerFormValues) => {
@@ -235,24 +309,72 @@ export function CustomerForm({
         return;
       }
 
+      if (showLeadSection) {
+        const budgetMin = parseOptionalAmount(leadBudgetMin);
+        const budgetMax = parseOptionalAmount(leadBudgetMax);
+        const areaMin = parseOptionalAmount(leadAreaMin);
+        const areaMax = parseOptionalAmount(leadAreaMax);
+
+        if (leadIntent === LeadIntent.BUY) {
+          if (budgetMin !== undefined && budgetMin < 10_000_000) {
+            toast.error("کف بودجه باید حداقل ۱۰,۰۰۰,۰۰۰ تومان باشد");
+            return;
+          }
+          if (budgetMax !== undefined && budgetMax < 10_000_000) {
+            toast.error("سقف بودجه باید حداقل ۱۰,۰۰۰,۰۰۰ تومان باشد");
+            return;
+          }
+          if (
+            budgetMin !== undefined &&
+            budgetMax !== undefined &&
+            budgetMin > budgetMax
+          ) {
+            toast.error("کف بودجه نمی‌تواند بیشتر از سقف بودجه باشد");
+            return;
+          }
+        }
+
+        if (
+          areaMin !== undefined &&
+          areaMax !== undefined &&
+          areaMin > areaMax
+        ) {
+          toast.error("حداقل متراژ نمی‌تواند بیشتر از حداکثر متراژ باشد");
+          return;
+        }
+      }
+
       const created = await createCustomer(payload);
 
       if (showLeadSection) {
         const pendingArea = areaDraft.trim();
-        const areas = pendingArea && !leadAreas.includes(pendingArea)
-          ? [...leadAreas, pendingArea]
-          : leadAreas;
-        const budget = Number(leadBudgetMax) || undefined;
+        const areas =
+          pendingArea && !leadAreas.includes(pendingArea)
+            ? [...leadAreas, pendingArea]
+            : leadAreas;
+
+        const budgetMin = parseOptionalAmount(leadBudgetMin);
+        const budgetMax = parseOptionalAmount(leadBudgetMax);
+        const mortgageMax = parseOptionalAmount(leadMortgageMax);
+        const rentMax = parseOptionalAmount(leadRentMax);
+        const areaMin = parseOptionalAmount(leadAreaMin);
+        const areaMax = parseOptionalAmount(leadAreaMax);
+
         await leadService.createLead({
           customerId: created.id,
           intent: leadIntent,
-          stage: FollowUpStatus.NEW,
-          source: "مراجعه حضوری به دفتر",
-          budgetMax: leadIntent === LeadIntent.BUY ? budget : undefined,
-          rentMax: leadIntent === LeadIntent.RENT ? budget : undefined,
+          stage: leadStage,
+          source: leadSource || undefined,
+          budgetMin: leadIntent === LeadIntent.BUY ? budgetMin : undefined,
+          budgetMax: leadIntent === LeadIntent.BUY ? budgetMax : undefined,
+          mortgageMax: leadIntent === LeadIntent.RENT ? mortgageMax : undefined,
+          rentMax: leadIntent === LeadIntent.RENT ? rentMax : undefined,
           propertyTypes: [leadPropertyType],
           preferredAreas: areas,
-          notes: values.notes,
+          areaMin,
+          areaMax,
+          roomsMin: hasNoRooms ? undefined : leadRoomsMin,
+          notes: leadNotes.trim() || values.notes,
           assignedConsultantId: values.assignedConsultantId,
           matchedPropertyIds: [],
           closedAt: null,
@@ -354,135 +476,350 @@ export function CustomerForm({
       </Field>
 
       {!isEdit && roles.some((r) => DEMAND_ROLES.includes(r)) ? (
-        <div className="space-y-3 rounded-lg border border-dashed p-4">
-          <label className="flex items-center gap-2 text-sm">
+        <div className="space-y-4 rounded-lg border border-dashed border-primary/40 bg-muted/20 p-4">
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
             <input
               type="checkbox"
               checked={createInitialLead}
               onChange={(e) => setCreateInitialLead(e.target.checked)}
-              className="size-4"
+              className="size-4 rounded accent-primary"
             />
             ثبت لید اولیه در قیف (خرید / اجاره)
           </label>
 
           {showLeadSection ? (
-            <div className="space-y-3">
+            <div className="space-y-4 pt-1">
+              {/* ردیف ۱: مرحله قیف و منبع ورودی سرنخ */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field label="نوع قصد">
-                  <RHFSelect
+                <Field label="مرحله قیف تقاضا" required>
+                  <Select
+                    value={leadStage}
+                    onValueChange={(v) => {
+                      if (v) setLeadStage(v as FollowUpStatus);
+                    }}
+                    items={Object.values(FollowUpStatus).map((v) => ({
+                      value: v,
+                      label: LEAD_STAGE_LABELS[v],
+                    }))}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.values(FollowUpStatus).map((v) => (
+                        <SelectItem key={v} value={v}>
+                          {LEAD_STAGE_LABELS[v]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+
+                <Field label="منبع ورودی سرنخ">
+                  <Select
+                    value={leadSource || null}
+                    onValueChange={(v) => setLeadSource(v ?? "")}
+                    items={LEAD_SOURCE_OPTIONS.map((s) => ({
+                      value: s,
+                      label: s,
+                    }))}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="انتخاب منبع سرنخ (اختیاری)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {LEAD_SOURCE_OPTIONS.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {s}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
+
+              {/* ردیف ۲: نوع قصد و انواع ملک */}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="نوع قصد تقاضا" required>
+                  <Select
                     value={leadIntent}
-                    onChange={setLeadIntent}
-                    options={Object.values(LeadIntent).map((v) => ({
+                    onValueChange={(v) => {
+                      if (v) setLeadIntent(v as LeadIntent);
+                    }}
+                    items={Object.values(LeadIntent).map((v) => ({
                       value: v,
                       label: LEAD_INTENT_LABELS[v],
                     }))}
-                  />
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.values(LeadIntent).map((v) => (
+                        <SelectItem key={v} value={v}>
+                          {LEAD_INTENT_LABELS[v]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </Field>
-                <Field label="نوع ملک">
-                  <RHFSelect
-                    value={
-                      selectablePropertyTypeValue(leadPropertyType) ||
-                      PropertyType.APARTMENT
-                    }
-                    onChange={(v) => {
-                      if (v) setLeadPropertyType(v);
+
+                <Field label="نوع ملک مورد تقاضا" required>
+                  <Select
+                    value={leadPropertyType}
+                    items={PROPERTY_TYPE_SELECT_ITEMS}
+                    onValueChange={(v) => {
+                      if (!v) return;
+                      const pt = v as PropertyType;
+                      setLeadPropertyType(pt);
+                      if (isPropertyTypeWithoutRooms(pt)) {
+                        setLeadRoomsMin(undefined);
+                      }
                     }}
-                    options={SELECTABLE_PROPERTY_TYPES.map((v) => ({
-                      value: v,
-                      label: PROPERTY_TYPE_LABELS[v],
-                    }))}
-                  />
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="انتخاب نوع ملک">
+                        {PROPERTY_TYPE_LABELS[leadPropertyType] ?? leadPropertyType}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PROPERTY_TYPE_GROUPS.map((group) => (
+                        <SelectGroup key={group.group}>
+                          <SelectLabel>{group.group}</SelectLabel>
+                          {group.options.map((opt) => (
+                            <SelectItem key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </Field>
               </div>
-              <Field label={leadIntent === LeadIntent.RENT ? "سقف اجاره / رهن" : "سقف بودجه"}>
-                <NumberInput
-                  value={leadBudgetMax}
-                  groupThousands
-                  onChange={(e) => setLeadBudgetMax(e.target.value)}
-                  placeholder="0"
-                />
-              </Field>
-              <Field label="محله موردنظر">
-                <div className="space-y-2">
-                  <div className="flex gap-2">
-                    <Input
-                      value={areaDraft}
-                      onChange={(e) => setAreaDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          addArea();
-                        }
-                      }}
-                      placeholder="محله + Enter"
+
+              {/* ردیف ۳: بودجه مالی بر اساس قصد */}
+              {leadIntent === LeadIntent.BUY ? (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field label="کف بودجه خرید (تومان)">
+                    <NumberInput
+                      value={leadBudgetMin}
+                      groupThousands
+                      onChange={(e) => setLeadBudgetMin(e.target.value)}
+                      placeholder="مثلاً ۱,۵۰۰,۰۰۰,۰۰۰"
                     />
-                    <Button type="button" variant="outline" size="icon" onClick={addArea} aria-label="افزودن محله">
-                      <PlusIcon />
-                    </Button>
+                  </Field>
+                  <Field label="سقف بودجه خرید (تومان)">
+                    <NumberInput
+                      value={leadBudgetMax}
+                      groupThousands
+                      onChange={(e) => setLeadBudgetMax(e.target.value)}
+                      placeholder="مثلاً ۳,۰۰۰,۰۰۰,۰۰۰"
+                    />
+                  </Field>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field label="سقف ودیعه / رهن (تومان)">
+                    <NumberInput
+                      value={leadMortgageMax}
+                      groupThousands
+                      onChange={(e) => setLeadMortgageMax(e.target.value)}
+                      placeholder="مثلاً ۴۰۰,۰۰۰,۰۰۰"
+                    />
+                  </Field>
+                  <Field label="سقف اجاره ماهیانه (تومان)">
+                    <NumberInput
+                      value={leadRentMax}
+                      groupThousands
+                      onChange={(e) => setLeadRentMax(e.target.value)}
+                      placeholder="مثلاً ۱۵,۰۰۰,۰۰۰"
+                    />
+                  </Field>
+                </div>
+              )}
+
+              {/* ردیف ۴: متراژ و تعداد خواب / اتاق */}
+              <div
+                className={cn(
+                  "grid grid-cols-1 gap-3",
+                  hasNoRooms ? "sm:grid-cols-2" : "sm:grid-cols-3",
+                )}
+              >
+                <Field label={areaMinLabel}>
+                  <NumberInput
+                    value={leadAreaMin}
+                    groupThousands
+                    onChange={(e) => setLeadAreaMin(e.target.value)}
+                    placeholder={areaMinPlaceholder}
+                  />
+                </Field>
+                <Field label={areaMaxLabel}>
+                  <NumberInput
+                    value={leadAreaMax}
+                    groupThousands
+                    onChange={(e) => setLeadAreaMax(e.target.value)}
+                    placeholder={areaMaxPlaceholder}
+                  />
+                </Field>
+                {!hasNoRooms ? (
+                  <Field label={roomsLabel}>
+                    <Select
+                      value={
+                        leadRoomsMin !== undefined && leadRoomsMin !== null
+                          ? String(leadRoomsMin)
+                          : "any"
+                      }
+                      onValueChange={(v) => {
+                        setLeadRoomsMin(v === "any" ? undefined : Number(v));
+                      }}
+                      items={[
+                        { value: "any", label: "بدون محدودیت" },
+                        ...roomsOptions,
+                      ]}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="بدون محدودیت" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="any">بدون محدودیت</SelectItem>
+                        {roomsOptions.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                ) : null}
+              </div>
+
+              {/* ردیف ۵: محله‌های مدنظر (شهر اردبیل) */}
+              <Field label="محله‌های مدنظر (شهر اردبیل)">
+                <div className="space-y-2.5">
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <div className="flex-1">
+                      <SearchableSelect
+                        options={neighborhoodOptions}
+                        onValueChange={(val) => {
+                          if (val) handleAddArea(val);
+                        }}
+                        placeholder="جستجو و انتخاب از محله‌های معروف اردبیل…"
+                        searchPlaceholder="جستجوی محله در اردبیل (حافظ، کارشناسان، …)…"
+                        emptyText="محله‌ای یافت نشد"
+                      />
+                    </div>
+                    <div className="flex gap-1.5 sm:w-auto">
+                      <Input
+                        value={areaDraft}
+                        onChange={(e) => setAreaDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (areaDraft.trim()) {
+                              handleAddArea(areaDraft.trim());
+                              setAreaDraft("");
+                            }
+                          }
+                        }}
+                        placeholder="سایر محله‌ها…"
+                        className="h-8 text-xs sm:w-36"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 shrink-0 text-xs"
+                        onClick={() => {
+                          if (areaDraft.trim()) {
+                            handleAddArea(areaDraft.trim());
+                            setAreaDraft("");
+                          }
+                        }}
+                      >
+                        افزودن
+                      </Button>
+                    </div>
                   </div>
+
                   {leadAreas.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
                       {leadAreas.map((area) => (
-                        <Badge key={area} variant="secondary" className="gap-1">
-                          {area}
+                        <span
+                          key={area}
+                          className="inline-flex items-center gap-1.5 rounded-md border border-primary/20 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary"
+                        >
+                          <span>{area}</span>
                           <button
                             type="button"
-                            onClick={() => removeArea(area)}
-                            className="inline-flex size-3.5 items-center justify-center rounded-full hover:bg-muted"
-                            aria-label={`Remove ${area}`}
+                            className="rounded-full text-muted-foreground hover:bg-primary/20 hover:text-foreground"
+                            onClick={() => handleRemoveArea(area)}
+                            aria-label={`حذف محله ${area}`}
                           >
-                            <XIcon className="size-2.5" />
+                            <XIcon className="size-3" />
                           </button>
-                        </Badge>
+                        </span>
                       ))}
                     </div>
-                  ) : null}
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      محله‌های پرتقاضا را انتخاب کنید تا تطابق هوشمند این ملک‌ها را در اولویت قرار دهد.
+                    </p>
+                  )}
                 </div>
+              </Field>
+
+              {/* ردیف ۶: یادداشت و نیازمندی‌های خاص لید */}
+              <Field label="یادداشت و نیازمندی‌های تقاضای ملک">
+                <Textarea
+                  value={leadNotes}
+                  onChange={(e) => setLeadNotes(e.target.value)}
+                  rows={2}
+                  placeholder="مثلاً: طبقه اول تا سوم آسانسوردار، حتماً پارکینگ اختصاصی داشته باشد…"
+                />
               </Field>
             </div>
           ) : null}
         </div>
       ) : null}
 
-      {!showLeadSection ? (
-        <Field label="برچسب‌ها" error={errors.tags?.message}>
-          <div className="space-y-2">
-            <div className="flex gap-2">
-              <Input
-                value={tagDraft}
-                onChange={(e) => setTagDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addTag();
-                  }
-                }}
-                placeholder="برچسب + Enter"
-              />
-              <Button type="button" variant="outline" size="icon" onClick={addTag} aria-label="افزودن برچسب">
-                <PlusIcon />
-              </Button>
-            </div>
-            {tags.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5">
-                {tags.map((tag) => (
-                  <Badge key={tag} variant="secondary" className="gap-1">
-                    {tag}
-                    <button
-                      type="button"
-                      onClick={() => removeTag(tag)}
-                      className="inline-flex size-3.5 items-center justify-center rounded-full hover:bg-muted"
-                      aria-label={`Remove ${tag}`}
-                    >
-                      <XIcon className="size-2.5" />
-                    </button>
-                  </Badge>
-                ))}
-              </div>
-            ) : null}
+      <Field label="برچسب‌ها" error={errors.tags?.message}>
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <Input
+              value={tagDraft}
+              onChange={(e) => setTagDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addTag();
+                }
+              }}
+              placeholder="برچسب + Enter"
+            />
+            <Button type="button" variant="outline" size="icon" onClick={addTag} aria-label="افزودن برچسب">
+              <PlusIcon />
+            </Button>
           </div>
-        </Field>
-      ) : null}
+          {tags.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {tags.map((tag) => (
+                <Badge key={tag} variant="secondary" className="gap-1">
+                  {tag}
+                  <button
+                    type="button"
+                    onClick={() => removeTag(tag)}
+                    className="inline-flex size-3.5 items-center justify-center rounded-full hover:bg-muted"
+                    aria-label={`Remove ${tag}`}
+                  >
+                    <XIcon className="size-2.5" />
+                  </button>
+                </Badge>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </Field>
 
       <Field label="یادداشت‌ها" htmlFor="notes" error={errors.notes?.message}>
         <Textarea id="notes" rows={3} placeholder="توضیحات تکمیلی…" {...register("notes")} />

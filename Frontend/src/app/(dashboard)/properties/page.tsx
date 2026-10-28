@@ -117,7 +117,6 @@ export default function PropertiesPage() {
   const canCreate = hasPermission(PermissionModule.PROPERTIES, PermissionAction.CREATE);
   const canUpdate = hasPermission(PermissionModule.PROPERTIES, PermissionAction.UPDATE);
   const canDelete = hasPermission(PermissionModule.PROPERTIES, PermissionAction.DELETE);
-  const canCopy = hasPermission(PermissionModule.PROPERTIES, PermissionAction.COPY);
   const canDownload = hasPermission(PermissionModule.PROPERTIES, PermissionAction.DOWNLOAD);
   const canPrint = hasPermission(PermissionModule.PROPERTIES, PermissionAction.PRINT);
   const canExport = hasPermission(PermissionModule.PROPERTIES, PermissionAction.EXPORT);
@@ -491,11 +490,7 @@ export default function PropertiesPage() {
         enableSorting: false,
         cell: ({ row }) => {
           const p = row.original;
-          const hasShareActions =
-            p.canFullManage &&
-            (canCopy ||
-              canPrint ||
-              (canDownload && (p.images?.length ?? 0) > 0));
+          const hasShareActions = Boolean(p.canFullManage);
           return (
             <DropdownMenu>
               <DropdownMenuTrigger
@@ -523,7 +518,7 @@ export default function PropertiesPage() {
                   </DropdownMenuItem>
                 ) : null}
                 {hasShareActions ? <DropdownMenuSeparator /> : null}
-                {canCopy && p.canFullManage ? (
+                {p.canFullManage ? (
                   <DropdownMenuItem onClick={() => setDivarTarget(p)}>
                     <MegaphoneIcon />
                     کپی آگهی دیوار
@@ -567,7 +562,6 @@ export default function PropertiesPage() {
       userById,
       canUpdate,
       canDelete,
-      canCopy,
       canDownload,
       canPrint,
       canSelect,
@@ -905,23 +899,18 @@ export default function PropertiesPage() {
                       selected={selected.has(property.id)}
                       onSelectedChange={(next) => toggleSelected(property, next)}
                       actions={
-                        property.canFullManage &&
-                        (canCopy ||
-                          canPrint ||
-                          (canDownload && (property.images?.length ?? 0) > 0)) ? (
+                        property.canFullManage ? (
                           <div className="flex w-full flex-col gap-1.5">
-                            {canCopy ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="w-full"
-                                onClick={() => setDivarTarget(property)}
-                              >
-                                <MegaphoneIcon />
-                                کپی آگهی دیوار
-                              </Button>
-                            ) : null}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="w-full"
+                              onClick={() => setDivarTarget(property)}
+                            >
+                              <MegaphoneIcon />
+                              کپی آگهی دیوار
+                            </Button>
                             {canDownload && (property.images?.length ?? 0) > 0 ? (
                               <Button
                                 type="button"

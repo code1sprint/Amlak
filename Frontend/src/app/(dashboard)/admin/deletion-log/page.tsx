@@ -215,7 +215,7 @@ export default function DeletionLogPage() {
           <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>بازیابی «{recoverTarget?.title}»</ResponsiveDialogTitle>
           </ResponsiveDialogHeader>
-          <div className="space-y-4 py-2">
+          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] space-y-4 overflow-y-auto py-2 pr-1">
             <div className="space-y-2">
               <Label>ثبت‌کننده / مالک</Label>
               <div className="flex flex-col gap-2">

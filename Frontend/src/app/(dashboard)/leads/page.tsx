@@ -28,7 +28,6 @@ import {
   PermissionAction,
   PermissionModule,
   PROPERTY_TYPE_LABELS,
-  formatLeadSource,
 } from "@/constants";
 import { FollowUpStatus, LeadIntent, type Customer, type Lead } from "@/types";
 import { useLeadStore } from "@/store/lead-store";
@@ -73,7 +72,7 @@ import {
   dealTypeFromLeadIntent,
   isLeadOpenForDeal,
 } from "@/modules/deals/deal-entry";
-import { formatCompact, formatDate } from "@/utils/format";
+import { formatCompact, formatDate, formatLeadSource } from "@/utils/format";
 import { cn } from "@/lib/utils";
 import { isCrmManagerRole } from "@/lib/crm-access";
 import { isActiveLead } from "@/modules/followups/lead-link-utils";
@@ -194,6 +193,19 @@ export default function LeadsPage() {
 
   React.useEffect(() => {
     void customerService.getAllCustomers().then(setCustomers);
+  }, []);
+
+  // Listen for create lead shortcut (Alt+L) or ?new=1 deep-link
+  React.useEffect(() => {
+    if (typeof window !== "undefined" && window.location.search.includes("new=1")) {
+      queueMicrotask(() => {
+        setFormOpen(true);
+        window.history.replaceState({}, "", window.location.pathname);
+      });
+    }
+    const onOpenNew = () => setFormOpen(true);
+    window.addEventListener("crm:new-lead", onOpenNew);
+    return () => window.removeEventListener("crm:new-lead", onOpenNew);
   }, []);
 
   React.useEffect(() => {
@@ -568,7 +580,7 @@ export default function LeadsPage() {
               قصد خرید یا اجاره را به یک مشتری موجود وصل کنید.
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[70vh] overflow-y-auto pr-1">
+          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
             <LeadForm
               customers={customers}
               consultants={users}
@@ -597,7 +609,7 @@ export default function LeadsPage() {
               ویرایش جزئیات تقاضا، بودجه، متراژ، محله‌ها و مرحله قیف فروش.
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[70vh] overflow-y-auto pr-1">
+          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
             {editingLead ? (
               <LeadForm
                 key={editingLead.id}
@@ -627,7 +639,7 @@ export default function LeadsPage() {
           }
         }}
       >
-        <ResponsiveDialogContent className="flex max-h-[min(90vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
+        <ResponsiveDialogContent className="flex max-h-[min(76vh,calc(100dvh-7.5rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
           <ResponsiveDialogHeader className="shrink-0">
             <ResponsiveDialogTitle>ثبت پیگیری برای لید</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>

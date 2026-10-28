@@ -186,7 +186,7 @@ export function DealEditDialog({
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
 
-        <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
+        <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] space-y-4 overflow-y-auto pr-1">
           <div className="space-y-1.5">
             <Label htmlFor="deal-title">عنوان</Label>
             <Input

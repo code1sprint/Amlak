@@ -13,6 +13,10 @@ const AssistantDrawer = dynamic(
   () => import("@/components/assistant/assistant-drawer").then((m) => m.AssistantDrawer),
   { ssr: false },
 );
+const ShortcutsModal = dynamic(
+  () => import("@/components/layout/shortcuts-modal").then((m) => m.ShortcutsModal),
+  { ssr: false },
+);
 import { Sidebar } from "@/components/layout/sidebar";
 import { TopNav } from "@/components/layout/top-nav";
 import { NavigationProgress } from "@/components/layout/navigation-progress";
@@ -22,6 +26,7 @@ import { usePermissionStore } from "@/store/permission-store";
 import { useUIStore } from "@/store/ui-store";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLiveLocationTracker } from "@/hooks/use-live-location-tracker";
+import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import {
   apiRequest,
   SESSION_EXPIRED_EVENT,
@@ -58,6 +63,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const assistantResizing = useUIStore((s) => s.assistantResizing);
   const isMobile = useIsMobile();
   const insetMainForAssistant = assistantOpen && !isMobile;
+
+  // Enable global keyboard shortcuts across the CRM shell
+  useKeyboardShortcuts();
 
   // Keep the permission store's active role in sync with the current user.
   React.useEffect(() => {
@@ -160,6 +168,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
       <AssistantDrawer />
       <AssistantFab />
+      <ShortcutsModal />
     </div>
   );
 }

@@ -39,7 +39,6 @@ import {
   PROPERTY_STATUS_LABELS,
   PROPERTY_TYPE_LABELS,
   USER_ROLE_LABELS,
-  formatLeadSource,
   ActivityStatus,
   ActivityType,
   ACTIVITY_STATUS_COLORS as ACTIVITY_STATUS_COLOR_MAP,
@@ -86,6 +85,7 @@ import {
   formatCompact,
   formatCurrency,
   formatDate,
+  formatLeadSource,
   formatRelativeTime,
   getInitials,
 } from "@/utils/format";
@@ -657,7 +657,7 @@ export default function CustomerDetailPage() {
               جزئیات مشتری را در زیر به‌روزرسانی کنید.
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[70vh] overflow-y-auto pr-1">
+          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
             <CustomerForm
               customer={customer}
               consultants={users}
@@ -679,7 +679,7 @@ export default function CustomerDetailPage() {
               قصد خرید یا اجاره را به همین مشتری وصل کنید.
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[70vh] overflow-y-auto pr-1">
+          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
             <LeadForm
               customers={[customer]}
               consultants={users}
@@ -713,7 +713,7 @@ export default function CustomerDetailPage() {
               ویرایش جزئیات تقاضای خرید یا اجاره مشتری.
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[70vh] overflow-y-auto pr-1">
+          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
             {editingLead ? (
               <LeadForm
                 key={editingLead.id}
@@ -748,7 +748,7 @@ export default function CustomerDetailPage() {
           }
         }}
       >
-        <ResponsiveDialogContent className="flex max-h-[min(90vh,calc(100dvh-2rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
+        <ResponsiveDialogContent className="flex max-h-[min(76vh,calc(100dvh-7.5rem))] flex-col gap-3 overflow-hidden p-4 sm:max-w-lg">
           <ResponsiveDialogHeader className="shrink-0">
             <ResponsiveDialogTitle>ثبت پیگیری برای لید</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
