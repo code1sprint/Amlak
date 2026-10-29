@@ -13,6 +13,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/agency"
 	"github.com/soheil/amlak/backend/internal/assistant"
 	"github.com/soheil/amlak/backend/internal/auth"
+	"github.com/soheil/amlak/backend/internal/chat"
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/internal/deal"
 	"github.com/soheil/amlak/backend/internal/kpi"
@@ -80,6 +81,9 @@ type App struct {
 	ActivityLogService  activitylog.Service
 	LiveLocationHandler *livelocation.Handler
 	LiveLocationService livelocation.Service
+	ChatHandler         *chat.Handler
+	ChatService         chat.Service
+	ChatHub             *chat.Hub
 
 	purgeCancel               context.CancelFunc
 	smsWorkerCancel           context.CancelFunc
@@ -260,6 +264,12 @@ func NewApp(ctx context.Context) (*App, error) {
 	})
 	liveLocHandler := livelocation.NewHandler(liveLocService)
 
+	chatRepo := chat.NewRepository(mongoDB)
+	chatHub := chat.NewHub(redisDB, log)
+	go chatHub.Run()
+	chatService := chat.NewService(chatRepo, userService, notifyService, chatHub, log)
+	chatHandler := chat.NewHandler(chatService, userService, chatHub, fileStore, log)
+
 	agencyRepo := agency.NewRepository(mongoDB)
 	agencyService := agency.NewService(agencyRepo, fileStore)
 	agencyHandler := agency.NewHandler(agencyService)
@@ -347,6 +357,9 @@ func NewApp(ctx context.Context) (*App, error) {
 		if err := liveLocService.EnsureIndexes(ctx); err != nil {
 			log.Warn("live-location indexes", zap.Error(err))
 		}
+		if err := chatService.EnsureIndexes(ctx); err != nil {
+			log.Warn("chat indexes", zap.Error(err))
+		}
 		if err := authRepo.EnsureIndexes(ctx); err != nil {
 			log.Warn("session indexes", zap.Error(err))
 		}
@@ -432,6 +445,9 @@ func NewApp(ctx context.Context) (*App, error) {
 		ActivityLogService:  activityLogService,
 		LiveLocationHandler: liveLocHandler,
 		LiveLocationService: liveLocService,
+		ChatHandler:         chatHandler,
+		ChatService:         chatService,
+		ChatHub:             chatHub,
 		kpiBriefPoll:        cfg.AI.KPIBriefPoll,
 	}
 

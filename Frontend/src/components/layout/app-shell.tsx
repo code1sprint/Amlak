@@ -1,16 +1,22 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import dynamic from "next/dynamic";
 
 import { assistantDrawerWidthCss } from "@/components/assistant/assistant-drawer";
-import { AssistantFab } from "@/components/assistant/assistant-fab";
+import { FloatingActionHub } from "@/components/layout/floating-action-hub";
+import { useChatSocket } from "@/hooks/use-chat-socket";
+import { useChatStore } from "@/store/chat-store";
 
 const AssistantDrawer = dynamic(
   () => import("@/components/assistant/assistant-drawer").then((m) => m.AssistantDrawer),
+  { ssr: false },
+);
+const ChatDrawer = dynamic(
+  () => import("@/components/chat/chat-drawer").then((m) => m.ChatDrawer),
   { ssr: false },
 );
 const ShortcutsModal = dynamic(
@@ -21,6 +27,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { TopNav } from "@/components/layout/top-nav";
 import { NavigationProgress } from "@/components/layout/navigation-progress";
 import { PermissionGuard } from "@/components/auth/permission-guard";
+import { PermissionAction, PermissionModule } from "@/constants";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
 import { useUIStore } from "@/store/ui-store";
@@ -40,6 +47,19 @@ function LiveLocationTrackerHost() {
   return null;
 }
 
+function LiveChatSocketInner() {
+  useChatSocket();
+  return null;
+}
+
+/** Runs real-time chat WS and unread updates for authenticated users with chat view permission. */
+function LiveChatSocketHost() {
+  const hasPermission = usePermissionStore((s) => s.hasPermission);
+  const canAccessChat = hasPermission(PermissionModule.CHAT, PermissionAction.VIEW);
+  if (!canAccessChat) return null;
+  return <LiveChatSocketInner />;
+}
+
 const SESSION_PROBE_MS = 20_000;
 
 /**
@@ -54,6 +74,8 @@ const SESSION_PROBE_MS = 20_000;
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const isChatPage = pathname === "/chat";
   const currentUser = useUserStore((s) => s.currentUser);
   const setRole = usePermissionStore((s) => s.setRole);
   const fetchMyPermissions = usePermissionStore((s) => s.fetchMyPermissions);
@@ -61,8 +83,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const assistantOpen = useUIStore((s) => s.assistantOpen);
   const assistantDrawerWidth = useUIStore((s) => s.assistantDrawerWidth);
   const assistantResizing = useUIStore((s) => s.assistantResizing);
+  const isChatDrawerOpen = useChatStore((s) => s.isChatDrawerOpen);
+  const chatDrawerWidth = useChatStore((s) => s.chatDrawerWidth);
   const isMobile = useIsMobile();
-  const insetMainForAssistant = assistantOpen && !isMobile;
+  const hasPermission = usePermissionStore((s) => s.hasPermission);
+  const canAccessChat = hasPermission(PermissionModule.CHAT, PermissionAction.VIEW);
+  const anyDrawerOpen = (assistantOpen || (canAccessChat && isChatDrawerOpen)) && !isMobile;
+  const activeDrawerWidth = (canAccessChat && isChatDrawerOpen) ? chatDrawerWidth : assistantDrawerWidth;
 
   // Enable global keyboard shortcuts across the CRM shell
   useKeyboardShortcuts();
@@ -130,6 +157,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div
       className={cn(
         "flex min-h-[100dvh] w-full bg-background pb-[env(safe-area-inset-bottom)]",
+        isChatPage && "h-dvh max-h-dvh overflow-hidden pb-0",
         // Desktop floating shell: canvas padding + fixed viewport height
         "lg:h-dvh lg:gap-[var(--shell-gap)] lg:overflow-hidden lg:p-[var(--shell-gap)] lg:pb-[var(--shell-gap)]",
       )}
@@ -139,35 +167,47 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div
         className={cn(
           "flex min-w-0 flex-1 flex-col",
+          isChatPage && "h-full max-h-full min-h-0 overflow-hidden",
           "lg:min-h-0 lg:gap-[var(--shell-gap)]",
           !assistantResizing &&
             "transition-[margin] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)]",
           // RTL: drawer sits on physical left → margin-inline-end.
           // Include shell-gap so the floating drawer and main column stay separated.
-          insetMainForAssistant &&
-            "me-[calc(var(--assistant-drawer-width)+var(--shell-gap))]",
+          anyDrawerOpen &&
+            "me-[calc(var(--active-drawer-width)+var(--shell-gap))]",
         )}
         style={
           {
+            "--active-drawer-width": `${activeDrawerWidth}px`,
             "--assistant-drawer-width": assistantDrawerWidthCss(assistantDrawerWidth),
           } as React.CSSProperties
         }
       >
         <TopNav />
         {currentUser ? <LiveLocationTrackerHost /> : null}
+        {currentUser ? <LiveChatSocketHost /> : null}
         <main
           className={cn(
             "min-w-0 flex-1 overflow-y-auto overflow-x-hidden",
+            isChatPage && "flex flex-col overflow-hidden h-full min-h-0",
             "lg:rounded-[var(--shell-radius)] lg:border lg:border-border lg:bg-card",
           )}
         >
-          <div className="mx-auto w-full min-w-0 max-w-7xl space-y-6 p-4 md:p-6 lg:p-8">
+          <div
+            className={cn(
+              "mx-auto w-full min-w-0 max-w-7xl",
+              isChatPage
+                ? "flex-1 flex flex-col p-0 md:p-6 lg:p-8 space-y-0 h-full min-h-0"
+                : "space-y-6 p-4 md:p-6 lg:p-8",
+            )}
+          >
             <PermissionGuard>{children}</PermissionGuard>
           </div>
         </main>
       </div>
       <AssistantDrawer />
-      <AssistantFab />
+      {canAccessChat ? <ChatDrawer /> : null}
+      {currentUser ? <FloatingActionHub /> : null}
       <ShortcutsModal />
     </div>
   );

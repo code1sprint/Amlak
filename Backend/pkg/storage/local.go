@@ -261,6 +261,71 @@ func (s *LocalStore) SaveDealFile(dealID string, r io.Reader) (*DealFileResult, 
 	}, nil
 }
 
+func (s *LocalStore) SaveChatFile(conversationID, originalName string, r io.Reader) (*ChatFileResult, error) {
+	raw, err := imageproc.ReadAllLimited(r, s.maxBytes)
+	if err != nil {
+		return nil, err
+	}
+
+	ext := strings.ToLower(filepath.Ext(originalName))
+
+	// If image, compress and convert to WebP
+	if processed, procErr := imageproc.Process(bytes.NewReader(raw), s.maxBytes); procErr == nil {
+		filename := serverFilename(imageproc.ExtWebP)
+		key, err := ChatObjectKey(conversationID, filename)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.writeKey(key, processed.Data); err != nil {
+			return nil, err
+		}
+		return &ChatFileResult{
+			URL:      s.publicURL(key),
+			MIME:     imageproc.MIMEWebP,
+			Size:     int64(len(processed.Data)),
+			FileName: filename,
+		}, nil
+	}
+
+	mimeType := "application/octet-stream"
+	switch ext {
+	case ".webm":
+		mimeType = "audio/webm"
+	case ".ogg":
+		mimeType = "audio/ogg"
+	case ".mp3":
+		mimeType = "audio/mpeg"
+	case ".wav":
+		mimeType = "audio/wav"
+	case ".m4a":
+		mimeType = "audio/mp4"
+	case ".pdf":
+		mimeType = "application/pdf"
+	case ".zip":
+		mimeType = "application/zip"
+	case ".docx":
+		mimeType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+	case ".xlsx":
+		mimeType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+	}
+
+	filename := serverFilename(ext)
+	key, err := ChatObjectKey(conversationID, filename)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.writeKey(key, raw); err != nil {
+		return nil, err
+	}
+
+	return &ChatFileResult{
+		URL:      s.publicURL(key),
+		MIME:     mimeType,
+		Size:     int64(len(raw)),
+		FileName: filename,
+	}, nil
+}
+
 func (s *LocalStore) RemovePropertyFiles(propertyID string) error {
 	prefix, err := PropertyPrefix(propertyID)
 	if err != nil {

@@ -189,6 +189,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "قیف و لید", href: "/leads", icon: "Kanban", module: PermissionModule.LEADS, group: "daily" },
   { label: "پیگیری‌ها", href: "/follow-ups", icon: "BellRing", module: PermissionModule.ACTIVITIES, group: "daily" },
   { label: "معاملات", href: "/deals", icon: "Handshake", module: PermissionModule.DEALS, group: "daily" },
+  { label: "چت همکاران", href: "/chat", icon: "MessageSquare", module: PermissionModule.CHAT, group: "daily" },
   {
     label: "صندوق اعلان",
     href: "/notifications",
@@ -1366,6 +1367,7 @@ export const PERMISSION_MODULE_LABELS: Record<PermissionModule, string> = {
   [PermissionModule.REPORTS]: "گزارش‌ها",
   [PermissionModule.USERS]: "کاربران",
   [PermissionModule.SETTINGS]: "تنظیمات",
+  [PermissionModule.CHAT]: "چت همکاران",
 };
 
 export const ACTIVITY_TYPE_LABELS: Record<ActivityType, string> = {

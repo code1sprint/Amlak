@@ -55,6 +55,7 @@ func DefaultPermissions() []*permission.Permission {
 		{user.RoleSuperAdmin, permission.ModuleReports, []string{permission.ActionView, permission.ActionExport, permission.ActionDownload, permission.ActionPrint}},
 		{user.RoleSuperAdmin, permission.ModuleUsers, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionDelete, permission.ActionExport}},
 		{user.RoleSuperAdmin, permission.ModuleSettings, []string{permission.ActionView, permission.ActionUpdate}},
+		{user.RoleSuperAdmin, permission.ModuleChat, all},
 
 		{user.RoleManager, permission.ModuleCustomers, all},
 		{user.RoleManager, permission.ModuleProperties, all},
@@ -64,6 +65,7 @@ func DefaultPermissions() []*permission.Permission {
 		{user.RoleManager, permission.ModuleReports, []string{permission.ActionView, permission.ActionExport, permission.ActionDownload, permission.ActionPrint}},
 		{user.RoleManager, permission.ModuleUsers, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate}},
 		{user.RoleManager, permission.ModuleSettings, []string{permission.ActionView, permission.ActionUpdate}},
+		{user.RoleManager, permission.ModuleChat, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionDelete, permission.ActionDownload}},
 
 		{user.RoleConsultant, permission.ModuleCustomers, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionPrint}},
 		{user.RoleConsultant, permission.ModuleProperties, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionExport, permission.ActionDownload, permission.ActionPrint}},
@@ -73,6 +75,7 @@ func DefaultPermissions() []*permission.Permission {
 		{user.RoleConsultant, permission.ModuleReports, []string{permission.ActionView, permission.ActionDownload}},
 		{user.RoleConsultant, permission.ModuleUsers, []string{permission.ActionView}},
 		{user.RoleConsultant, permission.ModuleSettings, []string{}},
+		{user.RoleConsultant, permission.ModuleChat, []string{permission.ActionView, permission.ActionCreate, permission.ActionDownload}},
 
 		{user.RoleAssistant, permission.ModuleCustomers, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate}},
 		{user.RoleAssistant, permission.ModuleProperties, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate}},
@@ -82,6 +85,7 @@ func DefaultPermissions() []*permission.Permission {
 		{user.RoleAssistant, permission.ModuleReports, []string{permission.ActionView}},
 		{user.RoleAssistant, permission.ModuleUsers, []string{permission.ActionView}},
 		{user.RoleAssistant, permission.ModuleSettings, []string{}},
+		{user.RoleAssistant, permission.ModuleChat, []string{permission.ActionView, permission.ActionCreate}},
 	}
 
 	out := make([]*permission.Permission, 0, len(grants))

@@ -118,8 +118,8 @@ function AssistantResizeHandle() {
       }}
       className={cn(
         // Physical right edge of the left-side drawer (meets main content).
-        "absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize touch-none",
-        "after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-border/80",
+        "absolute inset-y-3 -right-1 z-20 w-2 cursor-col-resize touch-none",
+        "after:absolute after:inset-y-0 after:right-1 after:w-0.5 after:rounded-full after:transition-colors",
         "hover:after:bg-primary/50 focus-visible:outline-none focus-visible:after:bg-primary",
         dragging && "after:bg-primary",
       )}
@@ -162,6 +162,7 @@ export function AssistantDrawer() {
                 // ! overrides base rounded-r-xl / border-r-only for a full floating card
                 "data-[swipe-direction=left]:rounded-[var(--shell-radius)]! data-[swipe-direction=left]:border! data-[swipe-direction=left]:border-border!",
                 "data-[swipe-axis=x]:[--bleed:0px]",
+                "overflow-hidden",
               )
         }
         style={

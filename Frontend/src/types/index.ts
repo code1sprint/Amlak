@@ -537,6 +537,7 @@ export enum PermissionModule {
   REPORTS = "REPORTS",
   USERS = "USERS",
   SETTINGS = "SETTINGS",
+  CHAT = "CHAT",
 }
 
 /** Categories used to group application settings. */
@@ -2026,3 +2027,109 @@ export type CreateTicketInput = Omit<
 export type UpdateTicketInput = Partial<
   Omit<SupportTicket, "id" | "createdAt" | "updatedAt">
 >;
+
+/* ============================================================================
+ * Colleague Chat & Topic Channels
+ * ========================================================================== */
+
+export type ChatConversationType = "DIRECT" | "CHANNEL";
+
+export type ChatMessageType =
+  | "TEXT"
+  | "IMAGE"
+  | "VOICE"
+  | "FILE"
+  | "PROPERTY_CARD";
+
+export interface ChatMessageMetadata {
+  propertyId?: string;
+  propertyCode?: string;
+  propertyTitle?: string;
+  propertyPrice?: number;
+  propertyImage?: string;
+  fileUrl?: string;
+  fileName?: string;
+  fileSize?: number;
+  duration?: number;
+  mimeType?: string;
+}
+
+export interface ChatLastMessage {
+  id: string;
+  senderId: string;
+  type: ChatMessageType;
+  content: string;
+  createdAt: string;
+}
+
+export interface ChatColleague {
+  id: string;
+  fullName: string;
+  role: string;
+  avatar?: string;
+  isOnline: boolean;
+}
+
+export interface ChatConversation {
+  id: string;
+  type: ChatConversationType;
+  title: string;
+  topic?: string;
+  icon?: string;
+  allowedRoles?: string[];
+  participants: string[];
+  createdBy: string;
+  isReadOnly: boolean;
+  lastMessage?: ChatLastMessage;
+  unreadCount: number;
+  targetUser?: ChatColleague;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatReplyToInfo {
+  id: string;
+  senderId: string;
+  senderName: string;
+  type: ChatMessageType;
+  content: string;
+}
+
+export interface ChatReaction {
+  emoji: string;
+  userIds: string[];
+}
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  senderName: string;
+  senderRole: string;
+  senderAvatar?: string;
+  type: ChatMessageType;
+  content: string;
+  metadata?: ChatMessageMetadata;
+  readBy: string[];
+  replyTo?: ChatReplyToInfo;
+  reactions?: ChatReaction[];
+  isDeleted: boolean;
+  isEdited: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ChatMessageListResponse {
+  messages: ChatMessage[];
+  nextCursor?: string;
+  hasMore: boolean;
+}
+
+export interface ChatUploadResponse {
+  fileUrl: string;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+  duration?: number;
+}
+

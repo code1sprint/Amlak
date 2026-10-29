@@ -20,7 +20,8 @@ export type NotificationType =
   | "sms.failed"
   | "manager.digest"
   | "manager.manual"
-  | "manager.kpi_brief";
+  | "manager.kpi_brief"
+  | "chat.message";
 
 export type NotificationChannel = "off" | "in_app" | "in_app_push";
 
@@ -93,6 +94,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   "manager.digest": "خلاصه صبحگاهی مدیر",
   "manager.manual": "اعلان مدیر",
   "manager.kpi_brief": "بریف صبح KPI",
+  "chat.message": "پیام‌های چت همکاران",
 };
 
 export async function listNotifications(

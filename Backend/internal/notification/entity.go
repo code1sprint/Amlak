@@ -23,6 +23,7 @@ const (
 	TypeManagerDigest         = "manager.digest"
 	TypeManagerManual         = "manager.manual"
 	TypeManagerKPIBrief       = "manager.kpi_brief"
+	TypeChatMessage           = "chat.message"
 )
 
 var AllTypes = []string{
@@ -43,6 +44,7 @@ var AllTypes = []string{
 	TypeManagerDigest,
 	TypeManagerManual,
 	TypeManagerKPIBrief,
+	TypeChatMessage,
 }
 
 const (

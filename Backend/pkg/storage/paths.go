@@ -25,6 +25,7 @@ const (
 	PrefixAgency     = "agency"
 	PrefixLanding    = "landing"
 	PrefixDeals      = "deals"
+	PrefixChat       = "chat"
 )
 
 // SanitizeKeySegment validates a single path segment used as an entity folder name.
@@ -226,4 +227,17 @@ func DealFolderFromPublicPath(publicPrefix, reqPath string) (string, bool) {
 	rel := strings.TrimPrefix(reqPath, prefix)
 	rel = strings.TrimPrefix(rel, "/")
 	return DealFolderFromObjectKey(rel)
+}
+
+func ChatObjectKey(conversationID, filename string) (string, error) {
+	seg, err := SanitizeKeySegment(conversationID)
+	if err != nil {
+		return "", err
+	}
+	filename = strings.TrimSpace(filename)
+	filename = path.Base(filename)
+	if filename == "" || filename == "." || filename == "/" {
+		return "", fmt.Errorf("invalid filename")
+	}
+	return path.Join(PrefixChat, seg, filename), nil
 }

@@ -26,6 +26,7 @@ type Store interface {
 	SaveLandingMedia(kind, id string, r io.Reader) (string, error)
 	SavePropertyImage(propertyID string, r io.Reader) (string, error)
 	SaveDealFile(dealID string, r io.Reader) (*DealFileResult, error)
+	SaveChatFile(conversationID, originalName string, r io.Reader) (*ChatFileResult, error)
 
 	RemoveByPublicPath(public string) error
 	RemoveAvatarFiles(userID string) error
@@ -41,6 +42,14 @@ type Store interface {
 
 // DealFileResult describes a stored deal attachment.
 type DealFileResult struct {
+	URL      string
+	MIME     string
+	Size     int64
+	FileName string
+}
+
+// ChatFileResult describes a stored chat attachment.
+type ChatFileResult struct {
 	URL      string
 	MIME     string
 	Size     int64

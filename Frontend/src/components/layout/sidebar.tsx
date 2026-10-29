@@ -18,6 +18,7 @@ import {
 import { useUIStore } from "@/store/ui-store";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
+import { useChatStore } from "@/store/chat-store";
 import {
   Sheet,
   SheetContent,
@@ -270,6 +271,7 @@ function NavList({
   );
 
   // Longest matching href wins so nested paths do not also highlight a parent item.
+  const totalUnread = useChatStore((s) => s.totalUnread);
   const activeHref = React.useMemo(() => {
     const matches = items
       .map((item) => item.href)
@@ -314,7 +316,7 @@ function NavList({
                 iconName={item.icon}
                 active={item.href === activeHref}
                 collapsed={collapsed}
-                badge={item.badge}
+                badge={item.href === "/chat" && totalUnread > 0 ? String(totalUnread) : item.badge}
                 disabled={item.disabled}
                 onClick={onNavigate}
               />

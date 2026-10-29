@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/labstack/echo/v4"
+	"github.com/soheil/amlak/backend/internal/chat"
 	"github.com/soheil/amlak/backend/internal/deal"
 	"github.com/soheil/amlak/backend/internal/livelocation"
 	"github.com/soheil/amlak/backend/internal/permission"
@@ -227,5 +228,23 @@ func (a *App) registerRoutes() {
 			AllowedOrigins: a.Config.CORS.Origins,
 		}))
 		a.LiveLocationHandler.RegisterWS(liveLocWS)
+	}
+
+	// Staff internal chat & topic channels
+	if a.ChatHandler != nil {
+		chatGrp := protected.Group("/chat", middleware.RequirePermission(a.PermissionService, permission.ModuleChat, permission.ActionView))
+		a.ChatHandler.RegisterRoutes(chatGrp)
+
+		// WS must not use JWT middleware (browser sends token as query param on upgrade)
+		chatWS := api.Group("/chat")
+		chatWS.Use(chat.AttachWSAuth(&chat.WSAuth{
+			JWT:            a.JWT,
+			Sessions:       a.AuthService,
+			Principals:     a.AuthService,
+			Permissions:    a.PermissionService,
+			Log:            a.Log,
+			AllowedOrigins: a.Config.CORS.Origins,
+		}))
+		chatWS.GET("/ws", a.ChatHandler.ServeWS)
 	}
 }
