@@ -179,6 +179,8 @@ export interface NavItem {
   badge?: string;
   /** When true, the navigation item is visually disabled and prevents direct navigation. */
   disabled?: boolean;
+  /** Optional nested children items for collapsible submenus. */
+  children?: NavItem[];
 }
 
 /** Primary sidebar navigation entries. */

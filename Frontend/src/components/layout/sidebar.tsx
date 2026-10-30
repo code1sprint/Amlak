@@ -4,7 +4,7 @@ import * as React from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeftIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronLeftIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ import {
   NAV_GROUP_LABELS,
   NAV_GROUP_ORDER,
   NAV_ITEMS,
+  type NavItem,
   PermissionAction,
   USER_ROLE_LABELS,
 } from "@/constants";
@@ -20,8 +21,14 @@ import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
 import { useChatStore } from "@/store/chat-store";
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
   Sheet,
   SheetContent,
+  SheetHeader,
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
@@ -32,10 +39,23 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+} from "@/components/ui/sidebar";
 import { resolveNavIcon } from "@/components/layout/nav-icons";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { useAgency } from "@/components/agency-provider";
 import { resolveMediaUrl } from "@/utils/media";
+
+const COLLAPSED_GROUPS_STORAGE_KEY = "amlak_sidebar_collapsed_groups";
 
 /** Shared brand/logo block rendered at the top of the sidebar. */
 function Brand({ collapsed }: { collapsed: boolean }) {
@@ -45,7 +65,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
       href="/dashboard"
       className="flex items-center gap-2.5 rounded-lg px-2 py-1 transition-colors hover:bg-sidebar-accent"
     >
-      <BrandLogo size={collapsed ? 36 : 36} />
+      <BrandLogo size={36} />
       <AnimatePresence initial={false}>
         {!collapsed ? (
           <motion.span
@@ -81,14 +101,12 @@ function NavLinkBody({
   active,
   collapsed,
   badge,
-  disabled,
 }: {
   label: string;
   iconName: string;
   active: boolean;
   collapsed: boolean;
   badge?: string;
-  disabled?: boolean;
 }) {
   const Icon = resolveNavIcon(iconName);
   const { pending } = useLinkStatus();
@@ -109,7 +127,14 @@ function NavLinkBody({
         <>
           <span className="truncate">{label}</span>
           {badge ? (
-            <span className="ms-auto rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400">
+            <span
+              className={cn(
+                "ms-auto rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+                active
+                  ? "bg-sidebar-primary-foreground/20 text-sidebar-primary-foreground"
+                  : "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+              )}
+            >
               {badge}
             </span>
           ) : null}
@@ -129,17 +154,20 @@ function NavLinkBody({
   );
 }
 
-function NavLink({
-  href,
-  label,
-  iconName,
+function NavItemSingle({
+  item,
   active,
   collapsed,
   badge,
-  disabled,
-  onClick,
-}: NavLinkProps) {
-  if (disabled) {
+  onNavigate,
+}: {
+  item: NavItem;
+  active: boolean;
+  collapsed: boolean;
+  badge?: string;
+  onNavigate?: () => void;
+}) {
+  if (item.disabled) {
     const disabledContent = (
       <div
         role="button"
@@ -147,12 +175,12 @@ function NavLink({
         aria-disabled="true"
         onClick={(e) => {
           e.preventDefault();
-          toast.info(`${label} هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)`);
+          toast.info(`${item.label} هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)`);
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            toast.info(`${label} هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)`);
+            toast.info(`${item.label} هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)`);
           }
         }}
         className={cn(
@@ -161,12 +189,11 @@ function NavLink({
         )}
       >
         <NavLinkBody
-          label={label}
-          iconName={iconName}
+          label={item.label}
+          iconName={item.icon}
           active={false}
           collapsed={collapsed}
           badge={badge}
-          disabled={disabled}
         />
       </div>
     );
@@ -175,8 +202,8 @@ function NavLink({
       return (
         <Tooltip>
           <TooltipTrigger render={disabledContent} />
-          <TooltipContent side="right">
-            {label} {badge ? `(${badge})` : ""}
+          <TooltipContent side="left">
+            {item.label} {badge ? `(${badge})` : ""}
           </TooltipContent>
         </Tooltip>
       );
@@ -186,24 +213,23 @@ function NavLink({
 
   const content = (
     <Link
-      href={href}
-      onClick={onClick}
+      href={item.href}
+      onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
         "group relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
         active
-          ? "bg-sidebar-primary text-sidebar-primary-foreground"
+          ? "bg-sidebar-primary text-sidebar-primary-foreground font-semibold"
           : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
         collapsed && "justify-center px-0",
       )}
     >
       <NavLinkBody
-        label={label}
-        iconName={iconName}
+        label={item.label}
+        iconName={item.icon}
         active={active}
         collapsed={collapsed}
         badge={badge}
-        disabled={disabled}
       />
     </Link>
   );
@@ -212,16 +238,121 @@ function NavLink({
     return (
       <Tooltip>
         <TooltipTrigger render={content} />
-        <TooltipContent side="right">
-          {label} {badge ? `(${badge})` : ""}
+        <TooltipContent side="left">
+          {item.label} {badge ? `(${badge})` : ""}
         </TooltipContent>
       </Tooltip>
     );
   }
+
   return content;
 }
 
-/** The navigation list — shared between the desktop rail and mobile drawer. */
+/** Nav item with collapsible children (nested submenu). */
+function NavItemCollapsible({
+  item,
+  collapsed,
+  activeHref,
+  onNavigate,
+}: {
+  item: NavItem;
+  collapsed: boolean;
+  activeHref: string | null;
+  onNavigate?: () => void;
+}) {
+  const Icon = resolveNavIcon(item.icon);
+  const isChildActive = React.useMemo(() => {
+    return item.children?.some(
+      (sub) => sub.href === activeHref || (activeHref && activeHref.startsWith(`${sub.href}/`)),
+    );
+  }, [item.children, activeHref]);
+
+  const [isOpen, setIsOpen] = React.useState<boolean>(Boolean(isChildActive));
+
+  React.useEffect(() => {
+    if (isChildActive) {
+      setIsOpen(true);
+    }
+  }, [isChildActive]);
+
+  if (collapsed) {
+    // In collapsed rail, show main link with tooltip
+    return (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Link
+              href={item.children?.[0]?.href ?? item.href}
+              onClick={onNavigate}
+              className={cn(
+                "group relative flex items-center justify-center rounded-lg py-2 text-sm font-medium transition-colors",
+                isChildActive
+                  ? "bg-sidebar-primary text-sidebar-primary-foreground font-semibold"
+                  : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              )}
+            >
+              <Icon className="size-[18px] shrink-0" />
+            </Link>
+          }
+        />
+        <TooltipContent side="left">
+          {item.label}
+        </TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  return (
+    <Collapsible open={isOpen} onOpenChange={setIsOpen} className="group/collapsible-menu">
+      <SidebarMenuItem>
+        <CollapsibleTrigger
+          render={
+            <SidebarMenuButton
+              isActive={Boolean(isChildActive)}
+              className="w-full justify-between gap-2"
+            >
+              <div className="flex items-center gap-3">
+                <Icon className="size-[18px] shrink-0" />
+                <span>{item.label}</span>
+              </div>
+              <ChevronDownIcon
+                className={cn(
+                  "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                  isOpen ? "rotate-180" : "rotate-0",
+                )}
+              />
+            </SidebarMenuButton>
+          }
+        />
+        <CollapsibleContent>
+          <SidebarMenuSub className="mr-5 border-r border-sidebar-border pr-2 pt-1">
+            {item.children?.map((subItem) => {
+              const subActive = subItem.href === activeHref;
+              return (
+                <SidebarMenuSubItem key={subItem.href}>
+                  <Link
+                    href={subItem.href}
+                    onClick={onNavigate}
+                    className={cn(
+                      "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors",
+                      subActive
+                        ? "bg-sidebar-primary text-sidebar-primary-foreground font-semibold"
+                        : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                    )}
+                  >
+                    <span>{subItem.label}</span>
+                  </Link>
+                </SidebarMenuSubItem>
+              );
+            })}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </SidebarMenuItem>
+    </Collapsible>
+  );
+}
+
+/** The navigation list with collapsible groups and submenus. */
 function NavList({
   collapsed,
   onNavigate,
@@ -234,12 +365,12 @@ function NavList({
   const permissions = usePermissionStore((s) => s.permissions);
   const hasPermission = usePermissionStore((s) => s.hasPermission);
   const currentUser = useUserStore((s) => s.currentUser);
+  const totalUnread = useChatStore((s) => s.totalUnread);
 
   const items = React.useMemo(
     () =>
       NAV_ITEMS.filter((item) => {
         if (item.hideFromSidebar) return false;
-        // Self-service routes stay visible regardless of SETTINGS matrix.
         if (
           item.alwaysAllow ||
           item.href === "/dashboard" ||
@@ -270,17 +401,80 @@ function NavList({
     [items],
   );
 
-  // Longest matching href wins so nested paths do not also highlight a parent item.
-  const totalUnread = useChatStore((s) => s.totalUnread);
+  // Longest matching href wins
   const activeHref = React.useMemo(() => {
-    const matches = items
-      .map((item) => item.href)
-      .filter((href) => pathname === href || pathname.startsWith(`${href}/`));
+    const allHrefs: string[] = [];
+    items.forEach((item) => {
+      allHrefs.push(item.href);
+      item.children?.forEach((child) => allHrefs.push(child.href));
+    });
+
+    const matches = allHrefs.filter(
+      (href) => pathname === href || pathname.startsWith(`${href}/`),
+    );
     if (matches.length === 0) return null;
     return matches.reduce((best, href) =>
       href.length > best.length ? href : best,
     );
   }, [pathname, items]);
+
+  // Which group contains the currently active route
+  const activeGroup = React.useMemo(() => {
+    if (!activeHref) return null;
+    return (
+      groups.find((g) =>
+        g.items.some(
+          (i) =>
+            i.href === activeHref ||
+            i.children?.some((c) => c.href === activeHref),
+        ),
+      )?.group ?? null
+    );
+  }, [groups, activeHref]);
+
+  // State of open/closed groups (persisted in localStorage)
+  const [openGroups, setOpenGroups] = React.useState<Record<string, boolean>>(() => {
+    if (typeof window === "undefined") {
+      return { daily: true, tools: true, system: true };
+    }
+    try {
+      const stored = localStorage.getItem(COLLAPSED_GROUPS_STORAGE_KEY);
+      if (stored) {
+        return JSON.parse(stored);
+      }
+    } catch {
+      // Fallback
+    }
+    return { daily: true, tools: true, system: true };
+  });
+
+  // Ensure active group is always expanded when route changes
+  React.useEffect(() => {
+    if (activeGroup && !openGroups[activeGroup]) {
+      setOpenGroups((prev) => {
+        const next = { ...prev, [activeGroup]: true };
+        try {
+          localStorage.setItem(COLLAPSED_GROUPS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    }
+  }, [activeGroup, openGroups]);
+
+  const toggleGroup = (groupKey: string) => {
+    setOpenGroups((prev) => {
+      const current = prev[groupKey] ?? true;
+      const next = { ...prev, [groupKey]: !current };
+      try {
+        localStorage.setItem(COLLAPSED_GROUPS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   if (items.length === 0) {
     return (
@@ -291,44 +485,110 @@ function NavList({
   }
 
   return (
-    <nav className="flex flex-1 flex-col overflow-y-auto px-2 py-3">
-      {groups.map((section, index) => (
-        <div
-          key={section.group}
-          className={cn(index > 0 && (collapsed ? "mt-2" : "mt-3"))}
-        >
-          {!collapsed ? (
-            <p className="px-2.5 pb-1 text-[11px] font-medium tracking-wide text-muted-foreground/70">
-              {section.label}
-            </p>
-          ) : index > 0 ? (
-            <div
-              aria-hidden
-              className="mx-2 mb-2 h-px bg-sidebar-border"
-            />
-          ) : null}
-          <div className="flex flex-col gap-1">
-            {section.items.map((item) => (
-              <NavLink
-                key={item.href}
-                href={item.href}
-                label={item.label}
-                iconName={item.icon}
-                active={item.href === activeHref}
-                collapsed={collapsed}
-                badge={item.href === "/chat" && totalUnread > 0 ? String(totalUnread) : item.badge}
-                disabled={item.disabled}
-                onClick={onNavigate}
+    <nav className="flex flex-1 flex-col overflow-y-auto px-2 py-3 select-none">
+      {groups.map((section, index) => {
+        const isGroupOpen = openGroups[section.group] ?? true;
+
+        // When the entire desktop sidebar is collapsed into an icon-rail:
+        if (collapsed) {
+          return (
+            <div key={section.group} className="mt-1">
+              {index > 0 ? (
+                <div
+                  aria-hidden
+                  className="mx-2 my-2 h-px bg-sidebar-border opacity-70"
+                />
+              ) : null}
+              <div className="flex flex-col gap-1">
+                {section.items.map((item) => (
+                  <SidebarMenuItem key={item.href} className="list-none">
+                    <NavItemSingle
+                      item={item}
+                      active={item.href === activeHref}
+                      collapsed={collapsed}
+                      badge={
+                        item.href === "/chat" && totalUnread > 0
+                          ? String(totalUnread)
+                          : item.badge
+                      }
+                      onNavigate={onNavigate}
+                    />
+                  </SidebarMenuItem>
+                ))}
+              </div>
+            </div>
+          );
+        }
+
+        // Expanded sidebar view: groups are collapsible with a stylish toggle header
+        return (
+          <Collapsible
+            key={section.group}
+            open={isGroupOpen}
+            onOpenChange={() => toggleGroup(section.group)}
+            className={cn("w-full transition-all", index > 0 && "mt-2.5")}
+          >
+            <SidebarGroup className="p-0">
+              <CollapsibleTrigger
+                render={
+                  <button
+                    type="button"
+                    className="group/trigger flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-[11px] font-semibold tracking-wider text-muted-foreground/80 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground transition-colors"
+                  >
+                    <span>{section.label}</span>
+                    <ChevronDownIcon
+                      className={cn(
+                        "size-3.5 text-muted-foreground/60 transition-transform duration-200 group-hover/trigger:text-sidebar-foreground",
+                        isGroupOpen ? "rotate-0" : "-rotate-90",
+                      )}
+                    />
+                  </button>
+                }
               />
-            ))}
-          </div>
-        </div>
-      ))}
+              <CollapsibleContent>
+                <SidebarGroupContent className="pt-1">
+                  <SidebarMenu className="gap-1">
+                    {section.items.map((item) => {
+                      if (item.children && item.children.length > 0) {
+                        return (
+                          <NavItemCollapsible
+                            key={item.href}
+                            item={item}
+                            collapsed={collapsed}
+                            activeHref={activeHref}
+                            onNavigate={onNavigate}
+                          />
+                        );
+                      }
+
+                      return (
+                        <SidebarMenuItem key={item.href}>
+                          <NavItemSingle
+                            item={item}
+                            active={item.href === activeHref}
+                            collapsed={collapsed}
+                            badge={
+                              item.href === "/chat" && totalUnread > 0
+                                ? String(totalUnread)
+                                : item.badge
+                            }
+                            onNavigate={onNavigate}
+                          />
+                        </SidebarMenuItem>
+                      );
+                    })}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              </CollapsibleContent>
+            </SidebarGroup>
+          </Collapsible>
+        );
+      })}
     </nav>
   );
 }
 
-/** Mini user profile in the sidebar footer (logout lives in the top-nav menu). */
+/** Mini user profile in the sidebar footer. */
 function UserFooter({
   collapsed,
   onNavigate,
@@ -389,7 +649,7 @@ function DesktopSidebar() {
       transition={{ duration: 0.2, ease: "easeInOut" }}
       className={cn(
         "sticky top-0 hidden h-screen shrink-0 flex-col border-l border-sidebar-border bg-sidebar lg:flex",
-        // Desktop floating shell: inset panel (parent supplies gap via padding)
+        // Desktop floating shell: inset panel
         "lg:h-full lg:rounded-[var(--shell-radius)] lg:border lg:border-sidebar-border",
       )}
     >
@@ -407,8 +667,6 @@ function DesktopSidebar() {
         <ChevronLeftIcon
           className={cn(
             "size-3.5 transition-transform",
-            // RTL sidebar sits on the right (border-l): point toward the edge
-            // when expanded (collapse), and inward when collapsed (expand).
             !collapsed && "rotate-180",
           )}
         />
@@ -425,7 +683,9 @@ function MobileSidebar() {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent side="right" className="w-72 gap-0 p-0">
-        <SheetTitle className="sr-only">Navigation</SheetTitle>
+        <SheetHeader className="sr-only">
+          <SheetTitle>منوی ناوبری</SheetTitle>
+        </SheetHeader>
         <div className="flex h-16 items-center border-b border-sidebar-border px-3">
           <Brand collapsed={false} />
         </div>
