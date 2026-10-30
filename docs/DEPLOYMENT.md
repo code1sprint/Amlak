@@ -42,11 +42,17 @@ Docker Hub (`registry-1.docker.io`) returns **403** from this VPS (export-contro
 
 ```bash
 # Merge into /etc/docker/daemon.json if the file already has other keys.
+# DNS is required so docker build containers can resolve external packages (pip, npm, go)
 sudo tee /etc/docker/daemon.json >/dev/null <<'EOF'
 {
   "registry-mirrors": [
     "https://docker.arvancloud.ir",
     "https://mirror.gcr.io"
+  ],
+  "dns": [
+    "178.22.122.100",
+    "185.51.200.2",
+    "1.1.1.1"
   ]
 }
 EOF

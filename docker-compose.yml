@@ -136,7 +136,7 @@ services:
       context: ./AI
       dockerfile: Dockerfile
       args:
-        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://package-mirror.liara.ir/repository/pypi/simple}
     container_name: amlak-ai
     expose:
       - "8090"

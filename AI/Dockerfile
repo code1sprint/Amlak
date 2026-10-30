@@ -12,14 +12,20 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-ARG PIP_INDEX_URL=
+ARG PIP_INDEX_URL=https://package-mirror.liara.ir/repository/pypi/simple
 ENV PIP_INDEX_URL=${PIP_INDEX_URL}
 
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+
+RUN if [ -n "$PIP_INDEX_URL" ]; then \
+      TRUSTED_HOST=$(echo "$PIP_INDEX_URL" | sed -E 's|^https?://([^/:]+).*|\1|'); \
+      pip install --no-cache-dir --retries 5 --timeout 60 --index-url "$PIP_INDEX_URL" --trusted-host "$TRUSTED_HOST" -r requirements.txt; \
+    else \
+      pip install --no-cache-dir --retries 5 --timeout 60 -r requirements.txt; \
+    fi
 
 # -----------------------------------------------------------------------------
 # Runtime
