@@ -83,6 +83,7 @@ export function getEffectiveToolCalls(
 }
 
 export function parseToolCall(call: AssistantToolCall): ParsedToolInfo {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let args: Record<string, any> = {};
   try {
     args =
@@ -356,7 +357,7 @@ export function ToolCallsTrace({ calls }: { calls: AssistantToolCall[] }) {
   if (!calls || calls.length === 0) return null;
 
   return (
-    <div className="mb-2.5 rounded-xl border border-border/50 bg-muted/30 p-2">
+    <div className="mb-2.5 rounded-xl border border-border/50 bg-muted/30 p-2 w-full min-w-0 max-w-full overflow-hidden">
       <Trace>
         <TraceCollapsible open={openAll} onOpenChange={setOpenAll}>
           <TraceCollapsibleTrigger className="p-1 -mx-1 text-xs font-medium text-muted-foreground hover:text-foreground">

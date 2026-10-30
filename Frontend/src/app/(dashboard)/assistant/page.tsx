@@ -19,15 +19,17 @@ export default function AssistantPage() {
   }, [setAssistantOpen]);
 
   return (
-    <div className="flex h-[calc(100vh-5rem)] flex-col gap-4">
-      <PageHeader
-        title="دستیار هوشمند"
-        description="پرسش روی لید، فایل، معامله و پیگیری‌های قابل‌مشاهدهٔ شما"
-        breadcrumbs={[
-          { label: "داشبورد", href: "/dashboard" },
-          { label: "دستیار هوشمند" },
-        ]}
-      />
+    <div className="flex h-full w-full min-h-0 flex-1 flex-col overflow-hidden">
+      <div className="hidden md:block shrink-0 mb-3">
+        <PageHeader
+          title="دستیار هوشمند"
+          description="پرسش روی لید، فایل، معامله و پیگیری‌های قابل‌مشاهدهٔ شما"
+          breadcrumbs={[
+            { label: "داشبورد", href: "/dashboard" },
+            { label: "دستیار هوشمند" },
+          ]}
+        />
+      </div>
       <AssistantPanel variant="page" />
     </div>
   );

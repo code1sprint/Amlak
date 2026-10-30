@@ -246,6 +246,10 @@ export function MessageBubble({ message, isMe, showSender }: MessageBubbleProps)
               align={isMe ? "end" : "start"}
               className={cn(
                 message.type === "IMAGE" && !message.isDeleted && "p-1.5",
+                !message.isDeleted &&
+                  message.reactions &&
+                  message.reactions.length > 0 &&
+                  "pb-5 mb-3.5 min-w-[5rem]",
               )}
               style={
                 isMe && !message.isDeleted
@@ -443,6 +447,7 @@ export function MessageBubble({ message, isMe, showSender }: MessageBubbleProps)
                 <ChatBubbleTimestamp
                   timestamp={timeString}
                   className={cn(
+                    "relative z-1 shrink-0",
                     message.isDeleted
                       ? "text-muted-foreground/60"
                       : isMe
@@ -471,7 +476,7 @@ export function MessageBubble({ message, isMe, showSender }: MessageBubbleProps)
               {!message.isDeleted && message.reactions && message.reactions.length > 0 && (
                 <BubbleReactions
                   placement="attached"
-                  align={isMe ? "end" : "start"}
+                  align="start"
                   className={cn(
                     "border shadow-xs",
                     isMe

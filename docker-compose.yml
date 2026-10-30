@@ -107,6 +107,15 @@ services:
       MINIO_BUCKET: ${MINIO_BUCKET:-amlak}
       MINIO_USE_SSL: "false"
       MINIO_REGION: ${MINIO_REGION:-us-east-1}
+      AI_SERVICE_URL: ${AI_SERVICE_URL:-http://ai:8090}
+      MATCH_AI_ENABLED: ${MATCH_AI_ENABLED:-true}
+      MATCH_AI_TIMEOUT: ${MATCH_AI_TIMEOUT:-5s}
+      KPI_BRIEF_ENABLED: ${KPI_BRIEF_ENABLED:-true}
+      KPI_BRIEF_TIMEOUT: ${KPI_BRIEF_TIMEOUT:-15s}
+      KPI_BRIEF_AFTER_HOUR: ${KPI_BRIEF_AFTER_HOUR:-9}
+      KPI_BRIEF_AFTER_MINUTE: ${KPI_BRIEF_AFTER_MINUTE:-0}
+      ASSISTANT_ENABLED: ${ASSISTANT_ENABLED:-true}
+      ASSISTANT_TIMEOUT: ${ASSISTANT_TIMEOUT:-30s}
     depends_on:
       mongo:
         condition: service_healthy
@@ -114,10 +123,52 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+      ai:
+        condition: service_healthy
     networks:
       - amlak-net
     restart: unless-stopped
     logging: *default-logging
+
+  ai:
+    image: ${AI_IMAGE:-amlak-ai:latest}
+    build:
+      context: ./AI
+      dockerfile: Dockerfile
+      args:
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-}
+    container_name: amlak-ai
+    expose:
+      - "8090"
+    env_file:
+      - path: ./.env
+        required: true
+    environment:
+      AI_HOST: 0.0.0.0
+      AI_PORT: 8090
+      AVALAI_API_KEY: ${AVALAI_API_KEY:-}
+      AVALAI_BASE_URL: ${AVALAI_BASE_URL:-https://api.avalai.ir/v1}
+      AVALAI_EMBED_MODEL: ${AVALAI_EMBED_MODEL:-text-embedding-3-small}
+      AVALAI_MODEL: ${AVALAI_MODEL:-deepseek-chat}
+      AVALAI_FALLBACK_MODELS: ${AVALAI_FALLBACK_MODELS:-qwen3.6-plus,gpt-4o-mini}
+      AVALAI_CHAT_MODEL: ${AVALAI_CHAT_MODEL:-deepseek-chat}
+      AVALAI_CHAT_FALLBACK_MODELS: ${AVALAI_CHAT_FALLBACK_MODELS:-qwen3.6-plus,gpt-4o-mini}
+      AI_LLM_TIMEOUT_SEC: ${AI_LLM_TIMEOUT_SEC:-30}
+      AI_CHAT_TIMEOUT_SEC: ${AI_CHAT_TIMEOUT_SEC:-30}
+    networks:
+      - amlak-net
+    restart: unless-stopped
+    logging: *default-logging
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health')\" || exit 1",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   mongo:
     image: mongo:7

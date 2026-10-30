@@ -11,14 +11,14 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 /** Default / bounds for the desktop assistant drawer width (px). */
-export const ASSISTANT_DRAWER_WIDTH_DEFAULT = 416;
-export const ASSISTANT_DRAWER_WIDTH_MIN = 320;
-export const ASSISTANT_DRAWER_WIDTH_MAX = 720;
+export const ASSISTANT_DRAWER_WIDTH_DEFAULT = 500;
+export const ASSISTANT_DRAWER_WIDTH_MIN = 380;
+export const ASSISTANT_DRAWER_WIDTH_MAX = 760;
 
 export function clampAssistantDrawerWidth(width: number): number {
   const viewportCap =
     typeof window !== "undefined"
-      ? Math.floor(window.innerWidth * 0.55)
+      ? Math.floor(window.innerWidth * 0.7)
       : ASSISTANT_DRAWER_WIDTH_MAX;
   const max = Math.min(ASSISTANT_DRAWER_WIDTH_MAX, Math.max(ASSISTANT_DRAWER_WIDTH_MIN, viewportCap));
   return Math.round(Math.min(max, Math.max(ASSISTANT_DRAWER_WIDTH_MIN, width)));

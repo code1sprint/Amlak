@@ -171,12 +171,16 @@ export function AssistantDrawer() {
         }
       >
         {!isMobile ? <AssistantResizeHandle /> : null}
-        <DrawerHeader className="flex flex-row items-start justify-between gap-3 pb-3 text-right md:text-right">
+        <DrawerHeader className="flex flex-row items-center justify-between gap-3 pb-3 text-right w-full min-w-0 shrink-0">
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-center gap-2">
               <DrawerTitle>دستیار هوشمند املاک بزرگ پالیز</DrawerTitle>
+              <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                آنلاین
+              </span>
             </div>
-            <DrawerDescription>
+            <DrawerDescription className="text-xs">
               پرسش روی لید، فایل، معامله و پیگیری‌های قابل‌مشاهدهٔ شما
             </DrawerDescription>
           </div>
@@ -204,7 +208,9 @@ export function AssistantDrawer() {
             </DrawerClose>
           </div>
         </DrawerHeader>
-        <AssistantPanel variant="drawer" />
+        <div className="flex-1 min-h-0 min-w-0 w-full max-w-full overflow-hidden flex flex-col">
+          <AssistantPanel variant="drawer" />
+        </div>
       </DrawerContent>
     </Drawer>
   );

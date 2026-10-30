@@ -5,7 +5,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const bubbleVariants = cva(
-  "group/bubble relative flex flex-col gap-0.5 rounded-2xl px-2 py-1 text-sm shadow-xs transition-colors break-words max-w-full [&:has([data-slot=bubble-reactions])]:mb-2.5",
+  "group/bubble relative flex flex-col gap-0.5 rounded-2xl px-2 py-1 text-sm shadow-xs transition-colors break-words max-w-full [&:has([data-slot=bubble-reactions])]:pb-5 [&:has([data-slot=bubble-reactions])]:mb-3.5 [&:has([data-slot=bubble-reactions])]:min-w-[4.5rem]",
   {
     variants: {
       variant: {
@@ -65,7 +65,7 @@ const bubbleReactionsVariants = cva(
   {
     variants: {
       placement: {
-        attached: "-bottom-3",
+        attached: "-bottom-2.5",
         below: "relative mt-1",
       },
       align: {

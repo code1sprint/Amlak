@@ -18,7 +18,7 @@ export function MarkdownMessage({ content, className }: MarkdownMessageProps) {
   return (
     <div
       className={cn(
-        "assistant-md max-w-none text-sm leading-relaxed break-words",
+        "assistant-md w-full min-w-0 max-w-full text-sm leading-relaxed break-words overflow-hidden",
         "[&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0",
         "[&_ul]:my-2 [&_ul]:list-disc [&_ul]:pr-5 [&_ol]:my-2 [&_ol]:list-decimal [&_ol]:pr-5",
         "[&_li]:my-0.5",
@@ -58,8 +58,8 @@ export function MarkdownMessage({ content, className }: MarkdownMessageProps) {
             );
           },
           table: ({ children }) => (
-            <div className="my-3 max-w-full overflow-x-auto rounded-lg border border-border/50">
-              <table className="w-full min-w-[28rem] border-collapse text-xs">
+            <div className="my-2.5 max-w-full overflow-x-auto rounded-lg border border-border/50">
+              <table className="w-full min-w-full border-collapse text-xs">
                 {children}
               </table>
             </div>

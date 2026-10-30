@@ -259,7 +259,7 @@ export function ChatThemeDialog({ open, onOpenChange }: ChatThemeDialogProps) {
           className="p-0 gap-0 text-right max-h-[88dvh] flex flex-col overflow-hidden"
           dir="rtl"
         >
-          <DrawerHeader className="p-4 border-b text-right flex flex-row items-center justify-between">
+          <DrawerHeader className="shrink-0 p-4 border-b text-right flex flex-row items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                 <Palette className="h-4 w-4" />
@@ -287,7 +287,7 @@ export function ChatThemeDialog({ open, onOpenChange }: ChatThemeDialogProps) {
             </Button>
           </DrawerHeader>
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 overscroll-contain">
             <ThemeControlsBody
               selectedThemeId={selectedThemeId}
               localOpacity={localOpacity}
@@ -298,7 +298,7 @@ export function ChatThemeDialog({ open, onOpenChange }: ChatThemeDialogProps) {
             />
           </div>
 
-          <DrawerFooter className="p-3 border-t bg-muted/20">
+          <DrawerFooter className="shrink-0 p-3 border-t bg-muted/20">
             <Button
               type="button"
               onClick={() => onOpenChange(false)}
@@ -316,10 +316,10 @@ export function ChatThemeDialog({ open, onOpenChange }: ChatThemeDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="sm:max-w-2xl md:max-w-3xl p-0 gap-0 overflow-hidden text-right"
+        className="sm:max-w-2xl md:max-w-3xl p-0 gap-0 overflow-hidden text-right flex flex-col max-h-[85vh] h-auto"
         dir="rtl"
       >
-        <DialogHeader className="p-4 sm:p-5 border-b text-right">
+        <DialogHeader className="shrink-0 p-4 sm:p-5 border-b text-right">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
@@ -349,7 +349,7 @@ export function ChatThemeDialog({ open, onOpenChange }: ChatThemeDialogProps) {
           </div>
         </DialogHeader>
 
-        <div className="p-4 sm:p-5 max-h-[75vh] overflow-y-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 overscroll-contain">
           <ThemeControlsBody
             selectedThemeId={selectedThemeId}
             localOpacity={localOpacity}
@@ -360,7 +360,7 @@ export function ChatThemeDialog({ open, onOpenChange }: ChatThemeDialogProps) {
           />
         </div>
 
-        <div className="p-3 sm:p-4 border-t bg-muted/20 flex items-center justify-end">
+        <div className="shrink-0 p-3 sm:p-4 border-t bg-muted/20 flex items-center justify-end">
           <Button
             type="button"
             onClick={() => onOpenChange(false)}

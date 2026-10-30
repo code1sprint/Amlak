@@ -10,7 +10,7 @@ Public entry: **Nginx only** on ports **80** and **443**.
 | `https://crm.amlakepaliz.ir` | `frontend:3000` (same Next.js app / CRM; `/` → `/login`) |
 | `https://api.amlakepaliz.ir` | `api:8080` |
 
-Do **not** publish host ports for frontend, API, MongoDB, Redis, or MinIO.
+Do **not** publish host ports for frontend, API, AI sidecar (`amlak-ai`), MongoDB, Redis, or MinIO. The AI service runs strictly isolated on `amlak-net` at `http://ai:8090`.
 
 ---
 
@@ -91,6 +91,8 @@ Fill **all** required secrets:
 | `NEXT_PUBLIC_API_URL` | Must be `https://api.amlakepaliz.ir` **before** frontend build |
 | `NEXT_PUBLIC_CRM_URL` | Must be `https://crm.amlakepaliz.ir` **before** frontend build (auth redirects + host proxy) |
 | `CORS_ORIGINS` | `https://amlakepaliz.ir,https://crm.amlakepaliz.ir` |
+| `AVALAI_API_KEY` | AvalAI token for embeddings/LLM sidecar (never exposed to frontend/Nginx) |
+| `AI_SERVICE_URL` | Set to `http://ai:8090` for internal docker networking |
 
 If `Backend/.env` or a root `.env` with weak secrets ever existed in Git history, **rotate** those credentials.
 
