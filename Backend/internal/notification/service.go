@@ -3,6 +3,7 @@ package notification
 import (
 	"context"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/soheil/amlak/backend/pkg/errormap"
@@ -64,6 +65,8 @@ type service struct {
 	// kpiBriefAfterHour/Minute: Asia/Tehran wall clock; defaults 9:00 (morning).
 	kpiBriefAfterHour   int
 	kpiBriefAfterMinute int
+	kpiBriefLastDate    string
+	kpiBriefMu          sync.Mutex
 
 	vapidPublic  string
 	vapidPrivate string

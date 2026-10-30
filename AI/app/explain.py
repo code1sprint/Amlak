@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import logging
 
-from app.openrouter import chat_json
+from app.llm import chat_json
 from app.schemas import (
     CandidateIn,
     ExplainRequest,

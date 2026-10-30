@@ -6,10 +6,10 @@ import (
 	"strings"
 )
 
-// DefaultEmbeddingModel is the OpenRouter free embed model (M3).
-const DefaultEmbeddingModel = "nvidia/nemotron-3-embed-1b:free"
+// DefaultEmbeddingModel is the default AvalAI embedding model.
+const DefaultEmbeddingModel = "text-embedding-3-small"
 
-// Embedder computes float embeddings via the AI sidecar (no OpenRouter key in Go).
+// Embedder computes float embeddings via the AI sidecar (no provider key in Go).
 type Embedder interface {
 	Embed(ctx context.Context, texts []string) (vectors [][]float64, model string, err error)
 }

@@ -72,7 +72,7 @@ class ExplainResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    openrouterConfigured: bool = False
+    avalaiConfigured: bool = False
     models: list[str] = Field(default_factory=list)
     embedModel: str = ""
     extras: dict[str, Any] = Field(default_factory=dict)
@@ -134,3 +134,170 @@ class AssistantTurnResponse(BaseModel):
     toolCalls: list[AssistantToolCall] = Field(default_factory=list)
     model: str = ""
     engine: str = "assistant_v1"
+
+
+class NextActivitySuggestion(BaseModel):
+    shouldSchedule: bool = False
+    type: str = "CALL"
+    title: str = ""
+    suggestedDays: int = 1
+    suggestedHour: int | None = None
+    reason: str = ""
+
+
+class ActivityAnalyzeRequest(BaseModel):
+    activityType: str = "CALL"
+    rawNote: str
+    currentLeadStage: str | None = None
+    customerName: str | None = None
+
+
+class ActivityAnalyzeResponse(BaseModel):
+    outcome: str
+    outcomeNote: str
+    suggestedLeadStage: str | None = None
+    stageReason: str | None = None
+    nextActivity: NextActivitySuggestion | None = None
+    model: str = ""
+    engine: str = "activity_outcome_v1"
+
+
+class ActivityItemIn(BaseModel):
+    id: str
+    type: str = "CALL"
+    title: str = ""
+    description: str = ""
+    scheduledAt: str = ""
+    isOverdue: bool = False
+    leadId: str | None = None
+    leadStage: str | None = None
+    customerName: str | None = None
+    propertyTitle: str | None = None
+
+
+class WorkbenchPrioritizeRequest(BaseModel):
+    activities: list[ActivityItemIn] = Field(default_factory=list)
+    consultantName: str | None = None
+    currentTime: str | None = None
+
+
+class PrioritizedActivityItem(BaseModel):
+    activityId: str
+    priority: str = "MEDIUM"  # CRITICAL, HIGH, MEDIUM, LOW
+    score: int = 50
+    reason: str = ""
+    suggestedAction: str = ""
+    suggestedTimeSlot: str = ""
+    suggestedScheduledAt: str | None = None
+
+
+class DailyTimelineBlock(BaseModel):
+    timeSlot: str = ""
+    title: str = ""
+    activityIds: list[str] = Field(default_factory=list)
+    focusDescription: str = ""
+
+
+class WorkbenchPrioritizeResponse(BaseModel):
+    summary: str = ""
+    prioritizedActivities: list[PrioritizedActivityItem] = Field(default_factory=list)
+    dailyTimeline: list[DailyTimelineBlock] = Field(default_factory=list)
+    model: str = ""
+    engine: str = "workbench_prioritize_v1"
+
+
+class BriefingPropertyItem(BaseModel):
+    propertyId: str = ""
+    code: str = ""
+    title: str = ""
+    dealType: str = ""
+    price: float = 0
+    mortgage: float = 0
+    rent: float = 0
+    district: str = ""
+    city: str = ""
+    rooms: int = 0
+    area: float = 0
+    score: int = 0
+    reasons: list[str] = Field(default_factory=list)
+
+    @field_validator("reasons", mode="before")
+    @classmethod
+    def _reasons(cls, v: Any) -> Any:
+        return _none_as_list(v)
+
+
+class BriefingHistoryItem(BaseModel):
+    activityId: str = ""
+    type: str = "CALL"
+    title: str = ""
+    outcome: str | None = None
+    outcomeNote: str | None = None
+    propertyCode: str | None = None
+    scheduledAt: str | None = None
+    completedAt: str | None = None
+
+
+class BriefingCustomerInfo(BaseModel):
+    id: str = ""
+    name: str = ""
+    mobile: str = ""
+    notes: str = ""
+
+
+class BriefingLeadInfo(BaseModel):
+    id: str = ""
+    intent: str = ""
+    stage: str = ""
+    budgetMin: float | None = None
+    budgetMax: float | None = None
+    mortgageMax: float | None = None
+    rentMax: float | None = None
+    propertyTypes: list[str] = Field(default_factory=list)
+    preferredAreas: list[str] = Field(default_factory=list)
+    areaMin: float | None = None
+    areaMax: float | None = None
+    roomsMin: int | None = None
+    notes: str = ""
+
+    @field_validator("preferredAreas", "propertyTypes", mode="before")
+    @classmethod
+    def _lists(cls, v: Any) -> Any:
+        return _none_as_list(v)
+
+
+class PreCallBriefingRequest(BaseModel):
+    activityId: str = ""
+    activityType: str = "CALL"
+    activityTitle: str = ""
+    activityDescription: str = ""
+    scheduledAt: str | None = None
+    consultantName: str = ""
+    agencyName: str = "املاک پالیز"
+    customer: BriefingCustomerInfo | None = None
+    lead: BriefingLeadInfo | None = None
+    recentHistory: list[BriefingHistoryItem] = Field(default_factory=list)
+    matchingProperties: list[BriefingPropertyItem] = Field(default_factory=list)
+
+    @field_validator("recentHistory", "matchingProperties", mode="before")
+    @classmethod
+    def _lists(cls, v: Any) -> Any:
+        return _none_as_list(v)
+
+
+class CommunicationDrafts(BaseModel):
+    visitReminder: str = ""
+    postMeetingFollowup: str = ""
+    newOptionsPitch: str = ""
+
+
+class PreCallBriefingResponse(BaseModel):
+    threeLineSummary: list[str] = Field(default_factory=list)
+    keyTalkingPoints: list[str] = Field(default_factory=list)
+    matchedProperties: list[BriefingPropertyItem] = Field(default_factory=list)
+    communicationDrafts: CommunicationDrafts = Field(default_factory=CommunicationDrafts)
+    model: str = ""
+    engine: str = "pre_call_briefing_v1"
+
+
+

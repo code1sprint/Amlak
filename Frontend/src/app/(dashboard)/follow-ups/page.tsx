@@ -90,6 +90,7 @@ import { cn } from "@/lib/utils";
 
 import { ActivityCard } from "@/modules/followups/activity-card";
 import { ActivityForm } from "@/modules/followups/activity-form";
+import { AIWorkbenchPlanner } from "@/modules/followups/ai-workbench-planner";
 import { CalendarView } from "@/modules/followups/calendar-view";
 import { CompleteActivityDialog } from "@/modules/followups/complete-activity-dialog";
 import { DayDetailPanel } from "@/modules/followups/day-detail-panel";
@@ -97,6 +98,10 @@ import { FollowUpConsultantGuide } from "@/modules/followups/follow-up-consultan
 import { FollowUpCueBanner } from "@/modules/followups/follow-up-cue-banner";
 import { FollowUpWorkbench } from "@/modules/followups/workbench-board";
 import { activityColor, activityIcon } from "@/modules/followups/activity-visuals";
+import type {
+  AIPrioritizedActivityItem,
+  AIWorkbenchPrioritizeResponse,
+} from "@/services/activity-service";
 import {
   formatScheduleLabel,
   groupWorkbenchColumns,
@@ -145,6 +150,18 @@ export default function FollowUpsPage() {
   const [customers, setCustomers] = React.useState<Customer[]>([]);
   const [leads, setLeads] = React.useState<Lead[]>([]);
   const [formNestedBusy, setFormNestedBusy] = React.useState(false);
+  const [aiPrioritization, setAiPrioritization] =
+    React.useState<AIWorkbenchPrioritizeResponse | null>(null);
+
+  const aiPriorityMap = React.useMemo(() => {
+    const map = new Map<string, AIPrioritizedActivityItem>();
+    if (aiPrioritization?.prioritizedActivities) {
+      for (const item of aiPrioritization.prioritizedActivities) {
+        map.set(item.activityId, item);
+      }
+    }
+    return map;
+  }, [aiPrioritization]);
 
   // --- Bootstrap -----------------------------------------------------------
   React.useEffect(() => {
@@ -522,6 +539,36 @@ export default function FollowUpsPage() {
     </Button>
   );
 
+  const handleQuickReschedule = async (
+    activityOrId: Activity | string,
+    targetIso: string,
+  ) => {
+    const actId =
+      typeof activityOrId === "string" ? activityOrId : activityOrId.id;
+    const act = activities.find((a) => a.id === actId);
+    if (!act) return;
+
+    const prevScheduledAt = act.scheduledAt;
+    try {
+      await updateActivity(actId, { scheduledAt: targetIso });
+      toast.success("زمان پیگیری با هوش مصنوعی تغییر یافت", {
+        action: {
+          label: "بازگردانی",
+          onClick: () => {
+            void updateActivity(actId, { scheduledAt: prevScheduledAt });
+            toast.info("زمان پیگیری به حالت قبل بازگردانده شد");
+          },
+        },
+      });
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? `خطا در تغییر زمان پیگیری: ${err.message}`
+          : "تغییر زمان پیگیری ناموفق بود",
+      );
+    }
+  };
+
   const renderActivityCard = (
     activity: Activity,
     index: number,
@@ -552,9 +599,11 @@ export default function FollowUpsPage() {
       canComplete={canUpdate}
       canEdit={canUpdate}
       canDelete={canDelete}
+      aiPriority={aiPriorityMap.get(activity.id)}
       onComplete={handleRequestComplete}
       onEdit={openEdit}
       onDelete={setDeleteTarget}
+      onReschedule={handleQuickReschedule}
     />
   );
 
@@ -622,6 +671,12 @@ export default function FollowUpsPage() {
 
         {/* Upcoming */}
         <TabsContent value="upcoming" className="space-y-6 pt-4">
+          <AIWorkbenchPlanner
+            consultantId={currentUser?.id}
+            onPrioritized={(data) => setAiPrioritization(data)}
+            onRescheduleActivity={handleQuickReschedule}
+          />
+
           {loading ? (
             <ListSkeleton items={4} />
           ) : upcoming.length === 0 ? (

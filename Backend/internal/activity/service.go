@@ -2,13 +2,20 @@ package activity
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
 	"github.com/soheil/amlak/backend/internal/activitylog"
+	"github.com/soheil/amlak/backend/internal/agency"
+	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/internal/deal"
 	"github.com/soheil/amlak/backend/internal/lead"
+	"github.com/soheil/amlak/backend/internal/match"
 	"github.com/soheil/amlak/backend/internal/notification"
+	"github.com/soheil/amlak/backend/internal/property"
+	"github.com/soheil/amlak/backend/internal/user"
+	"github.com/soheil/amlak/backend/pkg/bizhours"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
 )
@@ -29,6 +36,23 @@ type DealLookup interface {
 // CustomerLookup resolves customer contact & assignee info for co-work notifications.
 type CustomerLookup interface {
 	GetOwnerContact(ctx context.Context, id string) (name, mobile, assignedConsultantID string, err error)
+	GetByID(ctx context.Context, id string) (*customer.CustomerResponse, error)
+}
+
+type MatchLookup interface {
+	Suggest(ctx context.Context, leadID string, req match.SuggestRequest) (*match.SuggestResponse, error)
+}
+
+type PropertyBriefingLookup interface {
+	GetByID(ctx context.Context, id string) (*property.PropertyResponse, error)
+}
+
+type AgencyLookup interface {
+	Get(ctx context.Context) (*agency.AgencyResponse, error)
+}
+
+type UserLookup interface {
+	GetByID(ctx context.Context, id string) (*user.UserResponse, error)
 }
 
 type Service interface {
@@ -41,9 +65,17 @@ type Service interface {
 	CheckSAAvailability(ctx context.Context, req SAAvailabilityRequest) (*SAAvailabilityResponse, error)
 	SetNotifier(n notification.Emitter)
 	SetCustomerLookup(lookup CustomerLookup)
+	SetMatchLookup(lookup MatchLookup)
+	SetPropertyLookup(lookup PropertyBriefingLookup)
+	SetAgencyLookup(lookup AgencyLookup)
+	SetUserLookup(lookup UserLookup)
 	ListPendingOverdue(ctx context.Context, now time.Time, limit int) ([]*Activity, error)
 	ListPendingSoon(ctx context.Context, from, to time.Time, limit int) ([]*Activity, error)
 	SetActivityRecorder(r ActivityRecorder)
+	SetAIClient(client AIClient)
+	AnalyzeNote(ctx context.Context, req AIAnalyzeNoteRequest) (*AIAnalyzeNoteResponse, error)
+	PrioritizeWorkbench(ctx context.Context, consultantID string) (*AIWorkbenchPrioritizeResponse, error)
+	GetPreCallBriefing(ctx context.Context, activityID string) (*AIPreCallBriefingResponse, error)
 }
 
 type service struct {
@@ -51,8 +83,13 @@ type service struct {
 	leads     LeadLookup
 	deals     DealLookup
 	customers CustomerLookup
+	matches   MatchLookup
+	props     PropertyBriefingLookup
+	agencies  AgencyLookup
+	users     UserLookup
 	notifier  notification.Emitter
 	alog      ActivityRecorder
+	ai        AIClient
 }
 
 func NewService(repo Repository, leads LeadLookup, deals DealLookup) Service {
@@ -63,9 +100,488 @@ func (s *service) SetCustomerLookup(lookup CustomerLookup) {
 	s.customers = lookup
 }
 
+func (s *service) SetMatchLookup(lookup MatchLookup) {
+	s.matches = lookup
+}
+
+func (s *service) SetPropertyLookup(lookup PropertyBriefingLookup) {
+	s.props = lookup
+}
+
+func (s *service) SetAgencyLookup(lookup AgencyLookup) {
+	s.agencies = lookup
+}
+
+func (s *service) SetUserLookup(lookup UserLookup) {
+	s.users = lookup
+}
+
 func (s *service) SetNotifier(n notification.Emitter) {
 	s.notifier = n
 }
+
+func (s *service) SetAIClient(client AIClient) {
+	s.ai = client
+}
+
+
+func (s *service) AnalyzeNote(ctx context.Context, req AIAnalyzeNoteRequest) (*AIAnalyzeNoteResponse, error) {
+	if s.ai == nil {
+		return nil, errormap.New(503, "سرویس هوش مصنوعی فعال نیست یا آدرس آن تنظیم نشده است", errormap.ErrInternal)
+	}
+	req.RawNote = strings.TrimSpace(req.RawNote)
+	if req.RawNote == "" {
+		return nil, errormap.New(400, "متن یادداشت نمی‌تواند خالی باشد", errormap.ErrValidation)
+	}
+	return s.ai.AnalyzeNote(ctx, req)
+}
+
+func (s *service) PrioritizeWorkbench(ctx context.Context, consultantID string) (*AIWorkbenchPrioritizeResponse, error) {
+	if s.ai == nil {
+		return nil, errormap.New(503, "سرویس هوش مصنوعی فعال نیست یا آدرس آن تنظیم نشده است", errormap.ErrInternal)
+	}
+
+	consultantID = strings.TrimSpace(consultantID)
+	if consultantID == "" {
+		consultantID = requestctx.UserID(ctx)
+	}
+
+	items, _, err := s.repo.List(ctx, ListActivitiesQuery{
+		ConsultantID: consultantID,
+		Status:       StatusPending,
+		Limit:        50,
+		SortBy:       "scheduledAt",
+		SortOrder:    "asc",
+	})
+	if err != nil {
+		return nil, errormap.ErrInternal
+	}
+
+	if len(items) == 0 {
+		return &AIWorkbenchPrioritizeResponse{
+			Summary:               "هیچ پیگیری در انتظاری برای شما ثبت نشده است. کارتابل شما آزاد است.",
+			PrioritizedActivities: []AIPrioritizedActivityItem{},
+			DailyTimeline:         []AIDailyTimelineBlock{},
+			Model:                 "none",
+			Engine:                "workbench_prioritize_v1",
+		}, nil
+	}
+
+	loc := bizhours.Location()
+	nowTehran := time.Now().In(loc)
+	nowUTC := time.Now().UTC()
+	var aiItems []AIActivityItemIn
+	for _, a := range items {
+		if a == nil {
+			continue
+		}
+		isOverdue := a.ScheduledAt.Before(nowUTC)
+
+		var custName string
+		if a.CustomerID != "" && s.customers != nil {
+			name, _, _, _ := s.customers.GetOwnerContact(ctx, a.CustomerID)
+			custName = name
+		}
+
+		var leadStage string
+		if a.LeadID != "" && s.leads != nil {
+			l, err := s.leads.GetByID(ctx, a.LeadID)
+			if err == nil && l != nil {
+				leadStage = l.Stage
+			}
+		}
+
+		aiItems = append(aiItems, AIActivityItemIn{
+			ID:           a.ID,
+			Type:         a.Type,
+			Title:        a.Title,
+			Description:  a.Description,
+			ScheduledAt:  a.ScheduledAt.In(loc).Format(time.RFC3339),
+			IsOverdue:    isOverdue,
+			LeadID:       a.LeadID,
+			LeadStage:    leadStage,
+			CustomerName: custName,
+		})
+	}
+
+	return s.ai.PrioritizeWorkbench(ctx, AIWorkbenchPrioritizeRequest{
+		Activities:     aiItems,
+		ConsultantName: consultantID,
+		CurrentTime:    nowTehran.Format(time.RFC3339),
+	})
+}
+
+func (s *service) GetPreCallBriefing(ctx context.Context, activityID string) (*AIPreCallBriefingResponse, error) {
+	activityID = strings.TrimSpace(activityID)
+	if activityID == "" {
+		return nil, errormap.ErrBadRequest
+	}
+
+	a, err := s.repo.FindByID(ctx, activityID)
+	if err != nil {
+		return nil, errormap.ErrNotFound
+	}
+
+	viewerID := requestctx.UserID(ctx)
+	viewerRole := requestctx.UserRole(ctx)
+	if !CanViewActivity(viewerID, viewerRole, a.ConsultantID) {
+		return nil, errActivityForbidden()
+	}
+
+	loc := bizhours.Location()
+	schedStr := a.ScheduledAt.In(loc).Format(time.RFC3339)
+
+	consultantName := a.ConsultantID
+	if s.users != nil && a.ConsultantID != "" {
+		if u, err := s.users.GetByID(ctx, a.ConsultantID); err == nil && u != nil && strings.TrimSpace(u.Name) != "" {
+			consultantName = strings.TrimSpace(u.Name)
+		}
+	}
+
+	agencyName := "املاک پالیز"
+	if s.agencies != nil {
+		if ag, err := s.agencies.Get(ctx); err == nil && ag != nil && strings.TrimSpace(ag.Name) != "" {
+			agencyName = strings.TrimSpace(ag.Name)
+		}
+	}
+
+	var custInfo *AIBriefingCustomerInfo
+	if a.CustomerID != "" && s.customers != nil {
+		if c, err := s.customers.GetByID(ctx, a.CustomerID); err == nil && c != nil {
+			custInfo = &AIBriefingCustomerInfo{
+				ID:     c.ID,
+				Name:   c.Name,
+				Mobile: c.Mobile,
+				Notes:  c.Notes,
+			}
+		} else {
+			name, mobile, _, _ := s.customers.GetOwnerContact(ctx, a.CustomerID)
+			custInfo = &AIBriefingCustomerInfo{
+				ID:     a.CustomerID,
+				Name:   name,
+				Mobile: mobile,
+			}
+		}
+	}
+
+	var leadInfo *AIBriefingLeadInfo
+	if a.LeadID != "" && s.leads != nil {
+		if l, err := s.leads.GetByID(ctx, a.LeadID); err == nil && l != nil {
+			leadInfo = &AIBriefingLeadInfo{
+				ID:             l.ID,
+				Intent:         l.Intent,
+				Stage:          l.Stage,
+				BudgetMin:      l.BudgetMin,
+				BudgetMax:      l.BudgetMax,
+				MortgageMax:    l.MortgageMax,
+				RentMax:        l.RentMax,
+				PropertyTypes:  l.PropertyTypes,
+				PreferredAreas: l.PreferredAreas,
+				AreaMin:        l.AreaMin,
+				AreaMax:        l.AreaMax,
+				RoomsMin:       l.RoomsMin,
+				Notes:          l.Notes,
+			}
+		}
+	}
+
+	var historyItems []AIBriefingHistoryItem
+	if a.CustomerID != "" {
+		items, _, err := s.repo.List(ctx, ListActivitiesQuery{
+			CustomerID: a.CustomerID,
+			Limit:      6,
+			SortBy:     "createdAt",
+			SortOrder:  "desc",
+		})
+		if err == nil {
+			for _, item := range items {
+				if item == nil || item.ID == a.ID {
+					continue
+				}
+				var sched *string
+				if !item.ScheduledAt.IsZero() {
+					st := item.ScheduledAt.In(loc).Format(time.RFC3339)
+					sched = &st
+				}
+				var comp *string
+				if item.CompletedAt != nil && !item.CompletedAt.IsZero() {
+					ct := item.CompletedAt.In(loc).Format(time.RFC3339)
+					comp = &ct
+				}
+				var out *string
+				if item.Outcome != "" {
+					out = &item.Outcome
+				}
+				var outNote *string
+				if item.OutcomeNote != "" {
+					outNote = &item.OutcomeNote
+				}
+				var propCode *string
+				if item.PropertyID != "" && s.props != nil {
+					if pr, err := s.props.GetByID(ctx, item.PropertyID); err == nil && pr != nil && pr.Code != "" {
+						propCode = &pr.Code
+					}
+				}
+
+				historyItems = append(historyItems, AIBriefingHistoryItem{
+					ActivityID:   item.ID,
+					Type:         item.Type,
+					Title:        item.Title,
+					Outcome:      out,
+					OutcomeNote:  outNote,
+					PropertyCode: propCode,
+					ScheduledAt:  sched,
+					CompletedAt:  comp,
+				})
+				if len(historyItems) >= 5 {
+					break
+				}
+			}
+		}
+	}
+
+	var matchingProps []AIBriefingPropertyItem
+	if a.LeadID != "" && s.matches != nil {
+		lim := 5
+		noAI := false
+		matchCtx, matchCancel := context.WithTimeout(ctx, 2*time.Second)
+		suggestResp, err := s.matches.Suggest(matchCtx, a.LeadID, match.SuggestRequest{Limit: &lim, IncludeAi: &noAI})
+		matchCancel()
+		if err == nil && suggestResp != nil {
+			for _, c := range suggestResp.Candidates {
+				matchingProps = append(matchingProps, AIBriefingPropertyItem{
+					PropertyID: c.PropertyID,
+					Code:       c.Code,
+					Title:      c.Title,
+					DealType:   c.DealType,
+					Price:      c.Price,
+					Mortgage:   c.Mortgage,
+					Rent:       c.Rent,
+					District:   c.District,
+					City:       c.City,
+					Rooms:      c.Rooms,
+					Area:       c.Area,
+					Score:      c.Score,
+					Reasons:    c.Reasons,
+				})
+			}
+		}
+	}
+
+	req := AIPreCallBriefingRequest{
+		ActivityID:          a.ID,
+		ActivityType:        a.Type,
+		ActivityTitle:       a.Title,
+		ActivityDescription: a.Description,
+		ScheduledAt:         &schedStr,
+		ConsultantName:      consultantName,
+		AgencyName:          agencyName,
+		Customer:            custInfo,
+		Lead:                leadInfo,
+		RecentHistory:       historyItems,
+		MatchingProperties:  matchingProps,
+	}
+
+	if s.ai != nil {
+		aiCtx, aiCancel := context.WithTimeout(ctx, 3*time.Second)
+		resp, err := s.ai.PreCallBriefing(aiCtx, req)
+		aiCancel()
+		if err == nil && resp != nil {
+			return resp, nil
+		}
+	}
+
+	return s.defaultLocalBriefing(req), nil
+}
+
+func formatTomanGo(val float64) string {
+	if val <= 0 {
+		return "توافقی"
+	}
+	if val >= 1_000_000_000 {
+		billions := val / 1_000_000_000
+		if billions == float64(int64(billions)) {
+			return fmt.Sprintf("%d میلیارد تومان", int64(billions))
+		}
+		return fmt.Sprintf("%.1f میلیارد تومان", billions)
+	}
+	if val >= 1_000_000 {
+		millions := val / 1_000_000
+		if millions == float64(int64(millions)) {
+			return fmt.Sprintf("%d میلیون تومان", int64(millions))
+		}
+		return fmt.Sprintf("%.1f میلیون تومان", millions)
+	}
+	return fmt.Sprintf("%.0f تومان", val)
+}
+
+func (s *service) defaultLocalBriefing(req AIPreCallBriefingRequest) *AIPreCallBriefingResponse {
+	var line1Parts []string
+	custName := "مشتری"
+	if req.Customer != nil && req.Customer.Name != "" {
+		custName = req.Customer.Name
+	}
+
+	if req.Lead != nil {
+		intentFa := "متقاضی ملک"
+		if req.Lead.Intent == "BUY" {
+			intentFa = "خریدار"
+		} else if req.Lead.Intent == "RENT" {
+			intentFa = "متقاضی رهن و اجاره"
+		}
+		line1Parts = append(line1Parts, fmt.Sprintf("%s %s", custName, intentFa))
+
+		if req.Lead.RoomsMin != nil && *req.Lead.RoomsMin > 0 {
+			line1Parts = append(line1Parts, fmt.Sprintf("%d خوابه", *req.Lead.RoomsMin))
+		}
+		if len(req.Lead.PropertyTypes) > 0 {
+			pt := req.Lead.PropertyTypes[0]
+			ptFa := pt
+			switch pt {
+			case "APARTMENT":
+				ptFa = "آپارتمان"
+			case "VILLA":
+				ptFa = "ویلایی"
+			case "COMMERCIAL":
+				ptFa = "تجاری"
+			}
+			line1Parts = append(line1Parts, ptFa)
+		}
+		if len(req.Lead.PreferredAreas) > 0 {
+			line1Parts = append(line1Parts, fmt.Sprintf("در محدوده %s", strings.Join(req.Lead.PreferredAreas, " و ")))
+		}
+		if req.Lead.Intent == "BUY" && req.Lead.BudgetMax != nil {
+			line1Parts = append(line1Parts, fmt.Sprintf("بودجه %s", formatTomanGo(*req.Lead.BudgetMax)))
+		} else if req.Lead.Intent == "RENT" {
+			var rParts []string
+			if req.Lead.MortgageMax != nil {
+				rParts = append(rParts, fmt.Sprintf("رهن تا %s", formatTomanGo(*req.Lead.MortgageMax)))
+			}
+			if req.Lead.RentMax != nil {
+				rParts = append(rParts, fmt.Sprintf("اجاره تا %s", formatTomanGo(*req.Lead.RentMax)))
+			}
+			if len(rParts) > 0 {
+				line1Parts = append(line1Parts, strings.Join(rParts, "، "))
+			}
+		}
+	} else {
+		line1Parts = append(line1Parts, fmt.Sprintf("%s - پیگیری: %s", custName, req.ActivityTitle))
+		if req.ActivityDescription != "" {
+			line1Parts = append(line1Parts, fmt.Sprintf("(%s)", req.ActivityDescription))
+		}
+	}
+
+	line1 := strings.Join(line1Parts, "، ")
+	if line1 == "" {
+		line1 = fmt.Sprintf("مشتری: %s", custName)
+	}
+
+	line2 := "در تعاملات قبلی تمایل به بررسی فایل‌های متناسب با بودجه ثبت شده است."
+	if len(req.RecentHistory) > 0 {
+		var foundNote string
+		for _, h := range req.RecentHistory {
+			content := ""
+			if h.OutcomeNote != nil && *h.OutcomeNote != "" {
+				content = *h.OutcomeNote
+			} else if h.Title != "" {
+				content = h.Title
+			}
+			for _, kw := range []string{"پارکینگ", "نور", "سند", "قیمت", "تخفیف", "آسانسور", "طبقه", "تخلیه"} {
+				if strings.Contains(content, kw) {
+					foundNote = content
+					break
+				}
+			}
+			if foundNote != "" {
+				break
+			}
+			if foundNote == "" && h.OutcomeNote != nil && *h.OutcomeNote != "" {
+				foundNote = *h.OutcomeNote
+			}
+		}
+		if foundNote != "" {
+			line2 = fmt.Sprintf("در تعامل قبلی: %s", strings.TrimSpace(foundNote))
+		}
+	} else if req.Customer != nil && req.Customer.Notes != "" {
+		line2 = fmt.Sprintf("نکته پرونده مشتری: %s", strings.TrimSpace(req.Customer.Notes))
+	} else if req.Lead != nil && req.Lead.Notes != "" {
+		line2 = fmt.Sprintf("نکته درخواست لید: %s", strings.TrimSpace(req.Lead.Notes))
+	}
+
+	var line3Parts []string
+	for _, h := range req.RecentHistory {
+		isVisit := h.Type == "VISIT" || (h.Outcome != nil && *h.Outcome == "VISIT_DONE")
+		if isVisit {
+			codeStr := "ملک قبلی"
+			if h.PropertyCode != nil && *h.PropertyCode != "" {
+				codeStr = fmt.Sprintf("فایل %s", *h.PropertyCode)
+			}
+			line3Parts = append(line3Parts, fmt.Sprintf("اخیراً از %s بازدید کرد", codeStr))
+			break
+		}
+	}
+
+	if len(req.MatchingProperties) > 0 {
+		var topCodes []string
+		for i, p := range req.MatchingProperties {
+			if i >= 2 {
+				break
+			}
+			if p.Code != "" {
+				topCodes = append(topCodes, p.Code)
+			}
+		}
+		if len(topCodes) > 0 {
+			line3Parts = append(line3Parts, fmt.Sprintf("%d فایل جدید منطبق (%s) آماده ارائه است", len(req.MatchingProperties), strings.Join(topCodes, " و ")))
+		} else {
+			line3Parts = append(line3Parts, fmt.Sprintf("%d فایل ملکی جدید منطبق آماده ارائه است", len(req.MatchingProperties)))
+		}
+	} else {
+		line3Parts = append(line3Parts, "تماس جهت پیگیری نظر نهایی و سنجش شرایط بازدید جدید")
+	}
+
+	line3 := strings.Join(line3Parts, "؛ ")
+
+	threeLine := []string{line1, line2, line3}
+
+	talkingPoints := []string{
+		"سنجش بازخورد و دیدگاه مشتری پیرامون فایل‌های قبلی یا آخرین تعامل",
+		"معرفی و ارائه مشخصات فایل‌های جدید هماهنگ‌شده متناسب با بودجه و موقعیت",
+		"پیشنهاد زمان قطعی برای بازدید حضوری یا جلسه بررسی مدارک در دفتر",
+	}
+
+	agency := req.AgencyName
+	if agency == "" {
+		agency = "املاک پالیز"
+	}
+	consultant := req.ConsultantName
+	if consultant == "" {
+		consultant = "مشاور شما"
+	}
+
+	codeMention := ""
+	if len(req.MatchingProperties) > 0 && req.MatchingProperties[0].Code != "" {
+		codeMention = fmt.Sprintf(" (کد فایل: %s)", req.MatchingProperties[0].Code)
+	}
+
+	drafts := AICommunicationDrafts{
+		VisitReminder: fmt.Sprintf("جناب/سرکار خانم %s گرامی،\nبا سلام، پیرو هماهنگی انجام‌شده، قرار بازدید ملک برای ساعت مقرر تنظیم گردیده است. در صورت نیاز به هرگونه تغییر در زمان، صمیمانه در خدمت شما هستیم.\nبا احترام، %s | %s", custName, consultant, agency),
+		PostMeetingFollowup: fmt.Sprintf("جناب/سرکار خانم %s عزیز،\nاز وقت و حضور گرم شما در جلسه/بازدید امروز سپاسگزاریم. چنانچه نظر نهایی، سؤالی در خصوص مدارک یا نکته تکمیلی مدنظرتان است، خوشحال می‌شوم مطرح بفرمایید.\nبا آرزوی بهترین‌ها، %s | %s", custName, consultant, agency),
+		NewOptionsPitch: fmt.Sprintf("جناب/سرکار خانم %s گرامی،\nگزینه‌های ملکی جدیدی%s منطبق با سقف بودجه و محله موردنظر شما در مجموعه ثبت شده است. جهت ارسال اطلاعات کامل و تصاویر با کمال میل در خدمتتان هستم.\nارادتمند، %s | %s", custName, codeMention, consultant, agency),
+	}
+
+	return &AIPreCallBriefingResponse{
+		ThreeLineSummary:    threeLine,
+		KeyTalkingPoints:    talkingPoints,
+		MatchedProperties:   req.MatchingProperties,
+		CommunicationDrafts: drafts,
+		Model:               "rule_fallback",
+		Engine:              "pre_call_briefing_v1",
+	}
+}
+
+
+
 
 func (s *service) emit(ctx context.Context, ev notification.Event) {
 	if s.notifier == nil {

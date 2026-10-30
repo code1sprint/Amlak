@@ -57,15 +57,26 @@ func toolSchemas() []ToolDefinition {
 			Type: "function",
 			Function: ToolFunctionDef{
 				Name:        "search_properties",
-				Description: "جستجوی فایل/ملک (محله، شهر، نوع معامله، بازه قیمت).",
+				Description: "جستجوی فایل/ملک (محله، شهر، نوع معامله، نوع ملک، خواب، متراژ، قیمت، رهن و اجاره، امکانات).",
 				Parameters: obj(map[string]any{
-					"search":   str,
-					"district": str,
-					"city":     str,
-					"dealType": map[string]any{"type": "string", "description": "SALE|RENT|PRE_SALE|PARTICIPATION"},
-					"status":   str,
-					"maxPrice": num,
-					"minPrice": num,
+					"search":       str,
+					"district":     map[string]any{"type": "string", "description": "نام محله یا شهرک (مانند کارشناسان، عالی‌قاپو، شهرک آزادی، الهیه)"},
+					"city":         str,
+					"dealType":     map[string]any{"type": "string", "description": "SALE|RENT|PRE_SALE|PARTICIPATION"},
+					"propertyType": map[string]any{"type": "string", "description": "APARTMENT|VILLA|HOUSE|LAND|OFFICE|COMMERCIAL"},
+					"status":       str,
+					"rooms":        map[string]any{"type": "integer", "description": "تعداد اتاق خواب (مثلاً 2)"},
+					"roomsMin":     map[string]any{"type": "boolean", "description": "اگر true باشد تعداد خواب را حداقل می‌گیرد (>= rooms)"},
+					"minArea":      map[string]any{"type": "number", "description": "حداقل متراژ به متر مربع"},
+					"maxArea":      map[string]any{"type": "number", "description": "حداکثر متراژ به متر مربع"},
+					"minPrice":     num,
+					"maxPrice":     num,
+					"minMortgage":  map[string]any{"type": "number", "description": "حداقل رهن/ودیعه"},
+					"maxMortgage":  map[string]any{"type": "number", "description": "حداکثر رهن/ودیعه"},
+					"minRent":      map[string]any{"type": "number", "description": "حداقل اجاره ماهانه"},
+					"maxRent":      map[string]any{"type": "number", "description": "حداکثر اجاره ماهانه"},
+					"parking":      map[string]any{"type": "boolean", "description": "فیلتر پارکینگ"},
+					"elevator":     map[string]any{"type": "boolean", "description": "فیلتر آسانسور"},
 				}),
 			},
 		},
@@ -184,14 +195,25 @@ func (s *service) runTool(ctx context.Context, name, arguments string) toolResul
 		return s.catalog.GetLead(ctx, strArg(args, "id"))
 	case "search_properties":
 		return s.catalog.SearchProperties(ctx, SearchPropertiesArgs{
-			Search:   strArg(args, "search"),
-			District: strArg(args, "district"),
-			City:     strArg(args, "city"),
-			DealType: strArg(args, "dealType"),
-			Status:   strArg(args, "status"),
-			MinPrice: floatPtrArg(args, "minPrice"),
-			MaxPrice: floatPtrArg(args, "maxPrice"),
-			Limit:    MaxToolResultRows,
+			Search:       strArg(args, "search"),
+			District:     strArg(args, "district"),
+			City:         strArg(args, "city"),
+			DealType:     strArg(args, "dealType"),
+			PropertyType: strArg(args, "propertyType"),
+			Status:       strArg(args, "status"),
+			Rooms:        intPtrArg(args, "rooms"),
+			RoomsMin:     boolArg(args, "roomsMin"),
+			MinArea:      floatPtrArg(args, "minArea"),
+			MaxArea:      floatPtrArg(args, "maxArea"),
+			MinPrice:     floatPtrArg(args, "minPrice"),
+			MaxPrice:     floatPtrArg(args, "maxPrice"),
+			MinMortgage:  floatPtrArg(args, "minMortgage"),
+			MaxMortgage:  floatPtrArg(args, "maxMortgage"),
+			MinRent:      floatPtrArg(args, "minRent"),
+			MaxRent:      floatPtrArg(args, "maxRent"),
+			Parking:      boolPtrArg(args, "parking"),
+			Elevator:     boolPtrArg(args, "elevator"),
+			Limit:        MaxToolResultRows,
 		})
 	case "get_property":
 		return s.catalog.GetProperty(ctx, strArg(args, "id"))
@@ -275,6 +297,67 @@ func floatPtrArg(args map[string]any, key string) *float64 {
 	default:
 		return nil
 	}
+}
+
+func intPtrArg(args map[string]any, key string) *int {
+	v, ok := args[key]
+	if !ok || v == nil {
+		return nil
+	}
+	switch t := v.(type) {
+	case int:
+		return &t
+	case int64:
+		i := int(t)
+		return &i
+	case float64:
+		i := int(t)
+		return &i
+	case json.Number:
+		i64, err := t.Int64()
+		if err != nil {
+			return nil
+		}
+		i := int(i64)
+		return &i
+	case string:
+		var i int
+		if err := json.Unmarshal([]byte(strings.TrimSpace(t)), &i); err != nil {
+			return nil
+		}
+		return &i
+	default:
+		return nil
+	}
+}
+
+func boolPtrArg(args map[string]any, key string) *bool {
+	v, ok := args[key]
+	if !ok || v == nil {
+		return nil
+	}
+	switch t := v.(type) {
+	case bool:
+		return &t
+	case string:
+		lower := strings.ToLower(strings.TrimSpace(t))
+		if lower == "true" || lower == "1" {
+			b := true
+			return &b
+		}
+		if lower == "false" || lower == "0" {
+			b := false
+			return &b
+		}
+		return nil
+	default:
+		return nil
+	}
+}
+
+func boolArg(args map[string]any, key string) bool {
+	p := boolPtrArg(args, key)
+	return p != nil && *p
 }
 
 func mustJSON(v any) string {

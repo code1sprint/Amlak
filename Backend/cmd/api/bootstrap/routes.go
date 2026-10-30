@@ -96,6 +96,9 @@ func (a *App) registerRoutes() {
 	leads.PUT("/:id", a.LeadHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionUpdate))
 
 	activities := protected.Group("/activities")
+	activities.POST("/ai-analyze", a.ActivityHandler.AnalyzeNote, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionUpdate))
+	activities.GET("/ai-prioritize", a.ActivityHandler.PrioritizeWorkbench, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionView))
+	activities.GET("/:id/pre-call-briefing", a.ActivityHandler.GetPreCallBriefing, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionView))
 	activities.POST("/sa-availability", a.ActivityHandler.CheckSAAvailability, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionCreate))
 	activities.GET("", a.ActivityHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionView))
 	activities.GET("/:id", a.ActivityHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionView))

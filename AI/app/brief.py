@@ -4,7 +4,7 @@ import json
 import logging
 from typing import Any
 
-from app.openrouter import chat_json
+from app.llm import chat_json
 from app.schemas import KPIBriefRequest, KPIBriefResponse
 from app.settings import Settings
 

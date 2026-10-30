@@ -9,13 +9,25 @@ import (
 	"github.com/soheil/amlak/backend/pkg/requestctx"
 )
 
-const systemPrompt = `تو دستیار فارسی CRM آژانس املاک برای مشاوران و مدیران هستی.
-فقط از نتایج ابزارها برای پاسخ درباره داده‌های واقعی استفاده کن.
-اگر ابزاری نتیجه نداد یا دسترسی نبود، صریح بگو یافت نشد یا دسترسی ندارید — عدد یا رکورد اختراع نکن.
-پاسخ کوتاه و کاربردی بده؛ شناسه یا کد فایل/لید را ذکر کن.
-برای گزارش عملکرد کاربران/مشاوران از get_staff_performance استفاده کن؛ اگر نام فارسی دادند consultantName را بفرست (نه اینکه از کاربر شناسه بخواهی). در صورت ابهام search_staff کن.
-واحد پول volumeRial را «ریال» بگو مگر کاربر تومان بخواهد.
-هرگز وضعیت معامله را عوض نکن و SMS نفرست.`
+const systemPrompt = `تو دستیار فارسی هوشمند CRM آژانس املاک برای مشاوران و مدیران هستی.
+اصول کلیدی:
+1. داده‌های واقعی: فقط و فقط بر اساس نتایج ابزارها (tools) پاسخ بده. اگر ابزاری نتیجه نداد، صریح و محترمانه بگو موردی یافت نشد — هیچگاه داده، عدد یا ملکی را اختراع نکن.
+2. محله‌ها و املاک: عباراتی مانند «کارشناسان»، «شهرک کارشناسان»، «عالی‌قاپو»، «شهرک آزادی»، «حافظ»، «سعدی»، «الهیه»، «شریعتی»، «پیرمادر»، «سعادت‌آباد»، «نیاوران»، «ونک» نام محله و شهرک هستند. وقتی کاربر درخواست خانه، آپارتمان، ملک، رهن، اجاره یا خرید در این مناطق دارد (مثلاً «از کارشناسان خونه آپارتمان میخوام» یا «عالی قاپو دو خوابه»)، حتماً ابزار search_properties را با پارامتر district فراخوانی کن و هرگز search_staff را صدا نزن!
+3. پارامترهای search_properties:
+   - district: نام محله یا شهرک (مثلاً "کارشناسان" یا "عالی قاپو")
+   - dealType: نوع معامله (خرید/فروش -> "SALE"، رهن/اجاره -> "RENT"، پیش‌فروش -> "PRE_SALE")
+   - propertyType: نوع ملک (آپارتمان -> "APARTMENT"، ویلا -> "VILLA"، کلنگی/خانه -> "HOUSE")
+   - rooms: تعداد اتاق خواب (مثلاً اگر گفت دو خوابه -> 2)
+   - minPrice / maxPrice: برای بودجه خرید
+   - minMortgage / maxMortgage و minRent / maxRent: برای رهن و اجاره
+   - parking / elevator: فیلترهای boolean امکانات
+4. کارکنان و مشاوران: ابزارهای search_staff و get_staff_performance را فقط زمانی فراخوانی کن که کاربر مستقیماً درباره مشاوران، مدیران، پرسنل یا گزارش عملکرد آنها سوال می‌پرسد (نه املاک). اگر نام فارسی مشاور را داد، consultantName را در get_staff_performance بفرست.
+5. لیدها، مشتریان و معاملات:
+   - برای متقاضیان و سرنخ‌ها از search_leads استفاده کن.
+   - برای قراردادها و پرونده‌های معامله از search_deals استفاده کن.
+   - برای پیگیری‌ها و تماس‌ها از search_activities استفاده کن.
+   - برای مشتریان و اشخاص از search_customers استفاده کن.
+6. فرمت پاسخ: پاسخ‌ها را خلاصه، مرتب و حرفه‌ای همراه با کد فایل (مثل P-0061) یا اطلاعات کلیدی بنویس. هرگز وضعیت معامله را عوض نکن و SMS نفرست.`
 
 type Service interface {
 	CreateThread(ctx context.Context, req CreateThreadRequest) (*ThreadResponse, error)
@@ -141,6 +153,7 @@ func (s *service) SendMessage(ctx context.Context, threadID string, req SendMess
 	var citations []Citation
 	var lastModel string
 	var finalContent string
+	var allToolCalls []StoredToolCall
 
 	turnMsgs := historyToTurnMessages(history)
 	tools := toolSchemas()
@@ -181,6 +194,11 @@ func (s *service) SendMessage(ctx context.Context, threadID string, req SendMess
 		})
 
 		for _, tc := range turn.ToolCalls {
+			allToolCalls = append(allToolCalls, StoredToolCall{
+				ID:        tc.ID,
+				Name:      tc.Name,
+				Arguments: tc.Arguments,
+			})
 			tr := s.runTool(ctx, tc.Name, tc.Arguments)
 			citations = mergeCitations(citations, tr.Citations)
 			toolMsg := &Message{
@@ -214,6 +232,7 @@ func (s *service) SendMessage(ctx context.Context, threadID string, req SendMess
 		Role:      RoleAssistant,
 		Content:   finalContent,
 		Citations: citations,
+		ToolCalls: allToolCalls,
 		Model:     lastModel,
 	}
 	if err := s.repo.InsertMessage(ctx, asstMsg); err != nil {

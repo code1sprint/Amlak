@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
-	"unicode/utf8"
+	"unicode"
 
 	"github.com/soheil/amlak/backend/pkg/database"
 	"github.com/soheil/amlak/backend/pkg/errormap"
@@ -728,16 +728,20 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 	filter := bson.M{"deletedAt": nil}
 	if q.Search != "" {
 		term := strings.TrimSpace(q.Search)
+		pattern := persianFlexibleRegex(term)
+		if pattern == "" {
+			pattern = regexp.QuoteMeta(term)
+		}
 		filter["$or"] = []bson.M{
-			{"title": bson.M{"$regex": term, "$options": "i"}},
-			{"code": bson.M{"$regex": term, "$options": "i"}},
-			{"address": bson.M{"$regex": term, "$options": "i"}},
-			{"fullAddress": bson.M{"$regex": term, "$options": "i"}},
-			{"city": bson.M{"$regex": term, "$options": "i"}},
-			{"district": bson.M{"$regex": term, "$options": "i"}},
-			{"province": bson.M{"$regex": term, "$options": "i"}},
-			{"ownerName": bson.M{"$regex": term, "$options": "i"}},
-			{"ownerMobile": bson.M{"$regex": term, "$options": "i"}},
+			{"title": bson.M{"$regex": pattern, "$options": "i"}},
+			{"code": bson.M{"$regex": regexp.QuoteMeta(term), "$options": "i"}},
+			{"address": bson.M{"$regex": pattern, "$options": "i"}},
+			{"fullAddress": bson.M{"$regex": pattern, "$options": "i"}},
+			{"city": bson.M{"$regex": pattern, "$options": "i"}},
+			{"district": bson.M{"$regex": pattern, "$options": "i"}},
+			{"province": bson.M{"$regex": pattern, "$options": "i"}},
+			{"ownerName": bson.M{"$regex": pattern, "$options": "i"}},
+			{"ownerMobile": bson.M{"$regex": regexp.QuoteMeta(term), "$options": "i"}},
 		}
 	}
 	if q.Status != "" {
@@ -780,13 +784,25 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 		filter["publicId"] = bson.M{"$in": q.IDs}
 	}
 	if q.City != "" {
-		filter["city"] = q.City
+		pattern := persianFlexibleRegex(q.City)
+		if pattern == "" {
+			pattern = regexp.QuoteMeta(q.City)
+		}
+		filter["city"] = bson.M{"$regex": pattern, "$options": "i"}
 	}
 	if q.Province != "" {
-		filter["province"] = q.Province
+		pattern := persianFlexibleRegex(q.Province)
+		if pattern == "" {
+			pattern = regexp.QuoteMeta(q.Province)
+		}
+		filter["province"] = bson.M{"$regex": pattern, "$options": "i"}
 	}
 	if q.District != "" {
-		filter["district"] = bson.M{"$regex": q.District, "$options": "i"}
+		pattern := persianFlexibleRegex(q.District)
+		if pattern == "" {
+			pattern = regexp.QuoteMeta(q.District)
+		}
+		filter["district"] = bson.M{"$regex": pattern, "$options": "i"}
 	}
 	if q.Code != "" {
 		filter["code"] = q.Code
@@ -977,19 +993,14 @@ func (r *mongoRepository) ListForMatch(ctx context.Context, q MatchCandidatesQue
 			if area == "" {
 				continue
 			}
-			escaped := regexp.QuoteMeta(area)
-			// City: exact. District: exact OR contains (min 3 runes) so
-			// «کارشناسان» hits seeded «شهرک کارشناسان»; callers may also pass
-			// ZWNJ/space variants via ExpandAreaQueryLabels.
-			areaOr = append(areaOr,
-				bson.M{"district": bson.M{"$regex": "^" + escaped + "$", "$options": "i"}},
-				bson.M{"city": bson.M{"$regex": "^" + escaped + "$", "$options": "i"}},
-			)
-			if utf8.RuneCountInString(area) >= 3 {
-				areaOr = append(areaOr,
-					bson.M{"district": bson.M{"$regex": escaped, "$options": "i"}},
-				)
+			pattern := persianFlexibleRegex(area)
+			if pattern == "" {
+				pattern = regexp.QuoteMeta(area)
 			}
+			areaOr = append(areaOr,
+				bson.M{"district": bson.M{"$regex": pattern, "$options": "i"}},
+				bson.M{"city": bson.M{"$regex": pattern, "$options": "i"}},
+			)
 		}
 		if len(areaOr) > 0 {
 			filter = mergeAndFilter(filter, bson.M{"$or": areaOr})
@@ -1426,4 +1437,46 @@ func mergeAndFilter(filter, extra bson.M) bson.M {
 	}
 	return bson.M{"$and": []bson.M{filter, extra}}
 }
+
+// persianFlexibleRegex converts Persian/Arabic text into a PCRE-compatible regex
+// pattern that flexibly matches half-spaces (ZWNJ), regular spaces, dashes, and
+// common letter variations (ی/ي/ى, ک/ك, ا/آ/أ/إ, ه/ة).
+func persianFlexibleRegex(term string) string {
+	term = strings.TrimSpace(term)
+	if term == "" {
+		return ""
+	}
+	term = strings.ReplaceAll(term, "ي", "ی")
+	term = strings.ReplaceAll(term, "ك", "ک")
+
+	tokens := strings.FieldsFunc(term, func(r rune) bool {
+		return unicode.IsSpace(r) || r == '\u200c' || r == '-' || r == '_'
+	})
+	if len(tokens) == 0 {
+		return ""
+	}
+
+	parts := make([]string, 0, len(tokens))
+	for _, tok := range tokens {
+		var b strings.Builder
+		for _, r := range tok {
+			switch r {
+			case 'ا', 'آ', 'أ', 'إ':
+				b.WriteString("[اآأإ]")
+			case 'ی', 'ي', 'ى':
+				b.WriteString("[یيى]")
+			case 'ک', 'ك':
+				b.WriteString("[کك]")
+			case 'ه', 'ة':
+				b.WriteString("[هة]")
+			default:
+				b.WriteString(regexp.QuoteMeta(string(r)))
+			}
+		}
+		parts = append(parts, b.String())
+	}
+
+	return strings.Join(parts, ".*")
+}
+
 

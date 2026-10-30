@@ -8,6 +8,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   BotIcon,
+  BrainCircuitIcon,
   CheckIcon,
   CopyIcon,
   Loader2Icon,
@@ -18,8 +19,22 @@ import {
 import { toast } from "sonner";
 
 import { MarkdownMessage } from "@/components/assistant/markdown-message";
+import { LiveExecutionPipeline } from "@/components/assistant/live-execution-pipeline";
+import {
+  getEffectiveToolCalls,
+  ToolCallsTrace,
+} from "@/components/assistant/tool-call-trace";
 import { EmptyState } from "@/components/shared";
 import { Button } from "@/components/ui/button";
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace";
 import { cn } from "@/lib/utils";
 import * as assistant from "@/services/assistant-service";
 import type { AssistantMessage, AssistantThread } from "@/services/assistant-service";
@@ -66,6 +81,48 @@ function CopyMessageButton({ text }: { text: string }) {
   );
 }
 
+function parseMessageContent(raw: string): { reasoning?: string; content: string } {
+  const match = raw.match(/<think>([\s\S]*?)<\/think>/i);
+  if (match) {
+    const reasoning = match[1].trim();
+    const content = raw.replace(/<think>[\s\S]*?<\/think>/i, "").trim();
+    return { reasoning, content };
+  }
+  return { content: raw };
+}
+
+function ReasoningRow({
+  text,
+  defaultOpen = false,
+}: {
+  text: string;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = React.useState(defaultOpen);
+
+  if (!text) return null;
+
+  return (
+    <div className="mb-2">
+      <Trace>
+        <TraceCollapsible open={open} onOpenChange={setOpen}>
+          <TraceCollapsibleTrigger className="p-1 -mx-1 text-xs font-medium text-muted-foreground hover:text-foreground">
+            <TraceLine>
+              <TraceIcon>
+                <BrainCircuitIcon className="size-3.5 text-primary/80" />
+              </TraceIcon>
+              <TraceTitle className="text-xs">فرایند تفکر دستیار</TraceTitle>
+            </TraceLine>
+          </TraceCollapsibleTrigger>
+          <TraceCollapsibleContent className="mt-1.5 whitespace-pre-wrap rounded-lg border border-border/40 bg-background/60 p-2.5 text-xs leading-relaxed text-muted-foreground">
+            {text}
+          </TraceCollapsibleContent>
+        </TraceCollapsible>
+      </Trace>
+    </div>
+  );
+}
+
 export function AssistantPanel({
   variant = "drawer",
 }: {
@@ -75,6 +132,7 @@ export function AssistantPanel({
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const [messages, setMessages] = React.useState<AssistantMessage[]>([]);
   const [input, setInput] = React.useState("");
+  const [pendingPrompt, setPendingPrompt] = React.useState("");
   const [loadingList, setLoadingList] = React.useState(true);
   const [loadingMsgs, setLoadingMsgs] = React.useState(false);
   const [sending, setSending] = React.useState(false);
@@ -165,6 +223,7 @@ export function AssistantPanel({
     }
 
     setInput("");
+    setPendingPrompt(text);
     setSending(true);
     const optimistic: AssistantMessage = {
       id: `tmp-${Date.now()}`,
@@ -187,6 +246,7 @@ export function AssistantPanel({
       toast.error(err instanceof Error ? err.message : "ارسال پیام ناموفق بود");
     } finally {
       setSending(false);
+      setPendingPrompt("");
     }
   }
 
@@ -246,19 +306,10 @@ export function AssistantPanel({
           <MessageSquareIcon className="size-4 text-primary" />
           <span className="text-sm font-medium">گفتگو با دستیار</span>
         </div>
-        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400">
-          به زودی
+        <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+          <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+          آنلاین
         </span>
-      </div>
-
-      <div className="mx-4 mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
-        <div className="flex items-center gap-2 font-medium">
-          <BotIcon className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-          <span>دستیار هوشمند در حال توسعه است (به زودی)</span>
-        </div>
-        <p className="mt-1 text-[11px] leading-relaxed text-amber-800/80 dark:text-amber-300/80">
-          سرویس هوش مصنوعی هنوز به صورت کامل توسعه نیافته است و این قابلیت به زودی در دسترس قرار می‌گیرد.
-        </p>
       </div>
 
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
@@ -269,80 +320,88 @@ export function AssistantPanel({
         ) : messages.length === 0 ? (
           <EmptyState
             icon={BotIcon}
-            title="دستیار هوشمند — به زودی"
-            description="سرویس هوش مصنوعی هنوز در حال توسعه است و پس از تکمیل، پاسخگوی پرسش‌های شما درباره لیدها، املاک و معاملات خواهد بود."
+            title="دستیار هوشمند پالیز"
+            description="می‌توانید درباره لیدها، املاک، قراردادها، گزارش‌ها و عملکرد مشاوران از من سؤال بپرسید."
           />
         ) : (
-          messages.map((m) => (
-            <div
-              key={m.id}
-              className={cn(
-                "flex",
-                m.role === "user" ? "justify-start" : "justify-end",
-              )}
-            >
+          messages.map((m) => {
+            const { reasoning, content: cleanContent } =
+              m.role !== "user"
+                ? parseMessageContent(m.content)
+                : { content: m.content, reasoning: undefined };
+
+            return (
               <div
+                key={m.id}
                 className={cn(
-                  "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
-                  m.role === "user"
-                    ? "bg-primary text-primary-foreground"
-                    : "max-w-[95%] bg-muted text-foreground sm:max-w-[90%]",
+                  "flex",
+                  m.role === "user" ? "justify-start" : "justify-end",
                 )}
               >
-                {m.role === "user" ? (
-                  <p className="whitespace-pre-wrap">{m.content}</p>
-                ) : (
-                  <MarkdownMessage content={m.content} />
-                )}
-                {m.citations && m.citations.length > 0 ? (
-                  <ul className="mt-2 space-y-1 border-t border-border/40 pt-2">
-                    {m.citations.map((c) => (
-                      <li key={`${c.entityType}-${c.entityId}`}>
-                        <Link
-                          href={c.href}
-                          className="text-xs underline-offset-2 hover:underline"
-                        >
-                          {c.label || c.entityId}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-                {m.role !== "user" ? (
-                  <div className="mt-1.5 flex justify-end">
-                    <CopyMessageButton text={m.content} />
-                  </div>
-                ) : null}
+                <div
+                  className={cn(
+                    "max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed",
+                    m.role === "user"
+                      ? "bg-primary text-primary-foreground"
+                      : "max-w-[95%] bg-muted text-foreground sm:max-w-[90%]",
+                  )}
+                >
+                  {m.role === "user" ? (
+                    <p className="whitespace-pre-wrap">{m.content}</p>
+                  ) : (
+                    <>
+                      {(() => {
+                        const effectiveCalls = getEffectiveToolCalls(m.toolCalls, m.citations);
+                        return effectiveCalls.length > 0 ? (
+                          <ToolCallsTrace calls={effectiveCalls} />
+                        ) : null;
+                      })()}
+                      {reasoning ? <ReasoningRow text={reasoning} /> : null}
+                      <MarkdownMessage content={cleanContent} />
+                    </>
+                  )}
+                  {m.citations && m.citations.length > 0 ? (
+                    <ul className="mt-2 space-y-1 border-t border-border/40 pt-2">
+                      {m.citations.map((c) => (
+                        <li key={`${c.entityType}-${c.entityId}`}>
+                          <Link
+                            href={c.href}
+                            className="text-xs underline-offset-2 hover:underline"
+                          >
+                            {c.label || c.entityId}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {m.role !== "user" ? (
+                    <div className="mt-1.5 flex justify-end">
+                      <CopyMessageButton text={cleanContent} />
+                    </div>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
         {sending ? (
-          <div className="flex justify-end">
-            <div className="flex items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-xs text-muted-foreground">
-              <Loader2Icon className="size-3.5 animate-spin" />
-              در حال فکر کردن…
-            </div>
-          </div>
+          <LiveExecutionPipeline prompt={pendingPrompt} />
         ) : null}
         <div ref={bottomRef} />
       </div>
 
       <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          toast.info("این بخش هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)");
-        }}
+        onSubmit={handleSend}
         className="flex shrink-0 gap-2 border-t border-border/60 p-3"
       >
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="این بخش هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)…"
-          disabled={true}
-          className="h-10 flex-1 rounded-lg border border-border bg-muted/40 px-3 text-sm cursor-not-allowed text-muted-foreground outline-none ring-offset-background"
+          placeholder="سوالی درباره لیدها، املاک یا قراردادها بپرسید…"
+          disabled={sending}
+          className="h-10 flex-1 rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
         />
-        <Button type="submit" disabled={true} size="icon">
+        <Button type="submit" disabled={sending || !input.trim()} size="icon">
           <SendIcon className="size-4" />
         </Button>
       </form>
@@ -359,9 +418,8 @@ export function AssistantPanel({
               type="button"
               size="sm"
               variant="ghost"
-              disabled={true}
-              className="opacity-50 cursor-not-allowed text-xs"
-              onClick={() => toast.info("این بخش هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)")}
+              className="text-xs"
+              onClick={handleNewThread}
             >
               جدید
             </Button>
@@ -382,9 +440,8 @@ export function AssistantPanel({
           type="button"
           size="sm"
           variant="ghost"
-          disabled={true}
-          className="shrink-0 opacity-50 cursor-not-allowed text-xs"
-          onClick={() => toast.info("این بخش هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)")}
+          className="shrink-0 text-xs"
+          onClick={handleNewThread}
         >
           <PlusIcon className="size-3.5" />
           جدید

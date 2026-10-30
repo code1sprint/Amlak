@@ -497,23 +497,10 @@ export default function LeadsPage() {
                         ) : null}
                         {canSuggestMatch && isActiveLead(lead) ? (
                           <DropdownMenuItem
-                            disabled
-                            className="opacity-60 cursor-not-allowed justify-between"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              toast.info("تطابق هوشمند هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)");
-                            }}
+                            onClick={() => setMatchTarget(lead)}
                           >
-                            <span className="flex items-center gap-2">
-                              <SparklesIcon className="size-4" />
-                              تطابق هوشمند
-                            </span>
-                            <Badge
-                              variant="secondary"
-                              className="text-[10px] px-1.5 py-0 h-4 font-normal text-muted-foreground"
-                            >
-                              به زودی
-                            </Badge>
+                            <SparklesIcon className="size-4 text-primary" />
+                            تطابق هوشمند
                           </DropdownMenuItem>
                         ) : null}
                         {canCreateDeal && isLeadOpenForDeal(lead.stage) ? (

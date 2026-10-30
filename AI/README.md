@@ -1,7 +1,7 @@
 # AMLAK Match AI sidecar
 
-Lightweight FastAPI service for **M1** Lead↔Property match explain/reorder.
-CRM Go never holds `OPENROUTER_API_KEY` — only this process does.
+Lightweight FastAPI service for **M1** Lead↔Property match explain/reorder and embedding via AvalAI.
+CRM Go never holds `AVALAI_API_KEY` — only this process does.
 
 ## Setup
 
@@ -11,7 +11,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# edit .env → set OPENROUTER_API_KEY
+# edit .env → set AVALAI_API_KEY
 ```
 
 ## Run
@@ -28,13 +28,10 @@ Embed: `POST http://localhost:8090/v1/embed` — body `{ "texts": ["..."] }` →
 KPI brief: `POST http://localhost:8090/v1/kpi/brief` — body `{ "kpi": {…GET /reports/kpi…}, "locale": "fa" }` → `{ "title", "body", "model", "engine" }`  
 Assistant turn: `POST http://localhost:8090/v1/assistant/turn` — body `{ "messages", "tools", "system?" }` → `{ "content", "toolCalls", "model" }` (see `docs/CRM_ASSISTANT.md`)
 
-## Models
+## Models (AvalAI)
 
-Default chain (env-overridable):
-
-1. `qwen/qwen3.8-27b:free`
-2. `google/gemma-4-31b-it:free`
-3. `nvidia/nemotron-3-super-120b-a12b:free`
+- Embedding: `text-embedding-3-small` (default)
+- Chat/Generation: `gpt-4o-mini` (default)
 
 ## Wire to CRM Go
 

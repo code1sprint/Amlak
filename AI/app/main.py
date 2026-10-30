@@ -5,11 +5,14 @@ import logging
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
+from app.activity import analyze_activity_outcome, generate_pre_call_briefing, prioritize_workbench
 from app.assistant import assistant_turn
 from app.brief import generate_kpi_brief
 from app.embed import embed_texts
 from app.explain import explain_matches
 from app.schemas import (
+    ActivityAnalyzeRequest,
+    ActivityAnalyzeResponse,
     AssistantTurnRequest,
     AssistantTurnResponse,
     EmbedRequest,
@@ -19,6 +22,10 @@ from app.schemas import (
     HealthResponse,
     KPIBriefRequest,
     KPIBriefResponse,
+    PreCallBriefingRequest,
+    PreCallBriefingResponse,
+    WorkbenchPrioritizeRequest,
+    WorkbenchPrioritizeResponse,
 )
 from app.settings import get_settings
 
@@ -27,19 +34,20 @@ log = logging.getLogger("amlak.ai")
 
 app = FastAPI(
     title="AMLAK Match AI",
-    version="1.1.0",
-    description="Sidecar for match explain/embed, KPI brief, and staff assistant via OpenRouter.",
+    version="1.2.0",
+    description="Sidecar for match explain/embed, KPI brief, and staff assistant via AvalAI.",
 )
 
 
 @app.get("/health", response_model=HealthResponse)
 async def health() -> HealthResponse:
     s = get_settings()
+    configured = s.is_configured
     return HealthResponse(
         status="ok",
-        openrouterConfigured=bool((s.openrouter_api_key or "").strip()),
+        avalaiConfigured=configured,
         models=s.model_chain(),
-        embedModel=s.openrouter_embed_model,
+        embedModel=s.avalai_embed_model,
         extras={"chatModels": s.chat_model_chain()},
     )
 
@@ -47,8 +55,8 @@ async def health() -> HealthResponse:
 @app.post("/v1/match/explain", response_model=ExplainResponse)
 async def match_explain(req: ExplainRequest) -> ExplainResponse:
     s = get_settings()
-    if not (s.openrouter_api_key or "").strip():
-        raise HTTPException(status_code=503, detail="OPENROUTER_API_KEY not configured")
+    if not s.is_configured:
+        raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
     if len(req.candidates) > 50:
         raise HTTPException(status_code=400, detail="too many candidates (max 50)")
     try:
@@ -61,10 +69,10 @@ async def match_explain(req: ExplainRequest) -> ExplainResponse:
 @app.post("/v1/embed", response_model=EmbedResponse)
 async def embed(req: EmbedRequest) -> EmbedResponse:
     s = get_settings()
-    if not (s.openrouter_api_key or "").strip():
-        raise HTTPException(status_code=503, detail="OPENROUTER_API_KEY not configured")
+    if not s.is_configured:
+        raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
     if len(req.texts) == 0:
-        return EmbedResponse(vectors=[], model=s.openrouter_embed_model)
+        return EmbedResponse(vectors=[], model=s.avalai_embed_model)
     if len(req.texts) > 32:
         raise HTTPException(status_code=400, detail="too many texts (max 32)")
     try:
@@ -78,8 +86,8 @@ async def embed(req: EmbedRequest) -> EmbedResponse:
 @app.post("/v1/kpi/brief", response_model=KPIBriefResponse)
 async def kpi_brief(req: KPIBriefRequest) -> KPIBriefResponse:
     s = get_settings()
-    if not (s.openrouter_api_key or "").strip():
-        raise HTTPException(status_code=503, detail="OPENROUTER_API_KEY not configured")
+    if not s.is_configured:
+        raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
     if not req.kpi:
         raise HTTPException(status_code=400, detail="kpi payload required")
     try:
@@ -92,8 +100,8 @@ async def kpi_brief(req: KPIBriefRequest) -> KPIBriefResponse:
 @app.post("/v1/assistant/turn", response_model=AssistantTurnResponse)
 async def assistant_turn_endpoint(req: AssistantTurnRequest) -> AssistantTurnResponse:
     s = get_settings()
-    if not (s.openrouter_api_key or "").strip():
-        raise HTTPException(status_code=503, detail="OPENROUTER_API_KEY not configured")
+    if not s.is_configured:
+        raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
     if not req.messages:
         raise HTTPException(status_code=400, detail="messages required")
     try:
@@ -101,6 +109,45 @@ async def assistant_turn_endpoint(req: AssistantTurnRequest) -> AssistantTurnRes
     except Exception as exc:  # noqa: BLE001
         log.exception("assistant turn failed")
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/v1/activity/analyze-note", response_model=ActivityAnalyzeResponse)
+async def activity_analyze_note_endpoint(req: ActivityAnalyzeRequest) -> ActivityAnalyzeResponse:
+    s = get_settings()
+    if not s.is_configured:
+        raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
+    if not req.rawNote or not req.rawNote.strip():
+        raise HTTPException(status_code=400, detail="rawNote is required")
+    try:
+        return await analyze_activity_outcome(s, req)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("activity analyze note failed")
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/v1/activity/prioritize-workbench", response_model=WorkbenchPrioritizeResponse)
+async def activity_prioritize_workbench_endpoint(req: WorkbenchPrioritizeRequest) -> WorkbenchPrioritizeResponse:
+    s = get_settings()
+    if not s.is_configured:
+        raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
+    try:
+        return await prioritize_workbench(s, req)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("workbench prioritize failed")
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/v1/activity/pre-call-briefing", response_model=PreCallBriefingResponse)
+async def activity_pre_call_briefing_endpoint(req: PreCallBriefingRequest) -> PreCallBriefingResponse:
+    s = get_settings()
+    try:
+        return await generate_pre_call_briefing(s, req)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("pre-call briefing failed")
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+
 
 
 @app.exception_handler(HTTPException)

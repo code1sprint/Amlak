@@ -431,5 +431,99 @@ export function jalaliMonthIndex(date: Date): number {
   return getJalaliMonth(date);
 }
 
+/**
+ * Resolves a valid future RFC3339 ISO string for rescheduling an activity.
+ *
+ * 1. If `suggestedIso` is valid and strictly in the future, returns it directly.
+ * 2. If `suggestedTimeSlot` is provided (e.g. "۱۰:۰۰ - ۱۱:۰۰" or "صبح شنبه: ۱۰:۰۰" or "۱۹:۳۰"):
+ *    - Parses start hour and minute (supporting Persian & Latin digits).
+ *    - Respects weekday mentions (e.g., Saturday "شنبه").
+ *    - Automatically skips Friday (Iranian official weekend/closure).
+ * 3. Default fallback: next working day (tomorrow or Saturday) at 10:30 AM.
+ */
+export function resolveTargetRescheduleIso(
+  suggestedIso?: string | null,
+  suggestedTimeSlot?: string | null,
+  now: Date = new Date(),
+): string {
+  if (suggestedIso) {
+    const parsed = new Date(suggestedIso);
+    if (!Number.isNaN(parsed.getTime()) && parsed.getTime() > now.getTime() + 60 * 1000) {
+      return parsed.toISOString();
+    }
+  }
+
+  // Convert Persian digits to ASCII: ۰-۹ -> 0-9
+  const persianDigits = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
+  const cleanSlot = (suggestedTimeSlot || "").replace(/[۰-۹]/g, (ch) => {
+    const idx = persianDigits.indexOf(ch);
+    return idx !== -1 ? String(idx) : ch;
+  });
+
+  // Extract start hour and minute: e.g. "10:00", "19:30"
+  const timeMatch = cleanSlot.match(/(\d{1,2}):(\d{2})/);
+  let hour = 10;
+  let minute = 30;
+  if (timeMatch) {
+    const h = parseInt(timeMatch[1], 10);
+    const m = parseInt(timeMatch[2], 10);
+    if (!Number.isNaN(h) && h >= 8 && h <= 21) {
+      hour = h;
+    }
+    if (!Number.isNaN(m) && m >= 0 && m < 60) {
+      minute = m;
+    }
+  }
+
+  // Check if specifically mentions days of week
+  // JS getDay(): 0 = Sun, 1 = Mon, 2 = Tue, 3 = Wed, 4 = Thu, 5 = Fri, 6 = Sat
+  const currentDay = now.getDay();
+  const target = new Date(now);
+
+  const isExplicitSaturday =
+    cleanSlot.includes("شنبه") &&
+    !cleanSlot.includes("یک‌شنبه") &&
+    !cleanSlot.includes("یکشنبه") &&
+    !cleanSlot.includes("دوشنبه") &&
+    !cleanSlot.includes("سه‌شنبه") &&
+    !cleanSlot.includes("چهارشنبه") &&
+    !cleanSlot.includes("پنج‌شنبه") &&
+    !cleanSlot.includes("پنجشنبه");
+
+  if (isExplicitSaturday) {
+    const daysUntilSaturday = (6 - currentDay + 7) % 7 || 7;
+    target.setDate(target.getDate() + daysUntilSaturday);
+  } else if (cleanSlot.includes("امروز")) {
+    const todayCandidate = new Date(now);
+    todayCandidate.setHours(hour, minute, 0, 0);
+    if (todayCandidate.getTime() > now.getTime() + 15 * 60 * 1000) {
+      return todayCandidate.toISOString();
+    }
+    // Already passed today, roll over to tomorrow
+    target.setDate(target.getDate() + 1);
+    if (target.getDay() === 5) {
+      target.setDate(target.getDate() + 1); // skip Friday to Saturday
+    }
+  } else {
+    // Default: tomorrow
+    target.setDate(target.getDate() + 1);
+    if (target.getDay() === 5) {
+      target.setDate(target.getDate() + 1); // skip Friday to Saturday
+    }
+  }
+
+  target.setHours(hour, minute, 0, 0);
+
+  // Guarantee strictly in the future
+  if (target.getTime() <= now.getTime()) {
+    target.setDate(target.getDate() + 1);
+    if (target.getDay() === 5) {
+      target.setDate(target.getDate() + 1);
+    }
+  }
+
+  return target.toISOString();
+}
+
 /** Persian digits helper re-export for convenience within this module's UI. */
 export { toPersianDigits };

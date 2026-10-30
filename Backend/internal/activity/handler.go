@@ -107,6 +107,42 @@ func (h *Handler) CheckSAAvailability(c echo.Context) error {
 	return c.JSON(http.StatusOK, res)
 }
 
+func (h *Handler) AnalyzeNote(c echo.Context) error {
+	var req AIAnalyzeNoteRequest
+	if err := c.Bind(&req); err != nil {
+		return errormap.Map(errormap.ErrBadRequest)
+	}
+	if err := c.Validate(&req); err != nil {
+		return err
+	}
+	res, err := h.service.AnalyzeNote(c.Request().Context(), req)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) PrioritizeWorkbench(c echo.Context) error {
+	consultantID := strings.TrimSpace(c.QueryParam("consultantId"))
+	res, err := h.service.PrioritizeWorkbench(c.Request().Context(), consultantID)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) GetPreCallBriefing(c echo.Context) error {
+	ctx := requestctx.WithActivityRead(c.Request().Context())
+	res, err := h.service.GetPreCallBriefing(ctx, c.Param("id"))
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
+
+
+
 func parseIntDefault(raw string, fallback int) int {
 	if raw == "" {
 		return fallback

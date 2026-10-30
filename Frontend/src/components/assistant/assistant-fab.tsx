@@ -79,6 +79,7 @@ export function AssistantFab() {
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
   const open = useUIStore((s) => s.assistantOpen);
+  const setOpen = useUIStore((s) => s.setAssistantOpen);
   const onAssistantPage = pathname === "/assistant" || pathname.startsWith("/assistant/");
 
   const [hasOpenModal, setHasOpenModal] = React.useState(false);
@@ -112,7 +113,7 @@ export function AssistantFab() {
   if (open || onAssistantPage) return null;
 
   const handleClick = () => {
-    toast.info("دستیار هوشمند هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)");
+    setOpen(true);
   };
 
   return (
@@ -121,8 +122,8 @@ export function AssistantFab() {
         <motion.button
           key="assistant-fab"
           type="button"
-          aria-label="دستیار هوشمند (به زودی)"
-          title="دستیار هوشمند (به زودی)"
+          aria-label="دستیار هوشمند"
+          title="دستیار هوشمند"
           onClick={handleClick}
           initial={reduceMotion ? false : { opacity: 0, y: 16, scale: 0.9 }}
           animate={

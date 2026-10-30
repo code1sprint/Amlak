@@ -24,6 +24,8 @@ import { formatJalaliDateTime } from "@/lib/jalali";
 import { ApiError } from "@/services/http-client";
 import * as smsService from "@/services/sms-service";
 import type { SmsLog, SmsStats } from "@/services/sms-service";
+import { useUserStore } from "@/store/user-store";
+import { UserRole } from "@/types";
 
 const STORAGE_KEY = "amlak.followups.smsOpen";
 
@@ -111,6 +113,10 @@ function toastSmsError(err: unknown, fallback: string) {
 }
 
 export function MySmsReport({ compact }: { compact?: boolean }) {
+  const currentUser = useUserStore((s) => s.currentUser);
+  const isSuperAdmin = currentUser?.role === UserRole.SUPER_ADMIN;
+  const onlyMine = !isSuperAdmin;
+
   const persistedOpen = React.useSyncExternalStore(
     subscribePersistedOpen,
     readPersistedOpen,
@@ -130,7 +136,7 @@ export function MySmsReport({ compact }: { compact?: boolean }) {
   const prevFailedRef = React.useRef<number | null>(null);
 
   const failedCount = stats?.failed ?? 0;
-  const listLimit = compact ? 6 : 40;
+  const listLimit = compact ? 10 : 40;
 
   const applyStats = React.useCallback((st: SmsStats) => {
     setStats(st);
@@ -150,13 +156,13 @@ export function MySmsReport({ compact }: { compact?: boolean }) {
       const l = await smsService.listSmsLogs({
         page: 1,
         limit: listLimit,
-        onlyMine: true,
+        onlyMine,
         status,
       });
       setLogs(l.data);
       setListTotal(l.total);
     },
-    [listLimit],
+    [listLimit, onlyMine],
   );
 
   React.useEffect(() => {
@@ -185,7 +191,7 @@ export function MySmsReport({ compact }: { compact?: boolean }) {
         const l = await smsService.listSmsLogs({
           page: 1,
           limit: listLimit,
-          onlyMine: true,
+          onlyMine,
           status: tab,
         });
         if (cancelled) return;
@@ -202,7 +208,7 @@ export function MySmsReport({ compact }: { compact?: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [open, tab, listLimit]);
+  }, [open, tab, listLimit, onlyMine]);
 
   function toggle() {
     const next = !open;
@@ -266,7 +272,7 @@ export function MySmsReport({ compact }: { compact?: boolean }) {
                 id="my-sms-title"
                 className="text-sm font-medium leading-none"
               >
-                پیامک‌های من
+                {isSuperAdmin ? "گزارش پیامک‌ها" : "پیامک‌های من"}
               </h2>
               {failedCount > 0 ? (
                 <Badge variant="destructive" className="tabular-nums">
@@ -390,9 +396,12 @@ export function MySmsReport({ compact }: { compact?: boolean }) {
                         total={listTotal}
                         compact={compact}
                         loading={listLoading}
+                        isSuperAdmin={isSuperAdmin}
                         empty={
                           stats && stats.total === 0
-                            ? "هنوز پیامکی ارسال نکرده‌اید."
+                            ? isSuperAdmin
+                              ? "هنوز پیامکی در سامانه ثبت نشده است."
+                              : "هنوز پیامکی ارسال نکرده‌اید."
                             : TAB_META[key].empty
                         }
                         retryingId={retryingId}
@@ -453,6 +462,7 @@ function SmsLogList({
   compact,
   loading,
   empty,
+  isSuperAdmin,
   retryingId,
   onRetry,
 }: {
@@ -461,6 +471,7 @@ function SmsLogList({
   compact?: boolean;
   loading: boolean;
   empty: string;
+  isSuperAdmin?: boolean;
   retryingId: string | null;
   onRetry: (id: string) => void;
 }) {
@@ -499,6 +510,7 @@ function SmsLogList({
                 : ""}
               {KIND_LABELS[log.kind] ?? log.kind} ·{" "}
               {formatJalaliDateTime(log.createdAt)}
+              {isSuperAdmin && log.sentByName ? ` · ثبت: ${log.sentByName}` : ""}
             </p>
             {log.status === "FAILED" && log.error ? (
               <p className="mt-0.5 max-w-[280px] truncate text-xs text-destructive">

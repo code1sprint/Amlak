@@ -113,8 +113,9 @@ export function PropertyCard({
         selected && "ring-2 ring-primary/60",
         className,
       )}
-      role="link"
-      tabIndex={0}
+      role={selectable ? "checkbox" : undefined}
+      aria-checked={selectable ? selected : undefined}
+      tabIndex={selectable ? 0 : undefined}
     >
       {/* Media */}
       <div className="relative aspect-[4/3] w-full overflow-hidden">

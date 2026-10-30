@@ -21,6 +21,7 @@ import {
   FolderSearchIcon,
   Loader2Icon,
   ScanSearchIcon,
+  SparklesIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -148,7 +149,7 @@ function MatchDeskContent({
     setAnalysisStep(0);
 
     void leadService
-      .suggestLeadMatches(lead.id, { limit: 20, includeAi: false })
+      .suggestLeadMatches(lead.id, { limit: 20, includeAi: true })
       .then((res) => {
         if (gen !== fetchGenRef.current) return;
         const normalized = normalizeMatchResponse(res);
@@ -286,9 +287,10 @@ function MatchDeskContent({
           </SheetTitle>
           <Badge
             variant="outline"
-            className="border-amber-500/30 bg-amber-500/10 text-[11px] font-normal text-amber-700 dark:text-amber-400"
+            className="flex items-center gap-1 border-primary/30 bg-primary/10 text-[11px] font-normal text-primary"
           >
-            تحلیل هوش مصنوعی: به زودی
+            <SparklesIcon className="size-3" />
+            تحلیل هوشمند فعال
           </Badge>
         </div>
         <SheetDescription className="text-start">
@@ -375,11 +377,20 @@ function MatchDeskContent({
 
         {showList ? (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            <div className="shrink-0 px-5 pb-2 pt-4">
+            <div className="shrink-0 flex items-center justify-between px-5 pb-2 pt-4">
               <p className="font-heading text-sm font-medium text-foreground">
                 {toPersianDigits(returned)} فایل از{" "}
                 {toPersianDigits(scanned)} هم‌خوان؛ Top را برجسته کردیم
               </p>
+              {result?.meta?.engine === "rules_v1+llm" ? (
+                <Badge
+                  variant="outline"
+                  className="flex items-center gap-1 border-primary/30 bg-primary/10 text-primary text-[11px]"
+                >
+                  <SparklesIcon className="size-3" />
+                  تحلیل هوش مصنوعی
+                </Badge>
+              ) : null}
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3 pe-2 ps-3">
               <ul className="space-y-1.5" role="list">

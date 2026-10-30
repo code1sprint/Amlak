@@ -172,6 +172,11 @@ func NewApp(ctx context.Context) (*App, error) {
 
 	activityService := activity.NewService(activityRepo, leadService, dealService)
 	activityService.SetCustomerLookup(customerService)
+	activityService.SetMatchLookup(matchService)
+	activityService.SetPropertyLookup(propertyService)
+	if aiURL := strings.TrimSpace(cfg.AI.ServiceURL); aiURL != "" {
+		activityService.SetAIClient(activity.NewHTTPAIClient(aiURL, 5*time.Second))
+	}
 	activityHandler := activity.NewHandler(activityService)
 
 	kpiRepo := kpi.NewRepository(mongoDB)
@@ -273,6 +278,8 @@ func NewApp(ctx context.Context) (*App, error) {
 	agencyRepo := agency.NewRepository(mongoDB)
 	agencyService := agency.NewService(agencyRepo, fileStore)
 	agencyHandler := agency.NewHandler(agencyService)
+	activityService.SetAgencyLookup(agencyService)
+	activityService.SetUserLookup(userService)
 
 	landingRepo := landing.NewRepository(mongoDB)
 	landingService := landing.NewService(landingRepo, fileStore, propertyRepo, userRepo)

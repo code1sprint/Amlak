@@ -75,6 +75,7 @@ const SESSION_PROBE_MS = 20_000;
 export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const mainRef = React.useRef<HTMLElement | null>(null);
   const isChatPage = pathname === "/chat";
   const currentUser = useUserStore((s) => s.currentUser);
   const setRole = usePermissionStore((s) => s.setRole);
@@ -93,6 +94,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Enable global keyboard shortcuts across the CRM shell
   useKeyboardShortcuts();
+
+  // Reset scroll to top on every route change (both window and main scroll container)
+  React.useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    if (mainRef.current) {
+      mainRef.current.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
+  }, [pathname]);
 
   // Keep the permission store's active role in sync with the current user.
   React.useEffect(() => {
@@ -187,6 +196,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {currentUser ? <LiveLocationTrackerHost /> : null}
         {currentUser ? <LiveChatSocketHost /> : null}
         <main
+          ref={mainRef}
           className={cn(
             "min-w-0 flex-1 overflow-y-auto overflow-x-hidden",
             isChatPage && "flex flex-col overflow-hidden h-full min-h-0",

@@ -206,8 +206,6 @@ export const NAV_ITEMS: NavItem[] = [
     module: PermissionModule.SETTINGS,
     group: "daily",
     alwaysAllow: true,
-    badge: "به زودی",
-    disabled: true,
   },
   { label: "نقشه املاک", href: "/map", icon: "MapPin", module: PermissionModule.PROPERTIES, group: "tools" },
   {

@@ -247,7 +247,7 @@ type Property struct {
 
 	Participation *ParticipationDetails
 
-	// Embedding is a precomputed OpenRouter vector for M3 match bonus (never privateNotes).
+	// Embedding is a precomputed vector for M3 match bonus (never privateNotes).
 	Embedding      []float64
 	EmbeddingModel string
 	EmbeddedAt     *time.Time

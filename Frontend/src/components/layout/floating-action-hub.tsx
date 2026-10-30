@@ -90,7 +90,8 @@ export function FloatingActionHub() {
   };
 
   const handleOpenAssistant = () => {
-    toast.info("دستیار هوشمند هنوز به صورت کامل توسعه پیدا نکرده است (به زودی)");
+    setChatOpen(false);
+    setAssistantOpen(true);
     setIsHovered(false);
     setHoveredItem(null);
   };
@@ -235,9 +236,6 @@ export function FloatingActionHub() {
                       >
                         <div className="flex items-center gap-2 rounded-xl bg-popover/95 backdrop-blur-md px-3 py-1.5 shadow-xl border border-border text-popover-foreground text-xs font-semibold">
                           <span>دستیار هوشمند</span>
-                          <span className="rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/25 px-1.5 py-0.2 text-[9px] font-bold">
-                            به زودی
-                          </span>
                         </div>
                       </motion.div>
                     )}

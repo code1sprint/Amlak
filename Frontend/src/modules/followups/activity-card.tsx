@@ -22,8 +22,14 @@ import {
   ClockIcon,
   PencilIcon,
   PhoneIcon,
+  SparklesIcon,
   Trash2Icon,
+  ZapIcon,
 } from "lucide-react";
+
+import {
+  type AIPrioritizedActivityItem,
+} from "@/services/activity-service";
 
 import { ACTIVITY_STATUS_COLORS, ACTIVITY_STATUS_LABELS, ACTIVITY_TYPE_LABELS, ACTIVITY_OUTCOME_LABELS } from "@/constants";
 import {
@@ -47,7 +53,9 @@ import {
   getActivityHeat,
   isOverdue,
   OVERDUE_LABEL,
+  resolveTargetRescheduleIso,
 } from "./date-utils";
+import { PreCallBriefingDialog } from "./pre-call-briefing-dialog";
 
 function outcomeLabel(outcome?: string | null): string | null {
   if (!outcome) return null;
@@ -119,6 +127,10 @@ export interface ActivityCardProps {
   onEdit?: (activity: Activity) => void;
   /** Fired when "Delete" is clicked. */
   onDelete?: (activity: Activity) => void;
+  /** Fired when quick 1-click reschedule to AI suggested time is clicked. */
+  onReschedule?: (activity: Activity, targetIso: string) => void;
+  /** Optional AI prioritization info */
+  aiPriority?: AIPrioritizedActivityItem;
   className?: string;
 }
 
@@ -138,6 +150,8 @@ export function ActivityCard({
   onComplete,
   onEdit,
   onDelete,
+  onReschedule,
+  aiPriority,
   className,
 }: ActivityCardProps) {
   const board = compact || variant === "board";
@@ -148,6 +162,13 @@ export function ActivityCard({
   const heat = getActivityHeat(activity);
   const telHref = customerTelHref(customer);
   const heatBadgeClass = heat.level !== "none" ? HEAT_BADGE[heat.level] : "";
+
+  const [isRescheduling, setIsRescheduling] = React.useState(false);
+  const [briefingOpen, setBriefingOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    setIsRescheduling(false);
+  }, [activity.scheduledAt]);
 
   const heatDot =
     heat.level !== "none" ? (
@@ -196,6 +217,28 @@ export function ActivityCard({
       </span>
     ) : null;
 
+  const aiBadge = aiPriority ? (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold border shrink-0",
+        aiPriority.priority === "CRITICAL"
+          ? "bg-rose-500/10 text-rose-600 border-rose-500/30 dark:text-rose-400 font-bold"
+          : aiPriority.priority === "HIGH"
+            ? "bg-amber-500/10 text-amber-600 border-amber-500/30 dark:text-amber-400"
+            : "bg-muted text-muted-foreground border-border/50",
+        board && "text-[9px] px-1 py-0",
+      )}
+      title={aiPriority.suggestedAction ? `اقدام پیشنهادی: ${aiPriority.suggestedAction}` : aiPriority.reason}
+    >
+      <SparklesIcon className="size-2.5" />
+      {aiPriority.priority === "CRITICAL"
+        ? "فوری و حیاتی"
+        : aiPriority.priority === "HIGH"
+          ? "اولویت بالا"
+          : "عادی"}
+    </span>
+  ) : null;
+
   return (
     <motion.article
       layout
@@ -238,6 +281,7 @@ export function ActivityCard({
               <div className="flex flex-wrap items-center gap-1">
                 {statusBadge}
                 {heatBadge}
+                {aiBadge}
               </div>
             </div>
           ) : (
@@ -250,10 +294,41 @@ export function ActivityCard({
                   </h3>
                   {statusBadge}
                   {heatBadge}
+                  {aiBadge}
                 </div>
               </div>
             </div>
           )}
+
+          {aiPriority?.suggestedAction ? (
+            <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-primary/90 bg-primary/[0.04] p-1.5 rounded-lg border border-primary/15">
+              <span className="line-clamp-1 min-w-0 flex-1">
+                <span className="font-semibold text-primary">پیشنهاد هوش مصنوعی:</span> {aiPriority.suggestedAction}
+              </span>
+              {onReschedule && !isCompleted && overdue && !isRescheduling ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setIsRescheduling(true);
+                    const targetIso = resolveTargetRescheduleIso(
+                      aiPriority.suggestedScheduledAt,
+                      aiPriority.suggestedTimeSlot,
+                    );
+                    onReschedule(activity, targetIso);
+                  }}
+                  className="h-5 text-[10px] gap-1 px-1.5 border-primary/30 text-primary hover:bg-primary/15 hover:text-primary shrink-0 font-medium"
+                  title="انتقال سریع به زمان پیشنهادی هوش مصنوعی"
+                >
+                  <ClockIcon className="size-2.5 text-primary" />
+                  <span>
+                    انتقال به {aiPriority.suggestedTimeSlot ? aiPriority.suggestedTimeSlot.split("-")[0]?.trim() || aiPriority.suggestedTimeSlot : "زمان پیشنهادی"}
+                  </span>
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
 
           {activity.description ? (
             <p
@@ -363,6 +438,19 @@ export function ActivityCard({
             : "self-center",
         )}
       >
+        {!isCompleted ? (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-8 text-sky-600 hover:bg-sky-500/10 hover:text-sky-700 dark:text-sky-400"
+            aria-label="آماده‌سازی قبل از پیگیری"
+            title="آماده‌سازی قبل از پیگیری (هوش مصنوعی)"
+            onClick={() => setBriefingOpen(true)}
+          >
+            <SparklesIcon className="size-4" />
+          </Button>
+        ) : null}
         {telHref && !isCompleted ? (
           <a
             href={telHref}
@@ -387,6 +475,26 @@ export function ActivityCard({
             onClick={() => onComplete?.(activity)}
           >
             <CheckIcon className="size-4" />
+          </Button>
+        ) : null}
+        {onReschedule && !isCompleted && overdue && !isRescheduling ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-8 gap-1 px-2 text-xs text-primary hover:bg-primary/10 hover:text-primary font-medium"
+            title={`تمدید هوشمند به ${aiPriority?.suggestedTimeSlot || "فردا ۱۰:۳۰"}`}
+            onClick={() => {
+              setIsRescheduling(true);
+              const targetIso = resolveTargetRescheduleIso(
+                aiPriority?.suggestedScheduledAt,
+                aiPriority?.suggestedTimeSlot,
+              );
+              onReschedule(activity, targetIso);
+            }}
+          >
+            <ClockIcon className="size-3.5 text-primary" />
+            <span className={cn(board ? "text-[11px]" : "text-xs")}>تمدید</span>
           </Button>
         ) : null}
         {canEdit ? (
@@ -416,6 +524,13 @@ export function ActivityCard({
           </Button>
         ) : null}
       </div>
+
+      <PreCallBriefingDialog
+        open={briefingOpen}
+        onOpenChange={setBriefingOpen}
+        activity={activity}
+        customer={customer}
+      />
     </motion.article>
   );
 }

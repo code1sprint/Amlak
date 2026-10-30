@@ -236,6 +236,16 @@ export default function PropertyDetailPage() {
     void loadProperty();
   }, [fetchAssignees, fetchPermissions, loadProperty]);
 
+  // Ensure that opening a property detail view always starts at the top,
+  // both immediately on navigation and after asynchronous data finish loading.
+  React.useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    const mainEl = document.querySelector("main");
+    if (mainEl) {
+      mainEl.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
+  }, [id, loading]);
+
   React.useEffect(() => {
     if (currentUser) setRole(currentUser.role);
   }, [currentUser, setRole]);

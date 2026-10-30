@@ -1,4 +1,4 @@
-"""Unit tests for staff assistant turn helpers (no live OpenRouter)."""
+"""Unit tests for staff assistant turn helpers (AvalAI API)."""
 
 from __future__ import annotations
 
@@ -94,23 +94,25 @@ def test_assistant_turn_text_reply():
     from app.schemas import AssistantTurnRequest
 
     settings = Settings(
-        OPENROUTER_API_KEY="test-key",
-        OPENROUTER_CHAT_MODEL="google/gemma-4-31b-it:free",
-        OPENROUTER_CHAT_FALLBACK_MODELS="",
+        AVALAI_API_KEY="test-key",
+        AVALAI_CHAT_MODEL="gpt-4o-mini",
+        AVALAI_CHAT_FALLBACK_MODELS="",
     )
+    mock_msg = MagicMock()
+    mock_msg.content = "سلام، چطور کمک کنم؟"
+    mock_msg.tool_calls = []
+
+    mock_choice = MagicMock()
+    mock_choice.message = mock_msg
+
     mock_resp = MagicMock()
-    mock_resp.status_code = 200
-    mock_resp.json.return_value = {
-        "choices": [{"message": {"role": "assistant", "content": "سلام، چطور کمک کنم؟"}}]
-    }
+    mock_resp.choices = [mock_choice]
 
     mock_client = AsyncMock()
-    mock_client.post = AsyncMock(return_value=mock_resp)
-    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-    mock_client.__aexit__ = AsyncMock(return_value=None)
+    mock_client.chat.completions.create = AsyncMock(return_value=mock_resp)
 
     async def _run():
-        with patch("app.assistant.httpx.AsyncClient", return_value=mock_client):
+        with patch("app.assistant.AsyncOpenAI", return_value=mock_client):
             return await assistant_turn(
                 settings,
                 AssistantTurnRequest(messages=[ChatMessage(role="user", content="سلام")]),
@@ -119,7 +121,7 @@ def test_assistant_turn_text_reply():
     out = asyncio.run(_run())
     assert out.content == "سلام، چطور کمک کنم؟"
     assert out.toolCalls == []
-    assert out.model == "google/gemma-4-31b-it:free"
+    assert out.model == "gpt-4o-mini"
 
 
 def test_assistant_turn_tool_calls_and_failover():
@@ -127,44 +129,30 @@ def test_assistant_turn_tool_calls_and_failover():
     from app.schemas import AssistantTurnRequest
 
     settings = Settings(
-        OPENROUTER_API_KEY="test-key",
-        OPENROUTER_CHAT_MODEL="bad/model:free",
-        OPENROUTER_CHAT_FALLBACK_MODELS="google/gemma-4-31b-it:free",
+        AVALAI_API_KEY="test-key",
+        AVALAI_CHAT_MODEL="bad-model",
+        AVALAI_CHAT_FALLBACK_MODELS="gpt-4o-mini",
     )
-    fail = MagicMock()
-    fail.status_code = 429
-    fail.text = "rate limited"
+    mock_tc = MagicMock()
+    mock_tc.id = "tc1"
+    mock_tc.function.name = "search_properties"
+    mock_tc.function.arguments = '{"district":"سعادت آباد"}'
+
+    mock_msg = MagicMock()
+    mock_msg.content = ""
+    mock_msg.tool_calls = [mock_tc]
+
+    mock_choice = MagicMock()
+    mock_choice.message = mock_msg
 
     ok = MagicMock()
-    ok.status_code = 200
-    ok.json.return_value = {
-        "choices": [
-            {
-                "message": {
-                    "role": "assistant",
-                    "content": "",
-                    "tool_calls": [
-                        {
-                            "id": "tc1",
-                            "type": "function",
-                            "function": {
-                                "name": "search_properties",
-                                "arguments": '{"district":"سعادت آباد"}',
-                            },
-                        }
-                    ],
-                }
-            }
-        ]
-    }
+    ok.choices = [mock_choice]
 
     mock_client = AsyncMock()
-    mock_client.post = AsyncMock(side_effect=[fail, ok])
-    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-    mock_client.__aexit__ = AsyncMock(return_value=None)
+    mock_client.chat.completions.create = AsyncMock(side_effect=[RuntimeError("bad model"), ok])
 
     async def _run():
-        with patch("app.assistant.httpx.AsyncClient", return_value=mock_client):
+        with patch("app.assistant.AsyncOpenAI", return_value=mock_client):
             return await assistant_turn(
                 settings,
                 AssistantTurnRequest(
@@ -182,23 +170,24 @@ def test_assistant_turn_tool_calls_and_failover():
             )
 
     out = asyncio.run(_run())
-    assert out.model == "google/gemma-4-31b-it:free"
+    assert out.model == "gpt-4o-mini"
     assert len(out.toolCalls) == 1
     assert out.toolCalls[0].name == "search_properties"
 
 
 def test_http_assistant_turn_requires_messages():
     client = TestClient(app)
-    with patch("app.main.get_settings") as gs:
-        gs.return_value = Settings(OPENROUTER_API_KEY="k")
+    mock_settings = Settings(AVALAI_API_KEY="test-key")
+    with patch("app.main.get_settings", return_value=mock_settings):
         resp = client.post("/v1/assistant/turn", json={"messages": []})
     assert resp.status_code == 400
 
 
 def test_http_assistant_turn_requires_key():
     client = TestClient(app)
-    with patch("app.main.get_settings") as gs:
-        gs.return_value = Settings(OPENROUTER_API_KEY="")
+    unconfigured_settings = Settings(AVALAI_API_KEY="")
+    object.__setattr__(unconfigured_settings, "avalai_api_key", "")
+    with patch("app.main.get_settings", return_value=unconfigured_settings):
         resp = client.post(
             "/v1/assistant/turn",
             json={"messages": [{"role": "user", "content": "hi"}]},

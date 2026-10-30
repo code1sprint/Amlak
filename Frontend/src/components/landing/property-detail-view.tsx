@@ -685,6 +685,10 @@ export function PropertyDetailView({ listingId }: { listingId: string }) {
     [content.featured?.items, id],
   );
 
+  React.useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [id, loading]);
+
   return (
     <SmoothScroll>
       <ScrollProgress />

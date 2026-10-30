@@ -40,14 +40,25 @@ type SearchLeadsArgs struct {
 }
 
 type SearchPropertiesArgs struct {
-	Search   string
-	District string
-	City     string
-	DealType string
-	Status   string
-	MinPrice *float64
-	MaxPrice *float64
-	Limit    int
+	Search       string
+	District     string
+	City         string
+	DealType     string
+	PropertyType string
+	Status       string
+	Rooms        *int
+	RoomsMin     bool
+	MinArea      *float64
+	MaxArea      *float64
+	MinPrice     *float64
+	MaxPrice     *float64
+	MinMortgage  *float64
+	MaxMortgage  *float64
+	MinRent      *float64
+	MaxRent      *float64
+	Parking      *bool
+	Elevator     *bool
+	Limit        int
 }
 
 type SearchDealsArgs struct {
@@ -135,8 +146,26 @@ func (c *CRMCatalog) GetLead(ctx context.Context, id string) toolResult {
 func (c *CRMCatalog) SearchProperties(ctx context.Context, q SearchPropertiesArgs) toolResult {
 	limit := clampLimit(q.Limit)
 	res, err := c.Properties.List(ctx, property.ListPropertiesQuery{
-		Page: 1, Limit: limit, Search: q.Search, District: q.District, City: q.City,
-		DealType: q.DealType, Status: q.Status, MinPrice: q.MinPrice, MaxPrice: q.MaxPrice,
+		Page:         1,
+		Limit:        limit,
+		Search:       q.Search,
+		District:     q.District,
+		City:         q.City,
+		DealType:     normalizeDealType(q.DealType),
+		PropertyType: normalizePropertyType(q.PropertyType),
+		Status:       q.Status,
+		Rooms:        q.Rooms,
+		RoomsMin:     q.RoomsMin,
+		MinArea:      q.MinArea,
+		MaxArea:      q.MaxArea,
+		MinPrice:     q.MinPrice,
+		MaxPrice:     q.MaxPrice,
+		MinMortgage:  q.MinMortgage,
+		MaxMortgage:  q.MaxMortgage,
+		MinRent:      q.MinRent,
+		MaxRent:      q.MaxRent,
+		Parking:      q.Parking,
+		Elevator:     q.Elevator,
 	})
 	if err != nil {
 		return errResult(err)
@@ -148,13 +177,28 @@ func (c *CRMCatalog) SearchProperties(ctx context.Context, q SearchPropertiesArg
 			continue
 		}
 		rows = append(rows, map[string]any{
-			"id": item.ID, "code": item.Code, "title": item.Title,
-			"district": item.District, "city": item.City, "dealType": item.DealType,
-			"status": item.Status, "price": item.Price, "area": item.Area, "rooms": item.Rooms,
+			"id":           item.ID,
+			"code":         item.Code,
+			"title":        item.Title,
+			"district":     item.District,
+			"city":         item.City,
+			"dealType":     item.DealType,
+			"propertyType": item.PropertyType,
+			"status":       item.Status,
+			"price":        item.Price,
+			"mortgage":     item.Mortgage,
+			"rent":         item.Rent,
+			"area":         item.Area,
+			"rooms":        item.Rooms,
+			"floor":        item.Floor,
+			"parking":      item.Parking,
+			"elevator":     item.Elevator,
 		})
 		cites = append(cites, Citation{
-			EntityType: "property", EntityID: item.ID,
-			Label: propertyLabel(item), Href: "/properties/" + item.ID,
+			EntityType: "property",
+			EntityID:   item.ID,
+			Label:      propertyLabel(item),
+			Href:       "/properties/" + item.ID,
 		})
 	}
 	return toolResult{Content: mustJSON(map[string]any{"total": res.Pagination.Total, "items": rows}), Citations: cites}
@@ -639,3 +683,48 @@ func activityLabel(a *activity.ActivityResponse) string {
 	}
 	return a.Type
 }
+
+func normalizePropertyType(pt string) string {
+	pt = strings.TrimSpace(pt)
+	if pt == "" {
+		return ""
+	}
+	switch strings.ToUpper(pt) {
+	case "APARTMENT", "آپارتمان":
+		return property.TypeApartment
+	case "VILLA", "ویلا", "ویلایی":
+		return property.TypeVilla
+	case "HOUSE", "خانه", "خانه کلنگی", "کلنگی":
+		return property.TypeHouse
+	case "LAND", "زمین":
+		return property.TypeLand
+	case "OFFICE", "اداری", "دفتر":
+		return property.TypeOffice
+	case "SHOP", "COMMERCIAL", "تجاری", "مغازه":
+		return property.TypeShop
+	case "OLD_BUILDING":
+		return property.TypeOldBuilding
+	default:
+		return pt
+	}
+}
+
+func normalizeDealType(dt string) string {
+	dt = strings.TrimSpace(dt)
+	if dt == "" {
+		return ""
+	}
+	switch strings.ToUpper(dt) {
+	case "SALE", "BUY", "فروش", "خرید":
+		return property.DealSale
+	case "RENT", "اجاره", "رهن", "رهن و اجاره":
+		return property.DealRent
+	case "PRE_SALE", "پیش فروش", "پیش‌فروش":
+		return property.DealPreSale
+	case "PARTICIPATION", "مشارکت", "مشارکت در ساخت":
+		return property.DealParticipation
+	default:
+		return dt
+	}
+}
+

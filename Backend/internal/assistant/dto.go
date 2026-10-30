@@ -22,12 +22,19 @@ type CitationResponse struct {
 	Href       string `json:"href"`
 }
 
+type ToolCallResponse struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
+}
+
 type MessageResponse struct {
 	ID        string             `json:"id"`
 	ThreadID  string             `json:"threadId"`
 	Role      string             `json:"role"`
 	Content   string             `json:"content"`
 	Citations []CitationResponse `json:"citations,omitempty"`
+	ToolCalls []ToolCallResponse `json:"toolCalls,omitempty"`
 	Model     string             `json:"model,omitempty"`
 	CreatedAt string             `json:"createdAt"`
 }
@@ -77,6 +84,16 @@ func toMessageResponse(m *Message) *MessageResponse {
 				EntityID:   c.EntityID,
 				Label:      c.Label,
 				Href:       c.Href,
+			})
+		}
+	}
+	if len(m.ToolCalls) > 0 {
+		out.ToolCalls = make([]ToolCallResponse, 0, len(m.ToolCalls))
+		for _, tc := range m.ToolCalls {
+			out.ToolCalls = append(out.ToolCalls, ToolCallResponse{
+				ID:        tc.ID,
+				Name:      tc.Name,
+				Arguments: tc.Arguments,
 			})
 		}
 	}

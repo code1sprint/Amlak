@@ -1084,8 +1084,34 @@
   }
 }
 
-/* Smooth anchor scrolling for the landing page (when Lenis is inactive). */
+/*
+ * Anchor scrolling & route navigation scroll restoration:
+ * Keep scroll-behavior: auto by default so Next.js App Router page transitions
+ * and window.scrollTo(0, 0) immediately jump to the top without animating and
+ * getting stuck mid-scroll on route changes (especially on mobile devices).
+ */
 html {
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   scroll-padding-top: 6rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Only apply smooth scrolling when actively jumping to an in-page hash anchor */
+  html:has(:target) {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Shadcn Trace Shimmer animation */
+@keyframes trace-shimmer {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.shimmer {
+  animation: trace-shimmer 1.8s ease-in-out infinite;
 }

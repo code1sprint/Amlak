@@ -8,7 +8,6 @@ import * as React from "react";
 
 import { AssistantPanel } from "@/components/assistant/assistant-panel";
 import { PageHeader } from "@/components/shared";
-import { Badge } from "@/components/ui/badge";
 import { useUIStore } from "@/store/ui-store";
 
 export default function AssistantPage() {
@@ -28,14 +27,6 @@ export default function AssistantPage() {
           { label: "داشبورد", href: "/dashboard" },
           { label: "دستیار هوشمند" },
         ]}
-        actions={
-          <Badge
-            variant="outline"
-            className="border-amber-500/30 bg-amber-500/10 text-xs px-2.5 py-1 text-amber-700 dark:text-amber-400 font-medium"
-          >
-            به زودی
-          </Badge>
-        }
       />
       <AssistantPanel variant="page" />
     </div>

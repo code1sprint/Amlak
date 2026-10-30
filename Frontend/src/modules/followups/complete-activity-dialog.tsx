@@ -15,8 +15,12 @@ import {
   ResponsiveDialogTitle,
 } from "@/components/shared";
 import * as React from "react";
-import { AlertTriangleIcon, CheckCircle2Icon, Loader2Icon } from "lucide-react";
+import { AlertTriangleIcon, CheckCircle2Icon, Loader2Icon, SparklesIcon } from "lucide-react";
 import { toast } from "sonner";
+import {
+  analyzeActivityNote,
+  type AIAnalyzeNoteResponse,
+} from "@/services/activity-service";
 
 import {
   ACTIVITY_OUTCOME_LABELS,
@@ -226,6 +230,11 @@ function CompleteActivityForm({
   /** Auto-suggestion applied once; unchecking must not be re-forced. */
   const postVisitAutoAppliedRef = React.useRef(visitDefault);
 
+  const [aiPrompt, setAiPrompt] = React.useState("");
+  const [aiLoading, setAiLoading] = React.useState(false);
+  const [aiAnalysis, setAiAnalysis] = React.useState<AIAnalyzeNoteResponse | null>(null);
+  const [showAiAssistant, setShowAiAssistant] = React.useState(true);
+
   const [linkedLead, setLinkedLead] = React.useState<Lead | null>(null);
   const [leadFetchDone, setLeadFetchDone] = React.useState(!activity?.leadId);
   const [updateLeadStage, setUpdateLeadStage] = React.useState(false);
@@ -285,6 +294,76 @@ function CompleteActivityForm({
     setNextAt(d);
     setActiveChip(chip.key);
     setScheduleNext(true);
+  };
+
+  const handleAnalyzeWithAI = async () => {
+    if (!aiPrompt.trim()) {
+      toast.error("لطفاً ابتدا یادداشت یا توضیح پیگیری را بنویسید");
+      return;
+    }
+    setAiLoading(true);
+    try {
+      const res = await analyzeActivityNote({
+        activityType: activity?.type || "CALL",
+        rawNote: aiPrompt.trim(),
+        currentLeadStage: linkedLead?.stage,
+        customerName: activity?.title,
+      });
+      setAiAnalysis(res);
+
+      if (res.outcome) {
+        outcomeRef.current = res.outcome;
+        setOutcome(res.outcome);
+        applyOutcomeSuggestion(
+          res.outcome,
+          linkedLead,
+          setLeadStage,
+          setUpdateLeadStage,
+          setShowStagePicker,
+        );
+      }
+      if (res.outcomeNote) {
+        setOutcomeNote(res.outcomeNote);
+      }
+      if (res.suggestedLeadStage) {
+        setLeadStage(res.suggestedLeadStage as LeadStage);
+        setUpdateLeadStage(true);
+      }
+      if (res.nextActivity?.shouldSchedule) {
+        setScheduleNext(true);
+        if (res.nextActivity.type) {
+          setNextType(res.nextActivity.type as ActivityType);
+        }
+        if (res.nextActivity.title) {
+          setNextTitle(res.nextActivity.title);
+        }
+        const days = res.nextActivity.suggestedDays || 1;
+        const d = addDaysKeepTime(new Date(), days);
+        const hour = res.nextActivity.suggestedHour || 11;
+        d.setHours(hour, 0, 0, 0);
+        setNextAt(d);
+        setActiveChip(
+          days === 1
+            ? "tomorrow"
+            : days === 2 || days === 3
+              ? "3days"
+              : days === 7
+                ? "week"
+                : null,
+        );
+      } else if (res.nextActivity && !res.nextActivity.shouldSchedule) {
+        setScheduleNext(false);
+      }
+      toast.success("اطلاعات خروجی و پیگیری با هوش مصنوعی تنظیم شد");
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? `خطا در تحلیل هوش مصنوعی: ${err.message}`
+          : "تحلیل هوش مصنوعی ناموفق بود",
+      );
+    } finally {
+      setAiLoading(false);
+    }
   };
 
   const postVisitSuggested = isPostVisitCase(activity, outcome);
@@ -421,6 +500,67 @@ function CompleteActivityForm({
               )}
             </p>
           ) : null}
+
+          {/* دستیار هوشمند ثبت خروجی با هوش مصنوعی */}
+          <div className="rounded-xl border border-primary/25 bg-primary/[0.04] p-3 sm:p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <SparklesIcon className="size-4 text-primary shrink-0" />
+                <span className="text-xs sm:text-sm font-semibold text-foreground">
+                  دستیار هوشمند استخراج خروجی (AI)
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs text-primary hover:text-primary hover:bg-primary/10"
+                onClick={() => setShowAiAssistant((prev) => !prev)}
+              >
+                {showAiAssistant ? "مخفی کردن" : "نوشتن یادداشت آزاد / ویس"}
+              </Button>
+            </div>
+
+            {showAiAssistant ? (
+              <div className="space-y-2">
+                <Textarea
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  placeholder="گزارش مکالمه یا صوت پیاده‌شده را بنویسید (مثلاً: با مشتری صحبت کردم، آپارتمان ۱۲۰ متری حافظ رو پسندید، فردا ساعت ۵ عصر قرار بازدید گذاشتیم)..."
+                  rows={2}
+                  className="bg-background text-xs sm:text-sm resize-none"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={aiLoading || !aiPrompt.trim()}
+                    onClick={handleAnalyzeWithAI}
+                    className="h-8 gap-1.5 text-xs bg-primary text-primary-foreground hover:bg-primary/90"
+                  >
+                    {aiLoading ? (
+                      <Loader2Icon className="size-3.5 animate-spin" />
+                    ) : (
+                      <SparklesIcon className="size-3.5" />
+                    )}
+                    {aiLoading ? "در حال تحلیل و تنظیم..." : "تحلیل و تکمیل خودکار فرم"}
+                  </Button>
+                  {aiAnalysis?.stageReason ? (
+                    <span
+                      className="text-[11px] text-muted-foreground bg-background/60 px-2 py-0.5 rounded border border-border/50 truncate max-w-[240px]"
+                      title={aiAnalysis.stageReason}
+                    >
+                      {aiAnalysis.stageReason}
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] text-muted-foreground">
+                می‌توانید گزارش آزاد خود را بنویسید تا نتیجه، یادداشت اداری، مرحله لید و پیگیری بعدی خودکار استخراج شوند.
+              </p>
+            )}
+          </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="complete-outcome">

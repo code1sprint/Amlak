@@ -172,6 +172,23 @@ func (s *service) ProcessKPIBrief(ctx context.Context) (int, error) {
 	if !kpiBriefDue(now, s.kpiBriefAfterHour, s.kpiBriefAfterMinute) {
 		return 0, nil
 	}
+
+	day := tehranDate(now)
+	s.kpiBriefMu.Lock()
+	if s.kpiBriefLastDate == day {
+		s.kpiBriefMu.Unlock()
+		return 0, nil
+	}
+	s.kpiBriefMu.Unlock()
+
+	ids, err := s.managers.ListManagerIDs(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+
 	kpiJSON, err := s.kpiBriefSrc.OrgKPIJSON(ctx)
 	if err != nil {
 		return 0, err
@@ -198,10 +215,6 @@ func (s *service) ProcessKPIBrief(ctx context.Context) (int, error) {
 		source = "template"
 	}
 
-	ids, err := s.managers.ListManagerIDs(ctx)
-	if err != nil {
-		return 0, err
-	}
 	n := 0
 	for _, mid := range ids {
 		if err := s.Emit(ctx, ManagerKPIBrief(mid, title, body, source, now)); err != nil {
@@ -212,5 +225,12 @@ func (s *service) ProcessKPIBrief(ctx context.Context) (int, error) {
 		}
 		n++
 	}
+
+	if n > 0 {
+		s.kpiBriefMu.Lock()
+		s.kpiBriefLastDate = day
+		s.kpiBriefMu.Unlock()
+	}
+
 	return n, nil
 }

@@ -11,6 +11,12 @@ export interface AssistantCitation {
   href: string;
 }
 
+export interface AssistantToolCall {
+  id: string;
+  name: string;
+  arguments: string;
+}
+
 export interface AssistantThread {
   id: string;
   title: string;
@@ -24,6 +30,7 @@ export interface AssistantMessage {
   role: "user" | "assistant" | string;
   content: string;
   citations?: AssistantCitation[];
+  toolCalls?: AssistantToolCall[];
   model?: string;
   createdAt: string;
 }
