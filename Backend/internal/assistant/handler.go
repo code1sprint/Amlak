@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/labstack/echo/v4"
 	"github.com/soheil/amlak/backend/pkg/errormap"
@@ -55,6 +56,44 @@ func (h *Handler) SendMessage(c echo.Context) error {
 		return err
 	}
 	res, err := h.service.SendMessage(c.Request().Context(), c.Param("id"), req)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) TranscribeAudio(c echo.Context) error {
+	var req TranscribeAudioRequest
+	if err := c.Bind(&req); err != nil {
+		return errormap.Map(errormap.ErrBadRequest)
+	}
+	if err := c.Validate(&req); err != nil {
+		return err
+	}
+	res, err := h.service.TranscribeAudio(c.Request().Context(), req)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) SynthesizeSpeech(c echo.Context) error {
+	var req SynthesizeSpeechRequest
+	if err := c.Bind(&req); err != nil {
+		return errormap.Map(errormap.ErrBadRequest)
+	}
+	if err := c.Validate(&req); err != nil {
+		return err
+	}
+	accept := c.Request().Header.Get("Accept")
+	if strings.Contains(accept, "audio/") {
+		raw, err := h.service.SynthesizeSpeechRaw(c.Request().Context(), req)
+		if err != nil {
+			return errormap.Map(err)
+		}
+		return c.Blob(http.StatusOK, "audio/mpeg", raw)
+	}
+	res, err := h.service.SynthesizeSpeech(c.Request().Context(), req)
 	if err != nil {
 		return errormap.Map(err)
 	}

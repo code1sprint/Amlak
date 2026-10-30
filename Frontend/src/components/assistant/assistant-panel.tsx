@@ -24,6 +24,8 @@ import {
   getEffectiveToolCalls,
   ToolCallsTrace,
 } from "@/components/assistant/tool-call-trace";
+import { VoiceRecorder } from "@/components/assistant/voice-recorder";
+import { VoiceSpeaker } from "@/components/assistant/voice-speaker";
 import { EmptyState } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import {
@@ -375,7 +377,8 @@ export function AssistantPanel({
                     </ul>
                   ) : null}
                   {m.role !== "user" ? (
-                    <div className="mt-1.5 flex justify-end">
+                    <div className="mt-1.5 flex items-center justify-end gap-1">
+                      <VoiceSpeaker text={cleanContent} />
                       <CopyMessageButton text={cleanContent} />
                     </div>
                   ) : null}
@@ -392,8 +395,14 @@ export function AssistantPanel({
 
       <form
         onSubmit={handleSend}
-        className="flex shrink-0 gap-2 border-t border-border/60 p-3"
+        className="flex shrink-0 items-center gap-2 border-t border-border/60 p-3"
       >
+        <VoiceRecorder
+          disabled={sending}
+          onTranscribed={(text) => {
+            setInput((prev) => (prev ? `${prev} ${text}` : text));
+          }}
+        />
         <input
           value={input}
           onChange={(e) => setInput(e.target.value)}

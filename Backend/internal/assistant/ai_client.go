@@ -18,6 +18,12 @@ type TurnClient interface {
 	Turn(ctx context.Context, req TurnRequest) (*TurnResponse, error)
 }
 
+// AudioClient calls the AI sidecar for speech-to-text (STT) and text-to-speech (TTS).
+type AudioClient interface {
+	Transcribe(ctx context.Context, audioBase64 string, format string, prompt string) (string, error)
+	Synthesize(ctx context.Context, text string, voice string) ([]byte, error)
+}
+
 type TurnRequest struct {
 	Messages []TurnMessage    `json:"messages"`
 	Tools    []ToolDefinition `json:"tools"`
@@ -89,4 +95,76 @@ func (c *HTTPClient) Turn(ctx context.Context, req TurnRequest) (*TurnResponse, 
 		return nil, fmt.Errorf("ai assistant decode: %w", err)
 	}
 	return &parsed, nil
+}
+
+func (c *HTTPClient) Transcribe(ctx context.Context, audioBase64 string, format string, prompt string) (string, error) {
+	if c == nil || c.baseURL == "" {
+		return "", fmt.Errorf("assistant ai client not configured")
+	}
+	payload := map[string]string{
+		"audioBase64": audioBase64,
+		"format":      format,
+		"prompt":      prompt,
+		"language":    "fa",
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/v1/audio/transcribe", bytes.NewReader(body))
+	if err != nil {
+		return "", err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if resp.StatusCode >= 300 {
+		return "", fmt.Errorf("ai transcribe HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+	}
+	var res struct {
+		Text  string `json:"text"`
+		Model string `json:"model"`
+	}
+	if err := json.Unmarshal(raw, &res); err != nil {
+		return "", fmt.Errorf("ai transcribe decode: %w", err)
+	}
+	return res.Text, nil
+}
+
+func (c *HTTPClient) Synthesize(ctx context.Context, text string, voice string) ([]byte, error) {
+	if c == nil || c.baseURL == "" {
+		return nil, fmt.Errorf("assistant ai client not configured")
+	}
+	payload := map[string]string{
+		"text":           text,
+		"voice":          voice,
+		"responseFormat": "mp3",
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/v1/audio/speech", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "audio/mpeg")
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 10<<20))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("ai speech HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+	}
+	return raw, nil
 }

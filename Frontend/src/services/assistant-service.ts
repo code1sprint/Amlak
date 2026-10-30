@@ -71,3 +71,40 @@ export async function sendMessage(
     },
   );
 }
+
+export interface TranscribeAudioResult {
+  text: string;
+}
+
+export interface SynthesizeSpeechResult {
+  audioBase64: string;
+  format: string;
+}
+
+export async function transcribeAudio(
+  audioBase64: string,
+  format = "webm",
+  prompt?: string,
+): Promise<TranscribeAudioResult> {
+  return apiRequest<TranscribeAudioResult>("/api/v1/assistant/transcribe", {
+    method: "POST",
+    body: {
+      audioBase64,
+      format,
+      prompt,
+    },
+  });
+}
+
+export async function synthesizeSpeech(
+  text: string,
+  voice?: string,
+): Promise<SynthesizeSpeechResult> {
+  return apiRequest<SynthesizeSpeechResult>("/api/v1/assistant/speech", {
+    method: "POST",
+    body: {
+      text,
+      voice,
+    },
+  });
+}

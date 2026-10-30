@@ -214,6 +214,8 @@ func (a *App) registerRoutes() {
 		asst.GET("/threads", a.AssistantHandler.ListThreads)
 		asst.GET("/threads/:id/messages", a.AssistantHandler.ListMessages)
 		asst.POST("/threads/:id/messages", a.AssistantHandler.SendMessage)
+		asst.POST("/transcribe", a.AssistantHandler.TranscribeAudio)
+		asst.POST("/speech", a.AssistantHandler.SynthesizeSpeech)
 	}
 
 	// Staff live location: self enable/status for all roles; manager dashboard APIs are SUPER_ADMIN-gated in service.

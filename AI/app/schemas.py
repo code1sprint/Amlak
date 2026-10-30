@@ -300,4 +300,32 @@ class PreCallBriefingResponse(BaseModel):
     engine: str = "pre_call_briefing_v1"
 
 
+class AudioTranscribeRequest(BaseModel):
+    audioBase64: str = Field(default="", description="Base64-encoded audio bytes")
+    format: str = Field(default="webm", description="Audio format/extension (e.g. webm, mp3, wav, ogg)")
+    prompt: str | None = Field(default=None, description="Optional domain prompt / vocabulary guide")
+    language: str = Field(default="fa", description="ISO language code, defaults to 'fa'")
+
+
+class AudioTranscribeResponse(BaseModel):
+    text: str = ""
+    model: str = ""
+    engine: str = "audio_stt_v1"
+
+
+class AudioSpeechRequest(BaseModel):
+    text: str = Field(..., description="Persian/multilingual text to synthesize")
+    voice: str | None = Field(default=None, description="Voice ID/name, defaults to settings.avalai_tts_voice")
+    model: str | None = Field(default=None, description="Override TTS model if desired")
+    responseFormat: str = Field(default="mp3", description="Audio output format (mp3, opus, aac, flac)")
+
+
+class AudioSpeechResponse(BaseModel):
+    audioBase64: str = Field(default="", description="Base64-encoded generated audio")
+    format: str = "mp3"
+    model: str = ""
+    engine: str = "audio_tts_v1"
+
+
+
 

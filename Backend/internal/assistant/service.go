@@ -2,6 +2,8 @@ package assistant
 
 import (
 	"context"
+	"encoding/base64"
+	"fmt"
 	"strings"
 	"unicode/utf8"
 
@@ -34,6 +36,9 @@ type Service interface {
 	ListThreads(ctx context.Context) (*ThreadListResponse, error)
 	ListMessages(ctx context.Context, threadID string) (*MessageListResponse, error)
 	SendMessage(ctx context.Context, threadID string, req SendMessageRequest) (*SendMessageResponse, error)
+	TranscribeAudio(ctx context.Context, req TranscribeAudioRequest) (*TranscribeAudioResponse, error)
+	SynthesizeSpeech(ctx context.Context, req SynthesizeSpeechRequest) (*SynthesizeSpeechResponse, error)
+	SynthesizeSpeechRaw(ctx context.Context, req SynthesizeSpeechRequest) ([]byte, error)
 	EnsureIndexes(ctx context.Context) error
 }
 
@@ -288,4 +293,35 @@ func truncateRunes(s string, max int) string {
 	}
 	runes := []rune(s)
 	return string(runes[:max]) + "…"
+}
+
+func (s *service) TranscribeAudio(ctx context.Context, req TranscribeAudioRequest) (*TranscribeAudioResponse, error) {
+	audioClient, ok := s.ai.(AudioClient)
+	if !ok || audioClient == nil {
+		return nil, fmt.Errorf("assistant audio client not configured")
+	}
+	text, err := audioClient.Transcribe(ctx, req.AudioBase64, req.Format, req.Prompt)
+	if err != nil {
+		return nil, err
+	}
+	return &TranscribeAudioResponse{Text: text}, nil
+}
+
+func (s *service) SynthesizeSpeech(ctx context.Context, req SynthesizeSpeechRequest) (*SynthesizeSpeechResponse, error) {
+	raw, err := s.SynthesizeSpeechRaw(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	return &SynthesizeSpeechResponse{
+		AudioBase64: base64.StdEncoding.EncodeToString(raw),
+		Format:      "mp3",
+	}, nil
+}
+
+func (s *service) SynthesizeSpeechRaw(ctx context.Context, req SynthesizeSpeechRequest) ([]byte, error) {
+	audioClient, ok := s.ai.(AudioClient)
+	if !ok || audioClient == nil {
+		return nil, fmt.Errorf("assistant audio client not configured")
+	}
+	return audioClient.Synthesize(ctx, req.Text, req.Voice)
 }

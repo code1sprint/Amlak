@@ -46,6 +46,29 @@ class Settings(BaseSettings):
         alias="AVALAI_CHAT_FALLBACK_MODELS",
     )
 
+    # Audio models (STT & TTS)
+    avalai_stt_model: str = Field(
+        default="groq.whisper-large-v3-turbo",
+        alias="AVALAI_STT_MODEL",
+    )
+    avalai_stt_fallback_models: str = Field(
+        default="whisper-1",
+        alias="AVALAI_STT_FALLBACK_MODELS",
+    )
+    avalai_tts_model: str = Field(
+        default="eleven_flash_v2_5",
+        alias="AVALAI_TTS_MODEL",
+    )
+    avalai_tts_fallback_models: str = Field(
+        default="eleven_multilingual_v2,tts-1",
+        alias="AVALAI_TTS_FALLBACK_MODELS",
+    )
+    avalai_tts_voice: str = Field(
+        default="alloy",
+        alias="AVALAI_TTS_VOICE",
+    )
+    ai_audio_timeout_sec: float = Field(default=15.0, alias="AI_AUDIO_TIMEOUT_SEC")
+
     # Server configuration
     ai_host: str = Field(default="0.0.0.0", alias="AI_HOST")
     ai_port: int = Field(default=8090, alias="AI_PORT")
@@ -67,6 +90,22 @@ class Settings(BaseSettings):
     def chat_model_chain(self) -> list[str]:
         models = [self.avalai_chat_model.strip()]
         for part in self.avalai_chat_fallback_models.split(","):
+            m = part.strip()
+            if m and m not in models:
+                models.append(m)
+        return [m for m in models if m]
+
+    def stt_model_chain(self) -> list[str]:
+        models = [self.avalai_stt_model.strip()]
+        for part in self.avalai_stt_fallback_models.split(","):
+            m = part.strip()
+            if m and m not in models:
+                models.append(m)
+        return [m for m in models if m]
+
+    def tts_model_chain(self) -> list[str]:
+        models = [self.avalai_tts_model.strip()]
+        for part in self.avalai_tts_fallback_models.split(","):
             m = part.strip()
             if m and m not in models:
                 models.append(m)

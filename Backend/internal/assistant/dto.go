@@ -101,3 +101,23 @@ func toMessageResponse(m *Message) *MessageResponse {
 }
 
 const timeRFC3339 = "2006-01-02T15:04:05Z07:00"
+
+type TranscribeAudioRequest struct {
+	AudioBase64 string `json:"audioBase64" validate:"required"`
+	Format      string `json:"format" validate:"omitempty,max=20"`
+	Prompt      string `json:"prompt" validate:"omitempty,max=1000"`
+}
+
+type TranscribeAudioResponse struct {
+	Text string `json:"text"`
+}
+
+type SynthesizeSpeechRequest struct {
+	Text  string `json:"text" validate:"required,min=1,max=4000"`
+	Voice string `json:"voice" validate:"omitempty,max=50"`
+}
+
+type SynthesizeSpeechResponse struct {
+	AudioBase64 string `json:"audioBase64"`
+	Format      string `json:"format"`
+}

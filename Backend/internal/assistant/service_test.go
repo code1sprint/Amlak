@@ -26,6 +26,22 @@ func (a *scriptedAI) Turn(_ context.Context, _ TurnRequest) (*TurnResponse, erro
 	return &cp, nil
 }
 
+func (a *scriptedAI) Transcribe(_ context.Context, audioBase64 string, _ string, _ string) (string, error) {
+	a.calls++
+	if audioBase64 == "" {
+		return "", context.DeadlineExceeded
+	}
+	return "آزمایش تبدیل صوت به متن ملکی", nil
+}
+
+func (a *scriptedAI) Synthesize(_ context.Context, text string, _ string) ([]byte, error) {
+	a.calls++
+	if text == "" {
+		return nil, context.DeadlineExceeded
+	}
+	return []byte("fake-synthesized-mp3"), nil
+}
+
 type fakeCatalog struct {
 	leads       []map[string]any
 	properties  []map[string]any
@@ -441,5 +457,43 @@ func TestResolvePerformanceRange_Presets(t *testing.T) {
 	_, _, err = resolvePerformanceRange("nope", "", "")
 	if err == nil {
 		t.Fatal("expected invalid preset error")
+	}
+}
+
+func TestAudioSTTAndTTS(t *testing.T) {
+	ctx := requestctx.WithUserID(context.Background(), "u1")
+	repo := newMemRepo()
+	ai := &scriptedAI{}
+	svc := NewService(repo, ai, &fakeCatalog{})
+
+	sttRes, err := svc.TranscribeAudio(ctx, TranscribeAudioRequest{
+		AudioBase64: "dGVzdC1hdWRpbw==",
+		Format:      "webm",
+	})
+	if err != nil {
+		t.Fatalf("unexpected transcribe error: %v", err)
+	}
+	if sttRes.Text != "آزمایش تبدیل صوت به متن ملکی" {
+		t.Fatalf("unexpected text: %s", sttRes.Text)
+	}
+
+	ttsRes, err := svc.SynthesizeSpeech(ctx, SynthesizeSpeechRequest{
+		Text: "سلام روز بخیر",
+	})
+	if err != nil {
+		t.Fatalf("unexpected synthesize error: %v", err)
+	}
+	if ttsRes.AudioBase64 == "" || ttsRes.Format != "mp3" {
+		t.Fatalf("unexpected tts response: %+v", ttsRes)
+	}
+
+	rawAudio, err := svc.SynthesizeSpeechRaw(ctx, SynthesizeSpeechRequest{
+		Text: "تست خام صوت",
+	})
+	if err != nil {
+		t.Fatalf("unexpected raw audio error: %v", err)
+	}
+	if string(rawAudio) != "fake-synthesized-mp3" {
+		t.Fatalf("unexpected raw audio: %s", string(rawAudio))
 	}
 }
