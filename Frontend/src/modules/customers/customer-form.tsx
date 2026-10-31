@@ -90,6 +90,9 @@ export interface CustomerFormProps {
   submitLabel?: string;
   loading?: boolean;
   className?: string;
+  bodyClassName?: string;
+  footerClassName?: string;
+  isDialogLayout?: boolean;
 }
 
 function Field({
@@ -134,6 +137,9 @@ export function CustomerForm({
   submitLabel,
   loading,
   className,
+  bodyClassName,
+  footerClassName,
+  isDialogLayout = false,
 }: CustomerFormProps) {
   const isEdit = Boolean(customer?.id);
   const createCustomer = useCustomerStore((s) => s.createCustomer);
@@ -406,12 +412,8 @@ export function CustomerForm({
     keywords: `${u.phone ?? ""} ${u.email ?? ""}`,
   }));
 
-  return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
-      className={cn("space-y-4", className)}
-      noValidate
-    >
+  const formFields = (
+    <>
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
         <Field label="نام و نام خانوادگی" htmlFor="name" required error={errors.name?.message}>
           <Input id="name" placeholder="نام و نام خانوادگی" {...register("name")} className="w-full" />
@@ -831,22 +833,71 @@ export function CustomerForm({
       <Field label="یادداشت‌ها" htmlFor="notes" error={errors.notes?.message}>
         <Textarea id="notes" rows={3} placeholder="توضیحات تکمیلی…" {...register("notes")} />
       </Field>
+    </>
+  );
 
-      <div className="sticky -bottom-px z-10 -mx-1 flex items-center justify-end gap-2 border-t border-border/60 bg-popover/95 px-1 pt-3 pb-1 backdrop-blur-xs">
-        {onCancel ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onCancel}
-            disabled={busy}
-          >
-            انصراف
-          </Button>
-        ) : null}
-        <Button type="submit" disabled={busy}>
-          {busy ? <Loader2Icon className="animate-spin" /> : null}
-          {submitLabel ?? (isEdit ? "ذخیره تغییرات" : "ایجاد مشتری")}
+  const footerContent = (
+    <>
+      {onCancel ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={busy}
+        >
+          انصراف
         </Button>
+      ) : null}
+      <Button type="submit" disabled={busy}>
+        {busy ? <Loader2Icon className="animate-spin" /> : null}
+        {submitLabel ?? (isEdit ? "ذخیره تغییرات" : "ایجاد مشتری")}
+      </Button>
+    </>
+  );
+
+  if (isDialogLayout) {
+    return (
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", className)}
+        noValidate
+      >
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4",
+            bodyClassName,
+          )}
+        >
+          {formFields}
+        </div>
+
+        <div
+          className={cn(
+            "shrink-0 flex items-center justify-end gap-2 border-t border-border/60 bg-popover px-4 py-3 sm:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+            footerClassName,
+          )}
+        >
+          {footerContent}
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className={cn("space-y-4", className)}
+      noValidate
+    >
+      {formFields}
+
+      <div
+        className={cn(
+          "flex items-center justify-end gap-2 border-t border-border/60 pt-3",
+          footerClassName,
+        )}
+      >
+        {footerContent}
       </div>
     </form>
   );
