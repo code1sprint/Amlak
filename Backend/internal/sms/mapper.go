@@ -6,39 +6,71 @@ import (
 	"time"
 )
 
-func BuildBodyPreview(name, date, timeStr, sender string) string {
+// FormatActivityType maps an activity type (CALL, MEETING, VISIT or Persian equivalents)
+// to the replacement value for #ACTIVITY_TYPE#. Unknown types return empty string.
+func FormatActivityType(raw string) string {
+	switch strings.ToUpper(strings.TrimSpace(raw)) {
+	case "MEETING", "جلسه":
+		return "جلسه"
+	case "CALL", "تماس":
+		return "تماس"
+	case "VISIT", "بازدید":
+		return "بازدید"
+	default:
+		return ""
+	}
+}
+
+func BuildBodyPreview(name, date, timeStr, sender string, activityType ...string) string {
 	if strings.TrimSpace(sender) == "" {
 		sender = "املاک پالیز"
+	}
+	act := "جلسه"
+	if len(activityType) > 0 && strings.TrimSpace(activityType[0]) != "" {
+		act = strings.TrimSpace(activityType[0])
 	}
 	return fmt.Sprintf(`جهت تست و فاقد اعتبار میباشد .
 
 %s عزیز،
-یادآوری می‌کنیم که جلسه شما در تاریخ %s ساعت %s برگزار خواهد شد.
+یادآوری می‌کنیم که %s شما در تاریخ %s ساعت %s برگزار خواهد شد.
 حضور شما برای ما ارزشمند است. مشتاق دیداریم!
 
 با تشکر
-%s.`, name, date, timeStr, sender)
+%s.`, name, act, date, timeStr, sender)
 }
 
-// BuildStaffBodyPreview mirrors staff template 233799 (NAME, DATE, TIME, CUSTOMER_NAME).
-func BuildStaffBodyPreview(name, date, timeStr, customerName, sender string) string {
+// BuildStaffBodyPreview mirrors staff template 233799 (NAME, DATE, TIME, CUSTOMER_NAME, ACTIVITY_TYPE).
+func BuildStaffBodyPreview(name, date, timeStr, customerName, sender string, activityType ...string) string {
 	if strings.TrimSpace(sender) == "" {
 		sender = "املاک پالیز"
 	}
 	if strings.TrimSpace(customerName) == "" {
 		customerName = "مشتری"
 	}
+	act := "جلسه"
+	if len(activityType) > 0 && strings.TrimSpace(activityType[0]) != "" {
+		act = strings.TrimSpace(activityType[0])
+	}
 	return fmt.Sprintf(`جهت تست و فاقد اعتبار می‌باشد.
 
 %s عزیز،
-یادآوری می‌کنیم که جلسه شما در تاریخ %s ساعت %s برگزار خواهد شد.
+یادآوری می‌کنیم که %s شما در تاریخ %s ساعت %s برگزار خواهد شد.
 
 طرف جلسه: %s
 
 لطفاً در زمان مقرر حضور داشته باشید. هماهنگی و حضور شما برای ما مهم است.
 
 با تشکر
-%s`, name, date, timeStr, customerName, sender)
+%s`, name, act, date, timeStr, customerName, sender)
+}
+
+// ReplaceTemplateVariables replaces template placeholders (#NAME#, #DATE#, #TIME#, #CUSTOMER_NAME#, #ACTIVITY_TYPE#).
+func ReplaceTemplateVariables(template string, params map[string]string) string {
+	res := template
+	for k, v := range params {
+		res = strings.ReplaceAll(res, "#"+k+"#", v)
+	}
+	return res
 }
 
 // MaskAPIKey returns a display-safe form (bullet prefix + last 4 chars). Never returns the full key.

@@ -31,6 +31,7 @@ type Service interface {
 	ProcessDueReminders(ctx context.Context) (int, error)
 	SetNotifier(n notification.Emitter)
 	SetCustomerLookup(lookup CustomerLookup)
+	SetActivityLookup(lookup ActivityLookup)
 	CountFailedBetween(ctx context.Context, from, to time.Time) (int64, error)
 	SetActivityRecorder(r ActivityRecorder)
 }
@@ -45,16 +46,22 @@ type CustomerLookup interface {
 	GetOwnerContact(ctx context.Context, id string) (name, mobile, assignedConsultantID string, err error)
 }
 
+// ActivityLookup resolves activity type for appointment SMS proxy.
+type ActivityLookup interface {
+	GetActivityType(ctx context.Context, id string) (activityType string, err error)
+}
+
 type service struct {
-	repo      Repository
-	client    Client
-	envAPIKey string // fallback when DB settings have no apiKey
-	baseURL   string
-	defaults  Settings
-	users     ActorLookup
-	customers CustomerLookup
-	notifier  notification.Emitter
-	alog      ActivityRecorder
+	repo       Repository
+	client     Client
+	envAPIKey  string // fallback when DB settings have no apiKey
+	baseURL    string
+	defaults   Settings
+	users      ActorLookup
+	customers  CustomerLookup
+	activities ActivityLookup
+	notifier   notification.Emitter
+	alog       ActivityRecorder
 }
 
 type staffTarget struct {
@@ -95,6 +102,10 @@ func (s *service) SetNotifier(n notification.Emitter) {
 
 func (s *service) SetCustomerLookup(lookup CustomerLookup) {
 	s.customers = lookup
+}
+
+func (s *service) SetActivityLookup(lookup ActivityLookup) {
+	s.activities = lookup
 }
 
 func (s *service) emitFailed(ctx context.Context, log *Log) {
@@ -316,10 +327,22 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 	if err != nil {
 		return nil, errormap.New(400, "تاریخ جلسه نامعتبر است", errormap.ErrValidation)
 	}
+
+	resolvedType := strings.TrimSpace(req.ActivityType)
+	if resolvedType == "" && strings.TrimSpace(req.ActivityID) != "" && s.activities != nil {
+		if t, err := s.activities.GetActivityType(ctx, req.ActivityID); err == nil && t != "" {
+			resolvedType = t
+		}
+	}
+	actType := FormatActivityType(resolvedType)
+
 	name := TruncateParam(req.CustomerName, 25)
 	date := TruncateParam(req.DateJalali, 25)
 	tm := TruncateParam(req.TimeJalali, 25)
 	params := map[string]string{"NAME": name, "DATE": date, "TIME": tm}
+	if actType != "" {
+		params["ACTIVITY_TYPE"] = actType
+	}
 	sendReminder := true
 	if req.SendReminder != nil {
 		sendReminder = *req.SendReminder
@@ -398,7 +421,7 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 			willSuperAdmins = true
 		}
 		if staffPreview == "" {
-			staffPreview = BuildStaffBodyPreview(t.Name, date, tm, name, st.SenderName)
+			staffPreview = BuildStaffBodyPreview(t.Name, date, tm, name, st.SenderName, actType)
 		}
 	}
 	for _, sk := range staffSkips {
@@ -418,7 +441,7 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 		if n == "" {
 			n = "همکار"
 		}
-		staffPreview = BuildStaffBodyPreview(n, date, tm, name, st.SenderName)
+		staffPreview = BuildStaffBodyPreview(n, date, tm, name, st.SenderName, actType)
 	}
 
 	secondPartyName := TruncateParam(req.SecondPartyName, 25)
@@ -432,7 +455,7 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 			secondPartySkipped = "شماره موبایل طرف اول و طرف دوم یکسان است"
 		} else {
 			willSecondParty = true
-			secondPartyBodyPreview = BuildBodyPreview(secondPartyName, date, tm, st.SenderName)
+			secondPartyBodyPreview = BuildBodyPreview(secondPartyName, date, tm, st.SenderName, actType)
 		}
 	}
 
@@ -511,7 +534,7 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 		TemplateID:               st.TemplateID,
 		StaffTemplateID:          st.StaffTemplateID,
 		Params:                   params,
-		BodyPreview:              BuildBodyPreview(name, date, tm, st.SenderName),
+		BodyPreview:              BuildBodyPreview(name, date, tm, st.SenderName, actType),
 		ConsultantBodyPreview:    staffPreview,
 		StaffBodyPreview:         staffPreview,
 		AppointmentAt:            appt.UTC().Format(time.RFC3339),
@@ -781,11 +804,22 @@ func (s *service) ScheduleAppointment(ctx context.Context, req ScheduleAppointme
 		consultantUserID = actorID
 	}
 
+	resolvedType := strings.TrimSpace(req.ActivityType)
+	if resolvedType == "" && strings.TrimSpace(req.ActivityID) != "" && s.activities != nil {
+		if t, err := s.activities.GetActivityType(ctx, req.ActivityID); err == nil && t != "" {
+			resolvedType = t
+		}
+	}
+	actType := FormatActivityType(resolvedType)
+
 	name := TruncateParam(req.CustomerName, 25)
 	date := TruncateParam(req.DateJalali, 25)
 	tm := TruncateParam(req.TimeJalali, 25)
 	params := map[string]string{"NAME": name, "DATE": date, "TIME": tm}
-	preview := BuildBodyPreview(name, date, tm, st.SenderName)
+	if actType != "" {
+		params["ACTIVITY_TYPE"] = actType
+	}
+	preview := BuildBodyPreview(name, date, tm, st.SenderName, actType)
 	now := time.Now().UTC()
 
 	confirm := &Log{
@@ -891,7 +925,10 @@ func (s *service) ScheduleAppointment(ctx context.Context, req ScheduleAppointme
 			secondPartySkippedReason = "شماره موبایل طرف اول و طرف دوم یکسان است"
 		} else {
 			secParams := map[string]string{"NAME": secName, "DATE": date, "TIME": tm}
-			secPreview := BuildBodyPreview(secName, date, tm, st.SenderName)
+			if actType != "" {
+				secParams["ACTIVITY_TYPE"] = actType
+			}
+			secPreview := BuildBodyPreview(secName, date, tm, st.SenderName, actType)
 			secConfirm := &Log{
 				Kind:             KindConfirmation,
 				Status:           StatusPending,
@@ -993,7 +1030,10 @@ func (s *service) ScheduleAppointment(ctx context.Context, req ScheduleAppointme
 			"TIME":          tm,
 			"CUSTOMER_NAME": name,
 		}
-		cPreview := BuildStaffBodyPreview(t.Name, date, tm, name, st.SenderName)
+		if actType != "" {
+			cParams["ACTIVITY_TYPE"] = actType
+		}
+		cPreview := BuildStaffBodyPreview(t.Name, date, tm, name, st.SenderName, actType)
 		cConfirm := &Log{
 			Kind:             KindConfirmation,
 			Status:           StatusPending,
@@ -1166,6 +1206,18 @@ func (s *service) RetryLog(ctx context.Context, logID string) (*LogResponse, err
 	}
 
 	now := time.Now().UTC()
+	params := make(map[string]string, len(log.Params))
+	for k, v := range log.Params {
+		params[k] = v
+	}
+	if _, ok := params["ACTIVITY_TYPE"]; !ok && log.ActivityID != "" && s.activities != nil {
+		if t, err := s.activities.GetActivityType(ctx, log.ActivityID); err == nil && t != "" {
+			if act := FormatActivityType(t); act != "" {
+				params["ACTIVITY_TYPE"] = act
+			}
+		}
+	}
+
 	retry := &Log{
 		Kind:             KindRetry,
 		Status:           StatusPending,
@@ -1173,7 +1225,7 @@ func (s *service) RetryLog(ctx context.Context, logID string) (*LogResponse, err
 		RecipientName:    log.RecipientName,
 		RecipientType:    log.RecipientType,
 		TemplateID:       templateID,
-		Params:           log.Params,
+		Params:           params,
 		BodyPreview:      log.BodyPreview,
 		SentByUserID:     uid,
 		SentByRole:       role,

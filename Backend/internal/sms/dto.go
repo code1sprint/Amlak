@@ -56,6 +56,7 @@ type PreviewAppointmentRequest struct {
 	DateJalali            string `json:"dateJalali" validate:"required,max=25"`
 	TimeJalali            string `json:"timeJalali" validate:"required,max=25"`
 	ActivityID            string `json:"activityId"`
+	ActivityType          string `json:"activityType,omitempty"`
 	SendReminder          *bool  `json:"sendReminder"`
 	// NotifySuperAdmin: when true (حضور حتمی مدیر ارشد), include SUPER_ADMIN in staff SMS.
 	NotifySuperAdmin *bool `json:"notifySuperAdmin"`
@@ -115,6 +116,7 @@ type ScheduleAppointmentRequest struct {
 	DateJalali            string `json:"dateJalali" validate:"required,max=25"`
 	TimeJalali            string `json:"timeJalali" validate:"required,max=25"`
 	ActivityID            string `json:"activityId"`
+	ActivityType          string `json:"activityType,omitempty"`
 	SendReminder          *bool  `json:"sendReminder"`
 	NotifySuperAdmin      *bool  `json:"notifySuperAdmin"`
 	Confirmed             bool   `json:"confirmed"`

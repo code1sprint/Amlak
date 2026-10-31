@@ -637,6 +637,7 @@ export function ActivityForm({
       appointmentAt: when.toISOString(),
       dateJalali: formatJalali(when, "yyyy/MM/dd", false),
       timeJalali: formatJalali(when, JALALI_TIME_FORMAT, false),
+      activityType: payload.type,
       sendReminder: true as boolean,
       notifySuperAdmin: Boolean(payload.requireSuperAdmin),
     };
@@ -781,6 +782,7 @@ export function ActivityForm({
       const result = await smsService.scheduleAppointmentSms({
         ...smsPayload,
         activityId: created.id,
+        activityType: created.type || payload.type,
         confirmed: true,
       });
       if (result.staffSkippedReasons?.length) {
