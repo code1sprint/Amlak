@@ -22,6 +22,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/livelocation"
 	"github.com/soheil/amlak/backend/internal/location"
 	"github.com/soheil/amlak/backend/internal/match"
+	"github.com/soheil/amlak/backend/internal/neighborhood"
 	"github.com/soheil/amlak/backend/internal/notification"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/internal/property"
@@ -60,6 +61,8 @@ type App struct {
 	DealService         deal.Service
 	PropertyHandler     *property.Handler
 	LocationHandler     *location.Handler
+	NeighborhoodHandler *neighborhood.Handler
+	NeighborhoodService neighborhood.Service
 	PermissionHandler   *permission.Handler
 	PermissionService   permission.Service
 	AgencyHandler       *agency.Handler
@@ -254,6 +257,13 @@ func NewApp(ctx context.Context) (*App, error) {
 		return nil, fmt.Errorf("init location data: %w", err)
 	}
 
+	neighborhoodRepo := neighborhood.NewRepository(mongoDB)
+	neighborhoodService := neighborhood.NewService(neighborhoodRepo)
+	if err := neighborhoodService.EnsureIndexes(ctx); err != nil {
+		log.Warn("neighborhood index init failed", zap.Error(err))
+	}
+	neighborhoodHandler := neighborhood.NewHandler(neighborhoodService)
+
 	liveLocRepo := livelocation.NewRepository(mongoDB)
 	liveLocPresence := livelocation.NewPresenceStore(redisDB)
 	liveLocService := livelocation.NewService(liveLocRepo, liveLocPresence, userService, livelocation.ConfigSnapshot{
@@ -431,6 +441,8 @@ func NewApp(ctx context.Context) (*App, error) {
 		DealService:         dealService,
 		PropertyHandler:     propertyHandler,
 		LocationHandler:     locationHandler,
+		NeighborhoodHandler: neighborhoodHandler,
+		NeighborhoodService: neighborhoodService,
 		PermissionHandler:   permHandler,
 		PermissionService:   permService,
 		AgencyHandler:       agencyHandler,

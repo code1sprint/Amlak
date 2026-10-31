@@ -33,6 +33,7 @@ import {
   type User,
 } from "@/types";
 import { useLeadStore } from "@/store/lead-store";
+import * as neighborhoodService from "@/services/neighborhood-service";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
@@ -209,6 +210,26 @@ function Field({
   );
 }
 
+function splitPreferredAreas(areas: string[] | undefined | null): string[] {
+  if (!areas || !areas.length) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const a of areas) {
+    const parts = a
+      .split(/[/\\,،;\-–—|]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const p of parts) {
+      const lower = p.toLowerCase();
+      if (!seen.has(lower)) {
+        seen.add(lower);
+        out.push(p);
+      }
+    }
+  }
+  return out;
+}
+
 export function LeadForm({
   customers,
   consultants,
@@ -223,7 +244,6 @@ export function LeadForm({
   const isEdit = Boolean(lead);
   const createLead = useLeadStore((s) => s.createLead);
   const updateLead = useLeadStore((s) => s.updateLead);
-  const [customAreaDraft, setCustomAreaDraft] = React.useState("");
 
   const consultantPool = React.useMemo(() => {
     if (canReassign) return consultants;
@@ -240,13 +260,61 @@ export function LeadForm({
     }));
   }, [customers]);
 
+  const [customNeighborhoods, setCustomNeighborhoods] = React.useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem("amlak_custom_neighborhoods");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  React.useEffect(() => {
+    void neighborhoodService.getNeighborhoods("اردبیل").then((items) => {
+      if (items?.length) {
+        setCustomNeighborhoods((prev) => {
+          const merged = new Set([...prev, ...items]);
+          return Array.from(merged);
+        });
+      }
+    });
+  }, []);
+
+  const saveCustomNeighborhood = React.useCallback((name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    setCustomNeighborhoods((prev) => {
+      const exists =
+        prev.some((x) => x.toLowerCase() === clean.toLowerCase()) ||
+        ARDEBIL_NEIGHBORHOODS.some((x) => x.toLowerCase() === clean.toLowerCase());
+      if (exists) return prev;
+      const updated = [...prev, clean];
+      try {
+        localStorage.setItem("amlak_custom_neighborhoods", JSON.stringify(updated));
+      } catch {
+        // ignore storage write errors
+      }
+      return updated;
+    });
+    // Persist globally in server MongoDB for all users and devices
+    void neighborhoodService.addNeighborhood(clean, "اردبیل").catch(() => {});
+  }, []);
+
   const neighborhoodOptions = React.useMemo<SearchableSelectOption[]>(() => {
-    return ARDEBIL_NEIGHBORHOODS.map((name) => ({
+    const all = new Set<string>();
+    ARDEBIL_NEIGHBORHOODS.forEach((n) => all.add(n));
+    customNeighborhoods.forEach((n) => all.add(n));
+    (lead?.preferredAreas ?? []).forEach((n) => {
+      splitPreferredAreas([n]).forEach((clean) => all.add(clean));
+    });
+
+    return Array.from(all).map((name) => ({
       value: name,
       label: name,
       keywords: `اردبیل محله ${name}`,
     }));
-  }, []);
+  }, [customNeighborhoods, lead?.preferredAreas]);
 
   const buildInitialValues = React.useCallback((): LeadFormValues => {
     const rawType = lead?.propertyTypes?.[0];
@@ -266,7 +334,7 @@ export function LeadForm({
         rentMax: lead.rentMax ?? undefined,
         propertyType: resolvedType as PropertyType,
         propertyTypes: [resolvedType as PropertyType],
-        preferredAreas: lead.preferredAreas ?? [],
+        preferredAreas: splitPreferredAreas(lead.preferredAreas),
         areaMin: lead.areaMin ?? undefined,
         areaMax: lead.areaMax ?? undefined,
         roomsMin: lead.roomsMin ?? undefined,
@@ -389,14 +457,32 @@ export function LeadForm({
     }
   };
 
-  const handleAddArea = (area: string) => {
-    const clean = area.trim();
-    if (!clean || preferredAreas.includes(clean)) return;
-    setValue("preferredAreas", [...preferredAreas, clean], {
-      shouldValidate: true,
-      shouldDirty: true,
-    });
-  };
+  const handleAddArea = React.useCallback(
+    (rawArea: string) => {
+      const parts = rawArea
+        .split(/[/\\,،;\-–—|]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (!parts.length) return;
+
+      const newAreas = [...preferredAreas];
+      let changed = false;
+      for (const part of parts) {
+        if (!newAreas.includes(part)) {
+          newAreas.push(part);
+          changed = true;
+        }
+        saveCustomNeighborhood(part);
+      }
+      if (changed) {
+        setValue("preferredAreas", newAreas, {
+          shouldValidate: true,
+          shouldDirty: true,
+        });
+      }
+    },
+    [preferredAreas, saveCustomNeighborhood, setValue],
+  );
 
   const handleRemoveArea = (area: string) => {
     setValue(
@@ -787,53 +873,22 @@ export function LeadForm({
             ) : null}
           </div>
 
-          {/* ردیف ۵: محله‌های مدنظر (سلکت‌باکس با قابلیت جستجو در محله‌های معروف اردبیل) */}
+          {/* ردیف ۵: محله‌های مدنظر (سلکت‌باکس با قابلیت جستجو و افزودن محله‌های جدید) */}
           <Field label="محله‌های مدنظر (شهر اردبیل)">
             <div className="space-y-2.5">
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="flex-1">
-                  <SearchableSelect
-                    options={neighborhoodOptions}
-                    onValueChange={(val) => {
-                      if (val) handleAddArea(val);
-                    }}
-                    placeholder="جستجو و انتخاب از محله‌های معروف اردبیل…"
-                    searchPlaceholder="جستجوی محله در اردبیل (حافظ، کارشناسان، …)…"
-                    emptyText="محله‌ای یافت نشد"
-                  />
-                </div>
-                <div className="flex gap-1.5 sm:w-auto">
-                  <Input
-                    value={customAreaDraft}
-                    onChange={(e) => setCustomAreaDraft(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        if (customAreaDraft.trim()) {
-                          handleAddArea(customAreaDraft.trim());
-                          setCustomAreaDraft("");
-                        }
-                      }
-                    }}
-                    placeholder="سایر محله‌ها…"
-                    className="h-8 text-xs sm:w-36"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 shrink-0 text-xs"
-                    onClick={() => {
-                      if (customAreaDraft.trim()) {
-                        handleAddArea(customAreaDraft.trim());
-                        setCustomAreaDraft("");
-                      }
-                    }}
-                  >
-                    افزودن
-                  </Button>
-                </div>
-              </div>
+              <SearchableSelect
+                options={neighborhoodOptions}
+                onValueChange={(val) => {
+                  if (val) handleAddArea(val);
+                }}
+                onCreateOption={(newArea) => {
+                  handleAddArea(newArea);
+                }}
+                createLabel={(val) => `افزودن «${val}» به لیست محله‌ها`}
+                placeholder="جستجو و انتخاب از محله‌های معروف اردبیل (یا تایپ محله جدید)…"
+                searchPlaceholder="جستجوی محله در اردبیل (حافظ، کارشناسان، …)…"
+                emptyText="محله‌ای یافت نشد"
+              />
 
               {preferredAreas.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5 pt-0.5">

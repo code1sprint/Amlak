@@ -1,0 +1,841 @@
+[
+  {
+    "_id": {
+      "$oid": "6ab63956e6b35b34f6bc923c"
+    },
+    "customerId": "d0870dddc94763d66ccd37d53e9ecdbf",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [],
+    "notes": "",
+    "assignedConsultantId": "b994861b0010dfe11cd0166b3e7cf862",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-09-25T09:05:26.140Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-09T18:57:09.567Z"
+    },
+    "backfilledAt": {
+      "$date": "2026-10-09T18:57:09.567Z"
+    },
+    "kpiEstimated": true,
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-09-25T09:05:26.140Z"
+        },
+        "estimated": true
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6ab8f46f964a1b9a2b5d33a0"
+    },
+    "customerId": "ecb96f6d4b16591c161d0bd4c6bae21a",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "budgetMax": 50000000000,
+    "propertyTypes": [
+      "LAND"
+    ],
+    "preferredAreas": [
+      "نادری",
+      "عطایی",
+      "رضوان"
+    ],
+    "notes": "زمین با توجیه و قابلیت ساخت",
+    "assignedConsultantId": "b994861b0010dfe11cd0166b3e7cf862",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-09-27T10:48:15.574Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-09T18:57:09.567Z"
+    },
+    "backfilledAt": {
+      "$date": "2026-10-09T18:57:09.567Z"
+    },
+    "kpiEstimated": true,
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-09-27T10:48:15.574Z"
+        },
+        "estimated": true
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6abb691bbac606b449fdf425"
+    },
+    "customerId": "c64966ae97327baad3785e204067b11d",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "budgetMax": 30000000000,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهرک آزادی"
+    ],
+    "notes": "خرید پیش فروش از ازادی تا مبلغ 30میلیارد تومن",
+    "assignedConsultantId": "b994861b0010dfe11cd0166b3e7cf862",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-09-29T07:30:35.052Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-09T18:57:09.567Z"
+    },
+    "backfilledAt": {
+      "$date": "2026-10-09T18:57:09.567Z"
+    },
+    "kpiEstimated": true,
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-09-29T07:30:35.052Z"
+        },
+        "estimated": true
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6abb69c1bac606b449fdf428"
+    },
+    "customerId": "423ead9e8d6e723f5149530fad6b3a74",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "budgetMax": 15000000000,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "نادری"
+    ],
+    "notes": "خریدار نقدی واحد از نادری با بودجه15میلیاردتومنی",
+    "assignedConsultantId": "b994861b0010dfe11cd0166b3e7cf862",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-09-29T07:33:21.595Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-09T18:57:09.567Z"
+    },
+    "backfilledAt": {
+      "$date": "2026-10-09T18:57:09.567Z"
+    },
+    "kpiEstimated": true,
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-09-29T07:33:21.595Z"
+        },
+        "estimated": true
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6abb7628bac606b449fdf430"
+    },
+    "customerId": "10319192b11a5b3b0e1218ccf91847bc",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [],
+    "notes": "",
+    "assignedConsultantId": "4d4f5b4d26a77c9fb52b0e020e41de3c",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-09-29T08:26:16.753Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-09T18:57:09.567Z"
+    },
+    "backfilledAt": {
+      "$date": "2026-10-09T18:57:09.567Z"
+    },
+    "kpiEstimated": true,
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-09-29T08:26:16.753Z"
+        },
+        "estimated": true
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6ac0b1356fe4bdc032b9d23d"
+    },
+    "customerId": "3f4a704b54fec9896c3eeab16cc0d0bb",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "budgetMax": 30000000000,
+    "propertyTypes": [
+      "VILLA"
+    ],
+    "preferredAreas": [
+      "حیران"
+    ],
+    "notes": "خواهان ویلا اماده یا پیش فروش از حیران تهاتر با واحدمسکونی نوساز در اردبیل",
+    "assignedConsultantId": "b994861b0010dfe11cd0166b3e7cf862",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-03T07:39:33.578Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-09T18:57:09.567Z"
+    },
+    "backfilledAt": {
+      "$date": "2026-10-09T18:57:09.567Z"
+    },
+    "kpiEstimated": true,
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-03T07:39:33.578Z"
+        },
+        "estimated": true
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6ac5f33d6fe4bdc032b9d25d"
+    },
+    "customerId": "f2b28066de1921fceaf3c1dd13e6ba7a",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [],
+    "notes": "",
+    "assignedConsultantId": "6377da9d9c46033fe561c4f31c9648d2",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-07T07:22:37.775Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-09T18:57:09.567Z"
+    },
+    "backfilledAt": {
+      "$date": "2026-10-09T18:57:09.567Z"
+    },
+    "kpiEstimated": true,
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-07T07:22:37.775Z"
+        },
+        "estimated": true
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6ac941d1b6554dbe7269047d"
+    },
+    "customerId": "d633d6e6c69c497807371c91d40b5220",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [],
+    "notes": "",
+    "assignedConsultantId": "6377da9d9c46033fe561c4f31c9648d2",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-09T19:34:41.245Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-09T19:34:41.245Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-09T19:34:41.245Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-09T19:34:41.245Z"
+        },
+        "changedBy": "6377da9d9c46033fe561c4f31c9648d2"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6accf222b6554dbe72690537"
+    },
+    "customerId": "3dcb246300c6ba516a8d3fa5be788bd6",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [],
+    "notes": "",
+    "assignedConsultantId": "5fea3d41ab006ac3ee66f9669a1d3292",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-12T14:43:46.446Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-12T14:43:46.446Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-12T14:43:46.446Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-12T14:43:46.446Z"
+        },
+        "changedBy": "5fea3d41ab006ac3ee66f9669a1d3292"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6ad7e105c1f7579b42eddd04"
+    },
+    "customerId": "a9419a8f9cdd8575d88ec665433811f9",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [],
+    "notes": "",
+    "assignedConsultantId": "5fea3d41ab006ac3ee66f9669a1d3292",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-20T21:45:41.489Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-20T21:45:41.489Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-20T21:45:41.489Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-20T21:45:41.489Z"
+        },
+        "changedBy": "5fea3d41ab006ac3ee66f9669a1d3292"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6ad8b79ac1f7579b42eddd34"
+    },
+    "customerId": "e540ebe2a3ece5fc944656cc32efffc1",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "قیام",
+      "عالی قاپو",
+      "زاندارمری"
+    ],
+    "notes": "",
+    "assignedConsultantId": "201b6806195b9fc19ab8b8b50abe3d15",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-21T13:01:14.765Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-21T13:01:14.765Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-21T13:01:14.765Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-21T13:01:14.765Z"
+        },
+        "changedBy": "201b6806195b9fc19ab8b8b50abe3d15"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6ad8c727c1f7579b42eddd5a"
+    },
+    "customerId": "9a671eb51296e46814c6f2473354370e",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "propertyTypes": [
+      "VILLA"
+    ],
+    "preferredAreas": [],
+    "notes": "",
+    "assignedConsultantId": "1d758fac2b05061dd142320740128c59",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-21T14:07:35.742Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-21T14:07:35.742Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-21T14:07:35.742Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-21T14:07:35.742Z"
+        },
+        "changedBy": "6377da9d9c46033fe561c4f31c9648d2"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6ad8e57ec1f7579b42eddd92"
+    },
+    "customerId": "0785754acf3c9c0c1f238bdb16d00c30",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "budgetMax": 120000000000,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "قدس",
+      "خیابان معلم"
+    ],
+    "notes": "فروش به صورت نقد و تهاتر با زمین تجاری مسکونی",
+    "assignedConsultantId": "5fea3d41ab006ac3ee66f9669a1d3292",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-21T16:17:02.483Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-25T12:09:38.234Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-21T16:17:02.483Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-21T16:17:02.483Z"
+        },
+        "changedBy": "5fea3d41ab006ac3ee66f9669a1d3292"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6ad9c5bbc1f7579b42eddddc"
+    },
+    "customerId": "eff92e2fced868a50c4513865a86c2b1",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "budgetMax": 10500000000,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "کارشناسان ساحلی",
+      "آتا ماشین",
+      "استانداری"
+    ],
+    "notes": "",
+    "assignedConsultantId": "a0c8051afc5a88aea508f75b60a53600",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-22T08:13:47.697Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-22T08:13:47.697Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-22T08:13:47.697Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-22T08:13:47.697Z"
+        },
+        "changedBy": "a0c8051afc5a88aea508f75b60a53600"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6ad9c6f5c1f7579b42eddde3"
+    },
+    "customerId": "10eb03a7b70dc78996d8bd8079c0ca5d",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "budgetMax": 18000000000,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [],
+    "notes": "حتما فول باشد",
+    "assignedConsultantId": "369efe41aa87e27844f82cda33bc23a8",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-22T08:19:01.606Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-22T08:19:01.606Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-22T08:19:01.606Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-22T08:19:01.606Z"
+        },
+        "changedBy": "369efe41aa87e27844f82cda33bc23a8"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6adc6d59c1f7579b42edde80"
+    },
+    "customerId": "4b2eadef4206bb9bab096657c3bd0fa8",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "حافظ",
+      "رضوان",
+      "شهرک آزادی"
+    ],
+    "notes": "خرید تا سقف۳۰میلیارد_سال ساخت۹۸به بالا",
+    "assignedConsultantId": "9c0c169d34bcacd5abee8fea56b6c122",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-24T08:33:29.279Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-24T08:33:29.279Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-24T08:33:29.279Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-24T08:33:29.279Z"
+        },
+        "changedBy": "9c0c169d34bcacd5abee8fea56b6c122"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6addb48ec1f7579b42eddea7"
+    },
+    "customerId": "0661610b81f5747b8a70f23f9105b1e3",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "budgetMax": 10000000000,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "کوثر"
+    ],
+    "notes": "تکواحدی پول نقد",
+    "assignedConsultantId": "201b6806195b9fc19ab8b8b50abe3d15",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-25T07:49:34.842Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-25T07:50:36.370Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-25T07:49:34.842Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-25T07:49:34.842Z"
+        },
+        "changedBy": "201b6806195b9fc19ab8b8b50abe3d15"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6addfedbc1f7579b42edded0"
+    },
+    "customerId": "10036ce8f7c79af231084a5145259991",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "budgetMax": 45000000000,
+    "propertyTypes": [
+      "OFFICE"
+    ],
+    "preferredAreas": [
+      "یحجیوی",
+      "ججین",
+      "قدس",
+      "ایستگاه سرعین"
+    ],
+    "notes": "",
+    "assignedConsultantId": "5fea3d41ab006ac3ee66f9669a1d3292",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-25T13:06:35.130Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-25T13:06:35.130Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-25T13:06:35.130Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-25T13:06:35.130Z"
+        },
+        "changedBy": "5fea3d41ab006ac3ee66f9669a1d3292"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6ade047cc1f7579b42edded6"
+    },
+    "customerId": "3e75c54a115f6d55f1c8e76e8bac713b",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "جعفریه"
+    ],
+    "notes": "واحد فول تک واحدی",
+    "assignedConsultantId": "9c0c169d34bcacd5abee8fea56b6c122",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-25T13:30:36.942Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-25T13:30:36.942Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-25T13:30:36.942Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-25T13:30:36.942Z"
+        },
+        "changedBy": "9c0c169d34bcacd5abee8fea56b6c122"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6ade365cc1f7579b42eddf0f"
+    },
+    "customerId": "569e902b7e35f0210e71771cd86e1a93",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [],
+    "notes": "",
+    "assignedConsultantId": "664e1b8612bfc056ff5d75e5bb606e5a",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-25T17:03:24.651Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-25T17:03:24.651Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-25T17:03:24.651Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-25T17:03:24.651Z"
+        },
+        "changedBy": "664e1b8612bfc056ff5d75e5bb606e5a"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6adf5676e729daf83b2f2ee5"
+    },
+    "customerId": "3f7287cbc6da15ff737899b884ad68a9",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "مراجعه حضوری به دفتر",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [],
+    "notes": "",
+    "assignedConsultantId": "9c0c169d34bcacd5abee8fea56b6c122",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-26T13:32:38.662Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-26T13:32:38.662Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-26T13:32:38.662Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-26T13:32:38.662Z"
+        },
+        "changedBy": "9c0c169d34bcacd5abee8fea56b6c122"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6adf70a1e729daf83b2f2f06"
+    },
+    "customerId": "3adde0e80ba832afaba96c9b34d53416",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "budgetMax": 25000000000,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "حافظ رضوان"
+    ],
+    "notes": "فروش نقد وتهاتر با واحد در محدوده رضوان و حافظ تا سقف ۲۵ میلیارد",
+    "assignedConsultantId": "5fea3d41ab006ac3ee66f9669a1d3292",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-26T15:24:17.457Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-26T15:24:17.457Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-26T15:24:17.457Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-26T15:24:17.457Z"
+        },
+        "changedBy": "5fea3d41ab006ac3ee66f9669a1d3292"
+      }
+    ]
+  },
+  {
+    "_id": {
+      "$oid": "6ae221aacafe103220d891ec"
+    },
+    "customerId": "4544d22af37752f8e4125d8f1dc02fc2",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "مراجعه حضوری به دفتر",
+    "budgetMax": 55000000000,
+    "propertyTypes": [
+      "LAND"
+    ],
+    "preferredAreas": [
+      "کارشناسان",
+      "نادری"
+    ],
+    "notes": "",
+    "assignedConsultantId": "5fea3d41ab006ac3ee66f9669a1d3292",
+    "matchedPropertyIds": [],
+    "createdAt": {
+      "$date": "2026-10-28T16:24:10.800Z"
+    },
+    "updatedAt": {
+      "$date": "2026-10-28T16:24:10.800Z"
+    },
+    "stageChangedAt": {
+      "$date": "2026-10-28T16:24:10.800Z"
+    },
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": {
+          "$date": "2026-10-28T16:24:10.800Z"
+        },
+        "changedBy": "5fea3d41ab006ac3ee66f9669a1d3292"
+      }
+    ]
+  }
+]

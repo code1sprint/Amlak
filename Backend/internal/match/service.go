@@ -464,21 +464,7 @@ func dominantReject(c RejectCounts) HardRejectReason {
 }
 
 func normalizePreferredAreas(areas []string) []string {
-	var out []string
-	seen := make(map[string]struct{})
-	for _, a := range areas {
-		n := strings.TrimSpace(a)
-		if n == "" {
-			continue
-		}
-		key := strings.ToLower(n)
-		if _, ok := seen[key]; ok {
-			continue
-		}
-		seen[key] = struct{}{}
-		out = append(out, n)
-	}
-	return out
+	return lead.NormalizePreferredAreas(areas)
 }
 
 // sortScoredRows is deterministic: score DESC, updatedAt DESC, property ID ASC.

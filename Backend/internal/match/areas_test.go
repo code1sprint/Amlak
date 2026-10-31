@@ -266,3 +266,27 @@ func TestCountHardFilterRejects_RoomsDominant(t *testing.T) {
 		t.Fatalf("expected rooms rejects, got %+v", counts)
 	}
 }
+
+func TestCompoundDelimitedAreas_Match(t *testing.T) {
+	// A lead with compound delimited string like "حافظ،رضوان،شهرک آزادی"
+	rawAreas := []string{"حافظ،رضوان،شهرک آزادی"}
+	scoreIn := m2BuyInput(rawAreas)
+
+	p1 := m2SaleProp("رضوان", 12e9)
+	p2 := m2SaleProp("حافظ", 13e9)
+	p3 := m2SaleProp("شهرک آزادی", 14e9)
+	p4 := m2SaleProp("پونک", 12e9)
+
+	if !PassesHardFilter(scoreIn, p1, []string{property.StatusAvailable}, DealTypesForIntent(lead.IntentBuy)) {
+		t.Errorf("p1 in رضوان should pass for compound area input")
+	}
+	if !PassesHardFilter(scoreIn, p2, []string{property.StatusAvailable}, DealTypesForIntent(lead.IntentBuy)) {
+		t.Errorf("p2 in حافظ should pass for compound area input")
+	}
+	if !PassesHardFilter(scoreIn, p3, []string{property.StatusAvailable}, DealTypesForIntent(lead.IntentBuy)) {
+		t.Errorf("p3 in شهرک آزادی should pass for compound area input")
+	}
+	if PassesHardFilter(scoreIn, p4, []string{property.StatusAvailable}, DealTypesForIntent(lead.IntentBuy)) {
+		t.Errorf("p4 in پونک should fail")
+	}
+}

@@ -6,7 +6,7 @@
  */
 
 import * as React from "react";
-import { CheckIcon, ChevronDownIcon, SearchIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, PlusIcon, SearchIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +37,10 @@ export interface SearchableSelectProps {
   className?: string;
   /** Accessible name for the trigger. */
   "aria-label"?: string;
+  /** Callback when user wants to create a new option from search query */
+  onCreateOption?: (query: string) => void;
+  /** Custom label for the create option button (default: "افزودن «query» به لیست") */
+  createLabel?: (query: string) => string;
 }
 
 function normalize(s: string): string {
@@ -54,6 +58,8 @@ export function SearchableSelect({
   disabled,
   className,
   "aria-label": ariaLabel,
+  onCreateOption,
+  createLabel,
 }: SearchableSelectProps) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
@@ -115,6 +121,22 @@ export function SearchableSelect({
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                const trimmed = query.trim();
+                if (filtered.length === 1) {
+                  e.preventDefault();
+                  onValueChange?.(filtered[0].value);
+                  setOpen(false);
+                  setQuery("");
+                } else if (onCreateOption && trimmed && !options.some((o) => normalize(o.label) === normalize(trimmed))) {
+                  e.preventDefault();
+                  onCreateOption(trimmed);
+                  setOpen(false);
+                  setQuery("");
+                }
+              }
+            }}
             placeholder={searchPlaceholder}
             className="h-8 ps-8"
             autoFocus
@@ -152,6 +174,25 @@ export function SearchableSelect({
               );
             })
           )}
+          {onCreateOption && query.trim() && !options.some((o) => normalize(o.label) === normalize(query.trim())) ? (
+            <li className="border-t border-border/60 pt-1 mt-1">
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
+                onClick={() => {
+                  const trimmed = query.trim();
+                  onCreateOption(trimmed);
+                  setOpen(false);
+                  setQuery("");
+                }}
+              >
+                <PlusIcon className="size-3.5 shrink-0" />
+                <span className="min-w-0 flex-1 truncate">
+                  {createLabel ? createLabel(query.trim()) : `افزودن «${query.trim()}» به لیست`}
+                </span>
+              </button>
+            </li>
+          ) : null}
         </ul>
       </PopoverContent>
     </Popover>

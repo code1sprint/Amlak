@@ -182,10 +182,7 @@ func (s *service) Create(ctx context.Context, req CreateLeadRequest) (*LeadRespo
 	if propertyTypes == nil {
 		propertyTypes = []string{}
 	}
-	preferredAreas := req.PreferredAreas
-	if preferredAreas == nil {
-		preferredAreas = []string{}
-	}
+	preferredAreas := NormalizePreferredAreas(req.PreferredAreas)
 
 	var closedAt *time.Time
 	if stage == StageClosed || stage == StageLost {
@@ -393,7 +390,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdateLeadRequest) 
 		l.PropertyTypes = req.PropertyTypes
 	}
 	if req.PreferredAreas != nil {
-		l.PreferredAreas = req.PreferredAreas
+		l.PreferredAreas = NormalizePreferredAreas(req.PreferredAreas)
 	}
 	if req.AreaMin != nil {
 		l.AreaMin = req.AreaMin

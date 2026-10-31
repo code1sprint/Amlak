@@ -1,0 +1,1123 @@
+[
+  {
+    "_id": "6ab39bd6361355b83af00498",
+    "customerId": "0c9caf952e44fcdce0b950ea64b01ddc",
+    "intent": "BUY",
+    "stage": "CLOSED",
+    "source": "PHONE",
+    "budgetMin": 8000000000.0,
+    "budgetMax": 14000000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "سعادت‌آباد"
+    ],
+    "notes": "[KPI] S1 شنبه ۱۰:۰۰ → CONNECTED +۴۰دقیقه (به‌موقع)",
+    "assignedConsultantId": "1d8876f4b2a25f79fde7f0881aade6f8",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-26 06:30:00",
+    "updatedAt": "2026-09-25 16:24:11",
+    "closedAt": "2026-09-25 15:30:38",
+    "firstEffectiveContactAt": "2026-09-26 07:10:00",
+    "stageChangedAt": "2026-09-25 15:30:38",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-26 06:30:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8"
+      },
+      {
+        "stage": "CONTACTED",
+        "enteredAt": "2026-09-26 07:10:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8"
+      },
+      {
+        "stage": "NEGOTIATION",
+        "enteredAt": "2026-09-25 15:28:41",
+        "changedBy": "2f24b94e5d27ed9f23c5fca8e23d4950"
+      },
+      {
+        "stage": "CLOSED",
+        "enteredAt": "2026-09-25 15:30:38",
+        "changedBy": "2f24b94e5d27ed9f23c5fca8e23d4950"
+      }
+    ],
+    "convertedDealId": "6ab6932921751e37c2545927"
+  },
+  {
+    "_id": "6ab39bd6361355b83af00499",
+    "customerId": "5399253c472bb3ec0365cf4b8cd87581",
+    "intent": "BUY",
+    "stage": "CONTACTED",
+    "source": "PHONE",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهرک غرب"
+    ],
+    "notes": "[KPI] S2 پنجشنبه ۱۷:۵۰ → شنبه ۱۰:۱۰ (به‌موقع با ساعت کاری)",
+    "assignedConsultantId": "1d8876f4b2a25f79fde7f0881aade6f8",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-24 14:20:00",
+    "updatedAt": "2026-09-26 06:40:00",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-24 14:20:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8",
+        "estimated": false
+      },
+      {
+        "stage": "CONTACTED",
+        "enteredAt": "2026-09-26 06:40:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8",
+        "estimated": false
+      }
+    ],
+    "budgetMin": 7000000000,
+    "budgetMax": 11000000000,
+    "firstEffectiveContactAt": "2026-09-26 06:40:00",
+    "stageChangedAt": "2026-09-26 06:40:00"
+  },
+  {
+    "_id": "6ab39bd6361355b83af0049a",
+    "customerId": "f626d26f6930563c0a8a439a9cbccf95",
+    "intent": "BUY",
+    "stage": "CONTACTED",
+    "source": "ONLINE",
+    "budgetMin": 5000000000.0,
+    "budgetMax": 8000000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "یوسف‌آباد"
+    ],
+    "notes": "[KPI] S3 شنبه ۱۰:۰۰ → اولین CONNECTED دوشنبه (دیر)",
+    "assignedConsultantId": "a8e3c405122d3b3b9da65843de61af9b",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-26 06:30:00",
+    "updatedAt": "2026-09-25 16:24:11",
+    "firstEffectiveContactAt": "2026-09-28 06:30:00",
+    "stageChangedAt": "2026-09-28 06:30:00",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-26 06:30:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b"
+      },
+      {
+        "stage": "CONTACTED",
+        "enteredAt": "2026-09-28 06:30:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b"
+      }
+    ]
+  },
+  {
+    "_id": "6ab39bd6361355b83af0049b",
+    "customerId": "cc73bcf41cc8f96ab392e7e99eb91685",
+    "intent": "BUY",
+    "stage": "CONTACTED",
+    "source": "PHONE",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "پونک"
+    ],
+    "notes": "[KPI] S4 چند NO_ANSWER سپس CONNECTED؛ مؤثر = زمان وصل",
+    "assignedConsultantId": "1d8876f4b2a25f79fde7f0881aade6f8",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-26 07:30:00",
+    "updatedAt": "2026-09-26 11:30:00",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-26 07:30:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8",
+        "estimated": false
+      },
+      {
+        "stage": "CONTACTED",
+        "enteredAt": "2026-09-26 11:30:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8",
+        "estimated": false
+      }
+    ],
+    "budgetMin": 6000000000,
+    "budgetMax": 9000000000,
+    "firstEffectiveContactAt": "2026-09-26 11:30:00",
+    "stageChangedAt": "2026-09-26 11:30:00"
+  },
+  {
+    "_id": "6ab39bd6361355b83af0049c",
+    "customerId": "b3475c47412f7769b792ea19ab07a9fb",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "ONLINE",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "ونک"
+    ],
+    "notes": "[KPI] S5 بدون تماس مؤثر — از میانه/سهم به‌موقع خارج",
+    "assignedConsultantId": "a8e3c405122d3b3b9da65843de61af9b",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-26 08:30:00",
+    "updatedAt": "2026-09-26 08:30:00",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-26 08:30:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b",
+        "estimated": false
+      }
+    ],
+    "budgetMin": 4000000000,
+    "budgetMax": 6000000000
+  },
+  {
+    "_id": "6ab39bd6361355b83af0049d",
+    "customerId": "604db527e473b091c648e21a3c315c89",
+    "intent": "BUY",
+    "stage": "CLOSED",
+    "source": "REFERRAL",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "سعادت‌آباد",
+      "شهرک غرب"
+    ],
+    "notes": "[KPI] S6 مسیر کامل NEW→…→CLOSED فروش سعادت‌آباد",
+    "assignedConsultantId": "1d8876f4b2a25f79fde7f0881aade6f8",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-26 06:00:00",
+    "updatedAt": "2026-10-01 13:30:00",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-26 06:00:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8",
+        "estimated": false
+      },
+      {
+        "stage": "CONTACTED",
+        "enteredAt": "2026-09-26 06:30:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8",
+        "estimated": false
+      },
+      {
+        "stage": "INTERESTED",
+        "enteredAt": "2026-09-26 12:30:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8",
+        "estimated": false
+      },
+      {
+        "stage": "NEGOTIATION",
+        "enteredAt": "2026-09-28 07:30:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8",
+        "estimated": false
+      },
+      {
+        "stage": "CLOSED",
+        "enteredAt": "2026-10-01 13:30:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8",
+        "estimated": false
+      }
+    ],
+    "budgetMin": 10000000000,
+    "budgetMax": 14000000000,
+    "firstEffectiveContactAt": "2026-09-26 06:30:00",
+    "firstVisitAt": "2026-09-28 12:00:00",
+    "convertedDealId": "6ab39bd6361355b83af004a3",
+    "closedAt": "2026-10-01 13:30:00",
+    "stageChangedAt": "2026-10-01 13:30:00"
+  },
+  {
+    "_id": "6ab39bd6361355b83af0049e",
+    "customerId": "9c98a763cd35b0a9081ece7d4d132d99",
+    "intent": "BUY",
+    "stage": "NEGOTIATION",
+    "source": "WALK_IN",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "فرمانیه"
+    ],
+    "notes": "[KPI] S7 پرش NEW→NEGOTIATION بدون CONTACTED/INTERESTED",
+    "assignedConsultantId": "a8e3c405122d3b3b9da65843de61af9b",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-26 09:30:00",
+    "updatedAt": "2026-09-26 10:40:00",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-26 09:30:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b",
+        "estimated": false
+      },
+      {
+        "stage": "NEGOTIATION",
+        "enteredAt": "2026-09-26 10:40:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b",
+        "estimated": false
+      }
+    ],
+    "budgetMin": 15000000000,
+    "budgetMax": 22000000000,
+    "firstEffectiveContactAt": "2026-09-26 10:10:00",
+    "stageChangedAt": "2026-09-26 10:40:00"
+  },
+  {
+    "_id": "6ab39bd6361355b83af0049f",
+    "customerId": "fa82b2510c36840574b3e25b7880a8b3",
+    "intent": "RENT",
+    "stage": "CLOSED",
+    "source": "REFERRAL",
+    "mortgageMax": 2000000000.0,
+    "rentMax": 30000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "الهیه",
+      "فرشته"
+    ],
+    "notes": "[KPI] S9 رهن‌اجاره بسته‌شده الهیه (رهن + اجاره×ماه)",
+    "assignedConsultantId": "1d8876f4b2a25f79fde7f0881aade6f8",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-24 06:30:00",
+    "updatedAt": "2026-09-25 16:24:11",
+    "closedAt": "2026-09-28 13:00:00",
+    "firstEffectiveContactAt": "2026-09-24 07:05:00",
+    "firstVisitAt": "2026-09-26 12:30:00",
+    "convertedDealId": "6ab39bd6361355b83af004a4",
+    "stageChangedAt": "2026-09-28 13:00:00",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-24 06:30:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8"
+      },
+      {
+        "stage": "CONTACTED",
+        "enteredAt": "2026-09-24 07:05:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8"
+      },
+      {
+        "stage": "INTERESTED",
+        "enteredAt": "2026-09-24 11:30:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8"
+      },
+      {
+        "stage": "NEGOTIATION",
+        "enteredAt": "2026-09-26 08:00:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8"
+      },
+      {
+        "stage": "CLOSED",
+        "enteredAt": "2026-09-28 13:00:00",
+        "changedBy": "1d8876f4b2a25f79fde7f0881aade6f8"
+      }
+    ]
+  },
+  {
+    "_id": "6ab39bd6361355b83af004a0",
+    "customerId": "6a0f49a4da462458413faf56b35e1409",
+    "intent": "BUY",
+    "stage": "NEGOTIATION",
+    "source": "REFERRAL",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "تهرانپارس"
+    ],
+    "notes": "[KPI] S10 مشارکت تهرانپارس — وارد حجم فروش نمی‌شود",
+    "assignedConsultantId": "f9996f8869c48faaa116d96c4811c8f1",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-26 05:45:00",
+    "updatedAt": "2026-09-25 16:24:11",
+    "firstEffectiveContactAt": "2026-09-26 09:00:00",
+    "stageChangedAt": "2026-09-28 06:30:00",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-26 05:45:00",
+        "changedBy": "f9996f8869c48faaa116d96c4811c8f1"
+      },
+      {
+        "stage": "CONTACTED",
+        "enteredAt": "2026-09-26 09:00:00",
+        "changedBy": "f9996f8869c48faaa116d96c4811c8f1"
+      },
+      {
+        "stage": "NEGOTIATION",
+        "enteredAt": "2026-09-28 06:30:00",
+        "changedBy": "f9996f8869c48faaa116d96c4811c8f1"
+      }
+    ]
+  },
+  {
+    "_id": "6ab39bd6361355b83af004a1",
+    "customerId": "17b284abdd86554ef0ff8da281cf09ae",
+    "intent": "BUY",
+    "stage": "CLOSED",
+    "source": "PHONE",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "یوسف‌آباد"
+    ],
+    "notes": "[KPI] S11 لید CLOSED با معامله نرم‌حذف — در KPI معامله نیست",
+    "assignedConsultantId": "a8e3c405122d3b3b9da65843de61af9b",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-24 07:30:00",
+    "updatedAt": "2026-09-28 07:30:00",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-24 07:30:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b",
+        "estimated": false
+      },
+      {
+        "stage": "CONTACTED",
+        "enteredAt": "2026-09-24 13:00:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b",
+        "estimated": false
+      },
+      {
+        "stage": "INTERESTED",
+        "enteredAt": "2026-09-26 06:30:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b",
+        "estimated": false
+      },
+      {
+        "stage": "NEGOTIATION",
+        "enteredAt": "2026-09-26 08:30:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b",
+        "estimated": false
+      },
+      {
+        "stage": "CLOSED",
+        "enteredAt": "2026-09-28 07:30:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b",
+        "estimated": false
+      }
+    ],
+    "budgetMin": 6000000000,
+    "budgetMax": 8500000000,
+    "firstEffectiveContactAt": "2026-09-24 13:00:00",
+    "firstVisitAt": "2026-09-26 10:30:00",
+    "convertedDealId": "6ab39bd6361355b83af004a6",
+    "closedAt": "2026-09-28 07:30:00",
+    "stageChangedAt": "2026-09-28 07:30:00"
+  },
+  {
+    "_id": "6ab39bd6361355b83af004a2",
+    "customerId": "4655a2356fd6427325523761d632c37e",
+    "intent": "BUY",
+    "stage": "LOST",
+    "source": "ONLINE",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "ونک",
+      "یوسف‌آباد"
+    ],
+    "notes": "[KPI] S12 LOST بعد از NEGOTIATION",
+    "assignedConsultantId": "a8e3c405122d3b3b9da65843de61af9b",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-26 06:15:00",
+    "updatedAt": "2026-10-01 06:30:00",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-26 06:15:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b",
+        "estimated": false
+      },
+      {
+        "stage": "CONTACTED",
+        "enteredAt": "2026-09-26 09:30:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b",
+        "estimated": false
+      },
+      {
+        "stage": "INTERESTED",
+        "enteredAt": "2026-09-26 13:00:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b",
+        "estimated": false
+      },
+      {
+        "stage": "NEGOTIATION",
+        "enteredAt": "2026-09-28 07:00:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b",
+        "estimated": false
+      },
+      {
+        "stage": "LOST",
+        "enteredAt": "2026-10-01 06:30:00",
+        "changedBy": "a8e3c405122d3b3b9da65843de61af9b",
+        "estimated": false
+      }
+    ],
+    "budgetMin": 3000000000,
+    "budgetMax": 4500000000,
+    "firstEffectiveContactAt": "2026-09-26 09:30:00",
+    "firstVisitAt": "2026-09-28 10:30:00",
+    "closedAt": "2026-10-01 06:30:00",
+    "stageChangedAt": "2026-10-01 06:30:00"
+  },
+  {
+    "_id": "6ab433e4e52d697a32236719",
+    "customerId": "4655a2356fd6427325523761d632c37e",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "",
+    "budgetMax": 2500000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [],
+    "notes": "",
+    "assignedConsultantId": "f9996f8869c48faaa116d96c4811c8f1",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-23 20:17:40",
+    "updatedAt": "2026-09-23 20:17:40",
+    "stageChangedAt": "2026-09-23 20:17:40",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-23 20:17:40",
+        "changedBy": "f9996f8869c48faaa116d96c4811c8f1"
+      }
+    ]
+  },
+  {
+    "_id": "6ab4ee7d619d5f9c6b8ecb77",
+    "customerId": "604db527e473b091c648e21a3c315c89",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "",
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "دانش",
+      "عطایی"
+    ],
+    "notes": "",
+    "assignedConsultantId": "c3aa10b7682118b7860c5b24087755f9",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-24 09:33:49",
+    "updatedAt": "2026-09-24 09:33:49",
+    "stageChangedAt": "2026-09-24 09:33:49",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-24 09:33:49",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6ab4ef3e619d5f9c6b8ecb79",
+    "customerId": "34a94e30db9bd16bf630e47d3ca0468b",
+    "intent": "BUY",
+    "stage": "NEGOTIATION",
+    "source": "WALK_IN",
+    "budgetMax": 15000000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "دانش"
+    ],
+    "notes": "",
+    "assignedConsultantId": "a8e3c405122d3b3b9da65843de61af9b",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-24 09:37:02",
+    "updatedAt": "2026-09-24 09:43:39",
+    "stageChangedAt": "2026-09-24 09:43:39",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-24 09:37:02",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      },
+      {
+        "stage": "NEGOTIATION",
+        "enteredAt": "2026-09-24 09:43:39",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6abb5e5891f2f77a2bc68a27",
+    "customerId": "b3475c47412f7769b792ea19ab07a9fb",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "",
+    "budgetMax": 1000000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [],
+    "notes": "",
+    "assignedConsultantId": "2f24b94e5d27ed9f23c5fca8e23d4950",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-09-29 06:44:40",
+    "updatedAt": "2026-10-22 08:08:52",
+    "stageChangedAt": "2026-10-22 08:08:52",
+    "kpiEstimated": true,
+    "backfilledAt": "2026-09-29 17:03:54",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-09-29 06:44:40",
+        "estimated": true
+      },
+      {
+        "stage": "NEGOTIATION",
+        "enteredAt": "2026-09-29 06:44:40",
+        "estimated": true
+      },
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-10-22 08:08:52",
+        "changedBy": "2f24b94e5d27ed9f23c5fca8e23d4950"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc67a957dcd9b828470",
+    "customerId": "9a10dea29ec5bfb1b22fa932ea32432d",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "ONLINE",
+    "budgetMin": 2000000000.0,
+    "budgetMax": 3500000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهرک آزادگان"
+    ],
+    "areaMin": 120.0,
+    "areaMax": 140.0,
+    "roomsMin": 3,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: شهرک آزادگان.",
+    "assignedConsultantId": "f9996f8869c48faaa116d96c4811c8f1",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-10-11 08:45:58",
+    "updatedAt": "2026-10-11 08:45:58",
+    "stageChangedAt": "2026-10-11 08:45:58",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-10-11 08:45:58",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc77a957dcd9b828473",
+    "customerId": "0d3a076a8b804207a29cf088c227e0b2",
+    "intent": "BUY",
+    "stage": "CONTACTED",
+    "source": "WALK_IN",
+    "budgetMin": 4000000000.0,
+    "budgetMax": 5500000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهیدگاه"
+    ],
+    "areaMin": 90.0,
+    "areaMax": 130.0,
+    "roomsMin": 3,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: شهیدگاه.",
+    "assignedConsultantId": "f9996f8869c48faaa116d96c4811c8f1",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-10-11 08:45:59",
+    "updatedAt": "2026-10-11 08:45:59",
+    "stageChangedAt": "2026-10-11 08:45:59",
+    "stageHistory": [
+      {
+        "stage": "CONTACTED",
+        "enteredAt": "2026-10-11 08:45:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc77a957dcd9b828476",
+    "customerId": "bdd5c20093ca2bb671ec9d38409c58da",
+    "intent": "BUY",
+    "stage": "NEGOTIATION",
+    "source": "ONLINE",
+    "budgetMin": 4000000000.0,
+    "budgetMax": 8000000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهرک آزادگان",
+      "شهرک کارشناسان"
+    ],
+    "areaMin": 90.0,
+    "areaMax": 110.0,
+    "roomsMin": 3,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: شهرک آزادگان، شهرک کارشناسان.",
+    "assignedConsultantId": "a8e3c405122d3b3b9da65843de61af9b",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-10-11 08:45:59",
+    "updatedAt": "2026-10-11 08:45:59",
+    "stageChangedAt": "2026-10-11 08:45:59",
+    "stageHistory": [
+      {
+        "stage": "NEGOTIATION",
+        "enteredAt": "2026-10-11 08:45:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc77a957dcd9b828479",
+    "customerId": "b79071c8cdb163140b0975ff2d4f3eb3",
+    "intent": "BUY",
+    "stage": "NEGOTIATION",
+    "source": "DIVAR",
+    "budgetMin": 2000000000.0,
+    "budgetMax": 3500000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهیدگاه"
+    ],
+    "areaMin": 80.0,
+    "areaMax": 140.0,
+    "roomsMin": 2,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: شهیدگاه.",
+    "assignedConsultantId": "a8e3c405122d3b3b9da65843de61af9b",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-10-11 08:45:59",
+    "updatedAt": "2026-10-11 08:45:59",
+    "stageChangedAt": "2026-10-11 08:45:59",
+    "stageHistory": [
+      {
+        "stage": "NEGOTIATION",
+        "enteredAt": "2026-10-11 08:45:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc77a957dcd9b82847c",
+    "customerId": "d673d10e317570e5dfcc1446cf658fe2",
+    "intent": "BUY",
+    "stage": "INTERESTED",
+    "source": "PHONE",
+    "budgetMin": 4000000000.0,
+    "budgetMax": 8000000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهرک گلستان",
+      "حسین‌آباد"
+    ],
+    "areaMin": 120.0,
+    "areaMax": 180.0,
+    "roomsMin": 2,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: شهرک گلستان، حسین‌آباد.",
+    "assignedConsultantId": "1d8876f4b2a25f79fde7f0881aade6f8",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-10-11 08:45:59",
+    "updatedAt": "2026-10-11 08:45:59",
+    "stageChangedAt": "2026-10-11 08:45:59",
+    "stageHistory": [
+      {
+        "stage": "INTERESTED",
+        "enteredAt": "2026-10-11 08:45:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc77a957dcd9b82847f",
+    "customerId": "d450557819244553752abf20d5ae282f",
+    "intent": "BUY",
+    "stage": "INTERESTED",
+    "source": "PHONE",
+    "budgetMin": 4000000000.0,
+    "budgetMax": 5500000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهرک بهشتی",
+      "شهرک مخابرات",
+      "حسین‌آباد"
+    ],
+    "areaMin": 90.0,
+    "areaMax": 150.0,
+    "roomsMin": 2,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: شهرک بهشتی، شهرک مخابرات، حسین‌آباد.",
+    "assignedConsultantId": "6affe1b3cfca03027ac97380dc6e1483",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-10-11 08:45:59",
+    "updatedAt": "2026-10-11 08:45:59",
+    "stageChangedAt": "2026-10-11 08:45:59",
+    "stageHistory": [
+      {
+        "stage": "INTERESTED",
+        "enteredAt": "2026-10-11 08:45:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc77a957dcd9b828482",
+    "customerId": "ae47876806353ab86e612400776b1c76",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "ONLINE",
+    "budgetMin": 5000000000.0,
+    "budgetMax": 11000000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "خیابان امام"
+    ],
+    "areaMin": 120.0,
+    "areaMax": 180.0,
+    "roomsMin": 2,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: خیابان امام.",
+    "assignedConsultantId": "6affe1b3cfca03027ac97380dc6e1483",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-10-11 08:45:59",
+    "updatedAt": "2026-10-11 08:45:59",
+    "stageChangedAt": "2026-10-11 08:45:59",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-10-11 08:45:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc77a957dcd9b828485",
+    "customerId": "3a287fbe76d575f37d901d1b9a408ada",
+    "intent": "RENT",
+    "stage": "CONTACTED",
+    "source": "ONLINE",
+    "mortgageMax": 1200000000.0,
+    "rentMax": 12000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهیدگاه",
+      "میدان شریعتی",
+      "شهرک گلستان"
+    ],
+    "areaMin": 120.0,
+    "areaMax": 200.0,
+    "roomsMin": 3,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: شهیدگاه، میدان شریعتی، شهرک گلستان.",
+    "assignedConsultantId": "37fdde9ff5adaca0c408733a26a708b3",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-10-11 08:45:59",
+    "updatedAt": "2026-10-11 08:45:59",
+    "stageChangedAt": "2026-10-11 08:45:59",
+    "stageHistory": [
+      {
+        "stage": "CONTACTED",
+        "enteredAt": "2026-10-11 08:45:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc77a957dcd9b828488",
+    "customerId": "bf140a6ee48f763bf44df4eca260774f",
+    "intent": "BUY",
+    "stage": "LOST",
+    "source": "REFERRAL",
+    "budgetMin": 2000000000.0,
+    "budgetMax": 8000000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهرک نفت"
+    ],
+    "areaMin": 120.0,
+    "areaMax": 160.0,
+    "roomsMin": 3,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: شهرک نفت.",
+    "assignedConsultantId": "37fdde9ff5adaca0c408733a26a708b3",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-10-11 08:45:59",
+    "updatedAt": "2026-10-11 08:45:59",
+    "closedAt": "2026-10-11 08:45:59",
+    "stageChangedAt": "2026-10-11 08:45:59",
+    "stageHistory": [
+      {
+        "stage": "LOST",
+        "enteredAt": "2026-10-11 08:45:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc77a957dcd9b82848b",
+    "customerId": "ae1af79ae4e32f51a59d24a1ff19f6ee",
+    "intent": "RENT",
+    "stage": "LOST",
+    "source": "REFERRAL",
+    "mortgageMax": 1200000000.0,
+    "rentMax": 25000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهرک آزادگان",
+      "شهیدگاه",
+      "شهرک گلستان"
+    ],
+    "areaMin": 120.0,
+    "areaMax": 180.0,
+    "roomsMin": 1,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: شهرک آزادگان، شهیدگاه، شهرک گلستان.",
+    "assignedConsultantId": "1edb2ed74b518bfb7a435c4d3daf5066",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-10-11 08:45:59",
+    "updatedAt": "2026-10-11 08:45:59",
+    "closedAt": "2026-10-11 08:45:59",
+    "stageChangedAt": "2026-10-11 08:45:59",
+    "stageHistory": [
+      {
+        "stage": "LOST",
+        "enteredAt": "2026-10-11 08:45:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc77a957dcd9b82848e",
+    "customerId": "1c6f2568eaedabf4b0b06be26175b324",
+    "intent": "BUY",
+    "stage": "NEGOTIATION",
+    "source": "PHONE",
+    "budgetMin": 4000000000.0,
+    "budgetMax": 6500000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهرک آزادگان",
+      "شهرک کوثر",
+      "عالی‌قاپو"
+    ],
+    "areaMin": 100.0,
+    "areaMax": 140.0,
+    "roomsMin": 2,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: شهرک آزادگان، شهرک کوثر، عالی‌قاپو.",
+    "assignedConsultantId": "72832da46c0e20be5307d8e7bfdc52d1",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-10-11 08:45:59",
+    "updatedAt": "2026-10-11 08:45:59",
+    "stageChangedAt": "2026-10-11 08:45:59",
+    "stageHistory": [
+      {
+        "stage": "NEGOTIATION",
+        "enteredAt": "2026-10-11 08:45:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc77a957dcd9b828491",
+    "customerId": "9367852be54999187d04fceb765ce421",
+    "intent": "BUY",
+    "stage": "LOST",
+    "source": "ONLINE",
+    "budgetMin": 2000000000.0,
+    "budgetMax": 8000000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهرک کوثر",
+      "شهرک بهشتی"
+    ],
+    "areaMin": 60.0,
+    "areaMax": 100.0,
+    "roomsMin": 1,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: شهرک کوثر، شهرک بهشتی.",
+    "assignedConsultantId": "8f4bda2f8926a01970ee7861399fd962",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-10-11 08:45:59",
+    "updatedAt": "2026-10-11 08:45:59",
+    "closedAt": "2026-10-11 08:45:59",
+    "stageChangedAt": "2026-10-11 08:45:59",
+    "stageHistory": [
+      {
+        "stage": "LOST",
+        "enteredAt": "2026-10-11 08:45:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc77a957dcd9b828494",
+    "customerId": "77bb2af4c823c4e04653a2eb4526e715",
+    "intent": "BUY",
+    "stage": "LOST",
+    "source": "WALK_IN",
+    "budgetMin": 3000000000.0,
+    "budgetMax": 7000000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهیدگاه",
+      "شهرک مخابرات"
+    ],
+    "areaMin": 80.0,
+    "areaMax": 160.0,
+    "roomsMin": 2,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: شهیدگاه، شهرک مخابرات.",
+    "assignedConsultantId": "1d8876f4b2a25f79fde7f0881aade6f8",
+    "matchedPropertyIds": [],
+    "createdAt": "2026-10-11 08:45:59",
+    "updatedAt": "2026-10-11 08:45:59",
+    "closedAt": "2026-10-11 08:45:59",
+    "stageChangedAt": "2026-10-11 08:45:59",
+    "stageHistory": [
+      {
+        "stage": "LOST",
+        "enteredAt": "2026-10-11 08:45:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc77a957dcd9b828497",
+    "customerId": "470d03b46fcb66a6ffc2cc8e83da9fb3",
+    "intent": "RENT",
+    "stage": "INTERESTED",
+    "source": "REFERRAL",
+    "mortgageMax": 800000000.0,
+    "rentMax": 8000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهرک کارشناسان"
+    ],
+    "areaMin": 80.0,
+    "areaMax": 100.0,
+    "roomsMin": 2,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: شهرک کارشناسان.",
+    "assignedConsultantId": "1edb2ed74b518bfb7a435c4d3daf5066",
+    "matchedPropertyIds": [
+      "5983424183b46d5111f01b668428f643"
+    ],
+    "createdAt": "2026-10-11 08:45:59",
+    "updatedAt": "2026-10-22 13:17:18",
+    "stageChangedAt": "2026-10-11 08:45:59",
+    "stageHistory": [
+      {
+        "stage": "INTERESTED",
+        "enteredAt": "2026-10-11 08:45:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6acb4cc77a957dcd9b82849a",
+    "customerId": "d1dc2d9c001b706af004a1b6d27e4e1d",
+    "intent": "BUY",
+    "stage": "NEW",
+    "source": "WALK_IN",
+    "budgetMin": 3000000000.0,
+    "budgetMax": 5500000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "شهرک کارشناسان",
+      "عالی‌قاپو"
+    ],
+    "areaMin": 70.0,
+    "areaMax": 130.0,
+    "roomsMin": 2,
+    "notes": "SEED-ARDABIL ترجیح مناطق اردبیل: شهرک کارشناسان، عالی‌قاپو.",
+    "assignedConsultantId": "72832da46c0e20be5307d8e7bfdc52d1",
+    "matchedPropertyIds": [
+      "5c4d35022ab568648b11ef35c49d1984"
+    ],
+    "createdAt": "2026-10-11 08:45:59",
+    "updatedAt": "2026-10-22 13:06:36",
+    "stageChangedAt": "2026-10-11 08:45:59",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-10-11 08:45:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  },
+  {
+    "_id": "6ae4d6d6c6aab93868af5401",
+    "customerId": "54e54298ddc756e5ff58191aa0c4d1e3",
+    "intent": "BUY",
+    "stage": "NEGOTIATION",
+    "source": "مراجعه حضوری به دفتر",
+    "budgetMax": 5000000000.0,
+    "propertyTypes": [
+      "APARTMENT"
+    ],
+    "preferredAreas": [
+      "حافظ",
+      "شهرک آزادی"
+    ],
+    "roomsMin": 2,
+    "notes": "",
+    "assignedConsultantId": "c3aa10b7682118b7860c5b24087755f9",
+    "matchedPropertyIds": [],
+    "nextContactAt": "2026-11-01 07:30:00",
+    "createdAt": "2026-10-30 17:41:42",
+    "updatedAt": "2026-10-30 17:47:59",
+    "firstVisitAt": "2026-10-30 17:47:59",
+    "stageChangedAt": "2026-10-30 17:47:59",
+    "stageHistory": [
+      {
+        "stage": "NEW",
+        "enteredAt": "2026-10-30 17:41:42",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      },
+      {
+        "stage": "NEGOTIATION",
+        "enteredAt": "2026-10-30 17:47:59",
+        "changedBy": "c3aa10b7682118b7860c5b24087755f9"
+      }
+    ]
+  }
+]
