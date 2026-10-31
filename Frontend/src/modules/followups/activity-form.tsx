@@ -12,6 +12,7 @@
 import {
   ResponsiveDialog,
   ResponsiveDialogContent,
+  ResponsiveDialogDescription,
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from "@/components/shared";
@@ -1462,28 +1463,36 @@ export function ActivityForm({
         }}
       />
       <ResponsiveDialog open={createCustomerOpen} onOpenChange={setCreateCustomerOpen}>
-        <ResponsiveDialogContent className="max-h-[min(76vh,calc(100dvh-7.5rem))] overflow-y-auto sm:max-w-lg">
-          <ResponsiveDialogHeader>
-            <ResponsiveDialogTitle>افزودن مشتری جدید</ResponsiveDialogTitle>
+        <ResponsiveDialogContent className="z-[80] flex max-h-[min(90vh,calc(100dvh-2.5rem))] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl md:max-w-2xl lg:max-w-3xl">
+          <ResponsiveDialogHeader className="shrink-0 border-b border-border/60 px-4 py-3 sm:px-6 sm:py-4">
+            <ResponsiveDialogTitle className="text-base sm:text-lg">
+              افزودن مشتری جدید
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription className="text-xs text-muted-foreground sm:text-sm">
+              اطلاعات مشتری را برای ثبت و انتخاب خودکار در پیگیری وارد کنید.
+            </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <CustomerForm
-            consultants={consultants}
-            onSuccess={(created) => {
-              const next = [
-                created,
-                ...customers.filter((c) => c.id !== created.id),
-              ];
-              setCustomers(next);
-              onCustomersChange?.(next);
-              setValue("customerId", created.id, {
-                shouldDirty: true,
-                shouldValidate: true,
-              });
-              setOverrideMobile(created.mobile || created.phone || "");
-              setCreateCustomerOpen(false);
-              toast.success("مشتری افزوده شد");
-            }}
-          />
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+            <CustomerForm
+              consultants={consultants}
+              onCancel={() => setCreateCustomerOpen(false)}
+              onSuccess={(created) => {
+                const next = [
+                  created,
+                  ...customers.filter((c) => c.id !== created.id),
+                ];
+                setCustomers(next);
+                onCustomersChange?.(next);
+                setValue("customerId", created.id, {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                });
+                setOverrideMobile(created.mobile || created.phone || "");
+                setCreateCustomerOpen(false);
+                toast.success("مشتری افزوده شد");
+              }}
+            />
+          </div>
         </ResponsiveDialogContent>
       </ResponsiveDialog>
     </>
