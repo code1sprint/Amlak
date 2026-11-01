@@ -523,6 +523,7 @@ export enum PermissionModule {
   REPORTS = "REPORTS",
   USERS = "USERS",
   SETTINGS = "SETTINGS",
+  MARKETING = "MARKETING",
 }
 
 /** Categories used to group application settings. */
@@ -588,6 +589,7 @@ export interface Customer {
   assignedConsultantId: string;
   tags: string[];
   isActive: boolean;
+  marketingOptOut?: boolean;
   /** True when owner contact is hidden for the current viewer. */
   contactRestricted?: boolean;
   createdAt: ISODateString;
@@ -1781,3 +1783,129 @@ export type CreateTicketInput = Omit<
 export type UpdateTicketInput = Partial<
   Omit<SupportTicket, "id" | "createdAt" | "updatedAt">
 >;
+
+/* ============================================================================
+ * Marketing & SMS Campaign Types
+ * ========================================================================== */
+
+export enum CampaignType {
+  BULK = "BULK",
+  LIKE_TO_LIKE = "LIKE_TO_LIKE",
+}
+
+export enum CampaignStatus {
+  DRAFT = "DRAFT",
+  SCHEDULED = "SCHEDULED",
+  SENDING = "SENDING",
+  COMPLETED = "COMPLETED",
+  PARTIALLY_FAILED = "PARTIALLY_FAILED",
+  FAILED = "FAILED",
+  CANCELLED = "CANCELLED",
+}
+
+export enum RecipientStatus {
+  PENDING = "PENDING",
+  SENDING = "SENDING",
+  ACCEPTED = "ACCEPTED",
+  DELIVERED = "DELIVERED",
+  UNDELIVERED = "UNDELIVERED",
+  FAILED = "FAILED",
+  TEMPORARY_ERROR = "TEMPORARY_ERROR",
+  CANCELLED = "CANCELLED",
+}
+
+export interface MarketingCampaign {
+  id: string;
+  title: string;
+  type: CampaignType;
+  lineNumber: string;
+  messageText: string;
+  templateId?: string;
+  totalRecipients: number;
+  batchCount: number;
+  acceptedCount: number;
+  deliveredCount: number;
+  failedCount: number;
+  remainingCount: number;
+  totalCost: number;
+  sendDateTime?: ISODateString;
+  status: CampaignStatus;
+  statusLabel: string;
+  createdBy: string;
+  createdByName: string;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+  sentAt?: ISODateString;
+}
+
+export interface SendBatch {
+  id: string;
+  batchIndex: number;
+  packId: string;
+  status: string;
+  recipientCount: number;
+  acceptedCount: number;
+  failedCount: number;
+  cost: number;
+  error?: string;
+  sentAt?: ISODateString;
+  createdAt: ISODateString;
+}
+
+export interface CampaignRecipient {
+  id: string;
+  campaignId: string;
+  customerId?: string;
+  customerName: string;
+  mobile: string;
+  messageText: string;
+  status: RecipientStatus;
+  statusLabel: string;
+  messageId?: number;
+  packId?: string;
+  batchIndex: number;
+  cost: number;
+  sentAt?: ISODateString;
+  deliveredAt?: ISODateString;
+  deliveryState?: number;
+  deliveryStateName?: string;
+  attempts: number;
+  lastError?: string;
+  lastAttemptAt?: ISODateString;
+  createdAt: ISODateString;
+}
+
+export interface CampaignDetail {
+  campaign: MarketingCampaign;
+  batches: SendBatch[];
+}
+
+export interface MessageTemplate {
+  id: string;
+  title: string;
+  text: string;
+  description: string;
+  usageType: string;
+  isDefault: boolean;
+  createdBy: string;
+  createdByName: string;
+  createdAt: ISODateString;
+  updatedAt: ISODateString;
+}
+
+export interface MarketingSettings {
+  apiKey: string;
+  baseUrl: string;
+  defaultLine: string;
+  hasApiKey: boolean;
+}
+
+export interface MarketingStats {
+  totalCampaigns: number;
+  totalSent: number;
+  totalDelivered: number;
+  totalFailed: number;
+  credit: number;
+  defaultLine: string;
+}
+

@@ -32,6 +32,7 @@ type Customer struct {
 	AssignedConsultantID string
 	Tags                 []string
 	IsActive             bool
+	MarketingOptOut      bool
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
 

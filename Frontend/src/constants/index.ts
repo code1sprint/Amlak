@@ -11,6 +11,8 @@ import {
   ArchitectureStyle,
   BuildingAge,
   CabinetType,
+  CampaignStatus,
+  CampaignType,
   CommercialRentSubject,
   CommissionSettlementStatus,
   CustomerRole,
@@ -52,6 +54,7 @@ import {
   PropertyCondition,
   PropertyStatus,
   PropertyType,
+  RecipientStatus,
   RentContractType,
   RentPaymentDue,
   SettingCategory,
@@ -77,6 +80,8 @@ export {
   ArchitectureStyle,
   BuildingAge,
   CabinetType,
+  CampaignStatus,
+  CampaignType,
   CommercialRentSubject,
   CommissionSettlementStatus,
   CustomerRole,
@@ -118,6 +123,7 @@ export {
   PropertyCondition,
   PropertyStatus,
   PropertyType,
+  RecipientStatus,
   RentContractType,
   RentPaymentDue,
   SettingCategory,
@@ -168,6 +174,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "آرشیو", href: "/archive", icon: "FolderArchive", module: PermissionModule.ACTIVITIES },
   { label: "قیف و لید", href: "/leads", icon: "Kanban", module: PermissionModule.LEADS },
   { label: "معاملات", href: "/deals", icon: "Handshake", module: PermissionModule.DEALS },
+  { label: "مارکتینگ", href: "/marketing", icon: "Megaphone", module: PermissionModule.MARKETING },
   { label: "سطل زباله", href: "/trash", icon: "Trash2", module: PermissionModule.SETTINGS, alwaysAllow: true },
   {
     label: "لاگ حذف",
@@ -215,6 +222,59 @@ export const ACTIVITY_STATUS_COLORS: Record<ActivityStatus, string> = {
   [ActivityStatus.PENDING]: "badge-warning",
   [ActivityStatus.COMPLETED]: "badge-success",
   [ActivityStatus.CANCELLED]: "badge-destructive",
+};
+
+export const CAMPAIGN_STATUS_COLORS: Record<CampaignStatus, string> = {
+  [CampaignStatus.DRAFT]: "badge-neutral",
+  [CampaignStatus.SCHEDULED]: "badge-info",
+  [CampaignStatus.SENDING]: "badge-warning",
+  [CampaignStatus.COMPLETED]: "badge-success",
+  [CampaignStatus.PARTIALLY_FAILED]: "badge-warning",
+  [CampaignStatus.FAILED]: "badge-destructive",
+  [CampaignStatus.CANCELLED]: "badge-neutral",
+};
+
+export const CAMPAIGN_STATUS_LABELS: Record<CampaignStatus, string> = {
+  [CampaignStatus.DRAFT]: "پیش‌نویس",
+  [CampaignStatus.SCHEDULED]: "زمان‌بندی‌شده",
+  [CampaignStatus.SENDING]: "در حال ارسال",
+  [CampaignStatus.COMPLETED]: "ارسال کامل",
+  [CampaignStatus.PARTIALLY_FAILED]: "ارسال همراه با خطا",
+  [CampaignStatus.FAILED]: "ارسال ناموفق",
+  [CampaignStatus.CANCELLED]: "لغوشده",
+};
+
+export const RECIPIENT_STATUS_COLORS: Record<RecipientStatus, string> = {
+  [RecipientStatus.PENDING]: "badge-neutral",
+  [RecipientStatus.SENDING]: "badge-warning",
+  [RecipientStatus.ACCEPTED]: "badge-info",
+  [RecipientStatus.DELIVERED]: "badge-success",
+  [RecipientStatus.UNDELIVERED]: "badge-warning",
+  [RecipientStatus.FAILED]: "badge-destructive",
+  [RecipientStatus.TEMPORARY_ERROR]: "badge-warning",
+  [RecipientStatus.CANCELLED]: "badge-neutral",
+};
+
+export const RECIPIENT_STATUS_LABELS: Record<RecipientStatus, string> = {
+  [RecipientStatus.PENDING]: "در انتظار ارسال",
+  [RecipientStatus.SENDING]: "در حال ارسال",
+  [RecipientStatus.ACCEPTED]: "پذیرفته‌شده",
+  [RecipientStatus.DELIVERED]: "تحویل‌شده",
+  [RecipientStatus.UNDELIVERED]: "تحویل‌نشده",
+  [RecipientStatus.FAILED]: "ناموفق",
+  [RecipientStatus.TEMPORARY_ERROR]: "خطای موقت",
+  [RecipientStatus.CANCELLED]: "لغوشده",
+};
+
+export const DELIVERY_STATE_LABELS: Record<number, string> = {
+  1: "رسیده به گوشی",
+  2: "نرسیده به گوشی",
+  3: "رسیده به مخابرات",
+  4: "نرسیده به مخابرات",
+  5: "رسیده به اپراتور",
+  6: "ناموفق",
+  7: "لیست سیاه",
+  8: "نامشخص",
 };
 
 export const ACTIVITY_TYPE_COLORS: Record<ActivityType, string> = {
@@ -1253,6 +1313,7 @@ export const PERMISSION_MODULE_LABELS: Record<PermissionModule, string> = {
   [PermissionModule.REPORTS]: "گزارش‌ها",
   [PermissionModule.USERS]: "کاربران",
   [PermissionModule.SETTINGS]: "تنظیمات",
+  [PermissionModule.MARKETING]: "مارکتینگ",
 };
 
 export const ACTIVITY_TYPE_LABELS: Record<ActivityType, string> = {

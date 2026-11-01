@@ -52,6 +52,7 @@ type customerDoc struct {
 	AssignedConsultantID string             `bson:"assignedConsultantId"`
 	Tags                 []string           `bson:"tags"`
 	IsActive             bool               `bson:"isActive"`
+	MarketingOptOut      bool               `bson:"marketingOptOut"`
 	CreatedAt            time.Time          `bson:"createdAt"`
 	UpdatedAt            time.Time          `bson:"updatedAt"`
 
@@ -571,6 +572,7 @@ func toDoc(c *Customer) *customerDoc {
 		AssignedConsultantID: strings.TrimSpace(c.AssignedConsultantID),
 		Tags:                 tags,
 		IsActive:             c.IsActive,
+		MarketingOptOut:      c.MarketingOptOut,
 		CreatedAt:            c.CreatedAt,
 		UpdatedAt:            c.UpdatedAt,
 		DeletedAt:            c.DeletedAt,
@@ -607,6 +609,7 @@ func fromDoc(doc *customerDoc) *Customer {
 		AssignedConsultantID: doc.AssignedConsultantID,
 		Tags:                 tags,
 		IsActive:             doc.IsActive,
+		MarketingOptOut:      doc.MarketingOptOut,
 		CreatedAt:            doc.CreatedAt,
 		UpdatedAt:            doc.UpdatedAt,
 		DeletedAt:            doc.DeletedAt,

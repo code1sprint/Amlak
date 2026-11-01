@@ -469,6 +469,17 @@ export function CustomerForm({
         <Textarea id="notes" rows={3} placeholder="توضیحات تکمیلی…" {...register("notes")} />
       </Field>
 
+      <div className="rounded-lg border p-3">
+        <label className="flex items-center gap-2 cursor-pointer text-sm">
+          <input
+            type="checkbox"
+            {...register("marketingOptOut")}
+            className="size-4 rounded border-border"
+          />
+          <span>عدم تمایل به دریافت پیامک‌های تبلیغاتی و مارکتینگ</span>
+        </label>
+      </div>
+
       <div className="flex justify-end gap-2 pt-2">
         <Button type="submit" disabled={busy}>
           {busy ? <Loader2Icon className="animate-spin" /> : null}

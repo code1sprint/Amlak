@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   MapPin,
+  Megaphone,
   ScrollText,
   Search,
   Settings,
@@ -40,6 +41,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   FolderArchive,
   ShieldCheck,
   LifeBuoy,
+  Megaphone,
   Trash2,
   ScrollText,
 };

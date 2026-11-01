@@ -14,6 +14,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/landing"
 	"github.com/soheil/amlak/backend/internal/lead"
 	"github.com/soheil/amlak/backend/internal/location"
+	"github.com/soheil/amlak/backend/internal/marketing"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/internal/property"
 	"github.com/soheil/amlak/backend/internal/security"
@@ -57,6 +58,8 @@ type App struct {
 	SecurityService   security.Service
 	TrashHandler      *trash.Handler
 	TrashService      trash.Service
+	MarketingHandler  *marketing.Handler
+	MarketingService  marketing.Service
 
 	purgeCancel context.CancelFunc
 }
@@ -149,6 +152,11 @@ func NewApp(ctx context.Context) (*App, error) {
 		Path:   "/api/v1/auth",
 	})
 
+	marketingRepo := marketing.NewRepository(mongoDB)
+	marketingClient := marketing.NewSMSClient(cfg.Marketing.BaseURL)
+	marketingService := marketing.NewService(marketingRepo, marketingClient, cfg.Marketing, userService)
+	marketingHandler := marketing.NewHandler(marketingService)
+
 	if mongoDB != nil {
 		if err := userService.EnsureIndexes(ctx); err != nil {
 			log.Warn("user indexes", zap.Error(err))
@@ -188,6 +196,16 @@ func NewApp(ctx context.Context) (*App, error) {
 		}
 		if err := securityService.EnsureDefault(ctx); err != nil {
 			log.Warn("security policy default seed", zap.Error(err))
+		}
+		if err := marketingService.EnsureIndexes(ctx); err != nil {
+			log.Warn("marketing indexes", zap.Error(err))
+		}
+		if err := marketingService.SeedDefaultTemplates(ctx); err != nil {
+			log.Warn("marketing default templates seed", zap.Error(err))
+		}
+		// Always backfill any newly introduced permission modules (e.g. MARKETING)
+		if err := permService.EnsureMissing(ctx, seed.DefaultPermissions()); err != nil {
+			log.Warn("ensure missing permissions", zap.Error(err))
 		}
 		created, err := userService.EnsureSuperAdminIfMissing(
 			ctx,
@@ -245,6 +263,8 @@ func NewApp(ctx context.Context) (*App, error) {
 		SecurityService:   securityService,
 		TrashHandler:      trashHandler,
 		TrashService:      trashService,
+		MarketingHandler:  marketingHandler,
+		MarketingService:  marketingService,
 	}
 
 	app.registerMiddleware()

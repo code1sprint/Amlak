@@ -11,6 +11,7 @@ const (
 	ModuleReports     = "REPORTS"
 	ModuleUsers       = "USERS"
 	ModuleSettings    = "SETTINGS"
+	ModuleMarketing   = "MARKETING"
 
 	ActionView     = "VIEW"
 	ActionCreate   = "CREATE"
@@ -32,6 +33,7 @@ var AllModules = []string{
 	ModuleReports,
 	ModuleUsers,
 	ModuleSettings,
+	ModuleMarketing,
 }
 
 var AllActions = []string{

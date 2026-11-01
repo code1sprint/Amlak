@@ -50,6 +50,7 @@ export const customerSchema = z.object({
     .min(1, "مشاور مسئول الزامی است"),
   tags: z.array(z.string()).default([]),
   isActive: z.boolean().default(true),
+  marketingOptOut: z.boolean().default(false),
 });
 
 export type CustomerFormValues = z.infer<typeof customerSchema>;
@@ -65,6 +66,7 @@ export const customerDefaultValues: CustomerFormValues = {
   assignedConsultantId: "",
   tags: [],
   isActive: true,
+  marketingOptOut: false,
 };
 
 export function customerToFormValues(
@@ -86,6 +88,7 @@ export function customerToFormValues(
     assignedConsultantId: customer.assignedConsultantId ?? "",
     tags: customer.tags ?? [],
     isActive: customer.isActive ?? true,
+    marketingOptOut: customer.marketingOptOut ?? false,
   };
 }
 
