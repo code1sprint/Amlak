@@ -11,6 +11,7 @@ type CreateCustomerRequest struct {
 	AssignedConsultantID string   `json:"assignedConsultantId" validate:"required"`
 	Tags                 []string `json:"tags" validate:"omitempty"`
 	IsActive             *bool    `json:"isActive" validate:"omitempty"`
+	MarketingOptOut      *bool    `json:"marketingOptOut" validate:"omitempty"`
 }
 
 type UpdateCustomerRequest struct {
@@ -24,6 +25,7 @@ type UpdateCustomerRequest struct {
 	AssignedConsultantID *string  `json:"assignedConsultantId" validate:"omitempty"`
 	Tags                 []string `json:"tags" validate:"omitempty"`
 	IsActive             *bool    `json:"isActive" validate:"omitempty"`
+	MarketingOptOut      *bool    `json:"marketingOptOut" validate:"omitempty"`
 }
 
 type UpdateStatusRequest struct {
@@ -53,6 +55,7 @@ type CustomerResponse struct {
 	AssignedConsultantID string   `json:"assignedConsultantId"`
 	Tags                 []string `json:"tags"`
 	IsActive             bool     `json:"isActive"`
+	MarketingOptOut      bool     `json:"marketingOptOut"`
 	ContactRestricted    bool     `json:"contactRestricted"`
 	MaskedMobile         string   `json:"maskedMobile,omitempty"`
 	CreatedAt            string   `json:"createdAt"`

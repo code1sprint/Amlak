@@ -26,6 +26,7 @@ func ToResponse(c *Customer) *CustomerResponse {
 		AssignedConsultantID: c.AssignedConsultantID,
 		Tags:                 tags,
 		IsActive:             c.IsActive,
+		MarketingOptOut:      c.MarketingOptOut,
 		CreatedAt:            c.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:            c.UpdatedAt.UTC().Format(time.RFC3339),
 	}

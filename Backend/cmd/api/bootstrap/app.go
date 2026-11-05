@@ -22,6 +22,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/lead"
 	"github.com/soheil/amlak/backend/internal/livelocation"
 	"github.com/soheil/amlak/backend/internal/location"
+	"github.com/soheil/amlak/backend/internal/marketing"
 	"github.com/soheil/amlak/backend/internal/match"
 	"github.com/soheil/amlak/backend/internal/neighborhood"
 	"github.com/soheil/amlak/backend/internal/notification"
@@ -90,6 +91,8 @@ type App struct {
 	ChatHandler         *chat.Handler
 	ChatService         chat.Service
 	ChatHub             *chat.Hub
+	MarketingHandler    *marketing.Handler
+	MarketingService    marketing.Service
 
 	purgeCancel               context.CancelFunc
 	smsWorkerCancel           context.CancelFunc
@@ -331,6 +334,11 @@ func NewApp(ctx context.Context) (*App, error) {
 	aiUsageService := aiusage.NewService(aiUsageClient)
 	aiUsageHandler := aiusage.NewHandler(aiUsageService)
 
+	marketingRepo := marketing.NewRepository(mongoDB)
+	marketingClient := marketing.NewSMSClient(cfg.Marketing.BaseURL)
+	marketingService := marketing.NewService(marketingRepo, marketingClient, cfg.Marketing, userService)
+	marketingHandler := marketing.NewHandler(marketingService)
+
 	if mongoDB != nil {
 		if err := userService.EnsureIndexes(ctx); err != nil {
 			log.Warn("user indexes", zap.Error(err))
@@ -402,6 +410,16 @@ func NewApp(ctx context.Context) (*App, error) {
 		}
 		if err := smsService.EnsureDefault(ctx); err != nil {
 			log.Warn("sms settings default seed", zap.Error(err))
+		}
+		if err := marketingService.EnsureIndexes(ctx); err != nil {
+			log.Warn("marketing indexes", zap.Error(err))
+		}
+		if err := marketingService.SeedDefaultTemplates(ctx); err != nil {
+			log.Warn("marketing default templates seed", zap.Error(err))
+		}
+		// Always backfill any newly introduced permission modules (e.g. MARKETING)
+		if err := permService.EnsureMissing(ctx, seed.DefaultPermissions()); err != nil {
+			log.Warn("ensure missing permissions", zap.Error(err))
 		}
 		created, err := userService.EnsureSuperAdminIfMissing(
 			ctx,
@@ -480,6 +498,8 @@ func NewApp(ctx context.Context) (*App, error) {
 		ChatHandler:         chatHandler,
 		ChatService:         chatService,
 		ChatHub:             chatHub,
+		MarketingHandler:    marketingHandler,
+		MarketingService:    marketingService,
 		kpiBriefPoll:        cfg.AI.KPIBriefPoll,
 	}
 

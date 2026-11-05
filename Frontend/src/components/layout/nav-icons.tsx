@@ -13,6 +13,7 @@ import {
   LifeBuoy,
   LocateFixed,
   MapPin,
+  Megaphone,
   MessageSquare,
   ScrollText,
   Search,
@@ -48,6 +49,7 @@ export const NAV_ICONS: Record<string, LucideIcon> = {
   ShieldCheck,
   MessageSquare,
   LifeBuoy,
+  Megaphone,
   Trash2,
   ScrollText,
 };

@@ -1,0 +1,180 @@
+package marketing
+
+import (
+	"time"
+)
+
+// Campaign type constants
+const (
+	CampaignTypeBulk       = "BULK"
+	CampaignTypeLikeToLike = "LIKE_TO_LIKE"
+)
+
+// Campaign status constants
+const (
+	CampaignStatusDraft         = "DRAFT"
+	CampaignStatusScheduled     = "SCHEDULED"
+	CampaignStatusSending       = "SENDING"
+	CampaignStatusCompleted     = "COMPLETED"
+	CampaignStatusPartialFailed = "PARTIALLY_FAILED"
+	CampaignStatusFailed        = "FAILED"
+	CampaignStatusCancelled     = "CANCELLED"
+)
+
+// Recipient status constants
+const (
+	RecipientStatusPending        = "PENDING"          // در انتظار ارسال
+	RecipientStatusSending        = "SENDING"          // در حال ارسال
+	RecipientStatusAccepted       = "ACCEPTED"         // پذیرفته‌شده توسط سرویس
+	RecipientStatusDelivered      = "DELIVERED"        // تحویل‌شده
+	RecipientStatusUndelivered    = "UNDELIVERED"      // تحویل‌نشده
+	RecipientStatusFailed         = "FAILED"           // ارسال ناموفق
+	RecipientStatusTemporaryError = "TEMPORARY_ERROR"   // خطای موقت
+	RecipientStatusCancelled      = "CANCELLED"        // لغوشده
+)
+
+// Delivery State constants according to SMS.ir
+const (
+	DeliveryStateDeliveredToHandset = 1 // رسیده به گوشی
+	DeliveryStateUndeliveredHandset = 2 // نرسیده به گوشی
+	DeliveryStateDeliveredTelecom   = 3 // رسیده به مخابرات
+	DeliveryStateUndeliveredTelecom = 4 // نرسیده به مخابرات
+	DeliveryStateDeliveredOperator  = 5 // رسیده به اپراتور
+	DeliveryStateFailed             = 6 // ناموفق
+	DeliveryStateBlacklist          = 7 // لیست سیاه
+	DeliveryStateUnknown            = 8 // نامشخص
+)
+
+// DeliveryStateLabel returns the Persian label for a delivery state code.
+func DeliveryStateLabel(state int) string {
+	switch state {
+	case DeliveryStateDeliveredToHandset:
+		return "رسیده به گوشی"
+	case DeliveryStateUndeliveredHandset:
+		return "نرسیده به گوشی"
+	case DeliveryStateDeliveredTelecom:
+		return "رسیده به مخابرات"
+	case DeliveryStateUndeliveredTelecom:
+		return "نرسیده به مخابرات"
+	case DeliveryStateDeliveredOperator:
+		return "رسیده به اپراتور"
+	case DeliveryStateFailed:
+		return "ناموفق"
+	case DeliveryStateBlacklist:
+		return "لیست سیاه"
+	default:
+		return "نامشخص"
+	}
+}
+
+// RecipientStatusLabel returns Persian label for internal recipient status.
+func RecipientStatusLabel(status string) string {
+	switch status {
+	case RecipientStatusPending:
+		return "در انتظار ارسال"
+	case RecipientStatusSending:
+		return "در حال ارسال"
+	case RecipientStatusAccepted:
+		return "پذیرفته‌شده توسط سرویس"
+	case RecipientStatusDelivered:
+		return "تحویل‌شده"
+	case RecipientStatusUndelivered:
+		return "تحویل‌نشده"
+	case RecipientStatusFailed:
+		return "ارسال ناموفق"
+	case RecipientStatusTemporaryError:
+		return "خطای موقت"
+	case RecipientStatusCancelled:
+		return "لغوشده"
+	default:
+		return status
+	}
+}
+
+// Campaign represents an SMS marketing campaign.
+type Campaign struct {
+	ID             string     `bson:"publicId"`
+	Title          string     `bson:"title"`
+	Type           string     `bson:"type"` // BULK | LIKE_TO_LIKE
+	LineNumber     string     `bson:"lineNumber"`
+	MessageText    string     `bson:"messageText"` // For bulk or reference
+	TemplateID     string     `bson:"templateId,omitempty"`
+	TotalRecipients int       `bson:"totalRecipients"`
+	BatchCount     int        `bson:"batchCount"`
+	AcceptedCount  int        `bson:"acceptedCount"`
+	DeliveredCount int        `bson:"deliveredCount"`
+	FailedCount    int        `bson:"failedCount"`
+	RemainingCount int        `bson:"remainingCount"`
+	TotalCost      float64    `bson:"totalCost"`
+	SendDateTime   *time.Time `bson:"sendDateTime,omitempty"`
+	Status         string     `bson:"status"`
+	CreatedBy      string     `bson:"createdBy"`
+	CreatedByName  string     `bson:"createdByName"`
+	CreatedAt      time.Time  `bson:"createdAt"`
+	UpdatedAt      time.Time  `bson:"updatedAt"`
+	SentAt         *time.Time `bson:"sentAt,omitempty"`
+}
+
+// CampaignRecipient represents an individual recipient in a campaign.
+type CampaignRecipient struct {
+	ID                string     `bson:"publicId"`
+	CampaignID        string     `bson:"campaignId"`
+	CustomerID        string     `bson:"customerId,omitempty"`
+	CustomerName      string     `bson:"customerName"`
+	Mobile            string     `bson:"mobile"`
+	MessageText       string     `bson:"messageText"`
+	Status            string     `bson:"status"`
+	MessageID         int64      `bson:"messageId,omitempty"`
+	PackID            string     `bson:"packId,omitempty"`
+	BatchIndex        int        `bson:"batchIndex"`
+	Cost              float64    `bson:"cost"`
+	SentAt            *time.Time `bson:"sentAt,omitempty"`
+	DeliveredAt       *time.Time `bson:"deliveredAt,omitempty"`
+	DeliveryState     int        `bson:"deliveryState,omitempty"`
+	DeliveryStateName string     `bson:"deliveryStateName,omitempty"`
+	Attempts          int        `bson:"attempts"`
+	LastError         string     `bson:"lastError,omitempty"`
+	LastAttemptAt     *time.Time `bson:"lastAttemptAt,omitempty"`
+	CreatedAt         time.Time  `bson:"createdAt"`
+	UpdatedAt         time.Time  `bson:"updatedAt"`
+}
+
+// SendBatch tracks a specific batch sent to SMS.ir (max 100 per batch).
+type SendBatch struct {
+	ID                string     `bson:"publicId"`
+	CampaignID        string     `bson:"campaignId"`
+	BatchIndex        int        `bson:"batchIndex"`
+	PackID            string     `bson:"packId,omitempty"`
+	Status            string     `bson:"status"` // PENDING | ACCEPTED | FAILED | CANCELLED
+	RecipientCount    int        `bson:"recipientCount"`
+	AcceptedCount     int        `bson:"acceptedCount"`
+	FailedCount       int        `bson:"failedCount"`
+	Cost              float64    `bson:"cost"`
+	Error             string     `bson:"error,omitempty"`
+	ScheduledDateTime *int64     `bson:"scheduledDateTime,omitempty"`
+	SentAt            *time.Time `bson:"sentAt,omitempty"`
+	CreatedAt         time.Time  `bson:"createdAt"`
+}
+
+// MessageTemplate represents a reusable SMS template.
+type MessageTemplate struct {
+	ID          string    `bson:"publicId"`
+	Title       string    `bson:"title"`
+	Text        string    `bson:"text"`
+	Description string    `bson:"description"`
+	UsageType   string    `bson:"usageType"`
+	IsDefault   bool      `bson:"isDefault"`
+	CreatedBy   string    `bson:"createdBy"`
+	CreatedByName string  `bson:"createdByName"`
+	CreatedAt   time.Time `bson:"createdAt"`
+	UpdatedAt   time.Time `bson:"updatedAt"`
+}
+
+// MarketingSettings stores SMS.ir configuration overrides in the database.
+type MarketingSettings struct {
+	APIKey      string    `bson:"apiKey"`
+	BaseURL     string    `bson:"baseUrl"`
+	DefaultLine string    `bson:"defaultLine"`
+	UpdatedAt   time.Time `bson:"updatedAt"`
+	UpdatedBy   string    `bson:"updatedBy"`
+}

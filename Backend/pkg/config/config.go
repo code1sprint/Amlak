@@ -23,6 +23,13 @@ type Config struct {
 	VAPID     VAPIDConfig
 	Location  LocationConfig
 	AI        AIConfig
+	Marketing MarketingConfig
+}
+
+type MarketingConfig struct {
+	APIKey      string
+	BaseURL     string
+	DefaultLine string
 }
 
 // AIConfig points at the optional Match AI sidecar (no OpenRouter key on Go).
@@ -312,6 +319,11 @@ func Load(envFiles ...string) (*Config, error) {
 			AssistantEnabled:    strings.EqualFold(getEnv("ASSISTANT_ENABLED", "false"), "true"),
 			AssistantTimeout:    assistantTimeout,
 		},
+		Marketing: MarketingConfig{
+			APIKey:      getEnvAny([]string{"SMS_IR_API_KEY", "SMS_API_KEY"}, ""),
+			BaseURL:     getEnvAny([]string{"SMS_IR_BASE_URL", "SMS_BASE_URL"}, "https://api.sms.ir/v1"),
+			DefaultLine: getEnvAny([]string{"SMS_IR_DEFAULT_LINE", "SMS_DEFAULT_LINE"}, "30004505000017"),
+		},
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -378,6 +390,15 @@ func splitCSV(raw string) []string {
 func getEnv(key, fallback string) string {
 	if value, ok := os.LookupEnv(key); ok && value != "" {
 		return value
+	}
+	return fallback
+}
+
+func getEnvAny(keys []string, fallback string) string {
+	for _, key := range keys {
+		if value, ok := os.LookupEnv(key); ok && strings.TrimSpace(value) != "" {
+			return strings.TrimSpace(value)
+		}
 	}
 	return fallback
 }

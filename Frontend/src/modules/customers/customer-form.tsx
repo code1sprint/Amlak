@@ -833,6 +833,17 @@ export function CustomerForm({
       <Field label="یادداشت‌ها" htmlFor="notes" error={errors.notes?.message}>
         <Textarea id="notes" rows={3} placeholder="توضیحات تکمیلی…" {...register("notes")} />
       </Field>
+
+      <div className="rounded-lg border p-3">
+        <label className="flex items-center gap-2 cursor-pointer text-sm">
+          <input
+            type="checkbox"
+            {...register("marketingOptOut")}
+            className="size-4 rounded border-border"
+          />
+          <span>عدم تمایل به دریافت پیامک‌های تبلیغاتی و مارکتینگ</span>
+        </label>
+      </div>
     </>
   );
 

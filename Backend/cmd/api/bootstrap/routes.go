@@ -260,4 +260,28 @@ func (a *App) registerRoutes() {
 		}))
 		chatWS.GET("/ws", a.ChatHandler.ServeWS)
 	}
+
+	// Marketing module (SMS Campaigns, Templates, Reports)
+	marketingGroup := protected.Group("/marketing")
+	marketingGroup.GET("/stats", a.MarketingHandler.GetStats, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionView))
+	marketingGroup.GET("/credit", a.MarketingHandler.GetCredit, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionView))
+	marketingGroup.GET("/lines", a.MarketingHandler.GetLines, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionView))
+	marketingGroup.GET("/settings", a.MarketingHandler.GetSettings)
+	marketingGroup.PUT("/settings", a.MarketingHandler.UpdateSettings)
+
+	marketingGroup.GET("/templates", a.MarketingHandler.ListTemplates, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionView))
+	marketingGroup.POST("/templates", a.MarketingHandler.CreateTemplate, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionCreate))
+	marketingGroup.GET("/templates/:id", a.MarketingHandler.GetTemplate, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionView))
+	marketingGroup.PUT("/templates/:id", a.MarketingHandler.UpdateTemplate, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionUpdate))
+	marketingGroup.DELETE("/templates/:id", a.MarketingHandler.DeleteTemplate, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionDelete))
+
+	marketingGroup.POST("/campaigns/send-bulk", a.MarketingHandler.SendBulk, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionCreate))
+	marketingGroup.POST("/campaigns/send-like-to-like", a.MarketingHandler.SendLikeToLike, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionCreate))
+	marketingGroup.GET("/campaigns", a.MarketingHandler.ListCampaigns, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionView))
+	marketingGroup.GET("/campaigns/:id", a.MarketingHandler.GetCampaign, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionView))
+	marketingGroup.GET("/campaigns/:id/recipients", a.MarketingHandler.ListRecipients, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionView))
+	marketingGroup.POST("/campaigns/:id/retry", a.MarketingHandler.RetryCampaign, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionUpdate))
+	marketingGroup.POST("/campaigns/:id/sync-delivery", a.MarketingHandler.SyncDelivery, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionUpdate))
+	marketingGroup.DELETE("/campaigns/:id/cancel-scheduled", a.MarketingHandler.CancelScheduled, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionDelete))
+	marketingGroup.GET("/campaigns/:id/export", a.MarketingHandler.ExportRecipients, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionExport))
 }

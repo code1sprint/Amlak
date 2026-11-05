@@ -152,6 +152,11 @@ func (s *service) Create(ctx context.Context, req CreateCustomerRequest) (*Custo
 		isActive = *req.IsActive
 	}
 
+	marketingOptOut := false
+	if req.MarketingOptOut != nil {
+		marketingOptOut = *req.MarketingOptOut
+	}
+
 	now := time.Now().UTC()
 	tags := req.Tags
 	if tags == nil {
@@ -183,6 +188,7 @@ func (s *service) Create(ctx context.Context, req CreateCustomerRequest) (*Custo
 		AssignedConsultantID: assignee,
 		Tags:                 tags,
 		IsActive:             isActive,
+		MarketingOptOut:      marketingOptOut,
 		CreatedAt:            now,
 		UpdatedAt:            now,
 	}
@@ -354,6 +360,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdateCustomerReque
 	}
 	if req.IsActive != nil {
 		c.IsActive = *req.IsActive
+	}
+	if req.MarketingOptOut != nil {
+		c.MarketingOptOut = *req.MarketingOptOut
 	}
 
 	if err := s.repo.Update(ctx, c); err != nil {
