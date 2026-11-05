@@ -182,6 +182,11 @@ type FeaturedPropertyItem struct {
 	Accent   string   `json:"accent"`
 	Featured bool     `json:"featured"`
 
+	ConsultantName string     `json:"consultantName,omitempty"`
+	IsSold         bool       `json:"isSold"`
+	IsRented       bool       `json:"isRented,omitempty"`
+	SoldAt         *time.Time `json:"soldAt,omitempty"`
+
 	// Filter fields for public landing search (sanitized / overlay, not raw CRM).
 	City       string   `json:"city,omitempty"`
 	District   string   `json:"district,omitempty"`

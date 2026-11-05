@@ -3,6 +3,7 @@ package landing
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/soheil/amlak/backend/internal/property"
 )
@@ -29,6 +30,7 @@ func sampleSaleProperty() *property.Property {
 		Images:          []string{"/uploads/a.webp", "/uploads/b.webp"},
 		CoverImageIndex: 1,
 		GuardName:       "حسن",
+		PublishToSite:   true,
 	}
 }
 
@@ -210,8 +212,15 @@ func TestIsPubliclyListable(t *testing.T) {
 		t.Fatal("available should list")
 	}
 	p.Status = property.StatusSold
+	sixDaysAgo := time.Now().Add(-6 * 24 * time.Hour)
+	p.SoldAt = &sixDaysAgo
 	if isPubliclyListable(p) {
-		t.Fatal("sold should not list")
+		t.Fatal("sold over 5 days should not list")
+	}
+	twoDaysAgo := time.Now().Add(-2 * 24 * time.Hour)
+	p.SoldAt = &twoDaysAgo
+	if !isPubliclyListable(p) {
+		t.Fatal("sold under 5 days should list")
 	}
 	p.Status = property.StatusDraft
 	if isPubliclyListable(p) {

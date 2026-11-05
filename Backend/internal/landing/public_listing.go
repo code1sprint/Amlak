@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/soheil/amlak/backend/internal/property"
 )
@@ -86,12 +87,21 @@ func sanitizeOverlay(o FeaturedListingOverlay) FeaturedListingOverlay {
 }
 
 func isPubliclyListable(p *property.Property) bool {
-	if p == nil {
+	if p == nil || !p.PublishToSite {
 		return false
 	}
 	switch p.Status {
-	case property.StatusSold, property.StatusRented, property.StatusArchived, property.StatusDraft:
+	case property.StatusArchived, property.StatusDraft:
 		return false
+	case property.StatusSold, property.StatusRented:
+		refTime := p.SoldAt
+		if refTime == nil && !p.UpdatedAt.IsZero() {
+			refTime = &p.UpdatedAt
+		}
+		if refTime == nil || refTime.IsZero() {
+			return false
+		}
+		return time.Since(*refTime) <= 5*24*time.Hour
 	default:
 		return true
 	}

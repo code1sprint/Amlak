@@ -11,6 +11,7 @@ import (
 // PropertyFinder resolves CRM properties for featured landing cards.
 type PropertyFinder interface {
 	FindByID(ctx context.Context, id string) (*property.Property, error)
+	List(ctx context.Context, q property.ListPropertiesQuery) ([]*property.Property, int64, error)
 }
 
 var featuredAccents = []string{
@@ -29,21 +30,45 @@ func (s *service) resolveFeaturedItems(ctx context.Context, f *FeaturedContent) 
 	f.Listings = normalizeFeaturedListings(f.Listings, f.PropertyIDs)
 	f.PropertyIDs = listingPropertyIDs(f.Listings)
 
-	if s.properties == nil || len(f.Listings) == 0 {
+	if s.properties == nil {
 		if f.Items == nil {
 			f.Items = []FeaturedPropertyItem{}
 		}
 		return
 	}
 
-	items := make([]FeaturedPropertyItem, 0, len(f.Listings))
+	items := make([]FeaturedPropertyItem, 0, len(f.Listings)+20)
+	seen := map[string]struct{}{}
+
 	for i, listing := range f.Listings {
 		p, err := s.properties.FindByID(ctx, listing.PropertyID)
 		if err != nil || !isPubliclyListable(p) {
 			continue
 		}
+		seen[p.ID] = struct{}{}
 		items = append(items, propertyToFeaturedItem(p, listing, i))
 	}
+
+	// Auto-include published CRM properties
+	allProps, _, err := s.properties.List(ctx, property.ListPropertiesQuery{
+		Limit:     200,
+		SortBy:    "createdAt",
+		SortOrder: "desc",
+	})
+	if err == nil {
+		for _, p := range allProps {
+			if _, already := seen[p.ID]; already {
+				continue
+			}
+			if !isPubliclyListable(p) {
+				continue
+			}
+			seen[p.ID] = struct{}{}
+			listing := FeaturedListing{PropertyID: p.ID}
+			items = append(items, propertyToFeaturedItem(p, listing, len(items)))
+		}
+	}
+
 	f.Items = items
 }
 
@@ -80,6 +105,10 @@ func propertyToFeaturedItem(p *property.Property, listing FeaturedListing, index
 		Gallery:            card.Gallery,
 		Accent:             featuredAccents[index%len(featuredAccents)],
 		Featured:           true,
+		ConsultantName:     strings.TrimSpace(p.ConsultantName),
+		IsSold:             p.Status == property.StatusSold,
+		IsRented:           p.Status == property.StatusRented,
+		SoldAt:             p.SoldAt,
 		City:               strings.TrimSpace(p.City),
 		District:           strings.TrimSpace(p.District),
 		Province:           strings.TrimSpace(p.Province),
