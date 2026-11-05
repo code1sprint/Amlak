@@ -47,6 +47,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { DateTimePicker } from "@/components/ui/date-picker";
+import { formatJalali } from "@/lib/jalali";
 
 interface RecipientRow {
   customerId: string;
@@ -74,8 +76,11 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
   // Campaign info
   const [campaignTitle, setCampaignTitle] = React.useState("کمپین پیام‌های اختصاصی");
   const [isScheduled, setIsScheduled] = React.useState(false);
-  const [scheduledDate, setScheduledDate] = React.useState("");
-  const [scheduledTime, setScheduledTime] = React.useState("12:00");
+  const [scheduledAt, setScheduledAt] = React.useState<Date | undefined>(() => {
+    const d = new Date();
+    d.setHours(d.getHours() + 2, 0, 0, 0);
+    return d;
+  });
 
   // CRM Customer Picker Modal
   const [showPickerModal, setShowPickerModal] = React.useState(false);
@@ -330,12 +335,11 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
     }
 
     if (isScheduled) {
-      if (!scheduledDate || !scheduledTime) {
+      if (!scheduledAt) {
         toast.error("لطفاً تاریخ و ساعت زمان‌بندی را مشخص کنید");
         return;
       }
-      const targetTime = new Date(`${scheduledDate}T${scheduledTime}:00`);
-      const diffHours = (targetTime.getTime() - Date.now()) / (1000 * 60 * 60);
+      const diffHours = (scheduledAt.getTime() - Date.now()) / (1000 * 60 * 60);
       if (diffHours < 1) {
         toast.error("زمان ارسال زمان‌بندی‌شده باید حداقل ۱ ساعت در آینده باشد");
         return;
@@ -350,9 +354,8 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
     setIsSubmitting(true);
     try {
       let sendDateTimeUnix: number | null = null;
-      if (isScheduled && scheduledDate && scheduledTime) {
-        const target = new Date(`${scheduledDate}T${scheduledTime}:00`);
-        sendDateTimeUnix = Math.floor(target.getTime() / 1000);
+      if (isScheduled && scheduledAt) {
+        sendDateTimeUnix = Math.floor(scheduledAt.getTime() / 1000);
       }
 
       const payload = validSelected.map((r) => ({
@@ -422,49 +425,82 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
       </div>
 
       {/* Control bar */}
-      <Card className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 md:grid-cols-4">
-        <div className="space-y-1">
-          <label className="text-xs font-medium text-muted-foreground">عنوان کمپین</label>
-          <Input
-            value={campaignTitle}
-            onChange={(e) => setCampaignTitle(e.target.value)}
-            className="text-xs"
-          />
+      <Card className="p-4 space-y-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground">عنوان کمپین</label>
+            <Input
+              value={campaignTitle}
+              onChange={(e) => setCampaignTitle(e.target.value)}
+              className="text-xs"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground">خط ارسال پیامک</label>
+            <SelectField
+              value={selectedLine}
+              onValueChange={(val) => setSelectedLine(val || "")}
+              options={lineOptions}
+              placeholder="انتخاب خط"
+              triggerClassName="text-xs font-mono h-9"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-medium text-muted-foreground">
+              جایگزینی متغیرها از قالب
+            </label>
+            <SelectField
+              value={selectedTemplateId}
+              onValueChange={(val) => handleApplyTemplateToRecipients(val || "")}
+              options={templateOptions}
+              placeholder="انتخاب قالب شخصی‌سازی..."
+              triggerClassName="text-xs h-9"
+            />
+          </div>
+
+          <div className="flex items-end">
+            <Button
+              className="w-full flex items-center justify-center gap-2"
+              onClick={handleStartSend}
+              disabled={validSelected.length === 0}
+            >
+              <Send className="size-4" />
+              ارسال ({validSelected.length} مخاطب)
+            </Button>
+          </div>
         </div>
 
-        <div className="space-y-1">
-          <label className="text-xs font-medium text-muted-foreground">خط ارسال پیامک</label>
-          <SelectField
-            value={selectedLine}
-            onValueChange={(val) => setSelectedLine(val || "")}
-            options={lineOptions}
-            placeholder="انتخاب خط"
-            triggerClassName="text-xs font-mono h-9"
-          />
-        </div>
+        {/* Scheduling Toggle */}
+        <div className="rounded-lg border p-3 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-medium">
+              <Checkbox
+                checked={isScheduled}
+                onCheckedChange={(checked) => setIsScheduled(Boolean(checked))}
+              />
+              <span>ارسال زمان‌بندی‌شده در آینده</span>
+            </label>
+            <Clock className="size-4 text-muted-foreground" />
+          </div>
 
-        <div className="space-y-1">
-          <label className="text-xs font-medium text-muted-foreground">
-            جایگزینی متغیرها از قالب
-          </label>
-          <SelectField
-            value={selectedTemplateId}
-            onValueChange={(val) => handleApplyTemplateToRecipients(val || "")}
-            options={templateOptions}
-            placeholder="انتخاب قالب شخصی‌سازی..."
-            triggerClassName="text-xs h-9"
-          />
-        </div>
-
-        <div className="flex items-end">
-          <Button
-            className="w-full flex items-center justify-center gap-2"
-            onClick={handleStartSend}
-            disabled={validSelected.length === 0}
-          >
-            <Send className="size-4" />
-            ارسال ({validSelected.length} مخاطب)
-          </Button>
+          {isScheduled && (
+            <div className="space-y-2 pt-2 border-t">
+              <div className="max-w-xs space-y-1">
+                <label className="text-[11px] text-muted-foreground">تاریخ و ساعت ارسال</label>
+                <DateTimePicker
+                  value={scheduledAt}
+                  onChange={setScheduledAt}
+                  placeholder="انتخاب تاریخ و ساعت ارسال..."
+                  className="h-9 text-xs"
+                />
+              </div>
+              <p className="text-[10px] text-amber-600">
+                * حداقل زمان مجاز ۱ ساعت بعد و حداکثر ۳۶۵ روز در آینده می‌باشد.
+              </p>
+            </div>
+          )}
         </div>
       </Card>
 
@@ -809,6 +845,14 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
             <div className="flex justify-between border-b pb-2">
               <span className="text-muted-foreground">خط ارسال:</span>
               <span className="font-mono">{selectedLine}</span>
+            </div>
+            <div className="flex justify-between border-b pb-2">
+              <span className="text-muted-foreground">زمان ارسال:</span>
+              <span>
+                {isScheduled && scheduledAt
+                  ? `زمان‌بندی: ${formatJalali(scheduledAt, "yyyy/MM/dd - HH:mm")}`
+                  : "ارسال فوری"}
+              </span>
             </div>
             <p className="text-[11px] text-muted-foreground">
               * در این روش، هر مشتری پیام اختصاصی خود را بر اساس سطر جدول دریافت خواهد کرد.

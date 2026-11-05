@@ -45,6 +45,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { DateTimePicker } from "@/components/ui/date-picker";
+import { formatJalali } from "@/lib/jalali";
 
 interface BulkSendTabProps {
   onSuccess?: () => void;
@@ -73,8 +75,11 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
 
   // State: Scheduling
   const [isScheduled, setIsScheduled] = React.useState(false);
-  const [scheduledDate, setScheduledDate] = React.useState("");
-  const [scheduledTime, setScheduledTime] = React.useState("12:00");
+  const [scheduledAt, setScheduledAt] = React.useState<Date | undefined>(() => {
+    const d = new Date();
+    d.setHours(d.getHours() + 2, 0, 0, 0);
+    return d;
+  });
 
   // State: Confirmation Modal & Progress
   const [showConfirmModal, setShowConfirmModal] = React.useState(false);
@@ -273,12 +278,11 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
     }
 
     if (isScheduled) {
-      if (!scheduledDate || !scheduledTime) {
-        toast.error("لطفاً تاریخ و ساعت زمان‌بندی را مشخص کنید");
+      if (!scheduledAt) {
+        toast.error("لطفاً تاریخ و زمان زمان‌بندی را مشخص کنید");
         return;
       }
-      const targetTime = new Date(`${scheduledDate}T${scheduledTime}:00`);
-      const diffHours = (targetTime.getTime() - Date.now()) / (1000 * 60 * 60);
+      const diffHours = (scheduledAt.getTime() - Date.now()) / (1000 * 60 * 60);
       if (diffHours < 1) {
         toast.error("زمان ارسال زمان‌بندی‌شده باید حداقل ۱ ساعت در آینده باشد");
         return;
@@ -293,9 +297,8 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
     setIsSubmitting(true);
     try {
       let sendDateTimeUnix: number | null = null;
-      if (isScheduled && scheduledDate && scheduledTime) {
-        const target = new Date(`${scheduledDate}T${scheduledTime}:00`);
-        sendDateTimeUnix = Math.floor(target.getTime() / 1000);
+      if (isScheduled && scheduledAt) {
+        sendDateTimeUnix = Math.floor(scheduledAt.getTime() / 1000);
       }
 
       const recipientsPayload = selectedCustomers.map((c) => ({
@@ -590,26 +593,17 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
               </div>
 
               {isScheduled && (
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t">
+                <div className="space-y-2 pt-2 border-t">
                   <div className="space-y-1">
-                    <label className="text-[11px] text-muted-foreground">تاریخ ارسال</label>
-                    <Input
-                      type="date"
-                      value={scheduledDate}
-                      onChange={(e) => setScheduledDate(e.target.value)}
-                      className="text-xs font-mono"
+                    <label className="text-[11px] text-muted-foreground">تاریخ و ساعت ارسال</label>
+                    <DateTimePicker
+                      value={scheduledAt}
+                      onChange={setScheduledAt}
+                      placeholder="انتخاب تاریخ و ساعت ارسال..."
+                      className="h-9 text-xs"
                     />
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-[11px] text-muted-foreground">ساعت ارسال</label>
-                    <Input
-                      type="time"
-                      value={scheduledTime}
-                      onChange={(e) => setScheduledTime(e.target.value)}
-                      className="text-xs font-mono"
-                    />
-                  </div>
-                  <p className="col-span-2 text-[10px] text-amber-600">
+                  <p className="text-[10px] text-amber-600">
                     * حداقل زمان مجاز ۱ ساعت بعد و حداکثر ۳۶۵ روز در آینده می‌باشد.
                   </p>
                 </div>
@@ -677,7 +671,11 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
             </div>
             <div className="flex justify-between border-b pb-2">
               <span className="text-muted-foreground">زمان ارسال:</span>
-              <span>{isScheduled ? `زمان‌بندی: ${scheduledDate} ${scheduledTime}` : "ارسال فوری"}</span>
+              <span>
+                {isScheduled && scheduledAt
+                  ? `زمان‌بندی: ${formatJalali(scheduledAt, "yyyy/MM/dd - HH:mm")}`
+                  : "ارسال فوری"}
+              </span>
             </div>
             <div className="space-y-1 pt-1">
               <span className="text-muted-foreground">پیش‌نمایش متن:</span>
