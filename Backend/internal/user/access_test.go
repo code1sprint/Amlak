@@ -36,16 +36,16 @@ func TestToResponseForViewerPassword(t *testing.T) {
 	staff := &User{Role: RoleConsultant, PasswordPlain: "staff-secret"}
 	admin := &User{Role: RoleSuperAdmin, PasswordPlain: "should-never-leak"}
 
-	if got := ToResponseForViewer(staff, nil, RoleSuperAdmin); got.Password != "staff-secret" {
+	if got := ToResponseForViewer(staff, RoleSuperAdmin); got.Password != "staff-secret" {
 		t.Fatalf("SUPER_ADMIN should receive staff password, got %q", got.Password)
 	}
-	if got := ToResponseForViewer(staff, nil, RoleManager); got.Password != "" {
+	if got := ToResponseForViewer(staff, RoleManager); got.Password != "" {
 		t.Fatalf("manager must not receive staff password, got %q", got.Password)
 	}
-	if got := ToResponseForViewer(admin, nil, RoleSuperAdmin); got.Password != "" {
+	if got := ToResponseForViewer(admin, RoleSuperAdmin); got.Password != "" {
 		t.Fatalf("SUPER_ADMIN password must never be returned, got %q", got.Password)
 	}
-	if got := ToResponse(staff, nil); got.Password != "" {
+	if got := ToResponse(staff); got.Password != "" {
 		t.Fatalf("ToResponse without viewer must omit password, got %q", got.Password)
 	}
 }

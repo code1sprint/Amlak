@@ -109,30 +109,35 @@ export default function SupportPage() {
         {/* Knowledge base */}
         <TabsContent value="kb" className="space-y-6 pt-4">
           {/* Featured Guide Banner: Customer Management */}
-          <div className="relative overflow-hidden rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/10 via-primary/5 to-card p-6 shadow-sm">
+          <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/[0.08] via-primary/[0.03] to-background p-4 sm:p-5 shadow-xs">
             <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
-              <div className="max-w-2xl space-y-2">
-                <div className="flex items-center gap-2">
-                  <Badge className="bg-primary text-primary-foreground">
-                    <SparklesIcon className="ml-1 size-3" /> راهنمای ویژه مشاوران
-                  </Badge>
-                  <span className="text-xs font-mono text-muted-foreground">
-                    ۸ دقیقه مطالعه · گام‌به‌گام با تصویر
-                  </span>
+              <div className="flex items-start gap-3">
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary shadow-inner mt-0.5">
+                  <SparklesIcon className="size-5" />
                 </div>
-                <h3 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
-                  راهنمای جامع کار با بخش مشتریان و قیف تقاضا
-                </h3>
-                <p className="text-xs sm:text-sm leading-relaxed text-muted-foreground">
-                  آموزش موشکافانه ثبت مشتری، درک سیستم چندنقشی، حفاظت از شماره تماس مشتریان و اتصال یک‌کلیکه به قیف فروش به همراه تشریح تمامی فیلدها از زاویه دید مشاور املاک.
-                </p>
+                <div className="max-w-2xl space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="border-primary/30 text-primary text-[10px] py-0 px-1.5 font-normal">
+                      راهنمای ویژه مشاوران
+                    </Badge>
+                    <span className="text-xs font-mono text-muted-foreground">
+                      ۸ دقیقه مطالعه · گام‌به‌گام با تصویر
+                    </span>
+                  </div>
+                  <h3 className="font-heading text-sm font-semibold sm:text-base text-foreground">
+                    راهنمای جامع کار با بخش مشتریان و قیف تقاضا
+                  </h3>
+                  <p className="text-xs leading-relaxed text-muted-foreground mt-0.5">
+                    آموزش موشکافانه ثبت مشتری، درک سیستم چندنقشی، حفاظت از شماره تماس مشتریان و اتصال یک‌کلیکه به قیف فروش به همراه تشریح تمامی فیلدها از زاویه دید مشاور املاک.
+                  </p>
+                </div>
               </div>
               <div className="shrink-0">
                 <Button
-                  size="lg"
+                  size="sm"
                   nativeButton={false}
                   render={<Link href="/support/articles/customer-management" />}
-                  className="w-full gap-2 font-bold shadow-md md:w-auto"
+                  className="w-full gap-2 text-xs font-medium shadow-xs md:w-auto"
                 >
                   مطالعه مقاله مشتریان
                   <BookOpenIcon className="size-4" />

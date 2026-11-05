@@ -22,9 +22,6 @@ type Policy struct {
 	// MaxConcurrentSessions: 0 = unlimited.
 	MaxConcurrentSessions int
 
-	Require2FAGlobal bool
-	Require2FARoles  []string
-
 	NotifyOnNewLogin       bool
 	NotifyOnPasswordChange bool
 
@@ -44,27 +41,9 @@ func DefaultPolicy() *Policy {
 		SessionIdleTimeoutMinutes: 30,
 		SessionMaxAgeMinutes:      10080, // 7 days — matches default JWT_REFRESH_TTL
 		MaxConcurrentSessions:     0,
-		Require2FAGlobal:          false,
-		Require2FARoles:           []string{},
 		NotifyOnNewLogin:          true,
 		NotifyOnPasswordChange:    true,
 		CreatedAt:                 now,
 		UpdatedAt:                 now,
 	}
-}
-
-// RoleRequires2FA reports whether the given role must enable 2FA under this policy.
-func (p *Policy) RoleRequires2FA(role string) bool {
-	if p == nil {
-		return false
-	}
-	if p.Require2FAGlobal {
-		return true
-	}
-	for _, r := range p.Require2FARoles {
-		if r == role {
-			return true
-		}
-	}
-	return false
 }

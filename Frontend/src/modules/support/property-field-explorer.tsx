@@ -769,25 +769,25 @@ export function PropertyFieldExplorer() {
   }, [filteredGroups]);
 
   return (
-    <Card className="overflow-hidden rounded-xl border-primary/20 bg-card p-3.5 text-right shadow-sm sm:rounded-2xl sm:p-5">
+    <Card className="overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/[0.08] via-primary/[0.03] to-background p-4 sm:p-5 text-right shadow-xs">
       {/* Header */}
-      <div className="flex flex-col gap-2 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <SparklesIcon className="size-4" />
-            </span>
-            <h3 className="font-bold text-base text-foreground">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-primary/15 pb-4">
+        <div className="flex items-center gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary shadow-inner">
+            <SparklesIcon className="size-5" />
+          </div>
+          <div>
+            <h3 className="font-heading text-sm font-semibold sm:text-base text-foreground">
               جعبه‌ابزار و دانشنامه جامع فیلدهای ویزارد ملک
             </h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              فهرست تفصیلی و تعاملی بیش از ۵۰ فیلد کارشناسی با تفکیک نوع معامله، نوع ملک و قواعد اعتبارسنجی
+            </p>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            فهرست تفصیلی و تعاملی بیش از ۵۰ فیلد کارشناسی با تفکیک نوع معامله، نوع ملک و قواعد اعتبارسنجی
-          </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <Badge variant="outline" className="font-mono text-xs">
+          <Badge variant="outline" className="font-mono text-xs border-primary/30 text-primary">
             {totalFieldsCount} فیلد منطبق
           </Badge>
           <button

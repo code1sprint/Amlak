@@ -55,7 +55,7 @@ interface UserState {
   updateMe: (
     data: Pick<
       UpdateUserInput,
-      "name" | "email" | "phone" | "twoFactorEnabled" | "securityEmailAlerts"
+      "name" | "email" | "phone" | "securityEmailAlerts"
     >,
   ) => Promise<User>;
   uploadAvatar: (file: Blob, filename?: string) => Promise<User>;

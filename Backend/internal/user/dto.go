@@ -47,7 +47,6 @@ type UpdateMeRequest struct {
 	Name                *string `json:"name" validate:"omitempty,min=2"`
 	Email               *string `json:"email" validate:"omitempty,email"`
 	Phone               *string `json:"phone" validate:"omitempty"`
-	TwoFactorEnabled    *bool   `json:"twoFactorEnabled" validate:"omitempty"`
 	SecurityEmailAlerts *bool   `json:"securityEmailAlerts" validate:"omitempty"`
 }
 
@@ -78,10 +77,7 @@ type UserResponse struct {
 	Accent              string   `json:"accent"`
 	Rating              float64  `json:"rating"`
 	Deals               int      `json:"deals"`
-	TwoFactorEnabled    bool     `json:"twoFactorEnabled"`
 	SecurityEmailAlerts bool     `json:"securityEmailAlerts"`
-	// TwoFactorRequired is true when org policy requires 2FA for this user's role (OTP enrollment is phase-2).
-	TwoFactorRequired bool   `json:"twoFactorRequired"`
 	// Password is the recoverable staff password; only set for SUPER_ADMIN viewers.
 	Password  string `json:"password,omitempty"`
 	CreatedAt string `json:"createdAt"`

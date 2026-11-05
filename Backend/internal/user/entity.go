@@ -40,8 +40,6 @@ type User struct {
 	Rating     float64
 	// Deals is the public "managed listings" count shown on the landing card.
 	Deals int
-	// TwoFactorEnabled is a persisted preference; OTP challenge is not yet enforced at login.
-	TwoFactorEnabled bool
 	// SecurityEmailAlerts controls whether the user wants security emails (subject to org policy).
 	SecurityEmailAlerts bool
 	CreatedAt           time.Time

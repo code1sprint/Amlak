@@ -391,36 +391,42 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
   return (
     <div className="w-full space-y-6">
       {/* Header banner */}
-      <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm md:flex-row md:items-center md:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Radio className="size-5 text-primary" />
-            <h2 className="font-heading text-lg font-semibold">ارسال نظیر به نظیر (پیام اختصاصی)</h2>
+      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/[0.08] via-primary/[0.03] to-background p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary shadow-inner">
+              <Radio className="size-5" />
+            </div>
+            <div>
+              <h2 className="font-heading text-sm font-semibold sm:text-base text-foreground">
+                ارسال نظیر به نظیر (پیام اختصاصی)
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                ارسال پیامک اختصاصی و متناسب با نام و ویژگی‌های هر مشتری در بسته‌های حداکثر ۱۰۰ تایی.
+              </p>
+            </div>
           </div>
-          <p className="text-sm text-muted-foreground">
-            ارسال پیامک اختصاصی و متناسب با نام و ویژگی‌های هر مشتری در بسته‌های حداکثر ۱۰۰ تایی.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            onClick={() => setShowPickerModal(true)}
-            className="flex items-center gap-1.5 text-xs"
-          >
-            <Users className="size-3.5" />
-            افزودن مشتریان از CRM
-          </Button>
-          {recipients.length > 0 && selectedIds.size > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
-              variant="outline"
-              onClick={() => setShowCopyModal(true)}
-              className="flex items-center gap-1.5 text-xs"
+              onClick={() => setShowPickerModal(true)}
+              className="gap-1.5 text-xs"
             >
-              <Copy className="size-3.5" />
-              کپی متن یکسان به انتخاب‌شده‌ها
+              <Users className="size-3.5" />
+              افزودن مشتریان از CRM
             </Button>
-          )}
+            {recipients.length > 0 && selectedIds.size > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setShowCopyModal(true)}
+                className="gap-1.5 text-xs"
+              >
+                <Copy className="size-3.5" />
+                کپی متن یکسان به انتخاب‌شده‌ها
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 

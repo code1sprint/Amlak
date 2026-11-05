@@ -322,43 +322,48 @@ export function LandingContentForm() {
 
   return (
     <form onSubmit={handleSave} className="min-w-0 space-y-4 sm:space-y-6">
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <FileTextIcon className="size-5" />
-          </span>
-          <div className="min-w-0">
-            <h3 className="font-semibold">محتوای لندینگ</h3>
-            <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">
-              ویرایش متن‌ها، املاک ویژه و نمایش بخش‌ها. هویت برند از تب
-              «هویت آژانس».
-            </p>
+      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/[0.08] via-primary/[0.03] to-background p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary shadow-inner">
+              <FileTextIcon className="size-5" />
+            </div>
+            <div>
+              <h3 className="font-heading text-sm font-semibold sm:text-base text-foreground">
+                محتوای لندینگ
+              </h3>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                ویرایش متن‌ها، املاک ویژه و نمایش بخش‌ها. هویت برند از تب «هویت آژانس».
+              </p>
+            </div>
           </div>
-        </div>
-        <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full sm:w-auto"
-            onClick={() => void refresh()}
-            disabled={saving}
-          >
-            بازنشانی
-          </Button>
-          <Button
-            type="submit"
-            className="w-full sm:w-auto"
-            disabled={!canUpdate || saving}
-          >
-            {saving ? (
-              <>
-                <Loader2Icon className="size-4 animate-spin" />
-                در حال ذخیره…
-              </>
-            ) : (
-              "ذخیره تغییرات"
-            )}
-          </Button>
+          <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full sm:w-auto text-xs"
+              onClick={() => void refresh()}
+              disabled={saving}
+            >
+              بازنشانی
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              className="w-full sm:w-auto text-xs font-medium shadow-xs"
+              disabled={!canUpdate || saving}
+            >
+              {saving ? (
+                <>
+                  <Loader2Icon className="size-3.5 animate-spin" />
+                  در حال ذخیره…
+                </>
+              ) : (
+                "ذخیره تغییرات"
+              )}
+            </Button>
+          </div>
         </div>
       </div>
 

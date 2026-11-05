@@ -2,7 +2,6 @@ package security
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/soheil/amlak/backend/internal/activitylog"
@@ -106,9 +105,6 @@ func normalize(p *Policy) *Policy {
 	if p.PasswordMinLength < 6 {
 		p.PasswordMinLength = 6
 	}
-	if p.Require2FARoles == nil {
-		p.Require2FARoles = []string{}
-	}
 	return p
 }
 
@@ -151,16 +147,6 @@ func (s *service) Update(ctx context.Context, req UpdatePolicyRequest) (*PolicyR
 		}
 		p.MaxConcurrentSessions = *req.MaxConcurrentSessions
 	}
-	if req.Require2FAGlobal != nil {
-		p.Require2FAGlobal = *req.Require2FAGlobal
-	}
-	if req.Require2FARoles != nil {
-		roles, err := sanitizeRoles(*req.Require2FARoles)
-		if err != nil {
-			return nil, err
-		}
-		p.Require2FARoles = roles
-	}
 	if req.NotifyOnNewLogin != nil {
 		p.NotifyOnNewLogin = *req.NotifyOnNewLogin
 	}
@@ -194,34 +180,7 @@ func (s *service) Update(ctx context.Context, req UpdatePolicyRequest) (*PolicyR
 			"sessionIdleTimeoutMinutes":  p.SessionIdleTimeoutMinutes,
 			"sessionMaxAgeMinutes":       p.SessionMaxAgeMinutes,
 			"maxConcurrentSessions":      p.MaxConcurrentSessions,
-			"require2FAGlobal":           p.Require2FAGlobal,
 		}),
 	})
 	return ToResponse(p, s.accessTTLMinutes), nil
-}
-
-func sanitizeRoles(roles []string) ([]string, error) {
-	valid := map[string]struct{}{
-		"SUPER_ADMIN": {},
-		"MANAGER":     {},
-		"CONSULTANT":  {},
-		"ASSISTANT":   {},
-	}
-	out := make([]string, 0, len(roles))
-	seen := map[string]struct{}{}
-	for _, r := range roles {
-		r = strings.TrimSpace(r)
-		if r == "" {
-			continue
-		}
-		if _, ok := valid[r]; !ok {
-			return nil, errormap.New(400, "نقش نامعتبر در سیاست ۲FA: "+r, errormap.ErrValidation)
-		}
-		if _, ok := seen[r]; ok {
-			continue
-		}
-		seen[r] = struct{}{}
-		out = append(out, r)
-	}
-	return out, nil
 }

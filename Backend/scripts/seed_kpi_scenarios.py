@@ -614,7 +614,6 @@ def ensure_consultants(users_col) -> tuple[list[dict], list[dict], list[dict]]:
             "specialty": spec["specialty"],
             "experience": "",
             "languages": ["فارسی"],
-            "twoFactorEnabled": False,
             "securityEmailAlerts": True,
             "createdAt": now,
             "updatedAt": now,

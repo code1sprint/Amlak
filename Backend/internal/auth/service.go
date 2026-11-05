@@ -128,7 +128,7 @@ func (s *service) Login(ctx context.Context, req LoginRequest, meta SessionMeta)
 		},
 	})
 
-	return ToTokenResponse(pair, user.ToResponse(u, pol)), nil
+	return ToTokenResponse(pair, user.ToResponse(u)), nil
 }
 
 func (s *service) Refresh(ctx context.Context, req RefreshRequest, meta SessionMeta) (*TokenResponse, error) {
@@ -184,7 +184,7 @@ func (s *service) Refresh(ctx context.Context, req RefreshRequest, meta SessionM
 	if err != nil {
 		return nil, err
 	}
-	return ToTokenResponse(pair, user.ToResponse(u, pol)), nil
+	return ToTokenResponse(pair, user.ToResponse(u)), nil
 }
 
 func (s *service) Logout(ctx context.Context, refreshToken string) error {
@@ -260,7 +260,7 @@ func (s *service) ChangePassword(ctx context.Context, userID string, req ChangeP
 	if err != nil {
 		return nil, err
 	}
-	return ToTokenResponse(pair, user.ToResponse(u, pol)), nil
+	return ToTokenResponse(pair, user.ToResponse(u)), nil
 }
 
 func (s *service) ListSessions(ctx context.Context, userID, currentRefreshToken string) (*SessionsListResponse, error) {

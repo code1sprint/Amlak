@@ -54,7 +54,6 @@ type userDoc struct {
 	Accent              string             `bson:"accent,omitempty"`
 	Rating              float64            `bson:"rating,omitempty"`
 	Deals               int                `bson:"deals,omitempty"`
-	TwoFactorEnabled    bool               `bson:"twoFactorEnabled"`
 	SecurityEmailAlerts *bool              `bson:"securityEmailAlerts,omitempty"`
 	CreatedAt           time.Time          `bson:"createdAt"`
 	UpdatedAt           time.Time          `bson:"updatedAt"`
@@ -414,7 +413,6 @@ func toDoc(u *User) *userDoc {
 		Accent:              u.Accent,
 		Rating:              u.Rating,
 		Deals:               u.Deals,
-		TwoFactorEnabled:    u.TwoFactorEnabled,
 		SecurityEmailAlerts: &alerts,
 		CreatedAt:           u.CreatedAt,
 		UpdatedAt:           u.UpdatedAt,
@@ -449,7 +447,6 @@ func fromDoc(doc *userDoc) *User {
 		Accent:              doc.Accent,
 		Rating:              doc.Rating,
 		Deals:               doc.Deals,
-		TwoFactorEnabled:    doc.TwoFactorEnabled,
 		SecurityEmailAlerts: alerts,
 		CreatedAt:           doc.CreatedAt,
 		UpdatedAt:           doc.UpdatedAt,

@@ -123,7 +123,6 @@ const FIELD_LABELS: Record<string, string> = {
   sessionIdleTimeoutMinutes: "مهلت بیکاری نشست",
   sessionMaxAgeMinutes: "حداکثر عمر نشست",
   maxConcurrentSessions: "حداکثر نشست همزمان",
-  require2FAGlobal: "الزام احراز دومرحله‌ای",
   enabled: "فعال بودن",
   templateId: "شناسه قالب",
   staffTemplateId: "شناسه قالب کارکنان",

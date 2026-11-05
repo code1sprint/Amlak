@@ -77,20 +77,20 @@ export function TicketTabContent() {
   return (
     <div className="space-y-6 pt-4">
       {/* Top Banner */}
-      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/5 via-card to-card p-5 shadow-xs">
+      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/[0.08] via-primary/[0.03] to-background p-4 sm:p-5 shadow-xs">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                <LifeBuoyIcon className="size-4" />
-              </span>
-              <h3 className="text-base font-bold text-foreground">
+          <div className="flex items-center gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary shadow-inner">
+              <LifeBuoyIcon className="size-5" />
+            </div>
+            <div>
+              <h3 className="font-heading text-sm font-semibold sm:text-base text-foreground">
                 پشتیبانی فنی و تیکتینگ کاراپردازآوند
               </h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                در صورت بروز هرگونه اختلال، درخواست قابلیت یا راهنمایی در سامانه، تیکت خود را ثبت کنید تا مستقیماً به تیم مهندسی کاراپردازآوند ارجاع شود.
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground">
-              در صورت بروز هرگونه اختلال، درخواست قابلیت یا راهنمایی در سامانه، تیکت خود را ثبت کنید تا مستقیماً به تیم مهندسی کاراپردازآوند ارجاع شود.
-            </p>
           </div>
 
           <div className="flex items-center gap-2">

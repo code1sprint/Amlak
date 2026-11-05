@@ -113,7 +113,6 @@ export async function updateMe(
     | "name"
     | "email"
     | "phone"
-    | "twoFactorEnabled"
     | "securityEmailAlerts"
   >,
 ): Promise<User> {

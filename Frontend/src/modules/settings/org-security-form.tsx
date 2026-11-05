@@ -14,25 +14,16 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { PermissionAction, PermissionModule, USER_ROLE_LABELS } from "@/constants";
-import { UserRole } from "@/types";
+import { PermissionAction, PermissionModule } from "@/constants";
 import type { SecurityPolicy } from "@/types";
 import { usePermissionStore } from "@/store/permission-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/shared";
 import { ApiError } from "@/services/http-client";
 import * as securityPolicyService from "@/services/security-policy-service";
-
-const ROLE_OPTIONS: UserRole[] = [
-  UserRole.SUPER_ADMIN,
-  UserRole.MANAGER,
-  UserRole.CONSULTANT,
-  UserRole.ASSISTANT,
-];
 
 function Section({
   icon: Icon,
@@ -127,16 +118,6 @@ export function OrgSecurityForm() {
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
   }
 
-  function toggleRole(role: UserRole, checked: boolean) {
-    setForm((prev) => {
-      if (!prev) return prev;
-      const set = new Set(prev.require2FARoles);
-      if (checked) set.add(role);
-      else set.delete(role);
-      return { ...prev, require2FARoles: Array.from(set) };
-    });
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form || !canUpdate) {
@@ -157,8 +138,6 @@ export function OrgSecurityForm() {
         sessionIdleTimeoutMinutes: form.sessionIdleTimeoutMinutes,
         sessionMaxAgeMinutes: form.sessionMaxAgeMinutes,
         maxConcurrentSessions: form.maxConcurrentSessions,
-        require2FAGlobal: form.require2FAGlobal,
-        require2FARoles: form.require2FARoles,
         notifyOnNewLogin: form.notifyOnNewLogin,
         notifyOnPasswordChange: form.notifyOnPasswordChange,
       });
@@ -313,43 +292,6 @@ export function OrgSecurityForm() {
               {form.accessTokenTTLMinutes} دقیقه (فقط خواندنی — از{" "}
               <span dir="ltr">JWT_ACCESS_TTL</span>)
             </p>
-          </div>
-        </div>
-      </Section>
-
-      <Section
-        icon={ShieldCheckIcon}
-        title="سیاست احراز دومرحله‌ای"
-        description="پرچم‌های الزام سازمانی ذخیره می‌شوند. تأیید OTP واقعی در فاز بعد است؛ فعلاً ترجیح کاربر در تب امنیت حساب ذخیره می‌شود."
-      >
-        <ToggleRow
-          title="الزام ۲FA برای همه نقش‌ها"
-          description="وقتی فعال باشد، همه کاربران به‌عنوان مشمول ۲FA علامت می‌خورند."
-          checked={form.require2FAGlobal}
-          disabled={!canUpdate}
-          onCheckedChange={(v) => patch("require2FAGlobal", v)}
-        />
-        <div className="space-y-2">
-          <p className="text-sm font-medium">الزام ۲FA برای نقش‌های خاص</p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {ROLE_OPTIONS.map((role) => {
-              const checked = form.require2FARoles.includes(role);
-              return (
-                <label
-                  key={role}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm"
-                >
-                  <Checkbox
-                    checked={checked}
-                    disabled={!canUpdate || form.require2FAGlobal}
-                    onCheckedChange={(v) =>
-                      toggleRole(role, v === true)
-                    }
-                  />
-                  {USER_ROLE_LABELS[role]}
-                </label>
-              );
-            })}
           </div>
         </div>
       </Section>

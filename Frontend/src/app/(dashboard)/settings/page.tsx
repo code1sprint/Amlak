@@ -460,9 +460,7 @@ function SecurityTab() {
   const [newPassword, setNewPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [saving, setSaving] = React.useState(false);
-  const [prefSaving, setPrefSaving] = React.useState<
-    null | "twoFactor" | "emailAlerts"
-  >(null);
+  const [prefSaving, setPrefSaving] = React.useState<null | "emailAlerts">(null);
   const [logoutConfirm, setLogoutConfirm] = React.useState<
     null | "current" | "all"
   >(null);
@@ -477,9 +475,7 @@ function SecurityTab() {
     null,
   );
 
-  const twoFactor = currentUser?.twoFactorEnabled ?? false;
   const emailAlerts = currentUser?.securityEmailAlerts ?? true;
-  const twoFactorRequired = currentUser?.twoFactorRequired ?? false;
 
   React.useEffect(() => {
     void securityPolicyService
@@ -558,24 +554,6 @@ function SecurityTab() {
       );
     } finally {
       setSaving(false);
-    }
-  }
-
-  async function handleToggleTwoFactor(checked: boolean) {
-    setPrefSaving("twoFactor");
-    try {
-      await updateMe({ twoFactorEnabled: checked });
-      toast.success(
-        checked
-          ? "ترجیح ۲FA ذخیره شد (تأیید OTP در فاز بعد فعال می‌شود)"
-          : "ترجیح ۲FA غیرفعال شد",
-      );
-    } catch (err) {
-      toast.error(
-        err instanceof ApiError ? err.message : "ذخیره ترجیح ۲FA ناموفق بود",
-      );
-    } finally {
-      setPrefSaving(null);
     }
   }
 
@@ -688,20 +666,7 @@ function SecurityTab() {
           <ShieldCheckIcon className="h-5 w-5 shrink-0 text-primary" />
           <h3 className="text-base font-semibold sm:text-lg">ترجیحات امنیتی</h3>
         </div>
-        {twoFactorRequired ? (
-          <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-100">
-            سیاست سازمانی برای نقش شما ۲FA را الزامی کرده است. فعلاً فقط ترجیح
-            ذخیره می‌شود؛ چالش OTP در فاز بعد پیاده می‌شود.
-          </p>
-        ) : null}
         <div className="space-y-4">
-          <SecurityToggle
-            title="احراز هویت دو مرحله‌ای (ترجیح)"
-            description="ترجیح شما ذخیره می‌شود. تأیید کد یکبارمصرف هنوز در ورود اعمال نمی‌شود."
-            checked={twoFactor}
-            disabled={prefSaving === "twoFactor"}
-            onCheckedChange={(v) => void handleToggleTwoFactor(v)}
-          />
           <SecurityToggle
             title="اعلان‌های امنیتی ایمیل"
             description="در صورت فعال بودن سیاست سازمانی، رویدادها ثبت/ارسال می‌شوند (فعلاً لاگ سرور)."

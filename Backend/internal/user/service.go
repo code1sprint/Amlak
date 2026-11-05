@@ -57,19 +57,8 @@ func (s *service) SetPolicy(policy security.Service) {
 	s.policy = policy
 }
 
-func (s *service) currentPolicy(ctx context.Context) *security.Policy {
-	if s.policy == nil {
-		return security.DefaultPolicy()
-	}
-	p, err := s.policy.GetEntity(ctx)
-	if err != nil || p == nil {
-		return security.DefaultPolicy()
-	}
-	return p
-}
-
 func (s *service) toResp(ctx context.Context, u *User) *UserResponse {
-	return ToResponseForViewer(u, s.currentPolicy(ctx), requestctx.UserRole(ctx))
+	return ToResponseForViewer(u, requestctx.UserRole(ctx))
 }
 
 func (s *service) validatePassword(ctx context.Context, password string) error {
@@ -235,7 +224,6 @@ func (s *service) Create(ctx context.Context, req CreateUserRequest) (*UserRespo
 		Accent:              strings.TrimSpace(req.Accent),
 		Rating:              rating,
 		Deals:               deals,
-		TwoFactorEnabled:    false,
 		SecurityEmailAlerts: true,
 		CreatedAt:           now,
 		UpdatedAt:           now,
@@ -381,10 +369,9 @@ func (s *service) List(ctx context.Context, q ListUsersQuery) (*PaginatedUsersRe
 	if err != nil {
 		return nil, err
 	}
-	pol := s.currentPolicy(ctx)
 	viewer := requestctx.UserRole(ctx)
 	return &PaginatedUsersResponse{
-		Data:       ToResponseListForViewer(users, pol, viewer),
+		Data:       ToResponseListForViewer(users, viewer),
 		Pagination: BuildPagination(q.Page, q.Limit, total),
 	}, nil
 }
@@ -421,7 +408,7 @@ func (s *service) ListActive(ctx context.Context) ([]*UserResponse, error) {
 			eligible = append(eligible, u)
 		}
 	}
-	return ToResponseList(eligible, s.currentPolicy(ctx)), nil
+	return ToResponseList(eligible), nil
 }
 
 func (s *service) ListPublicTeam(ctx context.Context) ([]*PublicTeamMember, error) {
@@ -573,7 +560,7 @@ func (s *service) GetMe(ctx context.Context) (*UserResponse, error) {
 		return nil, err
 	}
 	// Own profile never includes recoverable password.
-	return ToResponse(u, s.currentPolicy(ctx)), nil
+	return ToResponse(u), nil
 }
 
 func (s *service) UpdateMe(ctx context.Context, req UpdateMeRequest) (*UserResponse, error) {
@@ -609,9 +596,6 @@ func (s *service) UpdateMe(ctx context.Context, req UpdateMeRequest) (*UserRespo
 	}
 	if req.Phone != nil {
 		u.Phone = strings.TrimSpace(*req.Phone)
-	}
-	if req.TwoFactorEnabled != nil {
-		u.TwoFactorEnabled = *req.TwoFactorEnabled
 	}
 	if req.SecurityEmailAlerts != nil {
 		u.SecurityEmailAlerts = *req.SecurityEmailAlerts

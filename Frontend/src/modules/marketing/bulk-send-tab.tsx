@@ -338,27 +338,35 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
   return (
     <div className="w-full space-y-6">
       {/* Top Banner & Info */}
-      <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm md:flex-row md:items-center md:justify-between">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Megaphone className="size-5 text-primary" />
-            <h2 className="font-heading text-lg font-semibold">ارسال پیامک گروهی</h2>
+      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/[0.08] via-primary/[0.03] to-background p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary shadow-inner">
+              <Megaphone className="size-5" />
+            </div>
+            <div>
+              <h2 className="font-heading text-sm font-semibold sm:text-base text-foreground">
+                ارسال پیامک گروهی
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                ارسال یک متن یکسان به گروهی از مشتریان CRM در بسته‌های حداکثر ۱۰۰ تایی.
+              </p>
+            </div>
           </div>
-          <p className="text-sm text-muted-foreground">
-            ارسال یک متن یکسان به گروهی از مشتریان CRM در بسته‌های حداکثر ۱۰۰ تایی.
-          </p>
+          {onSwitchToLikeToLike && (
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onSwitchToLikeToLike}
+                className="gap-1.5 text-xs"
+              >
+                <Radio className="size-3.5" />
+                ارسال پیام‌های اختصاصی (نظیر به نظیر)
+              </Button>
+            </div>
+          )}
         </div>
-        {onSwitchToLikeToLike && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onSwitchToLikeToLike}
-            className="flex items-center gap-1.5 self-start text-xs md:self-auto"
-          >
-            <Radio className="size-3.5" />
-            ارسال پیام‌های اختصاصی (نظیر به نظیر)
-          </Button>
-        )}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">

@@ -35,8 +35,6 @@ type policyDoc struct {
 	SessionIdleTimeoutMinutes int                `bson:"sessionIdleTimeoutMinutes"`
 	SessionMaxAgeMinutes      int                `bson:"sessionMaxAgeMinutes"`
 	MaxConcurrentSessions     int                `bson:"maxConcurrentSessions"`
-	Require2FAGlobal          bool               `bson:"require2FAGlobal"`
-	Require2FARoles           []string           `bson:"require2FARoles"`
 	NotifyOnNewLogin          bool               `bson:"notifyOnNewLogin"`
 	NotifyOnPasswordChange    bool               `bson:"notifyOnPasswordChange"`
 	CreatedAt                 time.Time          `bson:"createdAt"`
@@ -87,11 +85,6 @@ func (r *mongoRepository) Upsert(ctx context.Context, p *Policy) error {
 	filter := bson.M{"key": p.Key}
 	opts := options.Update().SetUpsert(true)
 
-	roles := doc.Require2FARoles
-	if roles == nil {
-		roles = []string{}
-	}
-
 	setDoc := bson.M{
 		"key":                       doc.Key,
 		"passwordMinLength":         doc.PasswordMinLength,
@@ -101,8 +94,6 @@ func (r *mongoRepository) Upsert(ctx context.Context, p *Policy) error {
 		"sessionIdleTimeoutMinutes": doc.SessionIdleTimeoutMinutes,
 		"sessionMaxAgeMinutes":      doc.SessionMaxAgeMinutes,
 		"maxConcurrentSessions":     doc.MaxConcurrentSessions,
-		"require2FAGlobal":          doc.Require2FAGlobal,
-		"require2FARoles":           roles,
 		"notifyOnNewLogin":          doc.NotifyOnNewLogin,
 		"notifyOnPasswordChange":    doc.NotifyOnPasswordChange,
 		"updatedAt":                 doc.UpdatedAt,
@@ -134,10 +125,6 @@ func (r *mongoRepository) Upsert(ctx context.Context, p *Policy) error {
 }
 
 func toDoc(p *Policy) *policyDoc {
-	roles := p.Require2FARoles
-	if roles == nil {
-		roles = []string{}
-	}
 	doc := &policyDoc{
 		Key:                       p.Key,
 		PasswordMinLength:         p.PasswordMinLength,
@@ -147,8 +134,6 @@ func toDoc(p *Policy) *policyDoc {
 		SessionIdleTimeoutMinutes: p.SessionIdleTimeoutMinutes,
 		SessionMaxAgeMinutes:      p.SessionMaxAgeMinutes,
 		MaxConcurrentSessions:     p.MaxConcurrentSessions,
-		Require2FAGlobal:          p.Require2FAGlobal,
-		Require2FARoles:           roles,
 		NotifyOnNewLogin:          p.NotifyOnNewLogin,
 		NotifyOnPasswordChange:    p.NotifyOnPasswordChange,
 		CreatedAt:                 p.CreatedAt,
@@ -163,10 +148,6 @@ func toDoc(p *Policy) *policyDoc {
 }
 
 func fromDoc(doc *policyDoc) *Policy {
-	roles := doc.Require2FARoles
-	if roles == nil {
-		roles = []string{}
-	}
 	return &Policy{
 		ID:                        doc.ID.Hex(),
 		Key:                       doc.Key,
@@ -177,8 +158,6 @@ func fromDoc(doc *policyDoc) *Policy {
 		SessionIdleTimeoutMinutes: doc.SessionIdleTimeoutMinutes,
 		SessionMaxAgeMinutes:      doc.SessionMaxAgeMinutes,
 		MaxConcurrentSessions:     doc.MaxConcurrentSessions,
-		Require2FAGlobal:          doc.Require2FAGlobal,
-		Require2FARoles:           roles,
 		NotifyOnNewLogin:          doc.NotifyOnNewLogin,
 		NotifyOnPasswordChange:    doc.NotifyOnPasswordChange,
 		CreatedAt:                 doc.CreatedAt,

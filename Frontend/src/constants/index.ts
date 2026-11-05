@@ -237,6 +237,14 @@ export const NAV_ITEMS: NavItem[] = [
     roles: [UserRole.SUPER_ADMIN],
     group: "system",
   },
+    {
+    label: "گزارش مصرف هوش مصنوعی",
+    href: "/admin/ai-usage",
+    icon: "Bot",
+    module: PermissionModule.REPORTS,
+    roles: [UserRole.SUPER_ADMIN],
+    group: "system",
+  },
   {
     label: "پشتیبانی",
     href: "/support",
@@ -248,25 +256,18 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "تنظیمات", href: "/settings", icon: "Settings", module: PermissionModule.SETTINGS, group: "system" },
   { label: "سطل زباله", href: "/trash", icon: "Trash2", module: PermissionModule.SETTINGS, alwaysAllow: true, group: "system" },
   {
-    label: "لاگ حذف",
+    label: "تاریخچه فایل های حذف شده",
     href: "/admin/deletion-log",
     icon: "ScrollText",
     module: PermissionModule.USERS,
     roles: [UserRole.SUPER_ADMIN],
     group: "system",
   },
-  {
-    label: "لاگ فعالیت‌ها",
+
+    {
+    label: "تاریخچه فعالیت ها",
     href: "/activity-log",
     icon: "ScrollText",
-    module: PermissionModule.REPORTS,
-    roles: [UserRole.SUPER_ADMIN],
-    group: "system",
-  },
-  {
-    label: "پایش هوش مصنوعی",
-    href: "/admin/ai-usage",
-    icon: "Bot",
     module: PermissionModule.REPORTS,
     roles: [UserRole.SUPER_ADMIN],
     group: "system",

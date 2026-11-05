@@ -3,8 +3,6 @@ package user
 import (
 	"strings"
 	"time"
-
-	"github.com/soheil/amlak/backend/internal/security"
 )
 
 var defaultTeamAccents = []string{
@@ -32,19 +30,15 @@ func RoleLabelFA(role string) string {
 	}
 }
 
-func ToResponse(u *User, pol *security.Policy) *UserResponse {
-	return ToResponseForViewer(u, pol, "")
+func ToResponse(u *User) *UserResponse {
+	return ToResponseForViewer(u, "")
 }
 
 // ToResponseForViewer maps a user and optionally includes the recoverable password
 // when the viewer is SUPER_ADMIN and the target is a revealable staff role.
-func ToResponseForViewer(u *User, pol *security.Policy, viewerRole string) *UserResponse {
+func ToResponseForViewer(u *User, viewerRole string) *UserResponse {
 	if u == nil {
 		return nil
-	}
-	required := false
-	if pol != nil {
-		required = pol.RoleRequires2FA(u.Role)
 	}
 	langs := u.Languages
 	if langs == nil {
@@ -67,9 +61,7 @@ func ToResponseForViewer(u *User, pol *security.Policy, viewerRole string) *User
 		Accent:              u.Accent,
 		Rating:              u.Rating,
 		Deals:               u.Deals,
-		TwoFactorEnabled:    u.TwoFactorEnabled,
 		SecurityEmailAlerts: u.SecurityEmailAlerts,
-		TwoFactorRequired:   required,
 		CreatedAt:           u.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:           u.UpdatedAt.UTC().Format(time.RFC3339),
 	}
@@ -79,14 +71,14 @@ func ToResponseForViewer(u *User, pol *security.Policy, viewerRole string) *User
 	return res
 }
 
-func ToResponseList(users []*User, pol *security.Policy) []*UserResponse {
-	return ToResponseListForViewer(users, pol, "")
+func ToResponseList(users []*User) []*UserResponse {
+	return ToResponseListForViewer(users, "")
 }
 
-func ToResponseListForViewer(users []*User, pol *security.Policy, viewerRole string) []*UserResponse {
+func ToResponseListForViewer(users []*User, viewerRole string) []*UserResponse {
 	out := make([]*UserResponse, 0, len(users))
 	for _, u := range users {
-		out = append(out, ToResponseForViewer(u, pol, viewerRole))
+		out = append(out, ToResponseForViewer(u, viewerRole))
 	}
 	return out
 }

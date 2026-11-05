@@ -1300,12 +1300,8 @@ export interface User {
   createdAt: ISODateString;
   /** Present when returned from the real API. */
   updatedAt?: ISODateString;
-  /** Persisted preference — OTP challenge is phase-2. */
-  twoFactorEnabled?: boolean;
   /** Prefer security emails (subject to org notify policy). */
   securityEmailAlerts?: boolean;
-  /** True when org policy requires 2FA for this role. */
-  twoFactorRequired?: boolean;
   /** Recoverable staff password — only present for SUPER_ADMIN on GET/PUT /users. */
   password?: string;
 }
@@ -1449,8 +1445,6 @@ export interface SecurityPolicy {
   sessionIdleTimeoutMinutes: number;
   sessionMaxAgeMinutes: number;
   maxConcurrentSessions: number;
-  require2FAGlobal: boolean;
-  require2FARoles: UserRole[];
   notifyOnNewLogin: boolean;
   notifyOnPasswordChange: boolean;
   /** Env-based JWT access TTL — read-only. */

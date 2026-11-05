@@ -6,10 +6,6 @@ func ToResponse(p *Policy, accessTTLMinutes int) *PolicyResponse {
 	if p == nil {
 		return nil
 	}
-	roles := p.Require2FARoles
-	if roles == nil {
-		roles = []string{}
-	}
 	return &PolicyResponse{
 		ID:                        p.ID,
 		PasswordMinLength:         p.PasswordMinLength,
@@ -19,8 +15,6 @@ func ToResponse(p *Policy, accessTTLMinutes int) *PolicyResponse {
 		SessionIdleTimeoutMinutes: p.SessionIdleTimeoutMinutes,
 		SessionMaxAgeMinutes:      p.SessionMaxAgeMinutes,
 		MaxConcurrentSessions:     p.MaxConcurrentSessions,
-		Require2FAGlobal:          p.Require2FAGlobal,
-		Require2FARoles:           roles,
 		NotifyOnNewLogin:          p.NotifyOnNewLogin,
 		NotifyOnPasswordChange:    p.NotifyOnPasswordChange,
 		AccessTokenTTLMinutes:     accessTTLMinutes,

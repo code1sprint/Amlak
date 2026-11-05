@@ -135,18 +135,6 @@
     "updatedAt": "2025-06-10T08:00:00.000Z"
   },
   {
-    "id": "st-012",
-    "key": "two_factor_auth",
-    "label": "احراز هویت دو مرحله‌ای",
-    "value": "false",
-    "category": "SECURITY",
-    "type": "BOOLEAN",
-    "description": "الزام کاربران به احراز هویت دو مرحله‌ای هنگام ورود",
-    "isActive": false,
-    "createdAt": "2025-01-01T08:00:00.000Z",
-    "updatedAt": "2025-06-10T08:00:00.000Z"
-  },
-  {
     "id": "st-013",
     "key": "google_maps_api_key",
     "label": "کلید API نقشه‌های گوگل",

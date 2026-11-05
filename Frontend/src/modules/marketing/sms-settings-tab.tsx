@@ -23,6 +23,7 @@ import {
   updateMarketingSettings,
 } from "@/services/marketing-service";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { SelectField, type SelectOption } from "@/components/ui/select-field";
@@ -129,35 +130,43 @@ export function SMSSettingsTab() {
   return (
     <div className="w-full space-y-6">
       {/* Centralized Settings Notification Card */}
-      <div className="flex flex-col gap-4 rounded-xl border border-primary/20 bg-primary/5 p-4 sm:p-5 text-xs text-foreground md:flex-row md:items-center md:justify-between">
-        <div className="flex items-start gap-3">
-          <Info className="size-5 text-primary shrink-0 mt-0.5" />
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-sm">اتصال متمرکز به سامانه پیامک (SMS.ir)</span>
-              {settings?.hasApiKey ? (
-                <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium badge-success">
-                  کلید API فعال است
-                </span>
-              ) : (
-                <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium badge-warning">
-                  کلید API تنظیم نشده
-                </span>
-              )}
+      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/[0.08] via-primary/[0.03] to-background p-4 sm:p-5 shadow-xs">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary shadow-inner">
+              <Info className="size-5" />
             </div>
-            <p className="text-muted-foreground leading-relaxed">
-              کلید دسترسی و اتصال اصلی به سرویس پیامک SMS.ir به صورت متمرکز در بخش تنظیمات پیامکی سیستم مدیریت می‌شود و تمامی ماژول‌های CRM و مارکتینگ از آن بهره می‌برند.
-            </p>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="font-heading text-sm font-semibold sm:text-base text-foreground">
+                  اتصال متمرکز به سامانه پیامک (SMS.ir)
+                </h2>
+                {settings?.hasApiKey ? (
+                  <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] py-0 px-1.5 font-normal">
+                    کلید API فعال است
+                  </Badge>
+                ) : (
+                  <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[10px] py-0 px-1.5 font-normal">
+                    کلید API تنظیم نشده
+                  </Badge>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                کلید دسترسی و اتصال اصلی به سرویس پیامک SMS.ir به صورت متمرکز در بخش تنظیمات پیامکی سیستم مدیریت می‌شود و تمامی ماژول‌های CRM و مارکتینگ از آن بهره می‌برند.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Link href="/settings?tab=sms" className="shrink-0">
+              <Button variant="outline" size="sm" className="gap-1.5 text-xs">
+                <Settings className="size-3.5" />
+                <span>مدیریت کلید در تنظیمات سیستم</span>
+                <ExternalLink className="size-3" />
+              </Button>
+            </Link>
           </div>
         </div>
-
-        <Link href="/settings?tab=sms" className="shrink-0">
-          <Button variant="outline" size="sm" className="w-full md:w-auto flex items-center gap-1.5 text-xs bg-card">
-            <Settings className="size-3.5" />
-            <span>مدیریت کلید در تنظیمات سیستم</span>
-            <ExternalLink className="size-3" />
-          </Button>
-        </Link>
       </div>
 
       {/* Marketing Line Configuration */}

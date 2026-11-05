@@ -42,7 +42,7 @@ import { formatJalali } from "@/lib/jalali";
 const BREADCRUMBS: Breadcrumb[] = [
   { label: "داشبورد", href: "/dashboard" },
   { label: "تنظیمات مدیریت", href: "/admin/deletion-log" },
-  { label: "پایش هوش مصنوعی" },
+  { label: "گزارش مصرف هوش مصنوعی" },
 ];
 
 const TIME_RANGES = [
@@ -288,7 +288,7 @@ export default function AIUsageDashboardPage() {
     <div className="space-y-6 p-4 md:p-6 pb-20">
       {/* Page Header */}
       <PageHeader
-        title="پایش و مصرف مدل‌های هوش مصنوعی (AvalAI)"
+        title="پایش و مصرف مدل‌های هوش مصنوعی"
         description="نظارت لحظه‌ای بر اعتبار، هزینه‌ها، مصرف توکن‌ها و تراکنش‌های مدل‌های پردازشی املاک"
         breadcrumbs={BREADCRUMBS}
         actions={headerActions}
