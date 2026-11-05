@@ -300,4 +300,119 @@ class PreCallBriefingResponse(BaseModel):
     engine: str = "pre_call_briefing_v1"
 
 
+# --- AvalAI User / Usage Monitoring Schemas ---
+
+
+class CreditSourceGrant(BaseModel):
+    id: str = ""
+    description: str = ""
+    amount_irt: str = "0"
+    remaining_irt: str = "0"
+    end_date: str = ""
+    allowed_services: list[str] = Field(default_factory=list)
+    scope_details: dict[str, Any] = Field(default_factory=dict)
+
+
+class CreditSourcePackage(BaseModel):
+    id: str = ""
+    template_id: str = ""
+    name: str = ""
+    description: str = ""
+    amount_irt: str = "0"
+    remaining_irt: str = "0"
+    end_date: str = ""
+    allowed_services: list[str] = Field(default_factory=list)
+    scope_details: dict[str, Any] = Field(default_factory=dict)
+
+
+class CreditSources(BaseModel):
+    grants: list[CreditSourceGrant] = Field(default_factory=list)
+    packages: list[CreditSourcePackage] = Field(default_factory=list)
+
+
+class AICreditResponse(BaseModel):
+    limit: float = 0.0
+    remaining_irt: float = 0.0
+    remaining_unit: float = 0.0
+    total_unit: float = 0.0
+    exchange_rate: int = 0
+    account_tier: int = 0
+    credit_sources: CreditSources = Field(default_factory=CreditSources)
+
+
+class SummaryItem(BaseModel):
+    model: str | None = None
+    provider: str | None = None
+    date: str | None = None
+    hour: str | None = None
+    count: int = 0
+    total_tokens: int = 0
+    total_cost_unit: Any = "0"
+    total_cost_irt: Any = "0"
+
+
+class SummaryPeriod(BaseModel):
+    start: str = ""
+    end: str = ""
+    hours: int = 0
+
+
+class SummaryTotalsCost(BaseModel):
+    unit: str = "0"
+    paid_unit: str = "0"
+    paid_irt: str = "0"
+    paid_grant_irt: str = "0"
+
+
+class SummaryTotalsTokens(BaseModel):
+    total: int = 0
+    prompt: int = 0
+    completion: int = 0
+    reasoning: int = 0
+    cached: int = 0
+
+
+class SummaryTotals(BaseModel):
+    transactions: int = 0
+    tokens: SummaryTotalsTokens = Field(default_factory=SummaryTotalsTokens)
+    cost: SummaryTotalsCost = Field(default_factory=SummaryTotalsCost)
+
+
+class AISummaryResponse(BaseModel):
+    summary: list[SummaryItem] = Field(default_factory=list)
+    totals: SummaryTotals | None = None
+    by_model: list[dict[str, Any]] | None = None
+    breakdown: list[dict[str, Any]] | None = None
+    period: SummaryPeriod | None = None
+
+
+class TransactionTokens(BaseModel):
+    total: int = 0
+    prompt: int = 0
+    completion: int = 0
+    reasoning: int = 0
+    cached: int = 0
+
+
+class TransactionItem(BaseModel):
+    id: str = ""
+    created_at: str = ""
+    requested_at: str = ""
+    model: str = ""
+    provider: str = ""
+    status_code: int = 200
+    stream: bool = False
+    tokens: TransactionTokens = Field(default_factory=TransactionTokens)
+    safety_identifier: str | None = None
+
+
+class AITransactionsResponse(BaseModel):
+    transactions: list[TransactionItem] = Field(default_factory=list)
+    total: int = 0
+    page: int = 1
+    page_size: int = 50
+    has_more: bool = False
+
+
+
 

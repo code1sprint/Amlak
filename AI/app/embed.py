@@ -34,6 +34,9 @@ async def embed_texts(settings: Settings, texts: list[str]) -> tuple[list[list[f
         )
     except Exception as exc:
         log.exception("AvalAI embeddings failed: %s", exc)
+        err_str = str(exc).lower()
+        if "credit" in err_str and ("exhaust" in err_str or "not enough" in err_str or "429" in err_str):
+            raise RuntimeError("اعتبار مالی حساب AvalAI به پایان رسیده است. لطفاً نسبت به شارژ حساب اقدام کنید.") from exc
         raise RuntimeError(f"AvalAI embeddings error: {exc}") from exc
 
     by_index: dict[int, list[float]] = {}

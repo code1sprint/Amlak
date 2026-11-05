@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("[TICKETS_PROXY_GET_ERROR]", error);
     return NextResponse.json(
-      { ok: false, message: "خطا در برقراری ارتباط با سامانه پشتیبانی کاراپرداز." },
+      { ok: false, message: "خطا در برقراری ارتباط با سامانه پشتیبانی کاراپردازآوند." },
       { status: 502 },
     );
   }
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("[TICKETS_PROXY_POST_ERROR]", error);
     return NextResponse.json(
-      { ok: false, message: "خطا در ثبت تیکت در سامانه کاراپرداز." },
+      { ok: false, message: "خطا در ثبت تیکت در سامانه کاراپردازآوند." },
       { status: 502 },
     );
   }

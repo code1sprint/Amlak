@@ -18,7 +18,7 @@ export async function PATCH(
   } catch (error) {
     console.error("[TICKETS_PROXY_CLOSE_ERROR]", error);
     return NextResponse.json(
-      { ok: false, message: "خطا در بستن تیکت در کاراپرداز." },
+      { ok: false, message: "خطا در بستن تیکت در کاراپردازآوند." },
       { status: 502 },
     );
   }

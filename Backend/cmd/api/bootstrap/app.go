@@ -11,6 +11,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/activity"
 	"github.com/soheil/amlak/backend/internal/activitylog"
 	"github.com/soheil/amlak/backend/internal/agency"
+	"github.com/soheil/amlak/backend/internal/aiusage"
 	"github.com/soheil/amlak/backend/internal/assistant"
 	"github.com/soheil/amlak/backend/internal/auth"
 	"github.com/soheil/amlak/backend/internal/chat"
@@ -82,6 +83,8 @@ type App struct {
 	AssistantHandler    *assistant.Handler
 	ActivityLogHandler  *activitylog.Handler
 	ActivityLogService  activitylog.Service
+	AIUsageHandler      *aiusage.Handler
+	AIUsageService      aiusage.Service
 	LiveLocationHandler *livelocation.Handler
 	LiveLocationService livelocation.Service
 	ChatHandler         *chat.Handler
@@ -320,6 +323,13 @@ func NewApp(ctx context.Context) (*App, error) {
 	smsService.SetActivityRecorder(activityLogService)
 	authService.SetActivityRecorder(activityLogService)
 
+	var aiUsageClient *aiusage.Client
+	if aiURL := strings.TrimSpace(cfg.AI.ServiceURL); aiURL != "" {
+		aiUsageClient = aiusage.NewClient(aiURL, 20*time.Second)
+	}
+	aiUsageService := aiusage.NewService(aiUsageClient)
+	aiUsageHandler := aiusage.NewHandler(aiUsageService)
+
 	if mongoDB != nil {
 		if err := userService.EnsureIndexes(ctx); err != nil {
 			log.Warn("user indexes", zap.Error(err))
@@ -462,6 +472,8 @@ func NewApp(ctx context.Context) (*App, error) {
 		AssistantHandler:    assistantHandler,
 		ActivityLogHandler:  activityLogHandler,
 		ActivityLogService:  activityLogService,
+		AIUsageHandler:      aiUsageHandler,
+		AIUsageService:      aiUsageService,
 		LiveLocationHandler: liveLocHandler,
 		LiveLocationService: liveLocService,
 		ChatHandler:         chatHandler,

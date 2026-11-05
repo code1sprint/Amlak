@@ -3,6 +3,7 @@ package assistant
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -443,3 +444,27 @@ func TestResolvePerformanceRange_Presets(t *testing.T) {
 		t.Fatal("expected invalid preset error")
 	}
 }
+
+type errorAI struct {
+	err error
+}
+
+func (e *errorAI) Turn(ctx context.Context, req TurnRequest) (*TurnResponse, error) {
+	return nil, e.err
+}
+
+func TestSendMessage_CreditExhaustedReturnsFriendlyError(t *testing.T) {
+	ai := &errorAI{err: errors.New("Error code: 429 - Your account credit has been exhausted")}
+	svc := NewService(newMemRepo(), ai, &fakeCatalog{})
+	ctx := userCtx("u1", "CONSULTANT")
+	th, _ := svc.CreateThread(ctx, CreateThreadRequest{})
+
+	_, err := svc.SendMessage(ctx, th.ID, SendMessageRequest{Content: "سلام"})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if !strings.Contains(err.Error(), "اعتبار مالی حساب هوش مصنوعی به پایان رسیده است") {
+		t.Fatalf("unexpected error message: %v", err)
+	}
+}
+

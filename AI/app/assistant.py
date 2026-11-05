@@ -203,4 +203,7 @@ async def assistant_turn(
             log.warning("assistant model %s error: %r", model, exc)
             continue
 
+    err_str = str(last_err).lower()
+    if "credit" in err_str and ("exhaust" in err_str or "not enough" in err_str or "429" in err_str):
+        raise RuntimeError("اعتبار مالی حساب AvalAI به پایان رسیده است. لطفاً نسبت به شارژ حساب اقدام کنید.")
     raise RuntimeError(f"all AvalAI chat models failed: {last_err}")

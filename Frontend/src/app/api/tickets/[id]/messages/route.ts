@@ -18,7 +18,7 @@ export async function POST(
   } catch (error) {
     console.error("[TICKETS_PROXY_MESSAGE_ERROR]", error);
     return NextResponse.json(
-      { ok: false, message: "خطا در ارسال پاسخ به کاراپرداز." },
+      { ok: false, message: "خطا در ارسال پاسخ به کاراپردازآوند." },
       { status: 502 },
     );
   }

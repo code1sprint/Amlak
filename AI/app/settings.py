@@ -23,6 +23,10 @@ class Settings(BaseSettings):
         default="https://api.avalai.ir/v1",
         alias="AVALAI_BASE_URL",
     )
+    avalai_user_base_url: str = Field(
+        default="https://api.avalai.ir/user/v1",
+        alias="AVALAI_USER_BASE_URL",
+    )
     avalai_embed_model: str = Field(
         default="text-embedding-3-small",
         alias="AVALAI_EMBED_MODEL",

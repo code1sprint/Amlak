@@ -97,7 +97,7 @@ export function TicketConversationDialog({
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "OPEN":
-        return <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/20">در انتظار پاسخ کاراپرداز</Badge>;
+        return <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/20">در انتظار پاسخ کاراپردازآوند</Badge>;
       case "IN_PROGRESS":
         return <Badge variant="outline" className="bg-blue-500/10 text-blue-600 border-blue-500/20">در حال بررسی</Badge>;
       case "ANSWERED":

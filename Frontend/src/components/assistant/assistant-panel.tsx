@@ -299,8 +299,29 @@ export function AssistantPanel({
       });
       void refreshThreads();
     } catch (err) {
-      setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
-      toast.error(err instanceof Error ? err.message : "ارسال پیام ناموفق بود");
+      const rawMsg = err instanceof Error ? err.message : "ارسال پیام ناموفق بود";
+      const isCredit =
+        rawMsg.includes("اعتبار") ||
+        rawMsg.toLowerCase().includes("credit") ||
+        rawMsg.toLowerCase().includes("exhaust");
+
+      if (isCredit) {
+        const errorNotice: AssistantMessage = {
+          id: `err-${Date.now()}`,
+          threadId,
+          role: "assistant",
+          content:
+            "⚠️ **اعتبار مالی حساب هوش مصنوعی به پایان رسیده است.**\n\nبرای ادامه کار با دستیار هوشمند، لازم است حساب کاربری در AvalAI شارژ شود. در صورت داشتن دسترسی مدیریت، می‌توانید از منوی **پایش هوش مصنوعی** وضعیت موجودی را بررسی و حساب را شارژ فرمایید.",
+          createdAt: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, errorNotice]);
+        toast.error("اعتبار هوش مصنوعی به پایان رسیده است. لطفاً نسبت به شارژ حساب اقدام نمایید.", {
+          duration: 6000,
+        });
+      } else {
+        setMessages((prev) => prev.filter((m) => m.id !== optimistic.id));
+        toast.error(rawMsg);
+      }
     } finally {
       setSending(false);
       setPendingPrompt("");

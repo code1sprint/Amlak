@@ -148,6 +148,13 @@ func (a *App) registerRoutes() {
 	adminDeletion.POST("/:entityType/:id/recover", a.TrashHandler.AdminRecover)
 	adminDeletion.DELETE("/:entityType/:id", a.TrashHandler.AdminHardDelete)
 
+	if a.AIUsageHandler != nil {
+		adminAIUsage := protected.Group("/admin/ai-usage")
+		adminAIUsage.GET("/credit", a.AIUsageHandler.GetCredit)
+		adminAIUsage.GET("/summary", a.AIUsageHandler.GetSummary)
+		adminAIUsage.GET("/transactions", a.AIUsageHandler.GetTransactions)
+	}
+
 	locations := protected.Group("/locations")
 	locations.GET("", a.LocationHandler.All)
 	locations.GET("/provinces", a.LocationHandler.ListProvinces)

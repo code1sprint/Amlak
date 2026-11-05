@@ -25,7 +25,7 @@ export async function getTickets(
   });
 
   if (!res.ok) {
-    throw new Error("خطا در دریافت لیست تیکت‌ها از کاراپرداز.");
+    throw new Error("خطا در دریافت لیست تیکت‌ها از کاراپردازآوند.");
   }
 
   const data = await res.json();

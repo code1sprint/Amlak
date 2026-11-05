@@ -82,7 +82,7 @@ export function CreateTicketDialog({
         <DialogHeader>
           <DialogTitle className="text-base font-bold">ثبت تیکت پشتیبانی جدید</DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            پیام شما مستقیماً برای تیم فنی و توسعه‌دهنده کاراپرداز ارسال خواهد شد.
+            پیام شما مستقیماً برای تیم فنی و توسعه‌دهنده کاراپردازآوند ارسال خواهد شد.
           </DialogDescription>
         </DialogHeader>
 
@@ -155,7 +155,7 @@ export function CreateTicketDialog({
               انصراف
             </Button>
             <Button type="submit" size="sm" disabled={isSubmitting || !subject.trim()}>
-              {isSubmitting ? "در حال ثبت..." : "ارسال تیکت به کاراپرداز"}
+              {isSubmitting ? "در حال ثبت..." : "ارسال تیکت به کاراپردازآوند"}
             </Button>
           </DialogFooter>
         </form>

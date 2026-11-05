@@ -91,7 +91,7 @@ export default function SupportPage() {
       <Tabs defaultValue="tickets">
         <TabsList className="flex-wrap">
           <TabsTrigger value="tickets" className="gap-1.5 font-bold">
-            <LifeBuoyIcon className="h-4 w-4" /> تیکت‌های پشتیبانی کاراپرداز
+            <LifeBuoyIcon className="h-4 w-4" /> تیکت‌های پشتیبانی کاراپردازآوند
           </TabsTrigger>
           <TabsTrigger value="kb" className="gap-1.5">
             <BookOpenIcon className="h-4 w-4" /> دانش‌نامه و راهنمای پنل

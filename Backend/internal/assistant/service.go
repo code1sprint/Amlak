@@ -2,6 +2,7 @@ package assistant
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"unicode/utf8"
 
@@ -165,7 +166,12 @@ func (s *service) SendMessage(ctx context.Context, threadID string, req SendMess
 			System:   systemPrompt,
 		})
 		if err != nil {
-			return nil, errormap.New(502, "assistant AI failed: "+err.Error(), errormap.ErrInternal)
+			errStr := strings.ToLower(err.Error())
+			if strings.Contains(errStr, "credit") || strings.Contains(errStr, "exhaust") || strings.Contains(err.Error(), "اعتبار") || strings.Contains(err.Error(), "شارژ") {
+				msg := "اعتبار مالی حساب هوش مصنوعی به پایان رسیده است. لطفاً نسبت به شارژ حساب اقدام فرمایید."
+				return nil, errormap.New(402, msg, errors.New(msg))
+			}
+			return nil, errormap.New(502, "ارتباط با سرویس هوش مصنوعی برقرار نشد: "+err.Error(), errormap.ErrInternal)
 		}
 		lastModel = turn.Model
 

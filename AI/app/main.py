@@ -10,9 +10,13 @@ from app.assistant import assistant_turn
 from app.brief import generate_kpi_brief
 from app.embed import embed_texts
 from app.explain import explain_matches
+from app.usage import get_avalai_credit, get_avalai_summary, get_avalai_transactions
 from app.schemas import (
     ActivityAnalyzeRequest,
     ActivityAnalyzeResponse,
+    AICreditResponse,
+    AISummaryResponse,
+    AITransactionsResponse,
     AssistantTurnRequest,
     AssistantTurnResponse,
     EmbedRequest,
@@ -145,6 +149,75 @@ async def activity_pre_call_briefing_endpoint(req: PreCallBriefingRequest) -> Pr
     except Exception as exc:  # noqa: BLE001
         log.exception("pre-call briefing failed")
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/v1/usage/credit", response_model=AICreditResponse)
+async def usage_credit_endpoint(refresh: bool = False) -> AICreditResponse:
+    s = get_settings()
+    if not s.is_configured:
+        raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
+    try:
+        return await get_avalai_credit(s, force_refresh=refresh)
+    except Exception as exc:  # noqa: BLE001
+        log.exception("get_avalai_credit failed")
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/v1/usage/summary", response_model=AISummaryResponse)
+async def usage_summary_endpoint(
+    hours_ago: int | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    group_by: str = "model",
+    refresh: bool = False,
+) -> AISummaryResponse:
+    s = get_settings()
+    if not s.is_configured:
+        raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
+    try:
+        return await get_avalai_summary(
+            s,
+            hours_ago=hours_ago,
+            start_date=start_date,
+            end_date=end_date,
+            group_by=group_by,
+            force_refresh=refresh,
+        )
+    except Exception as exc:  # noqa: BLE001
+        log.exception("get_avalai_summary failed")
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/v1/usage/transactions", response_model=AITransactionsResponse)
+async def usage_transactions_endpoint(
+    hours_ago: int | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    page: int = 1,
+    page_size: int = 50,
+    model: str | None = None,
+    status_code: int | None = None,
+    refresh: bool = False,
+) -> AITransactionsResponse:
+    s = get_settings()
+    if not s.is_configured:
+        raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
+    try:
+        return await get_avalai_transactions(
+            s,
+            hours_ago=hours_ago,
+            start_date=start_date,
+            end_date=end_date,
+            page=page,
+            page_size=page_size,
+            model=model,
+            status_code=status_code,
+            force_refresh=refresh,
+        )
+    except Exception as exc:  # noqa: BLE001
+        log.exception("get_avalai_transactions failed")
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
 
 
 

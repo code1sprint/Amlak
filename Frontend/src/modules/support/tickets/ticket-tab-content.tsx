@@ -60,7 +60,7 @@ export function TicketTabContent() {
           </Badge>
         );
       case "ANSWERED":
-        return <Badge className="bg-sky-600 text-white shadow-xs">پاسخ کاراپرداز رسید</Badge>;
+        return <Badge className="bg-sky-600 text-white shadow-xs">پاسخ کاراپردازآوند رسید</Badge>;
       case "RESOLVED":
         return (
           <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
@@ -85,11 +85,11 @@ export function TicketTabContent() {
                 <LifeBuoyIcon className="size-4" />
               </span>
               <h3 className="text-base font-bold text-foreground">
-                پشتیبانی فنی و تیکتینگ کاراپرداز
+                پشتیبانی فنی و تیکتینگ کاراپردازآوند
               </h3>
             </div>
             <p className="text-xs text-muted-foreground">
-              در صورت بروز هرگونه اختلال، درخواست قابلیت یا راهنمایی در سامانه، تیکت خود را ثبت کنید تا مستقیماً به تیم مهندسی کاراپرداز ارجاع شود.
+              در صورت بروز هرگونه اختلال، درخواست قابلیت یا راهنمایی در سامانه، تیکت خود را ثبت کنید تا مستقیماً به تیم مهندسی کاراپردازآوند ارجاع شود.
             </p>
           </div>
 
@@ -135,7 +135,7 @@ export function TicketTabContent() {
         <EmptyState
           icon={MessageSquareIcon}
           title="هیچ تیکت پشتیبانی فعالی ندارید"
-          description="تاکنون تیکتی از سمت شما برای پشتیبانی کاراپرداز ارسال نشده است."
+          description="تاکنون تیکتی از سمت شما برای پشتیبانی کاراپردازآوند ارسال نشده است."
           action={
             <Button
               size="sm"
@@ -171,7 +171,7 @@ export function TicketTabContent() {
                     </h4>
                     {lastMsg && (
                       <p className="mt-1 text-xs text-muted-foreground line-clamp-2 leading-relaxed">
-                        {lastMsg.senderRole === "SUPPORT_AGENT" ? "🛡️ کاراپرداز: " : "شما: "}
+                        {lastMsg.senderRole === "SUPPORT_AGENT" ? "🛡️ کاراپردازآوند: " : "شما: "}
                         {lastMsg.message}
                       </p>
                     )}
