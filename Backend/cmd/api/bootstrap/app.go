@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -337,6 +338,19 @@ func NewApp(ctx context.Context) (*App, error) {
 	marketingRepo := marketing.NewRepository(mongoDB)
 	marketingClient := marketing.NewSMSClient(cfg.Marketing.BaseURL)
 	marketingService := marketing.NewService(marketingRepo, marketingClient, cfg.Marketing, userService)
+	if smsRepo != nil {
+		marketingService.SetGlobalSMSProvider(func(ctx context.Context) (string, string, error) {
+			st, err := smsRepo.GetSettings(ctx)
+			if err != nil || st == nil {
+				return "", "", err
+			}
+			var line string
+			if st.LineNumber > 0 {
+				line = strconv.FormatInt(st.LineNumber, 10)
+			}
+			return st.APIKey, line, nil
+		})
+	}
 	marketingHandler := marketing.NewHandler(marketingService)
 
 	if mongoDB != nil {

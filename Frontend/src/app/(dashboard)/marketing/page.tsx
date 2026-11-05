@@ -169,8 +169,8 @@ export default function MarketingPage() {
                 value="settings"
                 className="flex-none gap-2 px-4 py-2 text-xs sm:text-sm font-medium lg:min-w-0 lg:flex-1 rounded-lg"
               >
-                <Settings className="size-4 shrink-0 text-muted-foreground" />
-                <span className="whitespace-nowrap lg:truncate">تنظیمات پنل</span>
+                <Smartphone className="size-4 shrink-0 text-muted-foreground" />
+                <span className="whitespace-nowrap lg:truncate">وضعیت و خط ارسال</span>
               </TabsTrigger>
             )}
           </TabsList>

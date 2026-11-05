@@ -25,6 +25,7 @@ const (
 type Service interface {
 	EnsureIndexes(ctx context.Context) error
 	SeedDefaultTemplates(ctx context.Context) error
+	SetGlobalSMSProvider(provider GlobalSMSProviderFunc)
 
 	// Overall Stats & Settings
 	GetStats(ctx context.Context) (*StatsResponse, error)
@@ -54,12 +55,19 @@ type Service interface {
 	DeleteTemplate(ctx context.Context, id string) error
 }
 
+type GlobalSMSProviderFunc func(ctx context.Context) (apiKey string, defaultLine string, err error)
+
 type service struct {
-	repo        Repository
-	smsClient   SMSClient
-	cfg         config.MarketingConfig
-	userLookup  user.Service
-	activeLocks sync.Map // campaignID -> bool (guards against concurrent send/retry)
+	repo              Repository
+	smsClient         SMSClient
+	cfg               config.MarketingConfig
+	userLookup        user.Service
+	globalSMSProvider GlobalSMSProviderFunc
+	activeLocks       sync.Map // campaignID -> bool (guards against concurrent send/retry)
+}
+
+func (s *service) SetGlobalSMSProvider(provider GlobalSMSProviderFunc) {
+	s.globalSMSProvider = provider
 }
 
 func NewService(repo Repository, smsClient SMSClient, cfg config.MarketingConfig, userLookup user.Service) Service {
@@ -78,12 +86,13 @@ func (s *service) EnsureIndexes(ctx context.Context) error {
 	return s.repo.EnsureIndexes(ctx)
 }
 
-// resolveCredentials returns the active API key, base URL, and default line (checking DB settings first, falling back to config).
+// resolveCredentials returns the active API key, base URL, and default line (checking DB settings first, falling back to global SMS panel settings, then config).
 func (s *service) resolveCredentials(ctx context.Context) (apiKey, baseURL, defaultLine string) {
 	apiKey = s.cfg.APIKey
 	baseURL = s.cfg.BaseURL
 	defaultLine = s.cfg.DefaultLine
 
+	// 1. Check marketing settings in DB
 	if dbSettings, err := s.repo.GetSettings(ctx); err == nil && dbSettings != nil {
 		if strings.TrimSpace(dbSettings.APIKey) != "" {
 			apiKey = strings.TrimSpace(dbSettings.APIKey)
@@ -95,6 +104,19 @@ func (s *service) resolveCredentials(ctx context.Context) (apiKey, baseURL, defa
 			defaultLine = strings.TrimSpace(dbSettings.DefaultLine)
 		}
 	}
+
+	// 2. If API key or default line is still empty, fall back to global SMS panel settings
+	if s.globalSMSProvider != nil && (apiKey == "" || defaultLine == "") {
+		if gKey, gLine, err := s.globalSMSProvider(ctx); err == nil {
+			if apiKey == "" && strings.TrimSpace(gKey) != "" {
+				apiKey = strings.TrimSpace(gKey)
+			}
+			if defaultLine == "" && strings.TrimSpace(gLine) != "" {
+				defaultLine = strings.TrimSpace(gLine)
+			}
+		}
+	}
+
 	if baseURL == "" {
 		baseURL = DefaultBaseURL
 	}
