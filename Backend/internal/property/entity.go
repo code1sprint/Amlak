@@ -176,6 +176,7 @@ type Property struct {
 	Status                string
 	OwnerCustomerID       string
 	ConsultantID          string
+	ConsultantName        string
 	Description           string
 	DealType              string
 	// ListingMode is READY (default) or PRE_SALE. Synced from DealType on save
@@ -239,6 +240,8 @@ type Property struct {
 	FileOwnership          string
 	FileScope              string
 	PublishNationalNetwork bool
+	PublishToSite          bool
+	SoldAt                 *time.Time
 	IsConfidential         bool
 	FollowerIDs            []string
 	PrivateNotes           string

@@ -113,6 +113,7 @@ type propertyDoc struct {
 	Status                  string             `bson:"status"`
 	OwnerCustomerID         string             `bson:"ownerCustomerId"`
 	ConsultantID            string             `bson:"consultantId"`
+	ConsultantName          string             `bson:"consultantName,omitempty"`
 	Description             string             `bson:"description"`
 	DealType                string             `bson:"dealType"`
 	ListingMode             string             `bson:"listingMode"`
@@ -172,6 +173,8 @@ type propertyDoc struct {
 	FileOwnership          string   `bson:"fileOwnership"`
 	FileScope              string   `bson:"fileScope"`
 	PublishNationalNetwork bool     `bson:"publishNationalNetwork"`
+	PublishToSite          bool     `bson:"publishToSite"`
+	SoldAt                 *time.Time `bson:"soldAt,omitempty"`
 	IsConfidential         bool     `bson:"isConfidential"`
 	FollowerIDs            []string `bson:"followerIds"`
 	PrivateNotes           string   `bson:"privateNotes"`
@@ -1199,6 +1202,7 @@ func toDoc(p *Property) *propertyDoc {
 		Status:                  p.Status,
 		OwnerCustomerID:         strings.TrimSpace(p.OwnerCustomerID),
 		ConsultantID:            strings.TrimSpace(p.ConsultantID),
+		ConsultantName:          strings.TrimSpace(p.ConsultantName),
 		Description:             p.Description,
 		DealType:                p.DealType,
 		ListingMode:             strings.TrimSpace(p.ListingMode),
@@ -1253,6 +1257,8 @@ func toDoc(p *Property) *propertyDoc {
 		FileOwnership:           strings.TrimSpace(p.FileOwnership),
 		FileScope:               strings.TrimSpace(p.FileScope),
 		PublishNationalNetwork:  p.PublishNationalNetwork,
+		PublishToSite:          p.PublishToSite,
+		SoldAt:                 p.SoldAt,
 		IsConfidential:          p.IsConfidential,
 		FollowerIDs:             stringSlicesOrEmpty(p.FollowerIDs),
 		PrivateNotes:            p.PrivateNotes,
@@ -1341,6 +1347,7 @@ func fromDoc(doc *propertyDoc) *Property {
 		Status:                  doc.Status,
 		OwnerCustomerID:         doc.OwnerCustomerID,
 		ConsultantID:            doc.ConsultantID,
+		ConsultantName:          doc.ConsultantName,
 		Description:             doc.Description,
 		DealType:                doc.DealType,
 		ListingMode:             doc.ListingMode,
@@ -1395,6 +1402,8 @@ func fromDoc(doc *propertyDoc) *Property {
 		FileOwnership:           doc.FileOwnership,
 		FileScope:               doc.FileScope,
 		PublishNationalNetwork:  doc.PublishNationalNetwork,
+		PublishToSite:          doc.PublishToSite,
+		SoldAt:                 doc.SoldAt,
 		IsConfidential:          doc.IsConfidential,
 		FollowerIDs:             stringSlicesOrEmpty(doc.FollowerIDs),
 		PrivateNotes:            doc.PrivateNotes,

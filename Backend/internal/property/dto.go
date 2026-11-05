@@ -1,5 +1,7 @@
 package property
 
+import "time"
+
 type CreatePropertyRequest struct {
 	// ID is an optional pre-allocated publicId (from image upload). Not Mongo ObjectID.
 	ID                      string      `json:"id" validate:"omitempty"`
@@ -123,6 +125,8 @@ type CreatePropertyRequest struct {
 	FileOwnership          string   `json:"fileOwnership" validate:"omitempty"`
 	FileScope              string   `json:"fileScope" validate:"omitempty"`
 	PublishNationalNetwork bool     `json:"publishNationalNetwork"`
+	PublishToSite          *bool    `json:"publishToSite" validate:"omitempty"`
+	ConsultantName         string   `json:"consultantName" validate:"omitempty"`
 	IsConfidential         bool     `json:"isConfidential"`
 	FollowerIDs            []string `json:"followerIds" validate:"omitempty"`
 	PrivateNotes           string   `json:"privateNotes" validate:"omitempty"`
@@ -253,6 +257,9 @@ type UpdatePropertyRequest struct {
 	FileOwnership          *string  `json:"fileOwnership" validate:"omitempty"`
 	FileScope              *string  `json:"fileScope" validate:"omitempty"`
 	PublishNationalNetwork *bool    `json:"publishNationalNetwork" validate:"omitempty"`
+	PublishToSite          *bool    `json:"publishToSite" validate:"omitempty"`
+	SoldAt                 *time.Time `json:"soldAt" validate:"omitempty"`
+	ConsultantName         *string  `json:"consultantName" validate:"omitempty"`
 	IsConfidential         *bool    `json:"isConfidential" validate:"omitempty"`
 	FollowerIDs            []string `json:"followerIds" validate:"omitempty"`
 	PrivateNotes           *string  `json:"privateNotes" validate:"omitempty"`
@@ -383,6 +390,7 @@ type PropertyResponse struct {
 	OwnerCustomerID         string      `json:"ownerCustomerId"`
 	OwnerID                 string      `json:"ownerId"`
 	ConsultantID            string      `json:"consultantId"`
+	ConsultantName          string      `json:"consultantName,omitempty"`
 	Description             string      `json:"description"`
 	DealType                string      `json:"dealType"`
 	ListingMode             string      `json:"listingMode,omitempty"`
@@ -446,6 +454,8 @@ type PropertyResponse struct {
 	FileOwnership          string `json:"fileOwnership,omitempty"`
 	FileScope              string `json:"fileScope,omitempty"`
 	PublishNationalNetwork bool   `json:"publishNationalNetwork"`
+	PublishToSite          bool   `json:"publishToSite"`
+	SoldAt                 *time.Time `json:"soldAt,omitempty"`
 	IsConfidential         bool   `json:"isConfidential"`
 	// FollowerIDs are agency team collaborator user IDs (unused for CONSULTANT ownership).
 	FollowerIDs     []string `json:"followerIds"`
