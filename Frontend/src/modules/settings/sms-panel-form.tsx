@@ -319,7 +319,7 @@ export function SmsPanelForm() {
               }
             />
             <p className="text-xs text-muted-foreground">
-              پارامترها: NAME، DATE، TIME — پیش‌فرض ۲۹۲۹۷۲
+              پارامترها: NAME، DATE، TIME، ACTIVITY_TYPE — پیش‌فرض ۲۹۲۹۷۲
             </p>
           </div>
           <div className="space-y-1.5">
@@ -338,7 +338,7 @@ export function SmsPanelForm() {
               }
             />
             <p className="text-xs text-muted-foreground">
-              پارامترها: NAME، DATE، TIME، CUSTOMER_NAME — پیش‌فرض ۲۳۳۷۹۹
+              پارامترها: NAME، DATE، TIME، CUSTOMER_NAME، ACTIVITY_TYPE — پیش‌فرض ۲۳۳۷۹۹
             </p>
           </div>
           <div className="space-y-1.5">

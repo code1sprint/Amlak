@@ -30,8 +30,8 @@ type Settings struct {
 	ID                string
 	Key               string
 	Enabled           bool
-	TemplateID        int // customer template (NAME, DATE, TIME)
-	StaffTemplateID   int // staff template (NAME, DATE, TIME, CUSTOMER_NAME)
+	TemplateID        int // customer template (NAME, DATE, TIME, ACTIVITY_TYPE)
+	StaffTemplateID   int // staff template (NAME, DATE, TIME, CUSTOMER_NAME, ACTIVITY_TYPE)
 	LineNumber        int64
 	SenderName        string
 	ReminderOffsetMin int

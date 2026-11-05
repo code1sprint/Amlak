@@ -8,7 +8,7 @@ export interface SmsSettings {
   id: string;
   enabled: boolean;
   templateId: number;
-  /** Staff/consultant/super-admin verify template (NAME, DATE, TIME, CUSTOMER_NAME). */
+  /** Staff/consultant/super-admin verify template (NAME, DATE, TIME, CUSTOMER_NAME, ACTIVITY_TYPE). */
   staffTemplateId: number;
   lineNumber: number;
   senderName: string;
@@ -100,6 +100,7 @@ export interface SmsPreviewRequest {
   dateJalali: string;
   timeJalali: string;
   activityId?: string;
+  activityType?: string;
   sendReminder?: boolean;
   /** حضور حتمی مدیر ارشد — include SA in staff SMS. */
   notifySuperAdmin?: boolean;

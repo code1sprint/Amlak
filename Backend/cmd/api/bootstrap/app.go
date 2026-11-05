@@ -206,6 +206,7 @@ func NewApp(ctx context.Context) (*App, error) {
 	})
 	smsService := sms.NewService(smsRepo, smsClient, cfg.SMS.APIKey, cfg.SMS.BaseURL, cfg.SMS.TemplateID, cfg.SMS.StaffTemplateID, cfg.SMS.AllowedIP, cfg.SMS.Enabled, userService)
 	smsService.SetCustomerLookup(customerService)
+	smsService.SetActivityLookup(smsActivityAdapter{repo: activityRepo})
 	smsHandler := sms.NewHandler(smsService)
 
 	notifyRepo := notification.NewRepository(mongoDB)
@@ -611,4 +612,19 @@ func (a activityActorAdapter) FindActivityActor(ctx context.Context, id string) 
 		return nil, nil
 	}
 	return &activitylog.UserInfo{Name: u.Name, Role: u.Role, Avatar: u.Avatar}, nil
+}
+
+type smsActivityAdapter struct {
+	repo activity.Repository
+}
+
+func (a smsActivityAdapter) GetActivityType(ctx context.Context, id string) (string, error) {
+	act, err := a.repo.FindByID(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if act == nil {
+		return "", nil
+	}
+	return act.Type, nil
 }
