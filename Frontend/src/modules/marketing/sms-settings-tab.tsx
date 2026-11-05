@@ -127,7 +127,7 @@ export function SMSSettingsTab() {
   }));
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       {/* Centralized Settings Notification Card */}
       <div className="flex flex-col gap-4 rounded-xl border border-primary/20 bg-primary/5 p-4 sm:p-5 text-xs text-foreground md:flex-row md:items-center md:justify-between">
         <div className="flex items-start gap-3">

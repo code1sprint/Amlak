@@ -222,7 +222,7 @@ export default function CampaignDetailPage() {
   const hasRemaining = campaign.remainingCount > 0;
 
   return (
-    <div className="space-y-6">
+    <div className="w-full space-y-6">
       {/* Page Header */}
       <PageHeader
         title={campaign.title}

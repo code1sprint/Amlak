@@ -386,7 +386,7 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="w-full space-y-6">
       {/* Header banner */}
       <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm md:flex-row md:items-center md:justify-between">
         <div className="space-y-1">

@@ -155,7 +155,7 @@ export function TemplateManagerTab() {
   const formStats = calculateSMSStats(formText);
 
   return (
-    <div className="space-y-4">
+    <div className="w-full space-y-4">
       {/* Search and Action Bar */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-1 items-center gap-2">

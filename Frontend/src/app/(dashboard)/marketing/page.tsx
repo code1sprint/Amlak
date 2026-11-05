@@ -76,7 +76,7 @@ export default function MarketingPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="w-full space-y-6">
       {/* Header */}
       <PageHeader
         title="مارکتینگ و پیامک"

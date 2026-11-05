@@ -106,7 +106,7 @@ export function CampaignHistoryTab() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="w-full space-y-4">
       {/* Search and Filters */}
       <Card className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 md:grid-cols-4">
         <div className="relative">

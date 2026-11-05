@@ -333,7 +333,7 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
     filteredCustomers.every((c) => selectedCustomerIds.has(c.id));
 
   return (
-    <div className="space-y-6">
+    <div className="w-full space-y-6">
       {/* Top Banner & Info */}
       <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm md:flex-row md:items-center md:justify-between">
         <div className="space-y-1">
