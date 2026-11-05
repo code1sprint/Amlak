@@ -1258,6 +1258,9 @@ export interface Property {
   fileOwnership?: FileOwnership;
   fileScope?: FileScope | "";
   publishNationalNetwork?: boolean;
+  publishToSite?: boolean;
+  soldAt?: ISODateString;
+  consultantName?: string;
   isConfidential?: boolean;
   /** Agency team collaborator user IDs (ignored for CONSULTANT / no-team files). */
   followerIds?: string[];
@@ -1603,6 +1606,10 @@ export interface LandingFeaturedProperty {
   gallery: number;
   accent: string;
   featured?: boolean;
+  consultantName?: string;
+  isSold?: boolean;
+  isRented?: boolean;
+  soldAt?: string;
   /** Filter metadata (sanitized / overlay, not raw CRM). */
   city?: string;
   district?: string;

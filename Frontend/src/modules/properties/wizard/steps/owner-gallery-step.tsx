@@ -22,6 +22,8 @@ import {
   type User,
 } from "@/types";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PhoneInput } from "@/components/ui/phone-input";
 import {
@@ -421,6 +423,30 @@ export function OwnerGalleryStep({
               )}
             />
           </Field>
+
+          <div className="flex flex-col justify-end">
+            <Controller
+              control={control}
+              name="publishToSite"
+              render={({ field }) => (
+                <div className="flex items-center justify-between rounded-lg border p-3 shadow-xs">
+                  <div className="space-y-0.5">
+                    <Label htmlFor="publishToSite" className="text-sm font-medium cursor-pointer">
+                      انتشار در وب‌سایت عمومی
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      نمایش خودکار این فایل در وب‌سایت و بخش املاک
+                    </p>
+                  </div>
+                  <Switch
+                    id="publishToSite"
+                    checked={field.value ?? true}
+                    onCheckedChange={field.onChange}
+                  />
+                </div>
+              )}
+            />
+          </div>
         </div>
 
         <SectionTitle title="توضیحات تکمیلی" />
