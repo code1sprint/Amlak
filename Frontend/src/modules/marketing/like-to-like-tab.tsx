@@ -37,13 +37,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SelectField, type SelectOption } from "@/components/ui/select-field";
 import {
   Dialog,
   DialogContent,
@@ -103,6 +97,27 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
   const [rowSearch, setRowSearch] = React.useState("");
   const [page, setPage] = React.useState(1);
   const pageSize = 20;
+
+  const lineOptions: SelectOption[] = React.useMemo(
+    () => lines.map((ln) => ({ value: ln, label: ln })),
+    [lines],
+  );
+
+  const templateOptions: SelectOption[] = React.useMemo(
+    () => templates.map((tpl) => ({ value: tpl.id, label: tpl.title })),
+    [templates],
+  );
+
+  const crmRoleOptions: SelectOption[] = React.useMemo(
+    () => [
+      { value: "ALL", label: "همه نقش‌ها" },
+      ...Object.values(CustomerRole).map((r) => ({
+        value: r,
+        label: CUSTOMER_ROLE_LABELS[r],
+      })),
+    ],
+    [],
+  );
 
   // Load templates & lines
   React.useEffect(() => {
@@ -419,36 +434,26 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
 
         <div className="space-y-1">
           <label className="text-xs font-medium text-muted-foreground">خط ارسال پیامک</label>
-          <Select value={selectedLine} onValueChange={(val) => setSelectedLine(val || "")}>
-            <SelectTrigger className="text-xs font-mono">
-              <SelectValue placeholder="انتخاب خط" />
-            </SelectTrigger>
-            <SelectContent>
-              {lines.map((ln) => (
-                <SelectItem key={ln} value={ln} className="font-mono">
-                  {ln}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <SelectField
+            value={selectedLine}
+            onValueChange={(val) => setSelectedLine(val || "")}
+            options={lineOptions}
+            placeholder="انتخاب خط"
+            triggerClassName="text-xs font-mono h-9"
+          />
         </div>
 
         <div className="space-y-1">
           <label className="text-xs font-medium text-muted-foreground">
             جایگزینی متغیرها از قالب
           </label>
-          <Select value={selectedTemplateId} onValueChange={(val) => handleApplyTemplateToRecipients(val || "")}>
-            <SelectTrigger className="text-xs">
-              <SelectValue placeholder="انتخاب قالب شخصی‌سازی..." />
-            </SelectTrigger>
-            <SelectContent>
-              {templates.map((tpl) => (
-                <SelectItem key={tpl.id} value={tpl.id}>
-                  {tpl.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <SelectField
+            value={selectedTemplateId}
+            onValueChange={(val) => handleApplyTemplateToRecipients(val || "")}
+            options={templateOptions}
+            placeholder="انتخاب قالب شخصی‌سازی..."
+            triggerClassName="text-xs h-9"
+          />
         </div>
 
         <div className="flex items-end">
@@ -651,19 +656,13 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
                 className="pr-9 text-xs"
               />
             </div>
-            <Select value={crmRoleFilter} onValueChange={(val) => setCrmRoleFilter(val || "ALL")}>
-              <SelectTrigger className="w-40 text-xs">
-                <SelectValue placeholder="نقش" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">همه نقش‌ها</SelectItem>
-                {Object.values(CustomerRole).map((r) => (
-                  <SelectItem key={r} value={r}>
-                    {CUSTOMER_ROLE_LABELS[r]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SelectField
+              value={crmRoleFilter}
+              onValueChange={(val) => setCrmRoleFilter(val || "ALL")}
+              options={crmRoleOptions}
+              placeholder="نقش"
+              triggerClassName="w-40 text-xs h-9"
+            />
           </div>
 
           <div className="flex-1 overflow-y-auto space-y-1.5 border rounded-lg p-2 max-h-[400px]">

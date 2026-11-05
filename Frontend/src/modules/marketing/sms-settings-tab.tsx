@@ -142,9 +142,9 @@ export function SMSSettingsTab() {
               کلید دسترسی (X-API-KEY)
             </label>
             {settings?.hasApiKey && (
-              <Badge variant="outline" className="text-[10px] text-emerald-600 border-emerald-300">
+              <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium badge-success">
                 کلید فعال است
-              </Badge>
+              </span>
             )}
           </div>
           <Input

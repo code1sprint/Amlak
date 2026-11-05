@@ -35,13 +35,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SelectField, type SelectOption } from "@/components/ui/select-field";
 import {
   Dialog,
   DialogContent,
@@ -130,6 +124,30 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
   }, [searchTerm]);
 
   // Filtered customers
+  const roleOptions: SelectOption[] = React.useMemo(
+    () => [
+      { value: "ALL", label: "همه نقش‌ها" },
+      ...Object.values(CustomerRole).map((r) => ({
+        value: r,
+        label: CUSTOMER_ROLE_LABELS[r],
+      })),
+    ],
+    [],
+  );
+
+  const lineOptions: SelectOption[] = React.useMemo(
+    () => lines.map((ln) => ({ value: ln, label: ln })),
+    [lines],
+  );
+
+  const templateOptions: SelectOption[] = React.useMemo(
+    () => [
+      { value: "", label: "متن دلخواه (بدون قالب)" },
+      ...templates.map((tpl) => ({ value: tpl.id, label: tpl.title })),
+    ],
+    [templates],
+  );
+
   const filteredCustomers = React.useMemo(() => {
     return customers.filter((c) => {
       if (roleFilter !== "ALL") {
@@ -356,24 +374,24 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
               {/* Status summary pills */}
               <div className="flex flex-wrap gap-1.5 text-xs">
                 {validCount > 0 && (
-                  <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600">
+                  <span className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium badge-success">
                     {validCount} معتبر
-                  </Badge>
+                  </span>
                 )}
                 {invalidCount > 0 && (
-                  <Badge variant="outline" className="border-rose-500/30 bg-rose-500/10 text-rose-600">
+                  <span className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium badge-destructive">
                     {invalidCount} نامعتبر
-                  </Badge>
+                  </span>
                 )}
                 {duplicateCount > 0 && (
-                  <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-600">
+                  <span className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium badge-warning">
                     {duplicateCount} تکراری
-                  </Badge>
+                  </span>
                 )}
                 {optOutCount > 0 && (
-                  <Badge variant="outline" className="border-purple-500/30 bg-purple-500/10 text-purple-600">
+                  <span className="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium badge-violet">
                     {optOutCount} انصراف پیامک
-                  </Badge>
+                  </span>
                 )}
               </div>
             </div>
@@ -389,19 +407,13 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
                   className="pr-9 text-xs"
                 />
               </div>
-              <Select value={roleFilter} onValueChange={(val) => setRoleFilter(val || "ALL")}>
-                <SelectTrigger className="text-xs">
-                  <SelectValue placeholder="فیلتر بر اساس نقش" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">همه نقش‌ها</SelectItem>
-                  {Object.values(CustomerRole).map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {CUSTOMER_ROLE_LABELS[r]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SelectField
+                value={roleFilter}
+                onValueChange={(val) => setRoleFilter(val || "ALL")}
+                options={roleOptions}
+                placeholder="فیلتر بر اساس نقش"
+                triggerClassName="text-xs h-9"
+              />
             </div>
 
             {/* Select All Checkbox */}
@@ -515,18 +527,13 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
               <label className="text-xs font-medium text-muted-foreground">
                 خط ارسال پیامک
               </label>
-              <Select value={selectedLine} onValueChange={(val) => setSelectedLine(val || "")}>
-                <SelectTrigger className="text-xs font-mono">
-                  <SelectValue placeholder="انتخاب خط ارسال" />
-                </SelectTrigger>
-                <SelectContent>
-                  {lines.map((ln) => (
-                    <SelectItem key={ln} value={ln} className="font-mono">
-                      {ln}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SelectField
+                value={selectedLine}
+                onValueChange={(val) => setSelectedLine(val || "")}
+                options={lineOptions}
+                placeholder="انتخاب خط ارسال"
+                triggerClassName="text-xs font-mono h-9"
+              />
             </div>
 
             {/* Template Selector */}
@@ -534,19 +541,13 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
               <label className="text-xs font-medium text-muted-foreground">
                 استفاده از قالب‌های پیامک
               </label>
-              <Select value={selectedTemplateId} onValueChange={(val) => handleSelectTemplate(val || "")}>
-                <SelectTrigger className="text-xs">
-                  <SelectValue placeholder="انتخاب قالب آماده یا متن دلخواه..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">متن دلخواه (بدون قالب)</SelectItem>
-                  {templates.map((tpl) => (
-                    <SelectItem key={tpl.id} value={tpl.id}>
-                      {tpl.title}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SelectField
+                value={selectedTemplateId}
+                onValueChange={(val) => handleSelectTemplate(val || "")}
+                options={templateOptions}
+                placeholder="انتخاب قالب آماده یا متن دلخواه..."
+                triggerClassName="text-xs h-9"
+              />
             </div>
 
             {/* Message Textarea */}

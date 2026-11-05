@@ -76,7 +76,7 @@ export default function MarketingPage() {
   ];
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="space-y-6">
       {/* Header */}
       <PageHeader
         title="مارکتینگ و پیامک"
@@ -134,45 +134,47 @@ export default function MarketingPage() {
 
       {/* Navigation Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-2 md:inline-flex md:w-auto h-auto p-1 bg-muted/60">
-          <TabsTrigger
-            value="bulk"
-            className="flex items-center gap-2 py-2 px-4 text-xs font-medium"
-          >
-            <Megaphone className="size-4 text-primary" />
-            ارسال گروهی
-          </TabsTrigger>
-          <TabsTrigger
-            value="like-to-like"
-            className="flex items-center gap-2 py-2 px-4 text-xs font-medium"
-          >
-            <Radio className="size-4 text-violet-500" />
-            ارسال نظیر به نظیر
-          </TabsTrigger>
-          <TabsTrigger
-            value="history"
-            className="flex items-center gap-2 py-2 px-4 text-xs font-medium"
-          >
-            <Layers className="size-4" />
-            تاریخچه کمپین‌ها
-          </TabsTrigger>
-          <TabsTrigger
-            value="templates"
-            className="flex items-center gap-2 py-2 px-4 text-xs font-medium"
-          >
-            <Sparkles className="size-4 text-amber-500" />
-            قالب‌های پیامک
-          </TabsTrigger>
-          {isSuperAdmin && (
+        <div className="overflow-x-auto pb-1">
+          <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 rounded-xl bg-muted/60 p-1 lg:w-full">
             <TabsTrigger
-              value="settings"
-              className="flex items-center gap-2 py-2 px-4 text-xs font-medium"
+              value="bulk"
+              className="flex-none gap-2 px-4 py-2 text-xs sm:text-sm font-medium lg:min-w-0 lg:flex-1 rounded-lg"
             >
-              <Settings className="size-4 text-muted-foreground" />
-              تنظیمات پنل
+              <Megaphone className="size-4 shrink-0 text-primary" />
+              <span className="whitespace-nowrap lg:truncate">ارسال گروهی</span>
             </TabsTrigger>
-          )}
-        </TabsList>
+            <TabsTrigger
+              value="like-to-like"
+              className="flex-none gap-2 px-4 py-2 text-xs sm:text-sm font-medium lg:min-w-0 lg:flex-1 rounded-lg"
+            >
+              <Radio className="size-4 shrink-0 text-primary" />
+              <span className="whitespace-nowrap lg:truncate">ارسال نظیر به نظیر</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="history"
+              className="flex-none gap-2 px-4 py-2 text-xs sm:text-sm font-medium lg:min-w-0 lg:flex-1 rounded-lg"
+            >
+              <Layers className="size-4 shrink-0" />
+              <span className="whitespace-nowrap lg:truncate">تاریخچه کمپین‌ها</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="templates"
+              className="flex-none gap-2 px-4 py-2 text-xs sm:text-sm font-medium lg:min-w-0 lg:flex-1 rounded-lg"
+            >
+              <Sparkles className="size-4 shrink-0 text-amber-500" />
+              <span className="whitespace-nowrap lg:truncate">قالب‌های پیامک</span>
+            </TabsTrigger>
+            {isSuperAdmin && (
+              <TabsTrigger
+                value="settings"
+                className="flex-none gap-2 px-4 py-2 text-xs sm:text-sm font-medium lg:min-w-0 lg:flex-1 rounded-lg"
+              >
+                <Settings className="size-4 shrink-0 text-muted-foreground" />
+                <span className="whitespace-nowrap lg:truncate">تنظیمات پنل</span>
+              </TabsTrigger>
+            )}
+          </TabsList>
+        </div>
 
         <TabsContent value="bulk" className="space-y-4 focus-visible:outline-none">
           <BulkSendTab

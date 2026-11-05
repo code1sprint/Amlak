@@ -31,13 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SelectField, type SelectOption } from "@/components/ui/select-field";
 import { cn } from "@/lib/utils";
 
 export function CampaignHistoryTab() {
@@ -80,6 +74,26 @@ export function CampaignHistoryTab() {
     return () => clearTimeout(timer);
   }, [fetchList]);
 
+  const typeOptions: SelectOption[] = React.useMemo(
+    () => [
+      { value: "ALL", label: "همه نوع‌های ارسال" },
+      { value: CampaignType.BULK, label: "ارسال گروهی" },
+      { value: CampaignType.LIKE_TO_LIKE, label: "ارسال نظیر به نظیر" },
+    ],
+    [],
+  );
+
+  const statusOptions: SelectOption[] = React.useMemo(
+    () => [
+      { value: "ALL", label: "همه وضعیت‌ها" },
+      ...Object.values(CampaignStatus).map((st) => ({
+        value: st,
+        label: CAMPAIGN_STATUS_LABELS[st] || st,
+      })),
+    ],
+    [],
+  );
+
   async function handleCancelScheduled(id: string) {
     if (!confirm("آیا از لغو این کمپین زمان‌بندی‌شده اطمینان دارید؟")) return;
     try {
@@ -108,42 +122,27 @@ export function CampaignHistoryTab() {
           />
         </div>
 
-        <Select
+        <SelectField
           value={typeFilter}
           onValueChange={(val) => {
             setTypeFilter(val || "ALL");
             setPage(1);
           }}
-        >
-          <SelectTrigger className="text-xs">
-            <SelectValue placeholder="نوع ارسال" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">همه نوع‌های ارسال</SelectItem>
-            <SelectItem value={CampaignType.BULK}>ارسال گروهی</SelectItem>
-            <SelectItem value={CampaignType.LIKE_TO_LIKE}>ارسال نظیر به نظیر</SelectItem>
-          </SelectContent>
-        </Select>
+          options={typeOptions}
+          placeholder="نوع ارسال"
+          triggerClassName="text-xs h-9"
+        />
 
-        <Select
+        <SelectField
           value={statusFilter}
           onValueChange={(val) => {
             setStatusFilter(val || "ALL");
             setPage(1);
           }}
-        >
-          <SelectTrigger className="text-xs">
-            <SelectValue placeholder="وضعیت کمپین" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">همه وضعیت‌ها</SelectItem>
-            {Object.values(CampaignStatus).map((st) => (
-              <SelectItem key={st} value={st}>
-                {CAMPAIGN_STATUS_LABELS[st]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          options={statusOptions}
+          placeholder="وضعیت کمپین"
+          triggerClassName="text-xs h-9"
+        />
 
         <div className="flex items-center justify-end">
           <Button

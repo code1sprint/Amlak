@@ -39,6 +39,7 @@ import {
   retryCampaign,
   syncDeliveryStatus,
 } from "@/services/marketing-service";
+import { PageHeader } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -222,18 +223,17 @@ export default function CampaignDetailPage() {
 
   return (
     <div className="space-y-6">
-      {/* Top Navigation & Title */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="space-y-1">
-          <Link
-            href="/marketing"
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowRight className="size-3.5" />
-            بازگشت به پنل مارکتینگ
-          </Link>
-          <div className="flex items-center gap-2">
-            <h1 className="font-heading text-xl font-bold">{campaign.title}</h1>
+      {/* Page Header */}
+      <PageHeader
+        title={campaign.title}
+        description={`شماره خط: ${campaign.lineNumber} · تاریخ ثبت: ${new Date(campaign.createdAt).toLocaleDateString("fa-IR")} · ایجادکننده: ${campaign.createdByName || "سیستم"}`}
+        breadcrumbs={[
+          { label: "داشبورد", href: "/dashboard" },
+          { label: "مارکتینگ", href: "/marketing" },
+          { label: campaign.title },
+        ]}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="text-xs">
               {campaign.type === CampaignType.BULK ? "ارسال گروهی" : "نظیر به نظیر"}
             </Badge>
@@ -245,64 +245,56 @@ export default function CampaignDetailPage() {
             >
               {CAMPAIGN_STATUS_LABELS[campaign.status] || campaign.status}
             </span>
-          </div>
-          <div className="flex flex-wrap gap-4 text-xs text-muted-foreground pt-0.5 font-mono">
-            <span>شماره خط: {campaign.lineNumber}</span>
-            <span>تاریخ: {new Date(campaign.createdAt).toLocaleDateString("fa-IR")}</span>
-            <span>ایجادکننده: {campaign.createdByName || "سیستم"}</span>
-          </div>
-        </div>
 
-        {/* Global Campaign Actions */}
-        <div className="flex flex-wrap items-center gap-2">
-          {hasRemaining && (
+            {hasRemaining && (
+              <Button
+                size="sm"
+                onClick={() => setShowRetryConfirm(true)}
+                className="flex items-center gap-1.5 text-xs"
+              >
+                <RotateCcw className="size-3.5" />
+                {selectedRecipientIds.size > 0
+                  ? `ارسال مجدد (${selectedRecipientIds.size} مخاطب)`
+                  : `ارسال مجدد باقیمانده (${campaign.remainingCount})`}
+              </Button>
+            )}
+
             <Button
+              variant="outline"
               size="sm"
-              onClick={() => setShowRetryConfirm(true)}
+              onClick={handleSyncDelivery}
+              disabled={syncing}
               className="flex items-center gap-1.5 text-xs"
             >
-              <RotateCcw className="size-3.5" />
-              {selectedRecipientIds.size > 0
-                ? `ارسال مجدد (${selectedRecipientIds.size} مخاطب)`
-                : `ارسال مجدد مخاطبان باقیمانده (${campaign.remainingCount})`}
+              <RefreshCw className={syncing ? "size-3.5 animate-spin" : "size-3.5"} />
+              به‌روزرسانی تحویل
             </Button>
-          )}
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleSyncDelivery}
-            disabled={syncing}
-            className="flex items-center gap-1.5 text-xs"
-          >
-            <RefreshCw className={syncing ? "size-3.5 animate-spin" : "size-3.5"} />
-            به‌روزرسانی وضعیت تحویل
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportCSV}
-            className="flex items-center gap-1.5 text-xs"
-          >
-            <FileSpreadsheet className="size-3.5" />
-            خروجی اکسل / CSV
-          </Button>
-
-          {isScheduled && (
             <Button
-              variant="destructive"
+              variant="outline"
               size="sm"
-              onClick={handleCancelScheduled}
-              disabled={cancelling}
+              onClick={handleExportCSV}
               className="flex items-center gap-1.5 text-xs"
             >
-              <XCircle className="size-3.5" />
-              لغو زمان‌بندی
+              <FileSpreadsheet className="size-3.5" />
+              خروجی اکسل
             </Button>
-          )}
-        </div>
-      </div>
+
+            {isScheduled && (
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={handleCancelScheduled}
+                disabled={cancelling}
+                className="flex items-center gap-1.5 text-xs"
+              >
+                <XCircle className="size-3.5" />
+                لغو زمان‌بندی
+              </Button>
+            )}
+          </div>
+        }
+      />
 
       {/* KPI Stats Cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -310,20 +302,20 @@ export default function CampaignDetailPage() {
           <span className="text-xs text-muted-foreground">کل مخاطبان</span>
           <p className="text-xl font-bold">{campaign.totalRecipients}</p>
         </Card>
-        <Card className="p-3.5 space-y-1 border-emerald-500/30 bg-emerald-500/5">
-          <span className="text-xs text-emerald-700">پذیرفته‌شده سامانه</span>
-          <p className="text-xl font-bold text-emerald-600">{campaign.acceptedCount}</p>
+        <Card className="p-3.5 space-y-1">
+          <span className="text-xs text-muted-foreground">پذیرفته‌شده سامانه</span>
+          <p className="text-xl font-bold text-success">{campaign.acceptedCount}</p>
         </Card>
-        <Card className="p-3.5 space-y-1 border-amber-500/30 bg-amber-500/5">
-          <span className="text-xs text-amber-700">باقیمانده / ارسال‌نشده</span>
-          <p className="text-xl font-bold text-amber-600">{campaign.remainingCount}</p>
+        <Card className="p-3.5 space-y-1">
+          <span className="text-xs text-muted-foreground">باقیمانده / ارسال‌نشده</span>
+          <p className="text-xl font-bold text-warning">{campaign.remainingCount}</p>
         </Card>
-        <Card className="p-3.5 space-y-1 border-cyan-500/30 bg-cyan-500/5">
-          <span className="text-xs text-cyan-700">تحویل‌شده واقعی</span>
-          <p className="text-xl font-bold text-cyan-600">{campaign.deliveredCount}</p>
+        <Card className="p-3.5 space-y-1">
+          <span className="text-xs text-muted-foreground">تحویل‌شده واقعی</span>
+          <p className="text-xl font-bold text-info">{campaign.deliveredCount}</p>
         </Card>
-        <Card className="p-3.5 space-y-1 border-destructive/30 bg-destructive/5">
-          <span className="text-xs text-destructive">ناموفق / خطا</span>
+        <Card className="p-3.5 space-y-1">
+          <span className="text-xs text-muted-foreground">ناموفق / خطا</span>
           <p className="text-xl font-bold text-destructive">{campaign.failedCount}</p>
         </Card>
         <Card className="p-3.5 space-y-1">
