@@ -276,6 +276,11 @@ function InquiryCard({
 }) {
   const phone = telHref(agency);
   const wa = whatsappHref(agency, property);
+  const isSoldOrRented =
+    property.isSold ||
+    property.isRented ||
+    property.status === "SOLD" ||
+    property.status === "RENTED";
 
   return (
     <div className="overflow-hidden rounded-[1.75rem] border border-border/60 bg-card/80 shadow-xl shadow-black/5 backdrop-blur-md">
@@ -285,6 +290,15 @@ function InquiryCard({
         aria-hidden
       />
       <div className="p-6 sm:p-7">
+        {isSoldOrRented ? (
+          <div className="mb-5 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs leading-6 text-rose-700 dark:text-rose-300">
+            <p className="font-bold">این ملک واگذار گردیده است.</p>
+            <p className="text-[11px] opacity-90">
+              این فایل جهت اطلاع‌رسانی سوابق معاملات تا ۵ روز در سایت باقی می‌ماند و سپس به صورت خودکار حذف می‌گردد.
+            </p>
+          </div>
+        ) : null}
+
         <p className="text-[11px] font-medium tracking-wide text-muted-foreground">
           {property.status === "اجاره" ? "اجارهٔ ماهانه" : "قیمت فروش"}
         </p>
@@ -294,6 +308,14 @@ function InquiryCard({
         {property.subPrice ? (
           <p className="mt-1 text-sm text-muted-foreground">{property.subPrice}</p>
         ) : null}
+
+        {property.consultantName ? (
+          <div className="mt-4 flex items-center justify-between rounded-xl border border-border/60 bg-muted/40 px-3.5 py-2.5 text-xs">
+            <span className="text-[11px] text-muted-foreground">مشاور مسئول پرونده:</span>
+            <span className="font-semibold text-foreground">{property.consultantName}</span>
+          </div>
+        ) : null}
+
         <p className="mt-3 text-[11px] leading-6 text-muted-foreground">
           مبالغ نمایشی تقریبی است. برای عدد دقیق و بازدید با مشاور هماهنگ کنید.
         </p>
@@ -441,6 +463,11 @@ function ListingBody({ property }: { property: LandingFeaturedProperty }) {
                 ) : null}
                 {property.status}
               </span>
+              {property.isSold || property.isRented || property.status === "SOLD" || property.status === "RENTED" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-rose-600/95 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
+                  {property.isRented || property.status === "RENTED" ? "واگذار شد (اجاره)" : "واگذار شد (فروخته شد)"}
+                </span>
+              ) : null}
               <span className="inline-flex items-center rounded-full border border-border/70 bg-background/80 px-2.5 py-1 text-[11px] font-medium text-foreground backdrop-blur-sm">
                 {property.type}
               </span>

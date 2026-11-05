@@ -41,9 +41,15 @@ export function listingEditorial(
     parts.push(`از امکانات اعلام‌شده می‌توان به ${mentioned.join("، ")} اشاره کرد.`);
   }
 
-  parts.push(
-    `برای بازدید حضوری و جزئیات دقیق، با مشاوران ${agencyName} هماهنگ کنید.`,
-  );
+  if (property.consultantName) {
+    parts.push(
+      `برای بازدید حضوری و جزئیات دقیق، با مشاور مربوطه (${property.consultantName}) یا دفتر ${agencyName} هماهنگ کنید.`,
+    );
+  } else {
+    parts.push(
+      `برای بازدید حضوری و جزئیات دقیق، با مشاوران ${agencyName} هماهنگ کنید.`,
+    );
+  }
   return parts.join(" ");
 }
 

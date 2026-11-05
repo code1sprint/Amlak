@@ -11,6 +11,7 @@ import {
   Images,
   BadgeCheck,
   Building2,
+  User,
 } from "lucide-react";
 
 import { toast } from "sonner";
@@ -140,6 +141,13 @@ export function PropertyCard({
           {property.status}
         </span>
 
+        {/* Sold / Rented badge */}
+        {property.isSold || property.isRented || property.status === "SOLD" || property.status === "RENTED" ? (
+          <span className="absolute right-3 top-10 inline-flex items-center gap-1 rounded-full bg-rose-600/95 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-md backdrop-blur-sm">
+            {property.isRented || property.status === "RENTED" ? "واگذار شد (اجاره)" : "واگذار شد (فروخته شد)"}
+          </span>
+        ) : null}
+
         {/* type chip */}
         <span className="absolute left-3 top-3 inline-flex items-center rounded-full bg-background/85 px-2.5 py-1 text-[11px] font-medium text-foreground backdrop-blur-sm">
           {property.type}
@@ -197,11 +205,19 @@ export function PropertyCard({
         </div>
 
         {/* specs */}
-        <div className="mt-4 flex items-center gap-4 border-t border-border/60 pt-3 text-xs text-muted-foreground">
-          <Spec icon={Ruler} value={`${toFa(property.area)} متر`} />
-          <Spec icon={BedDouble} value={`${toFa(property.rooms)} خواب`} />
-          {property.baths > 0 ? (
-            <Spec icon={Bath} value={`${toFa(property.baths)} حمام`} />
+        <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3 text-xs text-muted-foreground">
+          <div className="flex items-center gap-3">
+            <Spec icon={Ruler} value={`${toFa(property.area)} متر`} />
+            <Spec icon={BedDouble} value={`${toFa(property.rooms)} خواب`} />
+            {property.baths > 0 ? (
+              <Spec icon={Bath} value={`${toFa(property.baths)} حمام`} />
+            ) : null}
+          </div>
+          {property.consultantName ? (
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-foreground/80">
+              <User className="size-3 text-muted-foreground" />
+              {property.consultantName}
+            </span>
           ) : null}
         </div>
       </div>

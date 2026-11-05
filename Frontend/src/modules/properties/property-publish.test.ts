@@ -13,6 +13,31 @@ const jiti = createJiti(import.meta.url, {
 });
 
 const { propertyDefaultValues, propertyWizardSchema } = jiti("./property-schema.ts");
+const { listingEditorial } = jiti("../../lib/landing-listing.ts");
+
+test("listingEditorial includes consultant name when present", () => {
+  const editorialWithConsultant = listingEditorial(
+    {
+      id: "lst_123",
+      title: "آپارتمان ساحلی",
+      type: "آپارتمان",
+      price: "۱۰ میلیارد",
+      place: "شمال",
+      status: "فروش",
+      area: 120,
+      rooms: 2,
+      baths: 1,
+      accent: "#333",
+      consultantName: "مهندس علوی",
+    },
+    "املاک مهر",
+  );
+
+  assert.ok(
+    editorialWithConsultant.includes("مهندس علوی"),
+    "editorial should mention consultant name",
+  );
+});
 
 test("propertyDefaultValues has publishToSite defaulting to true", () => {
   assert.equal(
