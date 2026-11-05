@@ -14,6 +14,7 @@ import {
   ArrowRightIcon,
   Building2Icon,
   CarIcon,
+  GlobeIcon,
   HandshakeIcon,
   ImagesIcon,
   LayersIcon,
@@ -250,6 +251,29 @@ export default function PropertyDetailPage() {
     if (currentUser) setRole(currentUser.role);
   }, [currentUser, setRole]);
 
+  const [isPublished, setIsPublished] = React.useState(property?.publishToSite !== false);
+  const [togglingPublish, setTogglingPublish] = React.useState(false);
+
+  React.useEffect(() => {
+    if (property) setIsPublished(property.publishToSite !== false);
+  }, [property?.publishToSite]);
+
+  const handleTogglePublish = async () => {
+    if (!property || togglingPublish) return;
+    setTogglingPublish(true);
+    const next = !isPublished;
+    setIsPublished(next);
+    try {
+      await propertyService.togglePropertyPublishToSite(property.id, next);
+      toast.success(next ? "ملک در وب‌سایت عمومی منتشر شد" : "ملک از وب‌سایت عمومی برداشته شد");
+    } catch {
+      setIsPublished(!next);
+      toast.error("خطا در تغییر وضعیت انتشار در وب‌سایت");
+    } finally {
+      setTogglingPublish(false);
+    }
+  };
+
   const consultant = React.useMemo<User | undefined>(() => {
     const fromList = resolveStaffUser(
       assignees,
@@ -433,6 +457,21 @@ export default function PropertyDetailPage() {
               (property.followerIds?.length ?? 0) > 0 ? (
                 <Badge variant="outline">تیمی</Badge>
               ) : null}
+              <button
+                type="button"
+                onClick={handleTogglePublish}
+                disabled={togglingPublish || !canUpdate}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium transition-all cursor-pointer",
+                  isPublished
+                    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 shadow-xs"
+                    : "bg-muted text-muted-foreground border border-border line-through opacity-70",
+                )}
+                title={isPublished ? "کلیک برای عدم انتشار در وب‌سایت" : "کلیک برای انتشار در وب‌سایت"}
+              >
+                <GlobeIcon className="size-3.5" />
+                <span>{isPublished ? "منتشر شده در وب‌سایت" : "عدم انتشار در وب‌سایت"}</span>
+              </button>
             </div>
           </div>
 
@@ -469,6 +508,15 @@ export default function PropertyDetailPage() {
                     >
                       <HandshakeIcon />
                       ایجاد معامله
+                    </DropdownMenuItem>
+                  ) : null}
+                  {canUpdate && property.canManage ? (
+                    <DropdownMenuItem
+                      disabled={togglingPublish}
+                      onClick={() => void handleTogglePublish()}
+                    >
+                      <GlobeIcon />
+                      {isPublished ? "برداشتن از وب‌سایت عمومی" : "انتشار در وب‌سایت عمومی"}
                     </DropdownMenuItem>
                   ) : null}
                   {property.canFullManage ? (

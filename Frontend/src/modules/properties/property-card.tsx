@@ -13,10 +13,13 @@ import * as React from "react";
 import {
   BedDoubleIcon,
   CarIcon,
+  GlobeIcon,
   LayersIcon,
   MapPinIcon,
   MaximizeIcon,
 } from "lucide-react";
+import { toast } from "sonner";
+import { togglePropertyPublishToSite } from "@/services/property-service";
 
 import {
   PROPERTY_STATUS_COLORS,
@@ -75,6 +78,31 @@ export function PropertyCard({
   const location = [property.district, property.city]
     .filter(Boolean)
     .join("، ");
+
+  const [published, setPublished] = React.useState(property.publishToSite !== false);
+  const [toggling, setToggling] = React.useState(false);
+
+  React.useEffect(() => {
+    setPublished(property.publishToSite !== false);
+  }, [property.publishToSite]);
+
+  const handleTogglePublish = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (toggling) return;
+    setToggling(true);
+    const next = !published;
+    setPublished(next);
+    try {
+      await togglePropertyPublishToSite(property.id, next);
+      toast.success(next ? "ملک در وب‌سایت منتشر شد" : "ملک از وب‌سایت برداشته شد");
+    } catch {
+      setPublished(!next);
+      toast.error("تغییر وضعیت انتشار در سایت با خطا مواجه شد");
+    } finally {
+      setToggling(false);
+    }
+  };
 
   const rentPriceLine = (() => {
     if (!hasRental) return null;
@@ -193,6 +221,23 @@ export function PropertyCard({
             </span>
           ) : null}
         </div>
+
+        {/* Site publish toggle badge */}
+        <button
+          type="button"
+          onClick={handleTogglePublish}
+          disabled={toggling}
+          title={published ? "کلیک برای عدم انتشار در سایت" : "کلیک برای انتشار در سایت"}
+          className={cn(
+            "absolute bottom-2 right-2 flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium backdrop-blur-sm transition-all hover:scale-105 active:scale-95 cursor-pointer z-10",
+            published
+              ? "bg-emerald-600/90 text-white shadow-xs"
+              : "bg-black/60 text-muted-foreground line-through hover:text-white",
+          )}
+        >
+          <GlobeIcon className="size-3" />
+          <span>{published ? "در سایت" : "عدم انتشار"}</span>
+        </button>
       </div>
 
       {/* Body */}
