@@ -256,6 +256,14 @@ export const NAV_ITEMS: NavItem[] = [
     roles: [UserRole.SUPER_ADMIN],
     group: "system",
   },
+  {
+    label: "پایش هوش مصنوعی",
+    href: "/admin/ai-usage",
+    icon: "Bot",
+    module: PermissionModule.REPORTS,
+    roles: [UserRole.SUPER_ADMIN],
+    group: "system",
+  },
 ];
 
 /* ============================================================================
@@ -1509,6 +1517,7 @@ export const ARCHIVE_CATEGORY_COLORS: Record<ArchiveCategory, string> = {
 export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
   [TicketStatus.OPEN]: "باز",
   [TicketStatus.IN_PROGRESS]: "در حال بررسی",
+  [TicketStatus.ANSWERED]: "پاسخ داده شد",
   [TicketStatus.RESOLVED]: "حل شده",
   [TicketStatus.CLOSED]: "بسته شده",
 };
@@ -1516,6 +1525,7 @@ export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
 export const TICKET_STATUS_COLORS: Record<TicketStatus, string> = {
   [TicketStatus.OPEN]: "badge-info",
   [TicketStatus.IN_PROGRESS]: "badge-warning",
+  [TicketStatus.ANSWERED]: "badge-cyan",
   [TicketStatus.RESOLVED]: "badge-success",
   [TicketStatus.CLOSED]: "badge-neutral",
 };

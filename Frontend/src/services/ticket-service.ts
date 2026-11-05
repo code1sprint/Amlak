@@ -1,75 +1,154 @@
 /**
  * AMLAK CRM — Support / Ticket Service
  * ------------------------------------
- * Simulated async data-access layer for support tickets.
+ * Connects directly to the KaraPardaz Ticketing proxy routes.
  */
 
-import ticketsData from "@/mock/tickets.json";
-import type {
-  CreateTicketInput,
-  PaginatedResponse,
-  QueryParams,
-  SupportTicket,
-  UpdateTicketInput,
-} from "@/types";
-import { TicketStatus } from "@/types";
-import { runQuery, simulateDelay } from "./api-client";
+import type { PaginatedResponse, QueryParams, SupportTicket } from "@/types";
 
-const store: SupportTicket[] = ticketsData as unknown as SupportTicket[];
+interface GetTicketsParams extends QueryParams {
+  userId?: string;
+}
 
-/** Fetch a paginated list of support tickets. */
+/** Fetch a paginated list of support tickets for the current consultant. */
 export async function getTickets(
-  params?: QueryParams,
+  params?: GetTicketsParams,
 ): Promise<PaginatedResponse<SupportTicket>> {
-  await simulateDelay();
-  return runQuery(store, params);
-}
+  const query = new URLSearchParams();
+  if (params?.userId) query.set("userId", params.userId);
+  if (params?.page) query.set("page", String(params.page));
+  if (params?.limit) query.set("limit", String(params.limit));
 
-/** Get a single ticket by id. */
-export async function getTicketById(id: string): Promise<SupportTicket | null> {
-  await simulateDelay();
-  return store.find((t) => t.id === id) ?? null;
-}
+  const res = await fetch(`/api/tickets?${query.toString()}`, {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+  });
 
-/** Create a new support ticket (defaults to OPEN status). */
-export async function createTicket(
-  data: CreateTicketInput,
-): Promise<SupportTicket> {
-  await simulateDelay();
-  const ts = new Date().toISOString();
-  const record: SupportTicket = {
-    ...data,
-    id: `tk-${Date.now()}`,
-    status: TicketStatus.OPEN,
-    createdAt: ts,
-    updatedAt: ts,
+  if (!res.ok) {
+    throw new Error("خطا در دریافت لیست تیکت‌ها از کاراپرداز.");
+  }
+
+  const data = await res.json();
+  const tickets: SupportTicket[] = (data.tickets || []).map((t: SupportTicket) => ({
+    ...t,
+    id: t._id || t.id || t.ticketNumber || "",
+  }));
+
+  const page = data.pagination?.page || 1;
+  const totalPages = data.pagination?.totalPages || 1;
+
+  return {
+    data: tickets,
+    pagination: {
+      total: data.pagination?.total || tickets.length,
+      page,
+      limit: data.pagination?.limit || 20,
+      totalPages,
+      hasNextPage: page < totalPages,
+      hasPrevPage: page > 1,
+    },
   };
-  store.push(record);
-  return record;
 }
 
-/** Update a ticket (e.g. change status/priority). */
-export async function updateTicket(
+/** Get a single ticket by id with full message history. */
+export async function getTicketById(
   id: string,
-  data: UpdateTicketInput,
-): Promise<SupportTicket> {
-  await simulateDelay();
-  const index = store.findIndex((t) => t.id === id);
-  if (index === -1) throw new Error(`Ticket "${id}" not found.`);
-  const updated: SupportTicket = {
-    ...store[index],
-    ...data,
-    updatedAt: new Date().toISOString(),
+  userId: string,
+): Promise<SupportTicket | null> {
+  const res = await fetch(`/api/tickets/${id}?userId=${encodeURIComponent(userId)}`, {
+    method: "GET",
+    headers: { "Content-Type": "application/json" },
+  });
+
+  if (!res.ok) {
+    if (res.status === 404) return null;
+    throw new Error("خطا در دریافت جزئیات تیکت.");
+  }
+
+  const data = await res.json();
+  if (!data.ticket) return null;
+
+  return {
+    ...data.ticket,
+    id: data.ticket._id || data.ticket.id || data.ticket.ticketNumber,
   };
-  store[index] = updated;
-  return updated;
 }
 
-/** Delete a ticket. */
-export async function deleteTicket(id: string): Promise<boolean> {
-  await simulateDelay();
-  const index = store.findIndex((t) => t.id === id);
-  if (index === -1) return false;
-  store.splice(index, 1);
-  return true;
+export interface CreateTicketPayload {
+  requester: {
+    userId: string;
+    name: string;
+    phone?: string;
+    email?: string;
+    organization?: string;
+  };
+  department: string;
+  priority: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
+  subject: string;
+  message: string;
+}
+
+/** Create a new support ticket in KaraPardaz. */
+export async function createTicket(
+  data: CreateTicketPayload,
+): Promise<SupportTicket> {
+  const res = await fetch("/api/tickets", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+
+  const resData = await res.json();
+  if (!res.ok) {
+    throw new Error(resData.message || "خطا در ثبت تیکت جدید.");
+  }
+
+  return {
+    ...resData.ticket,
+    id: resData.ticket._id || resData.ticket.id || resData.ticket.ticketNumber,
+  };
+}
+
+/** Append a consultant reply to an existing ticket. */
+export async function addTicketMessage(
+  ticketId: string,
+  payload: { userId: string; userName?: string; message: string },
+): Promise<SupportTicket> {
+  const res = await fetch(`/api/tickets/${ticketId}/messages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  const resData = await res.json();
+  if (!res.ok) {
+    throw new Error(resData.message || "خطا در ارسال پاسخ تیکت.");
+  }
+
+  return {
+    ...resData.ticket,
+    id: resData.ticket._id || resData.ticket.id || resData.ticket.ticketNumber,
+  };
+}
+
+/** Close a ticket. */
+export async function closeTicket(
+  ticketId: string,
+  userId: string,
+): Promise<SupportTicket> {
+  const res = await fetch(`/api/tickets/${ticketId}/close`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userId }),
+  });
+
+  const resData = await res.json();
+  if (!res.ok) {
+    throw new Error(resData.message || "خطا در بستن تیکت.");
+  }
+
+  return {
+    ...resData.ticket,
+    id: resData.ticket._id || resData.ticket.id || resData.ticket.ticketNumber,
+  };
 }

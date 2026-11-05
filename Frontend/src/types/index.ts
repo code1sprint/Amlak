@@ -2004,6 +2004,7 @@ export type UpdateArchiveItemInput = Partial<CreateArchiveItemInput>;
 export enum TicketStatus {
   OPEN = "OPEN",
   IN_PROGRESS = "IN_PROGRESS",
+  ANSWERED = "ANSWERED",
   RESOLVED = "RESOLVED",
   CLOSED = "CLOSED",
 }
@@ -2015,14 +2016,36 @@ export enum TicketPriority {
   URGENT = "URGENT",
 }
 
+export interface TicketMessage {
+  _id?: string;
+  senderRole: "CLIENT_USER" | "SUPPORT_AGENT";
+  senderId: string;
+  senderName: string;
+  message: string;
+  createdAt: ISODateString;
+}
+
 export interface SupportTicket {
   id: string;
+  _id?: string;
+  ticketNumber?: string;
+  projectId?: string;
   subject: string;
-  description: string;
+  description?: string;
   status: TicketStatus;
   priority: TicketPriority;
-  category: string;
-  createdBy: string;
+  category?: string;
+  department?: string;
+  requester?: {
+    userId: string;
+    name: string;
+    phone?: string;
+    email?: string;
+    organization?: string;
+  };
+  messages?: TicketMessage[];
+  lastMessageAt?: ISODateString;
+  createdBy?: string;
   createdAt: ISODateString;
   updatedAt: ISODateString;
 }

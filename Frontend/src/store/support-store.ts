@@ -1,44 +1,50 @@
 /**
  * AMLAK CRM — Support Store (Zustand)
  * -----------------------------------
- * Holds support tickets plus CRUD actions.
+ * Holds support tickets plus communication actions with KaraPardaz.
  */
 
 import { create } from "zustand";
-
-import type { CreateTicketInput, SupportTicket } from "@/types";
+import type { SupportTicket } from "@/types";
 import * as ticketService from "@/services/ticket-service";
 
 interface SupportState {
   tickets: SupportTicket[];
+  activeTicket: SupportTicket | null;
   loading: boolean;
   error: string | null;
   search: string;
 
-  fetchTickets: () => Promise<void>;
+  fetchTickets: (userId?: string) => Promise<void>;
+  setActiveTicket: (ticket: SupportTicket | null) => void;
   setSearch: (search: string) => void;
-  createTicket: (data: CreateTicketInput) => Promise<SupportTicket>;
-  updateStatus: (id: string, status: SupportTicket["status"]) => Promise<void>;
-  deleteTicket: (id: string) => Promise<boolean>;
+  createTicket: (data: ticketService.CreateTicketPayload) => Promise<SupportTicket>;
+  addReply: (ticketId: string, payload: { userId: string; userName?: string; message: string }) => Promise<void>;
+  closeTicket: (ticketId: string, userId: string) => Promise<void>;
 }
 
 export const useSupportStore = create<SupportState>((set, get) => ({
   tickets: [],
+  activeTicket: null,
   loading: false,
   error: null,
   search: "",
 
-  async fetchTickets() {
+  async fetchTickets(userId?: string) {
     set({ loading: true, error: null });
     try {
-      const res = await ticketService.getTickets({ limit: 9999 });
+      const res = await ticketService.getTickets({ userId, limit: 50 });
       set({ tickets: res.data, loading: false });
     } catch (err) {
       set({
         loading: false,
-        error: err instanceof Error ? err.message : "Failed to load tickets",
+        error: err instanceof Error ? err.message : "خطا در دریافت لیست تیکت‌ها",
       });
     }
+  },
+
+  setActiveTicket(ticket) {
+    set({ activeTicket: ticket });
   },
 
   setSearch(search) {
@@ -51,16 +57,19 @@ export const useSupportStore = create<SupportState>((set, get) => ({
     return record;
   },
 
-  async updateStatus(id, status) {
-    const updated = await ticketService.updateTicket(id, { status });
+  async addReply(ticketId, payload) {
+    const updated = await ticketService.addTicketMessage(ticketId, payload);
     set({
-      tickets: get().tickets.map((t) => (t.id === id ? updated : t)),
+      activeTicket: updated,
+      tickets: get().tickets.map((t) => (t.id === ticketId || t._id === ticketId ? updated : t)),
     });
   },
 
-  async deleteTicket(id) {
-    const ok = await ticketService.deleteTicket(id);
-    if (ok) set({ tickets: get().tickets.filter((t) => t.id !== id) });
-    return ok;
+  async closeTicket(ticketId, userId) {
+    const updated = await ticketService.closeTicket(ticketId, userId);
+    set({
+      activeTicket: updated,
+      tickets: get().tickets.map((t) => (t.id === ticketId || t._id === ticketId ? updated : t)),
+    });
   },
 }));

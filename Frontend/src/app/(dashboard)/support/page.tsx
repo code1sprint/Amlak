@@ -12,6 +12,7 @@ import {
   BookOpenIcon,
   ChevronDownIcon,
   HelpCircleIcon,
+  LifeBuoyIcon,
   SearchIcon,
   SparklesIcon,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import Link from "next/link";
 
 import { SUPPORT_ARTICLES } from "@/modules/support/articles-data";
 import { ArticleCard } from "@/modules/support/article-card";
+import { TicketTabContent } from "@/modules/support/tickets/ticket-tab-content";
 import {
   PageHeader,
   EmptyState,
@@ -86,8 +88,11 @@ export default function SupportPage() {
         breadcrumbs={breadcrumbs}
       />
 
-      <Tabs defaultValue="kb">
+      <Tabs defaultValue="tickets">
         <TabsList className="flex-wrap">
+          <TabsTrigger value="tickets" className="gap-1.5 font-bold">
+            <LifeBuoyIcon className="h-4 w-4" /> تیکت‌های پشتیبانی کاراپرداز
+          </TabsTrigger>
           <TabsTrigger value="kb" className="gap-1.5">
             <BookOpenIcon className="h-4 w-4" /> دانش‌نامه و راهنمای پنل
           </TabsTrigger>
@@ -95,6 +100,11 @@ export default function SupportPage() {
             <HelpCircleIcon className="h-4 w-4" /> سوالات متداول
           </TabsTrigger>
         </TabsList>
+
+        {/* Tickets tab */}
+        <TabsContent value="tickets">
+          <TicketTabContent />
+        </TabsContent>
 
         {/* Knowledge base */}
         <TabsContent value="kb" className="space-y-6 pt-4">
