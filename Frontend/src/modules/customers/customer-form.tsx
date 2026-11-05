@@ -86,9 +86,13 @@ export interface CustomerFormProps {
   customer?: Pick<Customer, "id"> & Partial<CreateCustomerInput>;
   consultants?: User[];
   onSuccess?: (customer: Customer) => void;
+  onCancel?: () => void;
   submitLabel?: string;
   loading?: boolean;
   className?: string;
+  bodyClassName?: string;
+  footerClassName?: string;
+  isDialogLayout?: boolean;
 }
 
 function Field({
@@ -97,16 +101,18 @@ function Field({
   error,
   required,
   children,
+  className,
 }: {
   label: string;
   htmlFor?: string;
   error?: string;
   required?: boolean;
   children: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={htmlFor}>
+    <div className={cn("space-y-1.5 min-w-0", className)}>
+      <Label htmlFor={htmlFor} className="block text-xs sm:text-sm font-medium">
         {label}
         {required ? <span className="text-destructive"> *</span> : null}
       </Label>
@@ -127,9 +133,13 @@ export function CustomerForm({
   customer,
   consultants = [],
   onSuccess,
+  onCancel,
   submitLabel,
   loading,
   className,
+  bodyClassName,
+  footerClassName,
+  isDialogLayout = false,
 }: CustomerFormProps) {
   const isEdit = Boolean(customer?.id);
   const createCustomer = useCustomerStore((s) => s.createCustomer);
@@ -402,27 +412,23 @@ export function CustomerForm({
     keywords: `${u.phone ?? ""} ${u.email ?? ""}`,
   }));
 
-  return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
-      className={cn("space-y-4", className)}
-      noValidate
-    >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+  const formFields = (
+    <>
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
         <Field label="نام و نام خانوادگی" htmlFor="name" required error={errors.name?.message}>
-          <Input id="name" placeholder="نام و نام خانوادگی" {...register("name")} />
+          <Input id="name" placeholder="نام و نام خانوادگی" {...register("name")} className="w-full" />
         </Field>
         <Field label="ایمیل" htmlFor="email" error={errors.email?.message}>
-          <Input id="email" type="email" placeholder="name@example.com" {...register("email")} />
+          <Input id="email" type="email" placeholder="name@example.com" {...register("email")} className="w-full" />
         </Field>
         <Field label="تلفن ثابت" htmlFor="phone" error={errors.phone?.message}>
-          <Input id="phone" inputMode="numeric" placeholder="02122001001" {...register("phone")} />
+          <Input id="phone" inputMode="numeric" placeholder="02122001001" {...register("phone")} className="w-full" />
         </Field>
         <Field label="موبایل" htmlFor="mobile" required error={errors.mobile?.message}>
-          <Input id="mobile" inputMode="numeric" placeholder="09121001001" {...register("mobile")} />
+          <Input id="mobile" inputMode="numeric" placeholder="09121001001" {...register("mobile")} className="w-full" />
         </Field>
         <Field label="کد ملی" htmlFor="nationalCode" error={errors.nationalCode?.message}>
-          <Input id="nationalCode" inputMode="numeric" placeholder="0012345001" {...register("nationalCode")} />
+          <Input id="nationalCode" inputMode="numeric" placeholder="0012345001" {...register("nationalCode")} className="w-full" />
         </Field>
         <Field label="مشاور مسئول" required error={errors.assignedConsultantId?.message}>
           <SearchableSelect
@@ -643,7 +649,7 @@ export function CustomerForm({
               <div
                 className={cn(
                   "grid grid-cols-1 gap-3",
-                  hasNoRooms ? "sm:grid-cols-2" : "sm:grid-cols-3",
+                  hasNoRooms ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3",
                 )}
               >
                 <Field label={areaMinLabel}>
@@ -652,6 +658,7 @@ export function CustomerForm({
                     groupThousands
                     onChange={(e) => setLeadAreaMin(e.target.value)}
                     placeholder={areaMinPlaceholder}
+                    className="w-full"
                   />
                 </Field>
                 <Field label={areaMaxLabel}>
@@ -660,10 +667,11 @@ export function CustomerForm({
                     groupThousands
                     onChange={(e) => setLeadAreaMax(e.target.value)}
                     placeholder={areaMaxPlaceholder}
+                    className="w-full"
                   />
                 </Field>
                 {!hasNoRooms ? (
-                  <Field label={roomsLabel}>
+                  <Field label={roomsLabel} className="sm:col-span-2 lg:col-span-1">
                     <Select
                       value={
                         leadRoomsMin !== undefined && leadRoomsMin !== null
@@ -697,8 +705,8 @@ export function CustomerForm({
               {/* ردیف ۵: محله‌های مدنظر (شهر اردبیل) */}
               <Field label="محله‌های مدنظر (شهر اردبیل)">
                 <div className="space-y-2.5">
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <div className="flex-1">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <div className="min-w-0 flex-1">
                       <SearchableSelect
                         options={neighborhoodOptions}
                         onValueChange={(val) => {
@@ -709,7 +717,7 @@ export function CustomerForm({
                         emptyText="محله‌ای یافت نشد"
                       />
                     </div>
-                    <div className="flex gap-1.5 sm:w-auto">
+                    <div className="flex shrink-0 gap-1.5 sm:w-auto">
                       <Input
                         value={areaDraft}
                         onChange={(e) => setAreaDraft(e.target.value)}
@@ -796,8 +804,9 @@ export function CustomerForm({
                 }
               }}
               placeholder="برچسب + Enter"
+              className="min-w-0 flex-1"
             />
-            <Button type="button" variant="outline" size="icon" onClick={addTag} aria-label="افزودن برچسب">
+            <Button type="button" variant="outline" size="icon" onClick={addTag} aria-label="افزودن برچسب" className="shrink-0">
               <PlusIcon />
             </Button>
           </div>
@@ -824,12 +833,71 @@ export function CustomerForm({
       <Field label="یادداشت‌ها" htmlFor="notes" error={errors.notes?.message}>
         <Textarea id="notes" rows={3} placeholder="توضیحات تکمیلی…" {...register("notes")} />
       </Field>
+    </>
+  );
 
-      <div className="sticky -bottom-px z-10 -mx-1 flex justify-end gap-2 border-t border-border/60 bg-popover/95 px-1 pt-3 pb-1 backdrop-blur-xs">
-        <Button type="submit" disabled={busy}>
-          {busy ? <Loader2Icon className="animate-spin" /> : null}
-          {submitLabel ?? (isEdit ? "ذخیره تغییرات" : "ایجاد مشتری")}
+  const footerContent = (
+    <>
+      {onCancel ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={busy}
+        >
+          انصراف
         </Button>
+      ) : null}
+      <Button type="submit" disabled={busy}>
+        {busy ? <Loader2Icon className="animate-spin" /> : null}
+        {submitLabel ?? (isEdit ? "ذخیره تغییرات" : "ایجاد مشتری")}
+      </Button>
+    </>
+  );
+
+  if (isDialogLayout) {
+    return (
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", className)}
+        noValidate
+      >
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-4",
+            bodyClassName,
+          )}
+        >
+          {formFields}
+        </div>
+
+        <div
+          className={cn(
+            "shrink-0 flex items-center justify-end gap-2 border-t border-border/60 bg-popover px-4 py-3 sm:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+            footerClassName,
+          )}
+        >
+          {footerContent}
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className={cn("space-y-4", className)}
+      noValidate
+    >
+      {formFields}
+
+      <div
+        className={cn(
+          "flex items-center justify-end gap-2 border-t border-border/60 pt-3",
+          footerClassName,
+        )}
+      >
+        {footerContent}
       </div>
     </form>
   );

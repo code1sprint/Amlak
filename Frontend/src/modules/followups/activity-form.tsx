@@ -12,6 +12,7 @@
 import {
   ResponsiveDialog,
   ResponsiveDialogContent,
+  ResponsiveDialogDescription,
   ResponsiveDialogHeader,
   ResponsiveDialogTitle,
 } from "@/components/shared";
@@ -1464,12 +1465,19 @@ export function ActivityForm({
         }}
       />
       <ResponsiveDialog open={createCustomerOpen} onOpenChange={setCreateCustomerOpen}>
-        <ResponsiveDialogContent className="max-h-[min(76vh,calc(100dvh-7.5rem))] overflow-y-auto sm:max-w-lg">
-          <ResponsiveDialogHeader>
-            <ResponsiveDialogTitle>افزودن مشتری جدید</ResponsiveDialogTitle>
+        <ResponsiveDialogContent className="z-[80] flex h-[90dvh] max-h-[90dvh] w-full flex-col gap-0 overflow-hidden p-0 sm:h-[min(90vh,calc(100dvh-2.5rem))] sm:max-h-[min(90vh,calc(100dvh-2.5rem))] sm:w-[calc(100%-1.5rem)] sm:max-w-xl md:max-w-2xl lg:max-w-3xl">
+          <ResponsiveDialogHeader className="m-0 mb-0 shrink-0 border-b border-border/60 px-4 py-3 sm:px-6 sm:py-4">
+            <ResponsiveDialogTitle className="text-base sm:text-lg">
+              افزودن مشتری جدید
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription className="text-xs text-muted-foreground sm:text-sm">
+              اطلاعات مشتری را برای ثبت و انتخاب خودکار در پیگیری وارد کنید.
+            </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
           <CustomerForm
+            isDialogLayout
             consultants={consultants}
+            onCancel={() => setCreateCustomerOpen(false)}
             onSuccess={(created) => {
               const next = [
                 created,
