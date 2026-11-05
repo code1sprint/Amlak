@@ -130,6 +130,22 @@ func (h *Handler) Update(c echo.Context) error {
 	return c.JSON(http.StatusOK, res)
 }
 
+type TogglePublishToSiteRequest struct {
+	PublishToSite bool `json:"publishToSite"`
+}
+
+func (h *Handler) TogglePublishToSite(c echo.Context) error {
+	var req TogglePublishToSiteRequest
+	if err := c.Bind(&req); err != nil {
+		return errormap.Map(errormap.ErrBadRequest)
+	}
+	res, err := h.service.TogglePublishToSite(c.Request().Context(), c.Param("id"), req.PublishToSite)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
 func (h *Handler) Delete(c echo.Context) error {
 	if err := h.service.Delete(c.Request().Context(), c.Param("id")); err != nil {
 		return errormap.Map(err)

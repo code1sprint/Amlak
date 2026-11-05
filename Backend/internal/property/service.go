@@ -34,6 +34,7 @@ type Service interface {
 	Create(ctx context.Context, req CreatePropertyRequest) (*PropertyResponse, error)
 	GetByID(ctx context.Context, id string) (*PropertyResponse, error)
 	Update(ctx context.Context, id string, req UpdatePropertyRequest) (*PropertyResponse, error)
+	TogglePublishToSite(ctx context.Context, id string, publish bool) (*PropertyResponse, error)
 	// SetStatusInternal updates status without ownership/privacy checks (Deal side-effects).
 	SetStatusInternal(ctx context.Context, id, status string) error
 	Delete(ctx context.Context, id string) error
@@ -686,6 +687,22 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 	}
 
 	now := time.Now().UTC()
+
+	publishToSite := true
+	if req.PublishToSite != nil {
+		publishToSite = *req.PublishToSite
+	}
+
+	consultantName := strings.TrimSpace(req.ConsultantName)
+	if consultantName == "" {
+		consultantName = s.actorName(ctx, strings.TrimSpace(req.ConsultantID))
+	}
+
+	var soldAt *time.Time
+	if status == StatusSold || status == StatusRented {
+		soldAt = &now
+	}
+
 	publicID := strings.TrimSpace(req.ID)
 	if publicID != "" {
 		if _, err := storage.SanitizeKeySegment(publicID); err != nil {
@@ -764,6 +781,7 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		Status:                  status,
 		OwnerCustomerID:         ownerID,
 		ConsultantID:            strings.TrimSpace(req.ConsultantID),
+		ConsultantName:          consultantName,
 		Description:             desc,
 		DealType:                req.DealType,
 		ListingMode:             strings.TrimSpace(req.ListingMode),
@@ -818,6 +836,8 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		FileOwnership:           fileOwnership,
 		FileScope:               strings.TrimSpace(req.FileScope),
 		PublishNationalNetwork:  req.PublishNationalNetwork,
+		PublishToSite:          publishToSite,
+		SoldAt:                 soldAt,
 		IsConfidential:          isConfidential,
 		FollowerIDs:             followerIDs,
 		PrivateNotes:            strings.TrimSpace(req.PrivateNotes),
@@ -950,6 +970,34 @@ func (s *service) allocateUniqueCode(ctx context.Context, preferred string) (str
 	return fmt.Sprintf("P-%d", time.Now().Unix()%1_000_000), nil
 }
 
+func (s *service) TogglePublishToSite(ctx context.Context, id string, publish bool) (*PropertyResponse, error) {
+	p, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if p == nil {
+		return nil, errormap.ErrNotFound
+	}
+	if err := requireCanView(ctx, accessFromProperty(p)); err != nil {
+		return nil, err
+	}
+	p.PublishToSite = publish
+	p.UpdatedAt = time.Now().UTC()
+	if err := s.repo.Update(ctx, p); err != nil {
+		return nil, err
+	}
+	s.record(ctx, activitylog.Input{
+		Action:      activitylog.ActionUpdate,
+		Module:      activitylog.ModuleProperties,
+		EntityType:  activitylog.EntityProperty,
+		EntityID:    p.ID,
+		Route:       "/properties/" + id + "/publish-to-site",
+		Method:      "PATCH",
+		Description: fmt.Sprintf("وضعیت انتشار در سایت به %v تغییر کرد", publish),
+	})
+	return ToResponse(p), nil
+}
+
 func (s *service) Delete(ctx context.Context, id string) error {
 	p, err := s.repo.FindByID(ctx, id)
 	if err != nil {
@@ -1022,7 +1070,15 @@ func (s *service) SetStatusInternal(ctx context.Context, id, status string) erro
 	if p.Status == status {
 		return nil
 	}
+	prev := p.Status
 	p.Status = status
+	now := time.Now().UTC()
+	if status == StatusSold || status == StatusRented {
+		p.SoldAt = &now
+	} else if prev == StatusSold || prev == StatusRented {
+		p.SoldAt = nil
+	}
+	p.UpdatedAt = now
 	return s.repo.Update(ctx, p)
 }
 
@@ -1167,7 +1223,22 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	if req.Coordinates != nil {
 		p.Coordinates = *req.Coordinates
 	}
-	setStr(&p.Status, req.Status)
+	if req.Status != nil && strings.TrimSpace(*req.Status) != "" {
+		newStatus := strings.TrimSpace(*req.Status)
+		if newStatus != p.Status {
+			prevStatus := p.Status
+			p.Status = newStatus
+			now := time.Now().UTC()
+			if newStatus == StatusSold || newStatus == StatusRented {
+				p.SoldAt = &now
+			} else if prevStatus == StatusSold || prevStatus == StatusRented {
+				p.SoldAt = nil
+			}
+		}
+	}
+	if req.SoldAt != nil {
+		p.SoldAt = req.SoldAt
+	}
 
 	ownerPtr := req.OwnerCustomerID
 	if ownerPtr == nil {
@@ -1326,6 +1397,10 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 
 	setStr(&p.FileScope, req.FileScope)
 	setBool(&p.PublishNationalNetwork, req.PublishNationalNetwork)
+	setBool(&p.PublishToSite, req.PublishToSite)
+	if req.ConsultantName != nil {
+		setStr(&p.ConsultantName, req.ConsultantName)
+	}
 	if req.PrivateNotes != nil {
 		if CanViewOwnerPhoneFromCtx(ctx, p.ConsultantID) {
 			p.PrivateNotes = strings.TrimSpace(*req.PrivateNotes)
@@ -1419,6 +1494,10 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 		}); err != nil {
 			return nil, err
 		}
+	}
+
+	if prevConsultant != p.ConsultantID && req.ConsultantName == nil {
+		p.ConsultantName = s.actorName(ctx, p.ConsultantID)
 	}
 
 	if err := s.repo.Update(ctx, p); err != nil {

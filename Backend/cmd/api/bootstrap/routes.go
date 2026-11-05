@@ -135,6 +135,7 @@ func (a *App) registerRoutes() {
 	properties.GET("/:id", a.PropertyHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))
 	properties.POST("", a.PropertyHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionCreate))
 	properties.PUT("/:id", a.PropertyHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionUpdate))
+	properties.PATCH("/:id/publish-to-site", a.PropertyHandler.TogglePublishToSite, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionUpdate))
 	properties.DELETE("/:id", a.PropertyHandler.Delete, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionDelete))
 
 	trashGroup := protected.Group("/trash")
