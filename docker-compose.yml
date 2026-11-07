@@ -64,6 +64,9 @@ services:
       NODE_ENV: production
       PORT: 3000
       HOSTNAME: 0.0.0.0
+      KARAPARDAZ_API_URL: ${KARAPARDAZ_API_URL:-https://karapardazavand.ir}
+      KARAPARDAZ_PROJECT_ID: ${KARAPARDAZ_PROJECT_ID:-amlak-paliz}
+      KARAPARDAZ_PROJECT_KEY: ${KARAPARDAZ_PROJECT_KEY:-}
     networks:
       - amlak-net
     restart: unless-stopped

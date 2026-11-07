@@ -902,13 +902,20 @@ func (r *mongoRepository) List(ctx context.Context, q ListPropertiesQuery) ([]*P
 		sortField = "title"
 	case "updatedAt":
 		sortField = "updatedAt"
+	case "area":
+		sortField = "area"
 	}
 	sortDir := int32(-1)
 	if strings.EqualFold(q.SortOrder, "asc") {
 		sortDir = 1
 	}
 
-	opts := options.Find().SetSkip(skip).SetLimit(int64(limit)).SetSort(bson.D{{Key: sortField, Value: sortDir}})
+	sortDoc := bson.D{{Key: sortField, Value: sortDir}}
+	if sortField != "createdAt" {
+		sortDoc = append(sortDoc, bson.E{Key: "createdAt", Value: -1})
+	}
+
+	opts := options.Find().SetSkip(skip).SetLimit(int64(limit)).SetSort(sortDoc)
 	cur, err := r.col.Find(ctx, filter, opts)
 	if err != nil {
 		return nil, 0, err
