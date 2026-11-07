@@ -512,15 +512,20 @@ UI ← [`useCustomerStore`](src/store/customer-store.ts:79) ← [`customer-servi
 
 #### عناصر رابط کاربری
 - **۴ کارت آماری**: فعالیت‌های امروز، در انتظار، تکمیل‌شدهٔ این هفته، و **سررسید گذشته (overdue)** — محاسبه‌شده با [`date-utils`](src/modules/followups/date-utils.ts).
-- **دکمهٔ «فعالیت جدید»** (مجوز `CREATE`) و باز کردن [`ActivityForm`](src/modules/followups/activity-form.tsx).
+- **پنل گزارش پیامک‌های من ([`MySmsReport`](src/modules/followups/my-sms-report.tsx))**: پایش وضعیت پیامک‌های ارسالی مشاور با سه تب «زمان‌بندی‌شده»، «ارسال‌نشده» و «ارسال‌شده» به همراه دکمهٔ تلاش مجدد (Retry).
+- **دکمهٔ «فعالیت جدید»** (مجوز `CREATE`) و باز کردن [`ActivityForm`](src/modules/followups/activity-form.tsx) با قابلیت **ثبت سریع مشتری جدید** درون فرم (مودال مستقل با فوتر چسبان).
 - **تب‌ها**:
-  1. **آینده (Upcoming)**: فعالیت‌ها بر اساس امروز/فردا/این هفته/بعدتر گروه‌بندی می‌شوند ([`groupUpcomingActivities`](src/modules/followups/date-utils.ts)). هر کارت ([`ActivityCard`](src/modules/followups/activity-card.tsx)) دارای دکمهٔ **«تکمیل سریع»** بهینه‌سازانه است.
+  1. **آینده (Upcoming)**: فعالیت‌ها بر اساس امروز/فردا/این هفته/بعدتر گروه‌بندی می‌شوند ([`groupUpcomingActivities`](src/modules/followups/date-utils.ts)).
+     - مجهز به **برنامه‌ریز هوشمند روزانه هوش مصنوعی ([`AIWorkbenchPlanner`](src/modules/followups/ai-workbench-planner.tsx))** جهت ارائه خلاصه اجرایی روز، بلوک‌بندی زمانی (صبح/عصر) و تمدید هوشمند معوقات به زمان پیشنهادی.
+     - هر کارت ([`ActivityCard`](src/modules/followups/activity-card.tsx)) دارای دکمهٔ **آماده‌سازی قبل از تماس ([`PreCallBriefingDialog`](src/modules/followups/pre-call-briefing-dialog.tsx))** با خلاصه ۳ خطی، تطبیق بلادرنگ فایل و پیش‌نویس پیامک/واتساپ، و دکمهٔ **«تکمیل سریع»** یا تکمیل با دستاورد است.
   2. **تکمیل‌شده**: با فیلتر نوع فعالیت.
   3. **تقویم** ([`CalendarView`](src/modules/followups/calendar-view.tsx)): شبکهٔ ماهانهٔ جلالی + پنل جزئیات روز ([`DayDetailPanel`](src/modules/followups/day-detail-panel.tsx)).
   4. **همه**: DataTable کامل با فیلتر نوع/وضعیت/مشاور/تاریخ.
 
 #### تعاملات کاربر
-- تکمیل سریع: وضعیت فعالیت فوراً به `COMPLETED` تغییر می‌کند و `completedAt` ثبت می‌شود.
+- آماده‌سازی قبل از پیگیری با هوش مصنوعی (خلاصه پرونده متقاضی، پیشنهاد فایل‌های ملکی منطبق پشت خط، کپی متن پیامک).
+- تکمیل با دستاورد ([`CompleteActivityDialog`](src/modules/followups/complete-activity-dialog.tsx)): ثبت بازخورد، ارتقای مستقیم مرحله لید در قیف فروش و راه‌اندازی پیگیری بعدی.
+- هماهنگی پیامکی دو مرحله‌ای با متغیر پویا و داینامیک `#ACTIVITY_TYPE#` متناسب با نوع تماس/جلسه/بازدید.
 - ویرایش/حذف فعالیت از هر تب با ConfirmDialog.
 - Toast‌های فارسی برای هر عملیات موفق/ناموفق.
 

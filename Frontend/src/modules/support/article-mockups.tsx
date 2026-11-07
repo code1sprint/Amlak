@@ -13,11 +13,15 @@ import {
   AlertCircleIcon,
   AlertTriangleIcon,
   ArrowLeftIcon,
+  BellIcon,
+  BellOffIcon,
   BellRingIcon,
+  BriefcaseIcon,
   Building2Icon,
   CalculatorIcon,
   CalendarDaysIcon,
   CalendarIcon,
+  CheckCheckIcon,
   CheckCircle2Icon,
   CheckCircleIcon,
   CheckIcon,
@@ -25,33 +29,440 @@ import {
   CoinsIcon,
   CopyIcon,
   DownloadIcon,
+  ExternalLinkIcon,
   EyeIcon,
   FileSpreadsheetIcon,
+  FilterIcon,
+  FolderSearchIcon,
   HandshakeIcon,
   HomeIcon,
+  InboxIcon,
   KanbanIcon,
+  LaptopIcon,
   LockIcon,
   MapPinIcon,
   MessageSquareIcon,
+  MoonIcon,
   PencilIcon,
   PhoneCallIcon,
   PrinterIcon,
+  RadioIcon,
+  RotateCcwIcon,
   SearchIcon,
   SendIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
+  SlidersHorizontalIcon,
   SlidersIcon,
+  SmartphoneIcon,
   SparklesIcon,
+  SunIcon,
   Trash2Icon,
   TrendingUpIcon,
   UserCheckIcon,
   UserIcon,
   UserPlusIcon,
   UsersIcon,
+  Volume2Icon,
+  VolumeXIcon,
+  ZapIcon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
+import { toPersianDigits } from "@/lib/jalali";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import {
+  ActivityOutcome,
+  ActivityStatus,
+  ActivityType,
+  CustomerRole,
+  UserRole,
+  type Activity,
+  type Customer,
+  type User,
+} from "@/types";
+import { ActivityCard } from "@/modules/followups/activity-card";
+import { ActivityForm } from "@/modules/followups/activity-form";
+import { CompleteActivityDialog } from "@/modules/followups/complete-activity-dialog";
+import { SmsConfirmDialog } from "@/modules/followups/sms-confirm-dialog";
+import { SaConflictDialog } from "@/modules/followups/sa-conflict-dialog";
+import { PreCallBriefingDialog } from "@/modules/followups/pre-call-briefing-dialog";
+import { CalendarView } from "@/modules/followups/calendar-view";
+import { DayDetailPanel } from "@/modules/followups/day-detail-panel";
+import { isSameDay } from "@/modules/followups/date-utils";
+import { CustomerForm } from "@/modules/customers/customer-form";
+import { LeadForm } from "@/modules/leads/lead-form";
+import type {
+  AIPrioritizedActivityItem,
+  AIPreCallBriefingResponse,
+  SAAvailabilityResponse,
+} from "@/services/activity-service";
+import type { SmsPreviewResponse } from "@/services/sms-service";
+
+/* -------------------------------------------------------------------------- */
+/* Shared Mock Data for Live Preview Components                              */
+/* -------------------------------------------------------------------------- */
+const MOCK_CUSTOMERS: Customer[] = [
+  {
+    id: "cust-1",
+    name: "دکتر علیرضا رادمنش",
+    mobile: "09123456789",
+    phone: "09123456789",
+    email: "radmanesh@example.com",
+    nationalCode: "0012345678",
+    roles: [CustomerRole.BUYER],
+    notes: "خریدار نقد نیاوران",
+    assignedConsultantId: "user-1",
+    tags: ["VIP", "خریدار نقد"],
+    isActive: true,
+    createdAt: "2026-11-01T10:00:00Z",
+    updatedAt: "2026-11-05T12:00:00Z",
+  },
+  {
+    id: "cust-2",
+    name: "مهندس فریبرز افشار",
+    mobile: "09188884321",
+    phone: "09188884321",
+    email: "afshar@example.com",
+    nationalCode: "0087654321",
+    roles: [CustomerRole.SELLER],
+    notes: "فروشنده واحد گلستان شمالی",
+    assignedConsultantId: "user-1",
+    tags: ["فروشنده", "سند تک‌برگ"],
+    isActive: true,
+    createdAt: "2026-11-01T10:00:00Z",
+    updatedAt: "2026-11-05T12:00:00Z",
+  },
+  {
+    id: "cust-3",
+    name: "حاج محمود بهرامی",
+    mobile: "09121112233",
+    phone: "09121112233",
+    email: "bahrami@example.com",
+    nationalCode: "0055443322",
+    roles: [CustomerRole.BUYER],
+    notes: "متقاضی سرمایه‌گذاری فرمانیه",
+    assignedConsultantId: "user-1",
+    tags: ["سرمایه‌گذار"],
+    isActive: true,
+    createdAt: "2026-11-01T10:00:00Z",
+    updatedAt: "2026-11-05T12:00:00Z",
+  },
+];
+
+const MOCK_CONSULTANTS: User[] = [
+  {
+    id: "user-1",
+    name: "مهندس سهراب حسینی",
+    email: "hosseini@amlak.ir",
+    phone: "09129998877",
+    role: UserRole.CONSULTANT,
+    avatar: "",
+    department: "فروش",
+    isActive: true,
+    createdAt: "2026-01-01T00:00:00Z",
+  },
+  {
+    id: "user-2",
+    name: "مهندس علیرضا مرادی (مدیر قرارداد)",
+    email: "moradi@amlak.ir",
+    phone: "09128887766",
+    role: UserRole.SUPER_ADMIN,
+    avatar: "",
+    department: "مدیریت قراردادها",
+    isActive: true,
+    createdAt: "2026-01-01T00:00:00Z",
+  },
+];
+
+const MOCK_OVERDUE_ACT_1: Activity = {
+  id: "act-overdue-1",
+  customerId: "cust-3",
+  consultantId: "user-1",
+  type: ActivityType.CALL,
+  title: "پیگیری تخفیف ثمن و نهایی‌سازی شرایط پرداخت",
+  description: "خریدار آماده واریز ۵ میلیارد پیش‌پرداخت است، نیاز به جلب رضایت فروشنده سر متری ۱۹۵.",
+  status: ActivityStatus.PENDING,
+  scheduledAt: new Date(Date.now() - 86400000).toISOString(),
+  completedAt: null,
+  createdAt: new Date(Date.now() - 172800000).toISOString(),
+};
+
+const MOCK_OVERDUE_ACT_2: Activity = {
+  id: "act-overdue-2",
+  customerId: "cust-2",
+  consultantId: "user-1",
+  type: ActivityType.NOTE,
+  title: "استعلام سند تک‌برگ و پایان‌کار ملک فرمانیه",
+  description: "مراجعه به شهرداری منطقه ۱ جهت بررسی پایان کار و استعلام ثبتی.",
+  status: ActivityStatus.PENDING,
+  scheduledAt: new Date(Date.now() - 172800000).toISOString(),
+  completedAt: null,
+  createdAt: new Date(Date.now() - 259200000).toISOString(),
+};
+
+const MOCK_TODAY_ACT_1: Activity = {
+  id: "act-today-1",
+  customerId: "cust-1",
+  consultantId: "user-1",
+  type: ActivityType.VISIT,
+  title: "بازدید واحد ۱۸۵ متری گلستان شمالی",
+  description: "دکتر رادمنش (خریدار) · پیامک تاییدیه ارسال شده و کلید نزد لابی‌من هماهنگ است.",
+  status: ActivityStatus.PENDING,
+  scheduledAt: new Date(Date.now() + 3600000).toISOString(),
+  completedAt: null,
+  createdAt: new Date().toISOString(),
+};
+
+const MOCK_TODAY_ACT_2: Activity = {
+  id: "act-today-2",
+  customerId: "cust-1",
+  secondaryCustomerId: "cust-2",
+  secondPartyRole: "SELLER",
+  consultantId: "user-2",
+  type: ActivityType.MEETING,
+  title: "نشست سازش خریدار و فروشنده (واحد گلستان شمالی)",
+  description: "حضور طرفین: دکتر رادمنش (خریدار) و مهندس افشار (فروشنده) در اتاق جلسات ۲ آژانس.",
+  status: ActivityStatus.PENDING,
+  scheduledAt: new Date(Date.now() + 10800000).toISOString(),
+  completedAt: null,
+  createdAt: new Date().toISOString(),
+};
+
+const MOCK_UPCOMING_ACT_1: Activity = {
+  id: "act-upcoming-1",
+  customerId: "cust-3",
+  consultantId: "user-1",
+  type: ActivityType.VISIT,
+  title: "بازدید دوم همراه با خانواده خریدار",
+  description: "واحد ۲۱۰ متری زعفرانیه همراه با همسر متقاضی.",
+  status: ActivityStatus.PENDING,
+  scheduledAt: new Date(Date.now() + 86400000).toISOString(),
+  completedAt: null,
+  createdAt: new Date().toISOString(),
+};
+
+const MOCK_UPCOMING_ACT_2: Activity = {
+  id: "act-upcoming-2",
+  customerId: "cust-1",
+  consultantId: "user-1",
+  type: ActivityType.REMINDER,
+  title: "یادآوری سررسید چک اول ثمن معامله",
+  description: "پیگیری پاس شدن چک ۲ میلیارد تومانی روز انتقال در دفترخانه.",
+  status: ActivityStatus.PENDING,
+  scheduledAt: new Date(Date.now() + 259200000).toISOString(),
+  completedAt: null,
+  createdAt: new Date().toISOString(),
+};
+
+const MOCK_NEXT_WEEK_ACT_1: Activity = {
+  id: "act-next-week-1",
+  customerId: "cust-1",
+  consultantId: "user-1",
+  type: ActivityType.VISIT,
+  title: "بازدید پنت‌هاوس ۲۵۰ متری فرمانیه",
+  description: "هماهنگی با سازنده پروژه جهت بازدید اختصاصی دکتر رادمنش.",
+  status: ActivityStatus.PENDING,
+  scheduledAt: new Date(Date.now() + 518400000).toISOString(),
+  completedAt: null,
+  createdAt: new Date().toISOString(),
+};
+
+const MOCK_NEXT_WEEK_ACT_2: Activity = {
+  id: "act-next-week-2",
+  customerId: "cust-2",
+  consultantId: "user-2",
+  type: ActivityType.MEETING,
+  title: "جلسه تحویل کلید و مبایعه‌نامه نهایی",
+  description: "دفتر مدیریت آژانس با حضور مدیر ارشد قرارداد.",
+  status: ActivityStatus.PENDING,
+  scheduledAt: new Date(Date.now() + 691200000).toISOString(),
+  completedAt: null,
+  createdAt: new Date().toISOString(),
+};
+
+const MOCK_AI_PRIORITY_1: AIPrioritizedActivityItem = {
+  activityId: "act-overdue-1",
+  priority: "HIGH",
+  score: 92,
+  reason: "خریدار نقدینگی آماده دارد و احتمال انصراف با تاخیر پیگیری بالاست",
+  suggestedAction: "تماس فوری برای دریافت پیشنهاد نهایی تخفیف",
+  suggestedTimeSlot: "امروز ۱۱:۰۰",
+  suggestedScheduledAt: new Date(Date.now() + 3600000).toISOString(),
+};
+
+const MOCK_AI_PRIORITY_2: AIPrioritizedActivityItem = {
+  activityId: "act-today-1",
+  priority: "CRITICAL",
+  score: 97,
+  reason: "خریدار کاملاً آماده قرارداد و فایل دارای ۹۵٪ تطابق تقاضا است",
+  suggestedAction: "معرفی فایل جدید منطبق و هماهنگی کلید با لابی‌من",
+  suggestedTimeSlot: "امروز ۱۶:۳۰",
+  suggestedScheduledAt: new Date(Date.now() + 7200000).toISOString(),
+};
+
+const MOCK_SMS_PREVIEW: SmsPreviewResponse = {
+  enabled: true,
+  mobile: "09123456789",
+  recipientName: "دکتر علیرضا رادمنش",
+  secondPartyMobile: "09188884321",
+  secondPartyName: "مهندس فریبرز افشار",
+  secondPartyRole: "SELLER",
+  willSendSecondParty: true,
+  consultantMobile: "09129998877",
+  consultantName: "مهندس حسینی",
+  willSendConsultant: true,
+  willSendSuperAdmins: true,
+  staffRecipients: [
+    { role: "consultant", name: "مهندس حسینی", mobile: "09129998877", willSend: true },
+    { role: "super_admin", name: "مهندس مرادی (مدیر قرارداد)", mobile: "09128887766", willSend: true },
+  ],
+  templateId: 100123,
+  staffTemplateId: 233799,
+  params: {
+    ACTIVITY_TYPE: "بازدید",
+    NAME: "دکتر علیرضا رادمنش",
+    DATE: "۱۴۰۴/۰۶/۲۹",
+    TIME: "۱۷:۳۰",
+    CUSTOMER_NAME: "دکتر رادمنش",
+  },
+  bodyPreview: `دکتر علیرضا رادمنش عزیز،
+یادآوری می‌کنیم که بازدید شما در تاریخ ۱۴۰۴/۰۶/۲۹ ساعت ۱۷:۳۰ برگزار خواهد شد.
+حضور شما برای ما ارزشمند است. مشتاق دیداریم!
+
+با تشکر
+املاک پالیز`,
+  secondPartyBodyPreview: `مهندس فریبرز افشار عزیز،
+یادآوری می‌کنیم که بازدید واحد شما در تاریخ ۱۴۰۴/۰۶/۲۹ ساعت ۱۷:۳۰ با متقاضی محترم تنظیم گردید.
+
+با تشکر
+املاک پالیز`,
+  staffBodyPreview: `مهندس حسینی عزیز،
+یادآوری می‌کنیم که بازدید شما با دکتر علیرضا رادمنش در تاریخ ۱۴۰۴/۰۶/۲۹ ساعت ۱۷:۳۰ برگزار خواهد شد.
+طرف جلسه: دکتر علیرضا رادمنش
+
+با تشکر
+املاک پالیز`,
+  appointmentAt: new Date(Date.now() + 86400000).toISOString(),
+  reminderAt: new Date(Date.now() + 82800000).toISOString(),
+  willSendConfirm: true,
+  willSendReminder: true,
+  reminderSkippedNear: false,
+  estimatedCostHint: "۲ گیرنده مشتری + ۲ کادر اداری (جمعاً ۴ پیامک) · هزینه کل: ۳,۸۰۰ ریال",
+};
+
+const MOCK_SA_AVAILABILITY: SAAvailabilityResponse = {
+  available: false,
+  conflict: true,
+  proposedStart: new Date(Date.now() + 3600000).toISOString(),
+  proposedEnd: new Date(Date.now() + 7200000).toISOString(),
+  durationMin: 60,
+  message: "تداخل زمانی با نشست تحویل مبایعه‌نامه واحد اقدسیه",
+  busy: [
+    {
+      activityId: "conf-1",
+      title: "جلسه تحویل مبایعه‌نامه واحد اقدسیه",
+      scheduledAt: new Date(Date.now() + 3600000).toISOString(),
+      endsAt: new Date(Date.now() + 7200000).toISOString(),
+      customerId: "cust-1",
+      consultantId: "user-2",
+    },
+  ],
+  freeSlots: [
+    {
+      start: new Date(Date.now() + 10800000).toISOString(),
+      end: new Date(Date.now() + 14400000).toISOString(),
+      label: "امروز ۱۷:۰۰ - ۱۸:۰۰ (اتاق جلسات ۲)",
+    },
+    {
+      start: new Date(Date.now() + 18000000).toISOString(),
+      end: new Date(Date.now() + 21600000).toISOString(),
+      label: "امروز ۱۹:۰۰ - ۲۰:۰۰ (اتاق جلسات VIP)",
+    },
+  ],
+  days: [
+    {
+      date: new Date().toISOString().split("T")[0],
+      segments: [
+        {
+          start: new Date(Date.now() + 3600000).toISOString(),
+          end: new Date(Date.now() + 7200000).toISOString(),
+          kind: "busy",
+          activityId: "conf-1",
+          title: "جلسه تحویل مبایعه‌نامه واحد اقدسیه",
+          customerId: "cust-1",
+          consultantId: "user-2",
+        },
+        {
+          start: new Date(Date.now() + 10800000).toISOString(),
+          end: new Date(Date.now() + 14400000).toISOString(),
+          kind: "free",
+        },
+        {
+          start: new Date(Date.now() + 18000000).toISOString(),
+          end: new Date(Date.now() + 21600000).toISOString(),
+          kind: "free",
+        },
+      ],
+    },
+  ],
+};
+
+const MOCK_PRE_CALL_BRIEFING: AIPreCallBriefingResponse = {
+  threeLineSummary: [
+    "بودجه و شرایط مالی: خریدار واقعی و آماده؛ نقدینگی ۳۵ میلیارد تومان بدون نیاز به دریافت وام یا فروش ملک قبلی.",
+    "روان‌شناسی و حساسیت‌ها: پزشک جراح، بسیار وقت‌شناس و حساس به شلوغی معبر؛ روی پلان تفکیکی و نور مستقیم جنوب اصرار دارد.",
+    "اقدام کلیدی این تماس: معرفی واحد نوساز ۱۸۵ متری گلستان شمالی (فایل جدید کد ۴۱۰۲) و دعوت به بازدید حضوری عصر امروز ساعت ۱۸.",
+  ],
+  keyTalkingPoints: [
+    "تاکید بر سند تک‌برگ و سازنده بنام منطقه ۱",
+    "توضیح لابی مجلل، ۲ پارکینگ سندی باکس و لابی‌من ۲۴ ساعته",
+    "اعلام آمادگی فروشنده برای تخفیف جزئی پای نشست در صورت پرداخت نقدی",
+  ],
+  matchedProperties: [
+    {
+      propertyId: "prop-4102",
+      code: "PR-4102",
+      title: "آپارتمان ۱۸۵ متری گلستان شمالی",
+      dealType: "SALE",
+      price: 34500000000,
+      mortgage: 0,
+      rent: 0,
+      district: "نیاوران",
+      city: "تهران",
+      rooms: 3,
+      area: 185,
+      score: 95,
+      reasons: ["تطابق کامل بودجه (زیر ۳۵ میلیارد)", "نور مستقیم جنوب و پلان تفکیکی", "فرعی دنج و کم‌تردد"],
+    },
+    {
+      propertyId: "prop-3980",
+      code: "PR-3980",
+      title: "واحد ۲۱۰ متری بوستان فرمانیه",
+      dealType: "SALE",
+      price: 36000000000,
+      mortgage: 0,
+      rent: 0,
+      district: "فرمانیه",
+      city: "تهران",
+      rooms: 3,
+      area: 210,
+      score: 89,
+      reasons: ["متراژ ایده‌آل متقاضی", "استخر و سونا فعال"],
+    },
+  ],
+  communicationDrafts: {
+    visitReminder: "جناب آقای دکتر رادمنش گرامی، پیرو هماهنگی انجام‌شده، بازدید واحد ۱۸۵ متری نیاوران امروز ساعت ۱۷:۳۰ با هماهنگی لابی‌من برگزار خواهد شد. مشتاق دیدار شما هستیم. املاک پالیز.",
+    postMeetingFollowup: "دکتر رادمنش عزیز، از حضور شما در نشست صمیمانه امروز سپاسگزاریم. موارد توافق‌شده سر قیمت متری ۱۹۰ در حال مکتوب‌سازی است. فردا پیش‌نویس را تقدیم حضورتان خواهم کرد.",
+    newOptionsPitch: "دکتر رادمنش عزیز، یک فایل استثنایی ۱۸۵ متری در فرعی دنج گلستان شمالی نوساز با نور عالی جنوب ثبت شد که دقیقاً منطبق با معیارهای اعلامی شماست. پیشنهاد می‌کنم عصر امروز تایمی برای بازدید اختصاص دهید.",
+  },
+  model: "gemini-2.5-flash",
+  engine: "pre-call-briefing-v2",
+};
 
 interface MockupProps {
   type?: string;
@@ -108,6 +519,18 @@ export function ArticleMockup({ type, caption }: MockupProps) {
         {type === "activity-sms-flow-mockup" && <ActivitySmsFlowMockup />}
         {type === "activity-sa-conflict-mockup" && <ActivitySaConflictMockup />}
         {type === "activity-lead-deal-mockup" && <ActivityLeadDealMockup />}
+        {type === "activity-ai-briefing-mockup" && <ActivityAiBriefingMockup />}
+        {type === "notification-inbox-mockup" && <NotificationInboxMockup />}
+        {type === "notification-types-matrix-mockup" && <NotificationTypesMatrixMockup />}
+        {type === "notification-channels-mockup" && <NotificationChannelsMockup />}
+        {type === "notification-web-push-mockup" && <NotificationWebPushMockup />}
+        {type === "notification-quiet-hours-mockup" && <NotificationQuietHoursMockup />}
+        {type === "notification-role-presets-mockup" && <NotificationRolePresetsMockup />}
+        {type === "matching-desk-mockup" && <MatchingDeskMockup />}
+        {type === "matching-calculator-mockup" && <MatchingCalculatorMockup />}
+        {type === "matching-synonyms-mockup" && <MatchingSynonymsMockup />}
+        {type === "matching-ai-reasons-mockup" && <MatchingAiReasonsMockup />}
+        {type === "matching-near-misses-mockup" && <MatchingNearMissesMockup />}
       </div>
 
       {/* Caption footer */}
@@ -204,81 +627,20 @@ function CustomerOverviewMockup() {
 /* -------------------------------------------------------------------------- */
 function CustomerFormMockup() {
   return (
-    <Card className="mx-auto max-w-xl border-border bg-card p-5 shadow-sm">
-      <div className="mb-4 border-b pb-3">
-        <h4 className="font-semibold text-foreground">افزودن مشتری جدید</h4>
-        <p className="text-xs text-muted-foreground">اطلاعات هویتی و ارتباطی مشتری را با دقت وارد کنید.</p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 text-right">
+    <Card className="mx-auto max-w-xl border-border bg-card p-4 sm:p-5 shadow-sm text-right">
+      <div className="mb-4 border-b pb-3 flex items-center justify-between">
         <div>
-          <label className="text-xs font-medium text-foreground">
-            نام و نام خانوادگی <span className="text-destructive">*</span>
-          </label>
-          <div className="mt-1 flex h-9 items-center rounded-md border border-primary bg-primary/5 px-3 text-xs font-semibold">
-            دکتر حمیدرضا فرهمند
-          </div>
-        </div>
-
-        <div>
-          <label className="text-xs font-medium text-foreground">
-            شماره موبایل <span className="text-destructive">*</span>
-          </label>
-          <div className="mt-1 flex h-9 items-center rounded-md border border-primary bg-primary/5 px-3 font-mono text-xs font-semibold" dir="ltr">
-            0912 111 2233
-          </div>
-        </div>
-
-        <div>
-          <label className="text-xs font-medium text-muted-foreground">تلفن ثابت</label>
-          <div className="mt-1 flex h-9 items-center rounded-md border border-border px-3 font-mono text-xs text-foreground" dir="ltr">
-            021 2266 7788
-          </div>
-        </div>
-
-        <div>
-          <label className="text-xs font-medium text-muted-foreground">کد ملی</label>
-          <div className="mt-1 flex h-9 items-center rounded-md border border-border px-3 font-mono text-xs text-foreground" dir="ltr">
-            0078901234
-          </div>
-        </div>
-
-        <div className="sm:col-span-2">
-          <label className="text-xs font-medium text-foreground">
-            مشاور مسئول پرونده <span className="text-destructive">*</span>
-          </label>
-          <div className="mt-1 flex h-9 items-center justify-between rounded-md border border-border px-3 text-xs">
-            <span className="flex items-center gap-2">
-              <UserCheckIcon className="size-3.5 text-primary" />
-              امیرحسین رضایی (مشاور ارشد فروش)
-            </span>
-            <Badge variant="secondary" className="text-[10px]">قفل روی شما</Badge>
-          </div>
-        </div>
-
-        <div className="sm:col-span-2">
-          <label className="text-xs font-medium text-foreground">
-            نقش‌های مشتری <span className="text-destructive">*</span>
-          </label>
-          <div className="mt-1.5 flex flex-wrap gap-2">
-            <span className="rounded-md border border-primary bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">
-              ✓ خریدار
-            </span>
-            <span className="rounded-md border border-primary bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">
-              ✓ فروشنده
-            </span>
-            <span className="rounded-md border border-border bg-background px-3 py-1 text-xs font-normal text-muted-foreground hover:bg-muted">
-              مستأجر
-            </span>
-            <span className="rounded-md border border-border bg-background px-3 py-1 text-xs font-normal text-muted-foreground hover:bg-muted">
-              موجر
-            </span>
-            <span className="rounded-md border border-primary bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">
-              ✓ سرمایه‌گذار
-            </span>
-          </div>
+          <h4 className="font-semibold text-foreground text-sm">فرم افزودن و ویرایش مشتری</h4>
+          <p className="text-xs text-muted-foreground">ثبت مشخصات مشتری همراه با نقش‌های چندگانه و اعتبارسنجی آنی</p>
         </div>
       </div>
+      <CustomerForm
+        consultants={MOCK_CONSULTANTS}
+        submitLabel="ثبت مشتری آزمایشی"
+        onSuccess={(created) => {
+          toast.success(`مشتری «${created.name}» با موفقیت ثبت شد`);
+        }}
+      />
     </Card>
   );
 }
@@ -326,52 +688,28 @@ function CustomerRolesMockup() {
 /* -------------------------------------------------------------------------- */
 function QuickLeadMockup() {
   return (
-    <Card className="mx-auto max-w-xl border-dashed border-primary/50 bg-primary/[0.02] p-4 text-right">
-      <div className="flex items-center justify-between border-b border-primary/20 pb-2.5">
-        <label className="flex items-center gap-2 text-sm font-semibold text-primary">
-          <CheckCircle2Icon className="size-4 text-primary" />
-          ثبت لید اولیه در قیف فروش (خرید / اجاره)
-        </label>
-        <Badge variant="outline" className="text-xs font-normal">صرفه‌جویی در زمان مشاور</Badge>
-      </div>
-
-      <div className="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <Card className="mx-auto max-w-xl border-border bg-card p-4 sm:p-5 shadow-sm text-right space-y-3">
+      <div className="border-b pb-3 flex items-center justify-between">
         <div>
-          <span className="text-xs font-medium text-foreground">نوع قصد متقاضی</span>
-          <div className="mt-1 flex h-9 items-center justify-between rounded-md border border-border bg-card px-3 text-xs">
-            <span>خرید قطعی (Buy)</span>
-            <Badge variant="secondary" className="text-[10px]">نقدی</Badge>
-          </div>
-        </div>
-
-        <div>
-          <span className="text-xs font-medium text-foreground">نوع ملک درخواستی</span>
-          <div className="mt-1 flex h-9 items-center justify-between rounded-md border border-border bg-card px-3 text-xs">
-            <span>آپارتمان مسکونی</span>
-            <Building2Icon className="size-3.5 text-muted-foreground" />
-          </div>
-        </div>
-
-        <div className="sm:col-span-2">
-          <span className="text-xs font-medium text-foreground">سقف بودجه خریدار</span>
-          <div className="mt-1 flex h-10 items-center justify-between rounded-md border border-primary/60 bg-primary/5 px-3">
-            <span className="font-mono text-sm font-bold text-primary">۱۲,۵۰۰,۰۰۰,۰۰۰</span>
-            <span className="text-xs font-medium text-primary">تومان (دوازده و نیم میلیارد)</span>
-          </div>
-        </div>
-
-        <div className="sm:col-span-2">
-          <span className="text-xs font-medium text-foreground">محله‌های اولویت‌دار خریدار</span>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            <Badge variant="secondary" className="gap-1 text-xs">فرمانیه ✕</Badge>
-            <Badge variant="secondary" className="gap-1 text-xs">نیاوران ✕</Badge>
-            <Badge variant="secondary" className="gap-1 text-xs">اقدسیه ✕</Badge>
-            <span className="flex items-center rounded-md border border-dashed px-2.5 py-0.5 text-xs text-muted-foreground">
-              + افزودن محله
-            </span>
-          </div>
+          <h4 className="font-semibold text-foreground text-sm">ثبت آنی لید هم‌زمان با تعریف مشتری جدید (Quick Lead)</h4>
+          <p className="text-xs text-muted-foreground">
+            به محض انتخاب نقش خریدار یا مستأجر، بخش ثبت تقاضای اولیه فعال شده و مستقیماً وارد قیف فروش می‌شود.
+          </p>
         </div>
       </div>
+      <CustomerForm
+        consultants={MOCK_CONSULTANTS}
+        customer={{
+          roles: [CustomerRole.BUYER],
+          name: "مهندس کامران سهرابی",
+          mobile: "09125551234",
+          notes: "خریدار نقد نیاوران با اولویت تحویل ۳۰ روزه",
+        }}
+        submitLabel="ثبت مشتری و لید در قیف"
+        onSuccess={(created) => {
+          toast.success(`مشتری «${created.name}» همراه با لید اولیه با موفقیت ثبت شد`);
+        }}
+      />
     </Card>
   );
 }
@@ -1261,104 +1599,27 @@ function LeadConceptDiagramMockup() {
 /* -------------------------------------------------------------------------- */
 function LeadFormMockup() {
   return (
-    <Card className="mx-auto max-w-xl border-border bg-card p-5 text-right shadow-sm">
-      <div className="flex items-center justify-between border-b pb-3">
+    <div className="max-w-2xl mx-auto rounded-2xl border border-border bg-card p-4 sm:p-6 text-right shadow-sm space-y-4">
+      <div className="border-b pb-3 flex items-center justify-between">
         <div>
           <h4 className="flex items-center gap-2 font-bold text-sm text-foreground">
             <KanbanIcon className="size-4 text-primary" />
-            فرم ثبت سرنخ تقاضا در قیف فروش
+            فرم ایجاد و ویرایش سرنخ تقاضا در قیف فروش
           </h4>
           <p className="text-xs text-muted-foreground">
-            تدقیق مشخصات ملک درخواستی، سقف مالی و مناطق هدف متقاضی
+            تدقیق مشخصات ملک درخواستی، ارقام مالی و بودجه، متراژ، تعداد خواب و محله‌های اولویت‌دار متقاضی
           </p>
         </div>
-        <Badge className="bg-primary/10 text-primary border-primary/20 text-xs">
-          مرحله: جدید (NEW)
-        </Badge>
       </div>
-
-      <div className="mt-4 space-y-3.5 text-xs">
-        {/* Row 1: Customer & Intent */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label className="font-semibold text-foreground">مشتری متقاضی:</label>
-            <div className="rounded-lg border border-border bg-muted/30 p-2 font-medium text-foreground">
-              مهندس کامران سهرابی (۰۹۱۲***۵۵۱۲)
-            </div>
-          </div>
-          <div className="space-y-1">
-            <label className="font-semibold text-foreground">نوع قصد معامله:</label>
-            <div className="flex gap-2">
-              <span className="flex-1 rounded-lg border border-primary bg-primary/10 p-2 text-center font-bold text-primary">
-                خرید نقدی (BUY)
-              </span>
-              <span className="flex-1 rounded-lg border border-border bg-card p-2 text-center text-muted-foreground">
-                رهن و اجاره (RENT)
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Row 2: Budget */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <label className="font-semibold text-foreground">حداکثر سقف بودجه:</label>
-            <div className="rounded-lg border border-primary/40 bg-card p-2 font-mono font-bold text-primary">
-              ۱۸,۵۰۰,۰۰۰,۰۰۰ تومان
-            </div>
-            <span className="text-[10px] text-muted-foreground">معادل: ۱۸ میلیارد و ۵۰۰ میلیون تومان</span>
-          </div>
-          <div className="space-y-1">
-            <label className="font-semibold text-foreground">منبع ورودی لید:</label>
-            <div className="rounded-lg border border-border bg-card p-2 text-muted-foreground">
-              آگهی دیوار (تماس مستقیم با فایل نیاوران)
-            </div>
-          </div>
-        </div>
-
-        {/* Row 3: Preferred Areas & Property Types */}
-        <div className="space-y-1">
-          <label className="font-semibold text-foreground">محله‌ها و مناطق مورد نظر:</label>
-          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-card p-2">
-            <span className="flex items-center gap-1 rounded bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-              فرمانیه <span className="opacity-60">×</span>
-            </span>
-            <span className="flex items-center gap-1 rounded bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-              کامرانیه <span className="opacity-60">×</span>
-            </span>
-            <span className="flex items-center gap-1 rounded bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
-              نیاوران <span className="opacity-60">×</span>
-            </span>
-            <span className="text-[11px] text-muted-foreground">+ افزودن با اینتر...</span>
-          </div>
-        </div>
-
-        {/* Row 4: Area & Rooms */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label className="font-semibold text-foreground">بازه متراژ زیربنا:</label>
-            <div className="rounded-lg border border-border bg-card p-2 text-muted-foreground font-mono">
-              از ۱۵۰ تا ۲۱۰ متر
-            </div>
-          </div>
-          <div className="space-y-1">
-            <label className="font-semibold text-foreground">حداقل تعداد خواب:</label>
-            <div className="rounded-lg border border-border bg-card p-2 text-muted-foreground">
-              ۳ خواب (حداقل ۱ مستر)
-            </div>
-          </div>
-        </div>
-
-        {/* Verified Contact Note */}
-        <div className="flex items-center justify-between rounded-lg bg-emerald-500/10 px-3 py-2 text-emerald-800 dark:text-emerald-300">
-          <span className="flex items-center gap-1.5 text-[11px]">
-            <CheckCircle2Icon className="size-3.5 text-emerald-600" />
-            حفاظت اطلاعات: هویت متقاضی برای مشاور مسئول تایید و محفوظ شد.
-          </span>
-          <span className="font-bold text-primary">ذخیره و ورود به قیف ←</span>
-        </div>
-      </div>
-    </Card>
+      <LeadForm
+        customers={MOCK_CUSTOMERS}
+        consultants={MOCK_CONSULTANTS}
+        defaultCustomerId="cust-1"
+        onSuccess={(lead) => {
+          toast.success("سرنخ تقاضا با موفقیت در پایپ‌لاین فروش ثبت شد");
+        }}
+      />
+    </div>
   );
 }
 
@@ -1855,21 +2116,24 @@ function LeadConsultantMindmapMockup() {
 function ActivityHubFlowMockup() {
   return (
     <div className="flex flex-col items-center justify-center gap-6 py-2">
-      {/* Central Hub Card */}
-      <div className="relative z-10 w-full max-w-lg rounded-2xl border-2 border-rose-500/40 bg-card p-5 text-center shadow-lg ring-4 ring-rose-500/10">
-        <div className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-rose-600 text-white shadow-md">
-          <BellRingIcon className="size-7" />
-        </div>
-        <div className="flex items-center justify-center gap-2">
-          <span className="font-mono text-xs text-muted-foreground">شناسه یکتای فعالیت: #ACT-2094</span>
-          <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/20">
+      {/* Central Hub Card (Real ActivityCard) */}
+      <div className="relative z-10 w-full max-w-xl space-y-2">
+        <div className="flex items-center justify-between text-xs px-1">
+          <span className="font-bold text-foreground">کارت پیگیری به عنوان هاب مرکزی سیستم:</span>
+          <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30 text-[10px]">
             هسته اتصال ۴ جانبه (Activity Hub)
           </Badge>
         </div>
-        <h4 className="mt-2 text-lg font-bold">بازدید واحد ۱۸۵ متری نیاوران با دکتر رادمنش</h4>
-        <p className="mt-1 text-xs text-muted-foreground">
-          پنج‌شنبه ۲۹ شهریور ساعت ۱۷:۳۰ · اولویت فوری · وضعیت: در انتظار انجام
-        </p>
+        <ActivityCard
+          activity={MOCK_TODAY_ACT_1}
+          customer={MOCK_CUSTOMERS[0]}
+          consultant={MOCK_CONSULTANTS[0]}
+          propertyLabel="گلستان شمالی · ۱۸۵ متر ۳ خواب"
+          leadLabel="خرید آپارتمان نیاوران (لید #LD-4091)"
+          aiPriority={MOCK_AI_PRIORITY_2}
+          canComplete
+          canEdit
+        />
       </div>
 
       {/* 4 Surrounding Connected Nodes */}
@@ -1950,6 +2214,33 @@ function ActivityHubFlowMockup() {
 /* 22. Activity Workbench Mockup                                               */
 /* -------------------------------------------------------------------------- */
 function ActivityWorkbenchMockup() {
+  const [activities, setActivities] = React.useState<Activity[]>([
+    MOCK_OVERDUE_ACT_1,
+    MOCK_OVERDUE_ACT_2,
+    MOCK_TODAY_ACT_1,
+    MOCK_TODAY_ACT_2,
+    MOCK_UPCOMING_ACT_1,
+    MOCK_UPCOMING_ACT_2,
+  ]);
+  const [completeOpen, setCompleteOpen] = React.useState(false);
+  const [selectedActivity, setSelectedActivity] = React.useState<Activity | null>(null);
+
+  const handleReschedule = (act: Activity, targetIso: string) => {
+    toast.success(`فعالیت «${act.title}» با موفقیت به زمان پیشنهادی هوش مصنوعی منتقل شد`);
+    setActivities((prev) =>
+      prev.map((a) => (a.id === act.id ? { ...a, scheduledAt: targetIso } : a))
+    );
+  };
+
+  const handleComplete = (act: Activity) => {
+    setSelectedActivity(act);
+    setCompleteOpen(true);
+  };
+
+  const overdueActs = activities.filter((a) => a.id.includes("overdue"));
+  const todayActs = activities.filter((a) => a.id.includes("today"));
+  const upcomingActs = activities.filter((a) => a.id.includes("upcoming"));
+
   return (
     <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 text-right shadow-sm space-y-4">
       {/* Header & Filter Pills */}
@@ -1957,21 +2248,21 @@ function ActivityWorkbenchMockup() {
         <div>
           <h4 className="flex items-center gap-2 font-bold text-sm text-foreground">
             <KanbanIcon className="size-4 text-rose-500" />
-            میزکار روزانه مشاور (Daily Follow-up Workbench)
+            میزکار روزانه مشاور (مدیریت وظایف و پیگیری‌ها)
           </h4>
           <p className="text-xs text-muted-foreground">
-            برنامه‌ریزی ستونی بر مبنای سررسید زمانی و تفکیک معوقات از برنامه‌های جاری
+            ستون‌های سه‌گانه با قابلیت‌های تعاملی، اولویت‌بندی هوش مصنوعی و تمدید سریع معوقات
           </p>
         </div>
         <div className="flex items-center gap-1.5">
-          <Badge className="bg-primary/10 text-primary border-primary/20 text-xs">همه (۶)</Badge>
-          <Badge variant="outline" className="text-xs">تماس‌ها (۲)</Badge>
-          <Badge variant="outline" className="text-xs">بازدیدها (۲)</Badge>
-          <Badge variant="outline" className="text-xs">جلسات (۲)</Badge>
+          <Badge className="bg-primary/10 text-primary border-primary/20 text-xs">همه ({activities.length})</Badge>
+          <Badge variant="outline" className="text-xs">معوق ({overdueActs.length})</Badge>
+          <Badge variant="outline" className="text-xs">امروز ({todayActs.length})</Badge>
+          <Badge variant="outline" className="text-xs">آتی ({upcomingActs.length})</Badge>
         </div>
       </div>
 
-      {/* 3 Columns */}
+      {/* 3 Columns with REAL ActivityCard components */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Column 1: Overdue */}
         <div className="flex flex-col rounded-xl border border-rose-500/30 bg-rose-500/5 p-3 space-y-3">
@@ -1980,40 +2271,30 @@ function ActivityWorkbenchMockup() {
               <span className="size-2 rounded-full bg-rose-500 animate-pulse" />
               <span className="font-bold text-xs text-rose-700 dark:text-rose-400">معوقات (Overdue)</span>
             </div>
-            <Badge className="bg-rose-500 text-white text-[10px] px-1.5 py-0.5">۲ مورد</Badge>
+            <Badge className="bg-rose-500 text-white text-[10px] px-1.5 py-0.5">{overdueActs.length} مورد</Badge>
           </div>
-
-          {/* Overdue Card 1 */}
-          <div className="rounded-lg border border-border/80 bg-card p-3 shadow-sm space-y-2">
-            <div className="flex items-center justify-between">
-              <Badge variant="outline" className="text-[10px] bg-blue-500/10 text-blue-600 border-blue-500/20">
-                تماس تلفنی
-              </Badge>
-              <span className="text-[10px] font-bold text-rose-600">۱ روز گذشته</span>
-            </div>
-            <h5 className="font-bold text-xs">پیگیری تخفیف ثمن با مهندس بهرامی</h5>
-            <p className="text-[11px] text-muted-foreground leading-snug">
-              خریدار آماده واریز ۵ میلیارد پیش‌پرداخت است، نیاز به جلب رضایت فروشنده.
-            </p>
-            <div className="flex items-center justify-between pt-1 border-t border-border/40 text-[10px]">
-              <span className="text-muted-foreground">مشتری: بهرامی</span>
-              <span className="text-rose-600 font-semibold cursor-pointer hover:underline">تماس فوری ↗</span>
-            </div>
-          </div>
-
-          {/* Overdue Card 2 */}
-          <div className="rounded-lg border border-border/80 bg-card p-3 shadow-sm space-y-2">
-            <div className="flex items-center justify-between">
-              <Badge variant="outline" className="text-[10px] bg-purple-500/10 text-purple-600 border-purple-500/20">
-                وظیفه اداری
-              </Badge>
-              <span className="text-[10px] font-bold text-rose-600">۲ روز گذشته</span>
-            </div>
-            <h5 className="font-bold text-xs">استعلام سند تک‌برگ ملک فرمانیه</h5>
-            <p className="text-[11px] text-muted-foreground leading-snug">
-              مراجعه به شهرداری منطقه ۱ جهت بررسی پایان کار.
-            </p>
-          </div>
+          <ActivityCard
+            activity={activities[0]}
+            customer={MOCK_CUSTOMERS[2]}
+            consultant={MOCK_CONSULTANTS[0]}
+            variant="board"
+            aiPriority={MOCK_AI_PRIORITY_1}
+            canComplete
+            canEdit
+            canDelete
+            onReschedule={handleReschedule}
+            onComplete={handleComplete}
+          />
+          <ActivityCard
+            activity={activities[1]}
+            customer={MOCK_CUSTOMERS[1]}
+            consultant={MOCK_CONSULTANTS[0]}
+            variant="board"
+            canComplete
+            canEdit
+            canDelete
+            onComplete={handleComplete}
+          />
         </div>
 
         {/* Column 2: Today */}
@@ -2023,48 +2304,33 @@ function ActivityWorkbenchMockup() {
               <span className="size-2 rounded-full bg-blue-500" />
               <span className="font-bold text-xs text-blue-700 dark:text-blue-400">برنامه امروز (Today)</span>
             </div>
-            <Badge className="bg-blue-600 text-white text-[10px] px-1.5 py-0.5">۲ مورد</Badge>
+            <Badge className="bg-blue-600 text-white text-[10px] px-1.5 py-0.5">{todayActs.length} مورد</Badge>
           </div>
-
-          {/* Today Card 1 */}
-          <div className="rounded-lg border-2 border-primary/30 bg-card p-3 shadow-sm space-y-2">
-            <div className="flex items-center justify-between">
-              <Badge className="text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/20">
-                بازدید ملک
-              </Badge>
-              <span className="text-xs font-bold text-primary font-mono">۱۶:۳۰</span>
-            </div>
-            <h5 className="font-bold text-xs">بازدید واحد ۱۸۵ متری گلستان شمالی</h5>
-            <p className="text-[11px] text-muted-foreground leading-snug">
-              دکتر رادمنش (خریدار) · پیامک تاییدیه ارسال شده و کلید نزد لابی‌من هماهنگ است.
-            </p>
-            <div className="flex items-center justify-between pt-1 border-t border-border/40 text-[10px]">
-              <Badge variant="secondary" className="text-[10px] bg-rose-500/10 text-rose-600">
-                اولویت: فوری
-              </Badge>
-              <span className="rounded bg-primary/10 px-2 py-0.5 font-bold text-primary cursor-pointer hover:bg-primary/20">
-                تکمیل و ثبت خروجی
-              </span>
-            </div>
-          </div>
-
-          {/* Today Card 2 */}
-          <div className="rounded-lg border border-border/80 bg-card p-3 shadow-sm space-y-2">
-            <div className="flex items-center justify-between">
-              <Badge className="text-[10px] bg-purple-500/15 text-purple-700 dark:text-purple-400 border-purple-500/20">
-                نشست مشترک
-              </Badge>
-              <span className="text-xs font-bold text-primary font-mono">۱۸:۳۰</span>
-            </div>
-            <h5 className="font-bold text-xs">نشست سازش خریدار و فروشنده</h5>
-            <p className="text-[11px] text-muted-foreground leading-snug">
-              حضور طرفین: رادمنش (خریدار) و افشار (فروشنده) در اتاق جلسات ۲ آژانس.
-            </p>
-            <div className="flex items-center justify-between pt-1 border-t border-border/40 text-[10px]">
-              <span className="text-muted-foreground">مدیر قرارداد: مهندس مرادی</span>
-              <span className="text-blue-600 font-semibold cursor-pointer hover:underline">جزئیات ↗</span>
-            </div>
-          </div>
+          <ActivityCard
+            activity={activities[2]}
+            customer={MOCK_CUSTOMERS[0]}
+            consultant={MOCK_CONSULTANTS[0]}
+            propertyLabel="گلستان شمالی · ۱۸۵ متر ۳ خواب"
+            leadLabel="خرید آپارتمان نیاوران"
+            variant="board"
+            aiPriority={MOCK_AI_PRIORITY_2}
+            canComplete
+            canEdit
+            canDelete
+            onComplete={handleComplete}
+          />
+          <ActivityCard
+            activity={activities[3]}
+            customer={MOCK_CUSTOMERS[0]}
+            secondaryCustomer={MOCK_CUSTOMERS[1]}
+            consultant={MOCK_CONSULTANTS[1]}
+            propertyLabel="گلستان شمالی کد #PR-8902"
+            variant="board"
+            canComplete
+            canEdit
+            canDelete
+            onComplete={handleComplete}
+          />
         </div>
 
         {/* Column 3: Upcoming */}
@@ -2074,38 +2340,43 @@ function ActivityWorkbenchMockup() {
               <span className="size-2 rounded-full bg-emerald-500" />
               <span className="font-bold text-xs text-emerald-700 dark:text-emerald-400">برنامه‌های آتی (Upcoming)</span>
             </div>
-            <Badge className="bg-emerald-600 text-white text-[10px] px-1.5 py-0.5">۲ مورد</Badge>
+            <Badge className="bg-emerald-600 text-white text-[10px] px-1.5 py-0.5">{upcomingActs.length} مورد</Badge>
           </div>
-
-          {/* Upcoming Card 1 */}
-          <div className="rounded-lg border border-border/80 bg-card p-3 shadow-sm space-y-2">
-            <div className="flex items-center justify-between">
-              <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 border-emerald-500/20">
-                بازدید مجدد
-              </Badge>
-              <span className="text-[10px] font-mono text-muted-foreground">فردا ۱۱:۰۰</span>
-            </div>
-            <h5 className="font-bold text-xs">بازدید دوم همراه با خانواده خریدار</h5>
-            <p className="text-[11px] text-muted-foreground leading-snug">
-              واحد ۲۱۰ متری زعفرانیه با مهندس کاظمی.
-            </p>
-          </div>
-
-          {/* Upcoming Card 2 */}
-          <div className="rounded-lg border border-border/80 bg-card p-3 shadow-sm space-y-2">
-            <div className="flex items-center justify-between">
-              <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 border-amber-500/20">
-                یادآوری قرارداد
-              </Badge>
-              <span className="text-[10px] font-mono text-muted-foreground">۳ روز آینده</span>
-            </div>
-            <h5 className="font-bold text-xs">سررسید چک مرحله دوم ثمن مبایعه‌نامه</h5>
-            <p className="text-[11px] text-muted-foreground leading-snug">
-              تماس با طرفین جهت اطمینان از پاس شدن چک ۱ میلیارد تومانی.
-            </p>
-          </div>
+          <ActivityCard
+            activity={activities[4]}
+            customer={MOCK_CUSTOMERS[2]}
+            consultant={MOCK_CONSULTANTS[0]}
+            propertyLabel="زعفرانیه · ۲۱۰ متر"
+            variant="board"
+            canComplete
+            canEdit
+            canDelete
+            onComplete={handleComplete}
+          />
+          <ActivityCard
+            activity={activities[5]}
+            customer={MOCK_CUSTOMERS[0]}
+            consultant={MOCK_CONSULTANTS[0]}
+            variant="board"
+            canComplete
+            canEdit
+            canDelete
+            onComplete={handleComplete}
+          />
         </div>
       </div>
+
+      {/* Real CompleteActivityDialog Integration */}
+      <CompleteActivityDialog
+        open={completeOpen}
+        onOpenChange={setCompleteOpen}
+        activity={selectedActivity}
+        onComplete={async (id, data) => {
+          toast.success("فعالیت با موفقیت تکمیل شد و خروجی ثبت گردید");
+          setCompleteOpen(false);
+          return (selectedActivity || activities[0]) as Activity;
+        }}
+      />
     </div>
   );
 }
@@ -2115,113 +2386,24 @@ function ActivityWorkbenchMockup() {
 /* -------------------------------------------------------------------------- */
 function ActivityFormMockup() {
   return (
-    <div className="max-w-xl mx-auto rounded-2xl border border-border bg-card p-5 text-right shadow-sm space-y-4">
-      {/* Dialog Header */}
-      <div className="flex items-center justify-between border-b pb-3">
+    <div className="max-w-2xl mx-auto rounded-2xl border border-border bg-card p-4 sm:p-6 text-right shadow-sm space-y-4">
+      <div className="border-b pb-3 flex items-center justify-between">
         <div>
-          <h4 className="font-bold text-base text-foreground">ثبت فعالیت و قرار جدید</h4>
-          <p className="text-xs text-muted-foreground">تعریف نوع، طرفین، زمان‌بندی و هماهنگی پیامکی</p>
-        </div>
-        <Badge variant="secondary" className="text-xs font-mono">Create Modal</Badge>
-      </div>
-
-      {/* Activity Type Switcher */}
-      <div className="space-y-1.5">
-        <label className="text-xs font-bold text-foreground">نوع فعالیت</label>
-        <div className="grid grid-cols-5 gap-1 rounded-xl bg-muted/40 p-1 border border-border/60 text-center text-xs">
-          <div className="py-1.5 rounded-lg text-muted-foreground hover:bg-card">تماس</div>
-          <div className="py-1.5 rounded-lg text-muted-foreground hover:bg-card">جلسه</div>
-          <div className="py-1.5 rounded-lg bg-primary text-primary-foreground font-bold shadow-sm">بازدید</div>
-          <div className="py-1.5 rounded-lg text-muted-foreground hover:bg-card">یادآوری</div>
-          <div className="py-1.5 rounded-lg text-muted-foreground hover:bg-card">وظیفه</div>
+          <h4 className="font-bold text-sm text-foreground">فرم ایجاد و ویرایش پیگیری</h4>
+          <p className="text-xs text-muted-foreground">تنظیم زمان‌بندی، دکمه ثبت سریع مشتری جدید، قالب‌های متنی سریع و هماهنگی پیامکی</p>
         </div>
       </div>
-
-      {/* Title & Customer Fields */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <label className="text-xs font-medium text-foreground">عنوان فعالیت *</label>
-          <div className="rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs font-medium">
-            بازدید واحد ۱۸۵ متری گلستان شمالی
-          </div>
-        </div>
-        <div className="space-y-1">
-          <label className="text-xs font-medium text-foreground">مشتری متقاضی (طرف اول) *</label>
-          <div className="flex items-center justify-between rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs">
-            <span>دکتر علیرضا رادمنش</span>
-            <span className="font-mono text-muted-foreground text-[10px]">۰۹۱۲۳۴۵۶۷۸۹</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Property Selector with Smart Owner */}
-      <div className="space-y-1.5">
-        <label className="text-xs font-medium text-foreground">فایل ملک مرتبط (اختیاری)</label>
-        <div className="rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs flex items-center justify-between">
-          <span className="truncate">کد #PR-8902 · نیاوران، گلستان شمالی (۱۸۵ متر ۳ خواب)</span>
-          <Badge variant="outline" className="text-[10px] font-mono text-emerald-600 border-emerald-500/30">
-            ۳۵.۱ میلیارد
-          </Badge>
-        </div>
-        <div className="flex items-center justify-between rounded-lg bg-primary/5 p-2 text-xs text-primary">
-          <span>مالک فایل: <strong>مهندس فریبرز افشار</strong> (۰۹۱۸۸۸۸۴۳۲۱)</span>
-          <span className="rounded bg-primary/10 px-2 py-0.5 text-[11px] font-bold cursor-pointer hover:bg-primary/20">
-            + دعوت مالک به نشست
-          </span>
-        </div>
-      </div>
-
-      {/* Quick Template Chips */}
-      <div className="space-y-1.5">
-        <div className="flex items-center justify-between">
-          <label className="text-xs font-medium text-muted-foreground">قالب‌های سریع متن گزارش:</label>
-          <span className="text-[10px] text-primary cursor-pointer hover:underline">درج با یک کلیک</span>
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <span className="rounded-md border border-border/80 bg-muted/30 px-2 py-1 text-[11px] hover:bg-muted cursor-pointer">
-            + عدم پاسخگویی
-          </span>
-          <span className="rounded-md border border-border/80 bg-muted/30 px-2 py-1 text-[11px] hover:bg-muted cursor-pointer">
-            + درخواست تخفیف ۵٪
-          </span>
-          <span className="rounded-md border border-primary/40 bg-primary/5 text-primary px-2 py-1 text-[11px] font-medium hover:bg-primary/10 cursor-pointer">
-            + موافقت با بازدید عصر
-          </span>
-          <span className="rounded-md border border-border/80 bg-muted/30 px-2 py-1 text-[11px] hover:bg-muted cursor-pointer">
-            + هماهنگی جلسه حضوری
-          </span>
-        </div>
-      </div>
-
-      {/* Date & Priority */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <label className="text-xs font-medium text-foreground">تاریخ و ساعت موعد *</label>
-          <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs">
-            <CalendarIcon className="size-4 text-primary" />
-            <span className="font-mono">۱۴۰۴/۰۶/۲۹ ساعت ۱۷:۳۰</span>
-          </div>
-        </div>
-        <div className="space-y-1">
-          <label className="text-xs font-medium text-foreground">اولویت</label>
-          <div className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-muted/20 p-1 text-center text-xs">
-            <span className="py-1 rounded text-muted-foreground">عادی</span>
-            <span className="py-1 rounded text-muted-foreground">بالا</span>
-            <span className="py-1 rounded bg-rose-500 text-white font-bold shadow-xs">فوری</span>
-          </div>
-        </div>
-      </div>
-
-      {/* SMS Toggle Banner */}
-      <div className="flex items-center justify-between rounded-xl border border-rose-500/30 bg-rose-500/5 p-3 text-xs">
-        <div className="flex items-center gap-2">
-          <MessageSquareIcon className="size-4 text-rose-500" />
-          <span className="font-medium text-foreground">
-            ارسال خودکار پیامک هماهنگی و یادآوری ۱ ساعت قبل
-          </span>
-        </div>
-        <Badge className="bg-emerald-600 text-white text-[10px]">فعال (۲ پیامک)</Badge>
-      </div>
+      <ActivityForm
+        customers={MOCK_CUSTOMERS}
+        consultants={MOCK_CONSULTANTS}
+        defaultCustomerId="cust-1"
+        defaultType={ActivityType.VISIT}
+        defaultScheduledAt="2026-11-08T17:30:00"
+        submitLabel="ثبت و هماهنگی آزمایشی"
+        onSuccess={(created) => {
+          toast.success(`فعالیت «${created.title}» با موفقیت ثبت شد`);
+        }}
+      />
     </div>
   );
 }
@@ -2230,6 +2412,12 @@ function ActivityFormMockup() {
 /* 24. Activity Dual Party Mockup                                              */
 /* -------------------------------------------------------------------------- */
 function ActivityDualPartyMockup() {
+  const restrictedCustomer = {
+    ...MOCK_CUSTOMERS[1],
+    contactRestricted: true,
+    maskedMobile: "0918***4321",
+  };
+
   return (
     <div className="rounded-2xl border border-border bg-card p-5 text-right shadow-sm space-y-4">
       {/* Banner */}
@@ -2239,80 +2427,58 @@ function ActivityDualPartyMockup() {
           نشست هم‌زمان خریدار و فروشنده در یک رکورد پیگیری واحد
         </h4>
         <p className="text-xs text-muted-foreground mt-0.5">
-          جلوگیری از ایجاد پیگیری‌های تکراری و ثبت خودکار در سابقه هر دو پرونده مشتری
+          جلوگیری از ایجاد پیگیری‌های تکراری، ثبت خودکار در سابقه هر دو پرونده مشتری و حفاظت امنیتی از شماره‌ها
         </p>
       </div>
 
-      {/* Two Side-by-Side Attendee Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {/* Buyer Card */}
-        <div className="rounded-xl border-2 border-blue-500/40 bg-blue-500/5 p-4 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <Badge className="bg-blue-600 text-white text-xs">طرف اول (متقاضی)</Badge>
-            <span className="text-xs font-bold text-blue-700 dark:text-blue-300">نقش: خریدار</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-xl bg-blue-500 text-white font-bold shadow-sm">
-              <UserIcon className="size-6" />
+      {/* Two Real Activity Cards */}
+      <div className="space-y-4">
+        {/* Card 1: Standard Dual Party Card */}
+        <div className="space-y-2 rounded-xl border border-purple-500/30 bg-purple-500/[0.02] p-3.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-purple-700 dark:text-purple-400">
+              ۱. کارت نشست دوطرفه در میزکار (خریدار دکتر رادمنش + فروشنده مهندس افشار):
             </span>
-            <div>
-              <h5 className="font-bold text-sm text-foreground">دکتر علیرضا رادمنش</h5>
-              <p className="text-xs font-mono text-muted-foreground" dir="ltr">0912 345 6789</p>
-            </div>
+            <Badge className="bg-purple-600 text-white text-[10px]">نشست مشترک</Badge>
           </div>
-          <div className="rounded-lg bg-card/80 p-2.5 text-xs space-y-1 border border-border/60">
-            <div className="flex justify-between text-muted-foreground">
-              <span>بودجه آماده:</span>
-              <strong className="text-foreground">۳۵ میلیارد تومان</strong>
-            </div>
-            <div className="flex justify-between text-muted-foreground">
-              <span>وضعیت هماهنگی:</span>
-              <strong className="text-emerald-600">تایید حضور ساعت ۱۸:۳۰</strong>
-            </div>
-          </div>
+          <ActivityCard
+            activity={MOCK_TODAY_ACT_2}
+            customer={MOCK_CUSTOMERS[0]}
+            secondaryCustomer={MOCK_CUSTOMERS[1]}
+            consultant={MOCK_CONSULTANTS[1]}
+            propertyLabel="گلستان شمالی · کد #PR-8902 (۱۸۵ متر ۳ خواب)"
+            leadLabel="نشست توافق ثمن معامله"
+            canComplete
+            canEdit
+            canDelete
+          />
         </div>
 
-        {/* Seller Card */}
-        <div className="rounded-xl border-2 border-emerald-500/40 bg-emerald-500/5 p-4 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <Badge className="bg-emerald-600 text-white text-xs">طرف دوم (مالک فایل)</Badge>
-            <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">نقش: فروشنده (SELLER)</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="flex size-11 items-center justify-center rounded-xl bg-emerald-600 text-white font-bold shadow-sm">
-              <UserCheckIcon className="size-6" />
-            </span>
-            <div>
-              <h5 className="font-bold text-sm text-foreground">مهندس فریبرز افشار</h5>
-              <p className="text-xs font-mono text-muted-foreground" dir="ltr">0918 888 4321</p>
+        {/* Card 2: Security Masked Proxy View for Colleagues */}
+        <div className="space-y-2 rounded-xl border border-blue-500/30 bg-blue-500/[0.02] p-3.5">
+          <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center gap-1.5">
+              <LockIcon className="size-3.5 text-blue-600" />
+              <span className="font-bold text-blue-700 dark:text-blue-400">
+                ۲. نمایش امنیتی پروکسی برای سایر مشاوران (شماره ماسک‌شده و ارسال خودکار سرور):
+              </span>
             </div>
+            <Badge variant="outline" className="text-blue-600 border-blue-500/30 text-[10px]">امنیت داده‌ها</Badge>
           </div>
-          <div className="rounded-lg bg-card/80 p-2.5 text-xs space-y-1 border border-border/60">
-            <div className="flex justify-between text-muted-foreground">
-              <span>ملک مورد مذاکره:</span>
-              <strong className="text-foreground">واحد ۱۸۵ متری گلستان شمالی</strong>
-            </div>
-            <div className="flex justify-between text-muted-foreground">
-              <span>وضعیت اسناد:</span>
-              <strong className="text-emerald-600">سند تک‌برگ آماده انتقال</strong>
-            </div>
-          </div>
+          <ActivityCard
+            activity={{
+              ...MOCK_TODAY_ACT_2,
+              id: "act-masked-demo",
+              title: "هماهنگی نشست (مشاهده از کارتابل همکار بدون افشای شماره خام)",
+            }}
+            customer={MOCK_CUSTOMERS[0]}
+            secondaryCustomer={restrictedCustomer}
+            consultant={MOCK_CONSULTANTS[0]}
+            propertyLabel="گلستان شمالی · ۱۸۵ متر"
+            canComplete
+            canEdit
+          />
         </div>
-      </div>
-
-      {/* Joint Meeting Meta */}
-      <div className="rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <MapPinIcon className="size-4 text-primary" />
-          <span>محل برگزاری: <strong>دفتر مرکزی آژانس — اتاق جلسات شماره ۲ (VIP)</strong></span>
-        </div>
-        <div className="flex items-center gap-2">
-          <ClockIcon className="size-4 text-primary" />
-          <span>موعد: <strong>پنج‌شنبه ۲۹ شهریور ساعت ۱۸:۳۰</strong></span>
-        </div>
-        <Badge variant="outline" className="text-primary border-primary/40 text-[11px]">
-          ✓ درج خودکار در تایم‌لاین هر دو مشتری
-        </Badge>
       </div>
     </div>
   );
@@ -2322,73 +2488,160 @@ function ActivityDualPartyMockup() {
 /* 25. Activity Complete Mockup                                                */
 /* -------------------------------------------------------------------------- */
 function ActivityCompleteMockup() {
+  const initialAct: Activity = {
+    ...MOCK_TODAY_ACT_1,
+    title: "بازدید واحد ۱۸۵ متری گلستان شمالی (نیاز به ثبت نتیجه)",
+  };
+  const [act, setAct] = React.useState<Activity>(initialAct);
+  const [nextAct, setNextAct] = React.useState<Activity | null>(null);
+  const [open, setOpen] = React.useState(false);
+  const [leadAdvanced, setLeadAdvanced] = React.useState(false);
+
+  const isCompleted = act.status === ActivityStatus.COMPLETED;
+
+  const handleReset = () => {
+    setAct(initialAct);
+    setNextAct(null);
+    setLeadAdvanced(false);
+    toast.info("وضعیت فرم تکمیل بازنشانی شد");
+  };
+
   return (
-    <div className="max-w-xl mx-auto rounded-2xl border border-border bg-card p-5 text-right shadow-sm space-y-4">
-      {/* Modal Header */}
-      <div className="flex items-center justify-between border-b pb-3">
-        <div className="flex items-center gap-2.5">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-600">
-            <CheckCircle2Icon className="size-5" />
+    <div className="max-w-2xl mx-auto rounded-2xl border border-border bg-card p-5 text-right shadow-sm space-y-4">
+      {/* Top Banner explaining the live component */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2">
+            <SparklesIcon className="size-4 text-emerald-600 animate-pulse" />
+            <h5 className="font-bold text-xs text-emerald-800 dark:text-emerald-300">
+              دیالوگ تکمیل فعالیت و ثبت دستاورد جلسه
+            </h5>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            روی دکمه «تکمیل فعالیت» در کارت زیر کلیک کنید تا خروجی جلسه، تغییر مرحله لید و پیگیری بعدی را بررسی کنید.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {isCompleted && (
+            <Button size="sm" variant="outline" className="text-xs gap-1" onClick={handleReset}>
+              <RotateCcwIcon className="size-3.5" />
+              <span>بازنشانی</span>
+            </Button>
+          )}
+          <Button
+            size="sm"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 shadow-xs"
+            onClick={() => setOpen(true)}
+            disabled={isCompleted}
+          >
+            <CheckCircle2Icon className="size-4" />
+            <span>{isCompleted ? "فعالیت تکمیل شده" : "تکمیل فعالیت"}</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Real ActivityCard in Pending or Completed state */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold text-foreground">
+            {isCompleted ? "۱. کارت فعالیت پس از تکمیل و ثبت نتیجه:" : "۱. کارت فعالیت در انتظار پیگیری (روی دکمه تکمیل کلیک کنید):"}
           </span>
-          <div>
-            <h4 className="font-bold text-sm text-foreground">تکمیل فعالیت و ثبت خروجی پیگیری</h4>
-            <p className="text-xs text-muted-foreground">
-              بازدید واحد ۱۸۵ متری گلستان شمالی · دکتر رادمنش
-            </p>
+          <Badge variant={isCompleted ? "default" : "outline"} className={isCompleted ? "bg-emerald-600 text-white text-[11px]" : "text-[11px]"}>
+            {isCompleted ? "تکمیل‌شده (COMPLETED)" : "در انتظار انجام"}
+          </Badge>
+        </div>
+        <ActivityCard
+          activity={act}
+          customer={MOCK_CUSTOMERS[0]}
+          consultant={MOCK_CONSULTANTS[0]}
+          leadLabel="خرید آپارتمان · نیاوران"
+          propertyLabel="گلستان شمالی، ۱۸۵ متر، کلید نخورده"
+          canComplete={!isCompleted}
+          onComplete={() => setOpen(true)}
+        />
+      </div>
+
+      {/* If completed, show lead stage advancement badge and outcome note */}
+      {isCompleted && (
+        <div className="space-y-3 pt-1">
+          {act.outcomeNote && (
+            <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-1">
+              <span className="text-xs font-bold text-foreground">یادداشت خروجی و دستاورد ثبت‌شده:</span>
+              <p className="text-xs text-muted-foreground leading-relaxed">{act.outcomeNote}</p>
+            </div>
+          )}
+
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <TrendingUpIcon className="size-4 text-amber-600" />
+              <div>
+                <span className="font-bold text-xs text-foreground">هدایت مرحله‌ای وضعیت لید خریدار</span>
+                <p className="text-[11px] text-muted-foreground">وضعیت مشتری از «هماهنگی بازدید» به «مذاکره فعال (NEGOTIATION)» ارتقا یافت.</p>
+              </div>
+            </div>
+            <Badge className="bg-amber-600 text-white text-[10px]">قیف فروش آپدیت شد</Badge>
           </div>
         </div>
-        <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-600 border-emerald-500/30">
-          Completion Dialog
-        </Badge>
-      </div>
+      )}
 
-      {/* Completion Notes */}
-      <div className="space-y-1.5">
-        <label className="text-xs font-bold text-foreground">یادداشت خروجی و دستاورد جلسه</label>
-        <div className="rounded-xl border border-border bg-muted/20 p-3 text-xs leading-relaxed text-foreground">
-          مشتری نقشه و نور سالن را کاملاً پسندید. سر قیمت متری ۱۹۰ با فروشنده اختلاف جزئی دارد (فروشنده متری ۲۰۰ می‌خواهد). پیشنهاد نشست حضوری داده شد و هر دو طرف برای ۵‌شنبه موافقت کردند.
-        </div>
-      </div>
-
-      {/* Lead Progression Switch */}
-      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <TrendingUpIcon className="size-4 text-amber-600" />
-            <span className="font-bold text-xs text-foreground">ارتقای مستقیم وضعیت لید تقاضا</span>
+      {/* If next activity was scheduled, show the newly created follow-up card! */}
+      {nextAct && (
+        <div className="space-y-2 pt-2 border-t border-dashed border-border/80">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-primary">
+              <CheckIcon className="size-4" />
+              <span className="text-xs font-bold">۲. فعالیت بعدی ایجادشده در زنجیره فروش (اتوماتیک):</span>
+            </div>
+            <Badge className="bg-primary/20 text-primary border-primary/30 text-[10px]">زنجیره پیگیری فعال</Badge>
           </div>
-          <Badge className="bg-amber-600 text-white text-[10px]">اتصال به قیف فروش</Badge>
+          <ActivityCard
+            activity={nextAct}
+            customer={MOCK_CUSTOMERS[0]}
+            consultant={MOCK_CONSULTANTS[0]}
+            leadLabel="خرید آپارتمان · نیاوران"
+            canComplete={true}
+          />
         </div>
-        <div className="flex items-center justify-between rounded-lg bg-card p-2 text-xs border border-border/80">
-          <span className="text-muted-foreground">وضعیت قبلی: هماهنگی بازدید</span>
-          <ArrowLeftIcon className="size-3.5 text-muted-foreground" />
-          <span className="font-bold text-emerald-600">وضعیت جدید: مذاکره فعال (NEGOTIATION)</span>
-        </div>
-      </div>
+      )}
 
-      {/* Next Followup Action Checkbox */}
-      <div className="rounded-xl border border-primary/30 bg-primary/5 p-3.5 space-y-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CheckIcon className="size-4 text-primary" />
-            <span className="font-bold text-xs text-foreground">ایجاد بلافاصله فعالیت پیگیری بعدی</span>
-          </div>
-          <span className="text-[10px] text-primary font-bold">زنجیره پیگیری فعال</span>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          فعالیت بعدی: «نشست سازش خریدار و فروشنده در دفتر» برای پنج‌شنبه ساعت ۱۸:۳۰ به صورت خودکار با اطلاعات این مشتری باز خواهد شد.
-        </p>
-      </div>
-
-      {/* Actions */}
-      <div className="flex items-center justify-end gap-2 pt-2 border-t">
-        <span className="rounded-lg border px-3 py-1.5 text-xs text-muted-foreground cursor-pointer hover:bg-muted">
-          انصراف
-        </span>
-        <span className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white shadow-xs cursor-pointer hover:bg-emerald-700">
-          ثبت خروجی و ارتقای لید
-        </span>
-      </div>
+      {/* Real CompleteActivityDialog Instance */}
+      <CompleteActivityDialog
+        open={open}
+        onOpenChange={setOpen}
+        activity={act}
+        onComplete={async (id, data) => {
+          const updated: Activity = {
+            ...act,
+            status: ActivityStatus.COMPLETED,
+            completedAt: new Date().toISOString(),
+            outcome: (data.outcome as ActivityOutcome) || ActivityOutcome.VISIT_DONE,
+            outcomeNote: data.outcomeNote || data.description || "مشتری نقشه و نور را کاملاً پسندید و آماده نشست با فروشنده شد.",
+          };
+          setAct(updated);
+          setLeadAdvanced(true);
+          return updated;
+        }}
+        onCreateNext={async (data) => {
+          const next: Activity = {
+            id: `act-next-${Date.now()}`,
+            customerId: data.customerId,
+            consultantId: data.consultantId || act.consultantId,
+            type: data.type,
+            title: data.title || "نشست مذاکره و پیش‌قرارداد در دفتر",
+            description: data.description || "تنظیم جلسه نهایی با حضور مالک و خریدار.",
+            status: ActivityStatus.PENDING,
+            scheduledAt: data.scheduledAt,
+            completedAt: null,
+            createdAt: new Date().toISOString(),
+          };
+          setNextAct(next);
+          return next;
+        }}
+        onSuccess={() => {
+          setOpen(false);
+          toast.success("فعالیت تکمیل شد و خروجی در پایپ‌لاین ثبت گردید");
+        }}
+      />
     </div>
   );
 }
@@ -2397,8 +2650,50 @@ function ActivityCompleteMockup() {
 /* 26. Activity SMS Flow Mockup                                                */
 /* -------------------------------------------------------------------------- */
 function ActivitySmsFlowMockup() {
+  const [open, setOpen] = React.useState(false);
+
   return (
     <div className="rounded-2xl border border-border bg-card p-5 text-right shadow-sm space-y-4">
+      {/* Interactive Trigger Button */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2">
+            <SparklesIcon className="size-4 text-rose-600 animate-pulse" />
+            <h5 className="font-bold text-xs text-rose-800 dark:text-rose-300">
+              پیش‌نمایش و تایید پیامک‌های هماهنگی
+            </h5>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            روی دکمه روبه‌رو کلیک کنید تا متغیر داینامیک #ACTIVITY_TYPE#، برآورد هزینه و پیامک‌های ارسالی به خریدار، فروشنده، مشاور و مدیر ارشد را ببینید.
+          </p>
+        </div>
+        <Button
+          size="sm"
+          className="bg-rose-600 hover:bg-rose-700 text-white gap-1.5 shadow-xs"
+          onClick={() => setOpen(true)}
+        >
+          <MessageSquareIcon className="size-4" />
+          <span>مشاهده پیش‌نمایش پیامک</span>
+        </Button>
+      </div>
+
+      {/* Real ActivityCard with SMS coordination */}
+      <div className="space-y-1.5 pb-2 border-b">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-bold text-foreground">کارت پیگیری با هماهنگی خودکار پیامکی دو مرحله‌ای:</span>
+          <Badge variant="outline" className="text-rose-600 border-rose-500/30 text-[10px]">هماهنگی پیامکی</Badge>
+        </div>
+        <ActivityCard
+          activity={MOCK_TODAY_ACT_1}
+          customer={MOCK_CUSTOMERS[0]}
+          consultant={MOCK_CONSULTANTS[0]}
+          propertyLabel="گلستان شمالی · ۱۸۵ متر ۳ خواب"
+          leadLabel="خرید آپارتمان ۳ خوابه نیاوران"
+          canComplete
+          canEdit
+        />
+      </div>
+
       {/* Title */}
       <div className="flex items-center justify-between border-b pb-3">
         <div>
@@ -2466,30 +2761,18 @@ function ActivitySmsFlowMockup() {
         </div>
       </div>
 
-      {/* SMS Body Mockup Bubbles */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-1">
-        {/* Buyer SMS */}
-        <div className="rounded-xl border border-border/80 bg-muted/20 p-3 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-bold text-blue-600">
-            <span>پیامک ارسالی به خریدار (دکتر رادمنش):</span>
-            <span className="text-[10px] font-mono text-muted-foreground">SMS 1</span>
-          </div>
-          <p className="rounded-lg bg-card p-2.5 text-[11px] leading-relaxed text-foreground border border-border/60">
-            «جناب آقای دکتر علیرضا رادمنش، قرار بازدید فایل گلستان شمالی در تاریخ پنج‌شنبه ۲۹ شهریور ساعت ۱۷:۳۰ تنظیم گردید. آدرس: نیاوران، خ گلستان شمالی، پلاک ۱۲. مشاور: مهندس حسینی (املاک نگین).»
-          </p>
-        </div>
-
-        {/* Seller SMS */}
-        <div className="rounded-xl border border-border/80 bg-muted/20 p-3 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-bold text-emerald-600">
-            <span>پیامک ارسالی به فروشنده (مهندس افشار):</span>
-            <span className="text-[10px] font-mono text-muted-foreground">SMS 2</span>
-          </div>
-          <p className="rounded-lg bg-card p-2.5 text-[11px] leading-relaxed text-foreground border border-border/60">
-            «جناب آقای مهندس فریبرز افشار، هماهنگی بازدید واحد شما در تاریخ پنج‌شنبه ۲۹ شهریور ساعت ۱۷:۳۰ با متقاضی محترم تنظیم گردید. با تشکر، مشاور حسینی (املاک نگین).»
-          </p>
-        </div>
-      </div>
+      {/* Real SmsConfirmDialog Instance */}
+      <SmsConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        preview={MOCK_SMS_PREVIEW}
+        onConfirm={() => {
+          toast.success("پیامک‌های هماهنگی به صورت آزمایشی ارسال شدند");
+          setOpen(false);
+        }}
+        customerLabel="دکتر علیرضا رادمنش"
+        appointmentLabel="پنج‌شنبه ۲۹ شهریور ساعت ۱۷:۳۰"
+      />
     </div>
   );
 }
@@ -2498,61 +2781,121 @@ function ActivitySmsFlowMockup() {
 /* 27. Activity SA Conflict Mockup                                             */
 /* -------------------------------------------------------------------------- */
 function ActivitySaConflictMockup() {
+  const [selectedDate, setSelectedDate] = React.useState<Date | null>(() => new Date());
+  const [conflictOpen, setConflictOpen] = React.useState(false);
+  const [activitiesList, setActivitiesList] = React.useState<Activity[]>([
+    MOCK_OVERDUE_ACT_1,
+    MOCK_TODAY_ACT_1,
+    MOCK_TODAY_ACT_2,
+    MOCK_UPCOMING_ACT_1,
+    MOCK_UPCOMING_ACT_2,
+    MOCK_NEXT_WEEK_ACT_1,
+    MOCK_NEXT_WEEK_ACT_2,
+  ]);
+
+  const selectedDayActivities = React.useMemo(() => {
+    if (!selectedDate) return [];
+    return activitiesList.filter((a) => isSameDay(new Date(a.scheduledAt), selectedDate));
+  }, [activitiesList, selectedDate]);
+
   return (
-    <div className="rounded-2xl border border-border bg-card p-5 text-right shadow-sm space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b pb-3">
-        <div>
-          <h4 className="flex items-center gap-2 font-bold text-sm text-foreground">
-            <CalendarDaysIcon className="size-4 text-amber-500" />
-            تشخیص هوشمند تداخل تقویم و ساعات خالی (Smart Slots)
-          </h4>
-          <p className="text-xs text-muted-foreground">
-            پیشگیری از هم‌پوشانی جلسات، محاسبه ترافیک شهری و دعوت مدیر معاملات به نشست
+    <div className="rounded-2xl border border-border bg-card p-5 text-right shadow-sm space-y-5">
+      {/* Interactive Trigger & Explanation */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2">
+            <SparklesIcon className="size-4 text-amber-600 animate-pulse" />
+            <h5 className="font-bold text-xs text-amber-800 dark:text-amber-300">
+              تقویم هوشمند شمسی ماهانه و مدیریت تداخل حضور مدیر
+            </h5>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            روی روزهای مختلف تقویم کلیک کنید تا فعالیت‌ها و نشست‌های آن روز نمایش داده شوند. برای تست تداخل و ساعات آزاد مدیر روی دکمه زیر کلیک کنید.
           </p>
         </div>
-        <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/20 text-xs">
-          Conflict Guard
-        </Badge>
+        <Button
+          size="sm"
+          className="bg-amber-600 hover:bg-amber-700 text-white gap-1.5 shadow-xs"
+          onClick={() => setConflictOpen(true)}
+        >
+          <CalendarDaysIcon className="size-4" />
+          <span>بررسی هوشمند تداخل تقویم</span>
+        </Button>
       </div>
 
-      {/* Warning Banner */}
-      <div className="rounded-xl border-2 border-amber-500/40 bg-amber-500/10 p-3.5 space-y-2">
-        <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-bold text-xs">
-          <AlertTriangleIcon className="size-4" />
-          <span>هشدار هم‌پوشانی زمانی با بازدید قبلی!</span>
-        </div>
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          شما در ساعت <strong>۱۷:۱۵</strong> بازدید دیگری در خیابان اعجازی (زعفرانیه) دارید. با در نظر گرفتن مدت زمان بازدید قبلی (۴۵ دقیقه) و ترافیک عصرگاهی به سمت نیاوران (حداقل ۳۰ دقیقه)، امکان حضور به موقع در ساعت ۱۷:۳۰ وجود ندارد.
-        </p>
-      </div>
-
-      {/* Smart Suggested Slots */}
+      {/* Real CalendarView Component */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-foreground">ساعات خالی پیشنهادی سیستم (Smart Free Slots):</span>
-          <span className="text-[10px] text-primary">بدون تداخل با سایر برنامه‌ها</span>
+          <span className="text-xs font-bold text-foreground">
+            تقویم ماهانه پیگیری‌ها و جلسات:
+          </span>
+          <Badge variant="outline" className="text-[10px]">
+            تقویم شمسی · ناوبری ماه‌ها و نقاط فعالیت
+          </Badge>
         </div>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <div className="rounded-xl border-2 border-emerald-500/50 bg-emerald-500/10 p-2.5 text-center cursor-pointer transition-all hover:bg-emerald-500/20">
-            <Badge className="bg-emerald-600 text-white text-[10px] mb-1">بهترین زمان</Badge>
-            <div className="font-bold text-xs text-foreground font-mono">ساعت ۱۸:۳۰ الی ۱۹:۳۰</div>
-            <span className="text-[10px] text-muted-foreground">بافر ترافیک کافی (۴۵ دقیقه)</span>
-          </div>
+        <CalendarView
+          activities={activitiesList}
+          selectedDate={selectedDate}
+          onSelectDay={(d) => {
+            setSelectedDate(d);
+            toast.info("برنامه‌های روز انتخاب‌شده در پنل زیر لود شدند.");
+          }}
+        />
+      </div>
 
-          <div className="rounded-xl border border-border bg-muted/20 p-2.5 text-center cursor-pointer transition-all hover:bg-muted/40">
-            <div className="font-bold text-xs text-foreground font-mono mt-4">ساعت ۱۹:۴۵ الی ۲۰:۴۵</div>
-            <span className="text-[10px] text-muted-foreground">مناسب نشست شبانه</span>
+      {/* Conflict Warning & Manager Presence Banner */}
+      <div className="rounded-xl border-2 border-amber-500/40 bg-amber-500/10 p-3.5 space-y-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 text-amber-700 dark:text-amber-400 font-bold text-xs">
+            <AlertTriangleIcon className="size-4" />
+            <span>هشدار تداخل زمانی: نشست مشترک نیازمند هماهنگی مدیر ارشد است!</span>
           </div>
-
-          <div className="rounded-xl border border-border bg-muted/20 p-2.5 text-center cursor-pointer transition-all hover:bg-muted/40">
-            <div className="font-bold text-xs text-foreground font-mono mt-4">فردا ساعت ۱۱:۰۰ الی ۱۲:۰۰</div>
-            <span className="text-[10px] text-muted-foreground">نور طبیعی عالی برای بازدید</span>
-          </div>
+          <Badge className="bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px]">
+            Smart Conflict Guard
+          </Badge>
+        </div>
+        <p className="text-xs text-muted-foreground leading-relaxed">
+          ساعت مدنظر با جلسه پیشین مشاور و همچنین تقویم مدیر قرارداد هم‌پوشانی دارد. با کلیک بر روی دکمه رفع تداخل، اسلات‌های خالی بهینه پیشنهاد داده می‌شوند.
+        </p>
+        <div className="pt-1 flex items-center justify-end">
+          <Button
+            size="sm"
+            variant="outline"
+            className="border-amber-500/40 bg-card hover:bg-amber-500/20 text-xs gap-1.5"
+            onClick={() => setConflictOpen(true)}
+          >
+            <span>مشاهده بازه‌های آزاد مدیر قرارداد و اتاق جلسات</span>
+            <ArrowLeftIcon className="size-3.5" />
+          </Button>
         </div>
       </div>
 
-      {/* Manager Presence Feature */}
+      {/* Day Detail Panel / Activities for selected day */}
+      <div className="space-y-2 pt-2 border-t border-border">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold text-foreground">
+            فعالیت‌های روز انتخاب‌شده در تقویم:
+          </span>
+          <Badge variant="secondary" className="text-[10px]">
+            {selectedDayActivities.length} برنامه در این روز
+          </Badge>
+        </div>
+        <DayDetailPanel
+          date={selectedDate}
+          activities={selectedDayActivities}
+          customers={MOCK_CUSTOMERS}
+          consultants={MOCK_CONSULTANTS}
+          canComplete={true}
+          canEdit={false}
+          canDelete={false}
+          canCreate={false}
+          onComplete={(act) => {
+            toast.success(`فعالیت «${act.title}» آماده تکمیل است.`);
+          }}
+        />
+      </div>
+
+      {/* Manager Presence Feature Banner */}
       <div className="rounded-xl border border-purple-500/30 bg-purple-500/5 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2.5">
           <span className="flex size-8 items-center justify-center rounded-lg bg-purple-600 text-white">
@@ -2569,6 +2912,19 @@ function ActivitySaConflictMockup() {
           ✓ هماهنگی فعال
         </Badge>
       </div>
+
+      {/* Real SaConflictDialog Instance */}
+      <SaConflictDialog
+        open={conflictOpen}
+        onOpenChange={setConflictOpen}
+        availability={MOCK_SA_AVAILABILITY}
+        onPickSlot={(slot) => {
+          toast.success(`اسلات پیشنهادی «${slot.label || slot.start}» انتخاب و در تقویم هماهنگ شد!`);
+          setConflictOpen(false);
+        }}
+        resolveCustomerName={(id) => MOCK_CUSTOMERS.find((c) => c.id === id)?.name}
+        resolveConsultantName={(id) => MOCK_CONSULTANTS.find((u) => u.id === id)?.name}
+      />
     </div>
   );
 }
@@ -2591,14 +2947,51 @@ function ActivityLeadDealMockup() {
           </p>
         </div>
         <Badge variant="outline" className="text-xs font-mono">
-          Lead vs Deal Matrix
+          تفکیک کاربردی در میزکار
         </Badge>
       </div>
 
-      {/* Two Comparative Columns */}
+      {/* Two Real Activity Cards Side-by-Side */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {/* Lead Linked Card */}
+        <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/[0.02] p-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-amber-700 dark:text-amber-400">۱. فعالیت متصل به لید (فاز قبل از قرارداد):</span>
+            <Badge className="bg-amber-600 text-white text-[10px]">هدایت تقاضا</Badge>
+          </div>
+          <ActivityCard
+            activity={MOCK_TODAY_ACT_1}
+            customer={MOCK_CUSTOMERS[0]}
+            consultant={MOCK_CONSULTANTS[0]}
+            leadLabel="خرید آپارتمان · نیاوران (لید مرتبط #LD-4091)"
+            propertyLabel="گلستان شمالی · ۱۸۵ متر ۳ خواب"
+            canComplete
+            canEdit
+          />
+        </div>
+
+        {/* Deal Linked Card */}
+        <div className="space-y-2 rounded-xl border border-purple-500/30 bg-purple-500/[0.02] p-3">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-purple-700 dark:text-purple-400">۲. فعالیت متصل به معامله (فاز بعد از قرارداد):</span>
+            <Badge className="bg-purple-600 text-white text-[10px]">تعهدات قرارداد</Badge>
+          </div>
+          <ActivityCard
+            activity={MOCK_UPCOMING_ACT_2}
+            customer={MOCK_CUSTOMERS[0]}
+            consultant={MOCK_CONSULTANTS[0]}
+            leadLabel="معامله مرتبط #DL-104 (فاز تعهدات مالی و حقوقی)"
+            propertyLabel="مبایعه‌نامه نهایی گلستان شمالی · وصول چک ثمن"
+            canComplete
+            canEdit
+          />
+        </div>
+      </div>
+
+      {/* Two Comparative Columns */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 pt-2 border-t border-border/80">
         {/* Lead Column (Amber) */}
-        <div className="rounded-xl border-2 border-amber-500/30 bg-amber-500/[0.03] p-4 space-y-3">
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.03] p-4 space-y-3">
           <div className="flex items-center justify-between border-b border-amber-500/20 pb-2">
             <div className="flex items-center gap-2">
               <span className="flex size-8 items-center justify-center rounded-lg bg-amber-500/20 text-amber-600 font-bold">
@@ -2638,7 +3031,7 @@ function ActivityLeadDealMockup() {
         </div>
 
         {/* Deal Column (Purple/Indigo) */}
-        <div className="rounded-xl border-2 border-purple-500/30 bg-purple-500/[0.03] p-4 space-y-3">
+        <div className="rounded-xl border border-purple-500/30 bg-purple-500/[0.03] p-4 space-y-3">
           <div className="flex items-center justify-between border-b border-purple-500/20 pb-2">
             <div className="flex items-center gap-2">
               <span className="flex size-8 items-center justify-center rounded-lg bg-purple-500/20 text-purple-600 font-bold">
@@ -2691,5 +3084,1807 @@ function ActivityLeadDealMockup() {
     </div>
   );
 }
+
+/* -------------------------------------------------------------------------- */
+/* 29. Activity AI Briefing Mockup                                             */
+/* -------------------------------------------------------------------------- */
+function ActivityAiBriefingMockup() {
+  const [open, setOpen] = React.useState(false);
+
+  return (
+    <div className="max-w-2xl mx-auto rounded-2xl border border-border bg-card p-5 text-right shadow-sm space-y-4">
+      {/* Interactive Trigger Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 p-3">
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2">
+            <SparklesIcon className="size-4 text-sky-600 animate-pulse" />
+            <h5 className="font-bold text-xs text-sky-800 dark:text-sky-300">
+              آماده‌سازی هوشمند پیش از تماس (Pre-Call Briefing)
+            </h5>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            روی آیکون جرقه هوش مصنوعی ⚡ در کارت زیر یا دکمه روبه‌رو کلیک کنید تا دیالوگ باز شود.
+          </p>
+        </div>
+        <Button
+          size="sm"
+          className="bg-sky-600 hover:bg-sky-700 text-white gap-1.5 shadow-xs"
+          onClick={() => setOpen(true)}
+        >
+          <SparklesIcon className="size-4" />
+          <span>مشاهده بریفینگ هوشمند</span>
+        </Button>
+      </div>
+
+      {/* Real ActivityCard with AI trigger */}
+      <div className="space-y-1.5 pb-2 border-b">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-bold text-foreground">کارت پیگیری (کلیک روی آیکون جرقه ⚡ بریفینگ را باز می‌کند):</span>
+          <Badge variant="outline" className="text-sky-600 border-sky-500/30 text-[10px]">دستیار هوش مصنوعی</Badge>
+        </div>
+        <ActivityCard
+          activity={MOCK_TODAY_ACT_1}
+          customer={MOCK_CUSTOMERS[0]}
+          consultant={MOCK_CONSULTANTS[0]}
+          propertyLabel="گلستان شمالی · ۱۸۵ متر ۳ خواب"
+          leadLabel="خرید آپارتمان ۳ خوابه نیاوران"
+          aiPriority={MOCK_AI_PRIORITY_2}
+          preloadedBriefingData={MOCK_PRE_CALL_BRIEFING}
+          canComplete
+          canEdit
+        />
+      </div>
+
+      {/* Summary Highlight Card */}
+      <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="flex items-center gap-1.5 text-xs font-bold text-sky-800 dark:text-sky-300">
+            <CheckCircle2Icon className="size-4 text-sky-600" />
+            خلاصه اجرایی ۳ خطی سوابق و رفتار متقاضی (تولیدشده با هوش مصنوعی)
+          </span>
+          <Badge variant="outline" className="text-[10px] text-sky-600 border-sky-500/30">
+            ۳ خط طلایی
+          </Badge>
+        </div>
+        <ul className="space-y-1.5 text-xs text-foreground leading-relaxed pr-1">
+          {MOCK_PRE_CALL_BRIEFING.threeLineSummary.map((line, idx) => (
+            <li key={idx} className="flex items-start gap-2">
+              <span className="size-1.5 rounded-full bg-sky-500 mt-1.5 shrink-0" />
+              <span>{line}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {/* Real-time Matched Properties */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-bold text-foreground flex items-center gap-1.5">
+            <Building2Icon className="size-4 text-primary" />
+            فایل‌های ملکی جدید و کاملاً منطبق (پیشنهاد پشت خط)
+          </span>
+          <span className="text-[11px] text-muted-foreground">استخراج آنی از دیتابیس فایل‌ها</span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {MOCK_PRE_CALL_BRIEFING.matchedProperties.map((prop) => (
+            <div
+              key={prop.propertyId}
+              className="rounded-xl border border-border/80 bg-muted/20 p-2.5 space-y-1.5 hover:border-primary/40 transition-colors"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-xs text-foreground">{prop.title}</span>
+                <Badge className="bg-emerald-600 text-white text-[10px]">{prop.score}٪ تطابق</Badge>
+              </div>
+              <div className="text-[11px] text-muted-foreground flex justify-between">
+                <span>{prop.district} · {prop.rooms} خواب</span>
+                <strong className="text-foreground">{(prop.price / 1000000000).toFixed(1)} میلیارد</strong>
+              </div>
+              <p className="text-[10px] text-emerald-700 dark:text-emerald-300 font-medium">
+                ✓ {prop.reasons[0]}
+              </p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Real PreCallBriefingDialog Component */}
+      <PreCallBriefingDialog
+        open={open}
+        onOpenChange={setOpen}
+        activity={MOCK_TODAY_ACT_1}
+        customer={MOCK_CUSTOMERS[0]}
+        preloadedData={MOCK_PRE_CALL_BRIEFING}
+      />
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Notifications Article Mockups                                              */
+/* -------------------------------------------------------------------------- */
+
+interface MockNotificationItem {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  time: string;
+  priority: "high" | "normal" | "low";
+  read: boolean;
+  category: "lead" | "deal" | "activity" | "system";
+}
+
+const INITIAL_MOCK_NOTIFICATIONS: MockNotificationItem[] = [
+  {
+    id: "notif-1",
+    type: "lead.assigned",
+    title: "سرنخ جدید به شما ارجاع شد",
+    body: "متقاضی خرید آپارتمان ۱۸۰ متری در پاسداران (احمد پورمند) با بودجه ۲۴ میلیارد به شما اختصاص یافت.",
+    time: "۵ دقیقه پیش",
+    priority: "high",
+    read: false,
+    category: "lead",
+  },
+  {
+    id: "notif-2",
+    type: "lead.sla_warning",
+    title: "هشدار SLA پاسخ اول",
+    body: "تنها ۷ دقیقه تا اتمام مهلت استاندارد تماس اول با سرنخ جدید (مهندس سلیمانی) باقی مانده است.",
+    time: "۱۵ دقیقه پیش",
+    priority: "high",
+    read: false,
+    category: "lead",
+  },
+  {
+    id: "notif-3",
+    type: "activity.soon",
+    title: "قرار نزدیک: جلسه نشست حضوری",
+    body: "نشست هماهنگی ملک فرشته ساعت ۱۶:۳۰ در اتاق مذاکره ۲ با حضور خریدار و مالک برگزار می‌شود.",
+    time: "۴۰ دقیقه پیش",
+    priority: "normal",
+    read: false,
+    category: "activity",
+  },
+  {
+    id: "notif-4",
+    type: "deal.milestone",
+    title: "ارتقای مرحله معامله به پیش‌نویس",
+    body: "معامله آپارتمان ۱۶۵ متری گلستان شمالی به فاز تنظیم پیش‌نویس مبایعه‌نامه ارتقا یافت.",
+    time: "۲ ساعت پیش",
+    priority: "normal",
+    read: true,
+    category: "deal",
+  },
+];
+
+/* 1. Notification Inbox & Peek Mockup */
+function NotificationInboxMockup() {
+  const [view, setView] = React.useState<"peek" | "inbox">("peek");
+  const [items, setItems] = React.useState<MockNotificationItem[]>(INITIAL_MOCK_NOTIFICATIONS);
+  const [filter, setFilter] = React.useState<"all" | "unread">("all");
+
+  const unreadCount = items.filter((i) => !i.read).length;
+
+  const markAllAsRead = () => {
+    setItems((prev) => prev.map((item) => ({ ...item, read: true })));
+    toast.success("تمام اعلانات به عنوان خوانده‌شده علامت‌گذاری شدند.");
+  };
+
+  const toggleItemRead = (id: string) => {
+    setItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, read: !item.read } : item)),
+    );
+  };
+
+  const displayedItems =
+    filter === "unread" ? items.filter((i) => !i.read) : items;
+
+  return (
+    <div className="space-y-4">
+      {/* Simulated Navbar Header with Peek Bell */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-card p-3 shadow-sm">
+        <div className="flex items-center gap-2">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <Building2Icon className="size-5" />
+          </div>
+          <div>
+            <div className="text-xs font-bold text-foreground">داشبورد هوشمند املاک</div>
+            <div className="text-[10px] text-muted-foreground">پنل کاربری مشاوران و مدیران</div>
+          </div>
+        </div>
+
+        {/* View Switcher Pills */}
+        <div className="flex items-center gap-1.5 rounded-lg border border-border bg-muted/40 p-1">
+          <Button
+            size="sm"
+            variant={view === "peek" ? "default" : "ghost"}
+            className="h-7 text-xs"
+            onClick={() => setView("peek")}
+          >
+            <BellIcon className="ml-1.5 size-3.5" />
+            منوی آبشاری هدر (Peek Menu)
+          </Button>
+          <Button
+            size="sm"
+            variant={view === "inbox" ? "default" : "ghost"}
+            className="h-7 text-xs"
+            onClick={() => setView("inbox")}
+          >
+            <InboxIcon className="ml-1.5 size-3.5" />
+            صندوق کامل (/notifications)
+          </Button>
+        </div>
+
+        {/* Interactive Bell Icon Demo Button */}
+        <div className="relative">
+          <Button
+            variant="outline"
+            size="icon"
+            className="relative size-9 rounded-full border-primary/30"
+            onClick={() => setView("peek")}
+          >
+            <BellIcon className="size-4 text-foreground" />
+            {unreadCount > 0 && (
+              <>
+                <span className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white shadow">
+                  {toPersianDigits(unreadCount)}
+                </span>
+                <span className="absolute -top-1 -right-1 size-5 animate-ping rounded-full bg-rose-400 opacity-75" />
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
+
+      {/* View 1: Peek Dropdown Simulation */}
+      {view === "peek" && (
+        <div className="mx-auto max-w-md rounded-2xl border border-border/80 bg-card p-4 shadow-xl ring-1 ring-border/50 space-y-3">
+          <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-sm text-foreground">اعلانات اخیر</span>
+              {unreadCount > 0 ? (
+                <Badge className="bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[10px]">
+                  {toPersianDigits(unreadCount)} خوانده‌نشده
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                  همه خوانده شده
+                </Badge>
+              )}
+            </div>
+            {unreadCount > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={markAllAsRead}
+                className="h-6 text-[11px] text-primary hover:text-primary/80 px-2"
+              >
+                <CheckCheckIcon className="ml-1 size-3.5" />
+                خواندن همه
+              </Button>
+            )}
+          </div>
+
+          {/* Items List */}
+          <div className="space-y-2">
+            {items.map((item) => (
+              <div
+                key={item.id}
+                onClick={() => toggleItemRead(item.id)}
+                className={cn(
+                  "cursor-pointer rounded-xl border p-2.5 transition-all",
+                  item.read
+                    ? "border-border/40 bg-muted/20 opacity-75"
+                    : "border-primary/30 bg-primary/5 hover:border-primary/50 shadow-sm",
+                )}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {!item.read && (
+                      <span className="size-2 rounded-full bg-rose-500 shrink-0" />
+                    )}
+                    <span className="font-semibold text-xs text-foreground">{item.title}</span>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "text-[9px] shrink-0",
+                      item.priority === "high"
+                        ? "border-rose-500/30 text-rose-600 dark:text-rose-400 bg-rose-500/10"
+                        : "border-blue-500/30 text-blue-600 dark:text-blue-400 bg-blue-500/10",
+                    )}
+                  >
+                    {item.priority === "high" ? "فوری" : "عادی"}
+                  </Badge>
+                </div>
+                <p className="mt-1 text-[11px] text-muted-foreground line-clamp-2 leading-relaxed">
+                  {item.body}
+                </p>
+                <div className="mt-1.5 flex items-center justify-between text-[10px] text-muted-foreground">
+                  <span>{item.time}</span>
+                  <span className="text-primary text-[10px] hover:underline">
+                    {item.read ? "خوانده شد ✓" : "کلیک برای خواندن"}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <Button
+            variant="outline"
+            className="w-full text-xs h-8"
+            onClick={() => setView("inbox")}
+          >
+            مشاهده تمام اعلانات در صندوق جامع
+            <ArrowLeftIcon className="mr-1.5 size-3.5" />
+          </Button>
+        </div>
+      )}
+
+      {/* View 2: Full Inbox Page Simulation */}
+      {view === "inbox" && (
+        <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-md space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
+            <div>
+              <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
+                <InboxIcon className="size-4 text-primary" />
+                صندوق اعلانات پرسنل (صفحه اصلی)
+              </h3>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                آرشیو کامل رویدادها، ارجاعات و هشدارهای امنیتی
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="flex rounded-lg border border-border p-0.5 bg-muted/30">
+                <Button
+                  size="sm"
+                  variant={filter === "all" ? "default" : "ghost"}
+                  className="h-7 text-xs px-2.5"
+                  onClick={() => setFilter("all")}
+                >
+                  همه ({toPersianDigits(items.length)})
+                </Button>
+                <Button
+                  size="sm"
+                  variant={filter === "unread" ? "default" : "ghost"}
+                  className="h-7 text-xs px-2.5"
+                  onClick={() => setFilter("unread")}
+                >
+                  خوانده‌نشده ({toPersianDigits(unreadCount)})
+                </Button>
+              </div>
+
+              {unreadCount > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={markAllAsRead}
+                >
+                  <CheckCheckIcon className="ml-1 size-3.5" />
+                  خواندن همه
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            {displayedItems.map((item) => (
+              <div
+                key={item.id}
+                className={cn(
+                  "flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-3 transition-colors",
+                  item.read
+                    ? "border-border/50 bg-muted/10 opacity-80"
+                    : "border-primary/40 bg-card shadow-sm hover:border-primary/60",
+                )}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={cn(
+                        "size-2 rounded-full shrink-0",
+                        item.read ? "bg-muted-foreground/40" : "bg-primary animate-pulse",
+                      )}
+                    />
+                    <span className="font-bold text-xs text-foreground">{item.title}</span>
+                    <Badge variant="secondary" className="text-[10px] font-mono">
+                      {item.type}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed pr-4">
+                    {item.body}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pr-4 sm:pr-0">
+                  <span className="text-[11px] text-muted-foreground">{item.time}</span>
+                  <Button
+                    size="sm"
+                    variant={item.read ? "ghost" : "outline"}
+                    className="h-7 text-[11px]"
+                    onClick={() => toggleItemRead(item.id)}
+                  >
+                    {item.read ? "خوانده شد ✓" : "علامت خواندن"}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* 2. Notification Types Matrix Mockup */
+const NOTIF_TYPES_DETAILS = [
+  {
+    code: "lead.assigned",
+    name: "ارجاع سرنخ جدید",
+    category: "lead",
+    priority: "high",
+    desc: "محول شدن فوری مشتری یا خریدار جدید به مشاور توسط سیستم تطبیق یا مدیر.",
+    action: "تماس تلفنی اولیه در کمتر از ۱۵ دقیقه و تنظیم اولین پیگیری.",
+  },
+  {
+    code: "lead.sla_warning",
+    name: "هشدار SLA پاسخ اول",
+    category: "lead",
+    priority: "high",
+    desc: "نزدیک شدن به پایان مهلت استاندارد تماس اول (مثلاً ۱۰ دقیقه مانده به اتمام موعد).",
+    action: "توقف کارهای فرعی و برقراری تماس سریع با خریدار قبل از سوختن سرنخ.",
+  },
+  {
+    code: "lead.sla_breach",
+    name: "نقض مهلت SLA",
+    category: "lead",
+    priority: "high",
+    desc: "تخطی از سقف مجاز تماس و گزارش خودکار تاخیر مشاور به سرپرست یا مدیر رنج.",
+    action: "پاسخ به مدیر رنج، ثبت علت تاخیر و تماس بی‌درنگ با متقاضی.",
+  },
+  {
+    code: "deal.assigned",
+    name: "ارجاع معامله به کارشناس",
+    category: "deal",
+    priority: "high",
+    desc: "تعیین مشاور به عنوان کارشناس اصلی پرونده قرارداد یا فروش ملک.",
+    action: "بررسی شناسنامه ملک و مدارک هویتی طرفین پیش از جلسه نشست.",
+  },
+  {
+    code: "deal.collaborator_added",
+    name: "همکاری در معامله",
+    category: "deal",
+    priority: "normal",
+    desc: "افزوده شدن مشاور به عنوان همکار پرونده جهت شراکت و هماهنگی کمیسیون.",
+    action: "هماهنگی با کارشناس اول پیرامون تقسیم وظایف مذاکره و بازدید.",
+  },
+  {
+    code: "deal.milestone",
+    name: "ارتقای مرحله معامله",
+    category: "deal",
+    priority: "normal",
+    desc: "پیشرفت فاز معامله (پیش‌نویس، جلسه نشست، وصول چک بیعانه و عقد قرارداد).",
+    action: "پیگیری تعهدات مالی و هماهنگی دفترخانه اسناد رسمی.",
+  },
+  {
+    code: "activity.soon",
+    name: "یادآوری قرار نزدیک",
+    category: "activity",
+    priority: "normal",
+    desc: "یادآوری نشست حضوری، بازدید ملکی یا تماس کاری در ۲ ساعت آینده.",
+    action: "مرور خلاصه سوابق مشتری با ابزار Pre-Call و حضور به‌موقع در آژانس.",
+  },
+  {
+    code: "activity.overdue",
+    name: "پیگیری سررسید گذشته",
+    category: "activity",
+    priority: "normal",
+    desc: "گزارش تجمیعی فعالیت‌هایی که موعد انجام آن‌ها سپری شده است.",
+    action: "تعیین تکلیف پیگیری‌های عقب‌افتاده در میزکار مشاور.",
+  },
+  {
+    code: "property.status",
+    name: "تغییر وضعیت فایل",
+    category: "system",
+    priority: "low",
+    desc: "فروخته شدن ملک، اجاره رفتن یا تعلیق فایل توسط مالک یا سرپرست رنج.",
+    action: "پیشگیری از پیشنهاد دادن فایل ناموجود به متقاضیان جدید.",
+  },
+  {
+    code: "manager.kpi_brief",
+    name: "بریف صبح KPI مدیر",
+    category: "system",
+    priority: "normal",
+    desc: "خلاصه شاخص‌های فروش، لیدهای ورودی و اهداف ماهانه آژانس در آغاز روز.",
+    action: "بررسی نقاط گلوگاه فروش در جلسه صبحگاهی مشاوران.",
+  },
+  {
+    code: "sms.failed",
+    name: "شکست ارسال پیامک",
+    category: "system",
+    priority: "high",
+    desc: "خطای دلیوری پیامک تاییدیه‌ها یا مشخصات ملک به شماره موبایل مشتری.",
+    action: "بررسی شماره موبایل مشتری و ارسال دستی پیام از طریق پیام‌رسان‌ها.",
+  },
+];
+
+function NotificationTypesMatrixMockup() {
+  const [activeCat, setActiveCat] = React.useState<"all" | "lead" | "deal" | "activity" | "system">("all");
+  const [selectedCode, setSelectedCode] = React.useState<string>("lead.assigned");
+
+  const filtered =
+    activeCat === "all"
+      ? NOTIF_TYPES_DETAILS
+      : NOTIF_TYPES_DETAILS.filter((item) => item.category === activeCat);
+
+  const selectedItem = NOTIF_TYPES_DETAILS.find((i) => i.code === selectedCode);
+
+  return (
+    <div className="space-y-4">
+      {/* Category Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-border/60 pb-2.5">
+        {[
+          { id: "all", label: "همه رویدادها (۱۷)" },
+          { id: "lead", label: "سرنخ‌ها و تقاضا" },
+          { id: "deal", label: "معاملات و قرارداد" },
+          { id: "activity", label: "فعالیت و قرارها" },
+          { id: "system", label: "نظارتی و سیستم" },
+        ].map((tab) => (
+          <Button
+            key={tab.id}
+            size="sm"
+            variant={activeCat === tab.id ? "default" : "outline"}
+            className="h-7 text-xs"
+            onClick={() => setActiveCat(tab.id as any)}
+          >
+            {tab.label}
+          </Button>
+        ))}
+      </div>
+
+      {/* Grid of Cards */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        {filtered.map((item) => {
+          const isSelected = item.code === selectedCode;
+          return (
+            <div
+              key={item.code}
+              onClick={() => setSelectedCode(item.code)}
+              className={cn(
+                "cursor-pointer rounded-xl border p-3 transition-all space-y-1.5",
+                isSelected
+                  ? "border-primary bg-primary/5 shadow-md ring-2 ring-primary/20"
+                  : "border-border/70 bg-card hover:border-primary/40",
+              )}
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-xs text-foreground">{item.name}</span>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "text-[9px]",
+                    item.priority === "high"
+                      ? "border-rose-500/40 text-rose-600 dark:text-rose-400 bg-rose-500/10"
+                      : item.priority === "normal"
+                        ? "border-blue-500/40 text-blue-600 dark:text-blue-400 bg-blue-500/10"
+                        : "border-muted-foreground/30 text-muted-foreground",
+                  )}
+                >
+                  {item.priority === "high" ? "اولویت بالا" : item.priority === "normal" ? "عادی" : "کم‌اهمیت"}
+                </Badge>
+              </div>
+
+              <div className="font-mono text-[10px] text-muted-foreground" dir="ltr">
+                {item.code}
+              </div>
+
+              <p className="text-[11px] text-muted-foreground leading-relaxed line-clamp-2">
+                {item.desc}
+              </p>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Selected Card Deep Dive */}
+      {selectedItem && (
+        <div className="rounded-xl border border-primary/30 bg-card p-3.5 shadow-sm space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-xs text-primary flex items-center gap-1.5">
+              <ZapIcon className="size-3.5" />
+              راهنمای اقدام مشاور در رویداد «{selectedItem.name}»
+            </span>
+            <span className="font-mono text-[11px] text-muted-foreground" dir="ltr">
+              {selectedItem.code}
+            </span>
+          </div>
+          <div className="rounded-lg bg-primary/5 p-2.5 text-xs text-foreground leading-relaxed border border-primary/20">
+            <strong>اقدام پیشنهادی: </strong>
+            {selectedItem.action}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* 3. Notification Channels Mockup (Preferences Form) */
+interface ChannelPrefRow {
+  code: string;
+  name: string;
+  channel: "in_app_push" | "in_app" | "off";
+  category: string;
+}
+
+const INITIAL_CHANNEL_PREFS: ChannelPrefRow[] = [
+  { code: "lead.assigned", name: "ارجاع سرنخ جدید", channel: "in_app_push", category: "سرنخ" },
+  { code: "lead.sla_warning", name: "هشدار SLA پاسخ اول", channel: "in_app_push", category: "سرنخ" },
+  { code: "deal.assigned", name: "ارجاع معامله به کارشناس", channel: "in_app_push", category: "معاملات" },
+  { code: "activity.soon", name: "یادآوری قرار نزدیک", channel: "in_app_push", category: "فعالیت" },
+  { code: "activity.overdue", name: "پیگیری سررسید گذشته", channel: "in_app", category: "فعالیت" },
+  { code: "property.status", name: "تغییر وضعیت فایل", channel: "in_app", category: "فایل‌ها" },
+  { code: "chat.message", name: "پیام‌های چت همکاران", channel: "in_app_push", category: "چت" },
+];
+
+function NotificationChannelsMockup() {
+  const [prefs, setPrefs] = React.useState<ChannelPrefRow[]>(INITIAL_CHANNEL_PREFS);
+
+  const updateChannel = (code: string, channel: "in_app_push" | "in_app" | "off") => {
+    setPrefs((prev) =>
+      prev.map((row) => (row.code === code ? { ...row, channel } : row)),
+    );
+    const label = channel === "in_app_push" ? "صندوق و پوش" : channel === "in_app" ? "فقط صندوق" : "خاموش";
+    toast.success(`تنظیم اعلان برای «${prefs.find((p) => p.code === code)?.name}» به [${label}] تغییر یافت.`);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-xl border border-border/80 bg-card p-4 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
+          <div>
+            <h4 className="font-bold text-xs text-foreground flex items-center gap-1.5">
+              <SlidersHorizontalIcon className="size-4 text-primary" />
+              ماتریس انتخاب کانال‌های اعلان (تنظیمات شخصی)
+            </h4>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              برای هر رویداد، سطح توجه و نوع اعلان دلخواه خود را تعیین کنید.
+            </p>
+          </div>
+          <Badge variant="outline" className="text-[10px]">
+            ذخیره آنی در سرور
+          </Badge>
+        </div>
+
+        {/* Rows */}
+        <div className="space-y-2">
+          {prefs.map((row) => (
+            <div
+              key={row.code}
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-lg border border-border/60 bg-muted/10 p-2.5"
+            >
+              <div className="space-y-0.5">
+                <span className="font-semibold text-xs text-foreground">{row.name}</span>
+                <span className="mr-2 font-mono text-[10px] text-muted-foreground" dir="ltr">
+                  ({row.code})
+                </span>
+              </div>
+
+              {/* 3 Channel Buttons */}
+              <div className="flex items-center gap-1 bg-muted/40 p-1 rounded-lg border border-border/50 self-start sm:self-auto">
+                <Button
+                  size="sm"
+                  variant={row.channel === "in_app_push" ? "default" : "ghost"}
+                  className="h-6 text-[10px] px-2"
+                  onClick={() => updateChannel(row.code, "in_app_push")}
+                >
+                  <SmartphoneIcon className="ml-1 size-3" />
+                  صندوق و پوش
+                </Button>
+                <Button
+                  size="sm"
+                  variant={row.channel === "in_app" ? "secondary" : "ghost"}
+                  className="h-6 text-[10px] px-2"
+                  onClick={() => updateChannel(row.code, "in_app")}
+                >
+                  <InboxIcon className="ml-1 size-3" />
+                  فقط صندوق
+                </Button>
+                <Button
+                  size="sm"
+                  variant={row.channel === "off" ? "destructive" : "ghost"}
+                  className="h-6 text-[10px] px-2"
+                  onClick={() => updateChannel(row.code, "off")}
+                >
+                  <BellOffIcon className="ml-1 size-3" />
+                  خاموش
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-relaxed text-amber-900 dark:text-amber-200 flex items-start gap-2">
+        <AlertTriangleIcon className="size-4 shrink-0 mt-0.5 text-amber-600" />
+        <span>
+          <strong>توصیه مشاوران برتر:</strong> اعلان‌های مربوط به «ارجاع سرنخ» و «هشدار SLA» هرگز نباید روی حالت «خاموش» قرار گیرند، زیرا تاخیر در تماس اولیه شانس قرارداد را از بین می‌برد.
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* 4. Notification Web Push Mockup */
+function NotificationWebPushMockup() {
+  const [pushEnabled, setPushEnabled] = React.useState(true);
+  const [permission, setPermission] = React.useState<"granted" | "denied">("granted");
+
+  const togglePermission = () => {
+    if (permission === "granted") {
+      setPermission("denied");
+      setPushEnabled(false);
+      toast.error("مجوز پوش توسط مرورگر مسدود (Blocked) شبیه‌سازی شد.");
+    } else {
+      setPermission("granted");
+      setPushEnabled(true);
+      toast.success("مجوز دسترسی صادر شد (Granted).");
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      {/* OS Notification Card Simulation */}
+      <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-md space-y-3">
+        <div className="flex items-center justify-between border-b border-border/60 pb-2">
+          <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
+            <LaptopIcon className="size-4 text-primary" />
+            شبیه‌ساز اعلان دسکتاپ و موبایل (Web Push)
+          </span>
+          <Badge variant="secondary" className="text-[10px]">
+            ویندوز / مک / اندروید
+          </Badge>
+        </div>
+
+        {/* Floating Toast Mockup */}
+        <div className="rounded-xl border-2 border-primary/30 bg-gradient-to-br from-card to-muted/30 p-3 shadow-lg space-y-2">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <div className="flex size-5 items-center justify-center rounded bg-primary text-white text-[10px] font-bold">
+                املاک
+              </div>
+              <span className="font-bold text-xs text-foreground">سامانه هوشمند املاک</span>
+            </div>
+            <span className="text-[10px] text-muted-foreground">هم‌اکنون</span>
+          </div>
+
+          <div className="space-y-0.5 pr-2">
+            <div className="font-semibold text-xs text-foreground flex items-center gap-1">
+              <span className="size-1.5 rounded-full bg-rose-500" />
+              سرنخ جدید ارجاع شد (فوری)
+            </div>
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
+              متقاضی خرید آپارتمان ۱۸۰ متری پاسداران با بودجه ۲۴ میلیارد اختصاص یافت.
+            </p>
+          </div>
+
+          <div className="flex items-center justify-end gap-1.5 pt-1">
+            <Button size="sm" variant="ghost" className="h-6 text-[10px] px-2">
+              بستن
+            </Button>
+            <Button size="sm" className="h-6 text-[10px] px-2.5">
+              مشاهده و تماس فوری
+            </Button>
+          </div>
+        </div>
+
+        <p className="text-[11px] text-muted-foreground leading-relaxed">
+          این پنجره حتی در صورت بسته بودن تب سامانه، بر اساس پروتکل VAPID روی صفحه ظاهر می‌شود.
+        </p>
+      </div>
+
+      {/* Browser Permission Manager */}
+      <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-md space-y-3">
+        <div className="flex items-center justify-between border-b border-border/60 pb-2">
+          <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
+            <RadioIcon className="size-4 text-primary" />
+            وضعیت مجوز مرورگر (Notification Permission)
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={togglePermission}
+            className="h-6 text-[10px] text-muted-foreground"
+          >
+            تغییر حالت تست
+          </Button>
+        </div>
+
+        <div className="flex items-center justify-between rounded-lg border border-border/60 bg-muted/20 p-2.5">
+          <div className="space-y-0.5">
+            <div className="text-xs font-semibold text-foreground">دریافت پوش در این دستگاه</div>
+            <div className="text-[10px] text-muted-foreground">
+              وضعیت فعلی:{" "}
+              {permission === "granted" ? (
+                <strong className="text-emerald-600">مجوز صادر شده (Granted)</strong>
+              ) : (
+                <strong className="text-rose-600">مسدود شده (Denied)</strong>
+              )}
+            </div>
+          </div>
+          <Switch
+            checked={pushEnabled}
+            onCheckedChange={(val) => {
+              setPushEnabled(val);
+              toast.info(val ? "پوش دستگاه روشن شد." : "پوش دستگاه خاموش شد.");
+            }}
+            disabled={permission === "denied"}
+          />
+        </div>
+
+        {/* 3-Step Unlock Guide */}
+        <div className="space-y-1.5 rounded-lg border border-border/50 bg-muted/10 p-2.5 text-xs">
+          <span className="font-bold text-[11px] text-foreground flex items-center gap-1">
+            <LockIcon className="size-3 text-primary" />
+            راهنمای ۳ کلیکی رفع مسدودی (Blocked) در کروم:
+          </span>
+          <ol className="space-y-1 text-[11px] text-muted-foreground list-decimal pr-4">
+            <li>روی آیکون قفل یا تنظیمات سایت در کنار نوار آدرس کلیک کنید.</li>
+            <li>گزینه Notifications را از حالت Block به <strong>Allow</strong> تغییر دهید.</li>
+            <li>صفحه سامانه را یک‌بار بازنشانی (Refresh) کنید.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* 5. Notification Quiet Hours Mockup */
+const WEEKDAY_NAMES = [
+  { day: 6, label: "شنبه" },
+  { day: 0, label: "یکشنبه" },
+  { day: 1, label: "دوشنبه" },
+  { day: 2, label: "سه‌شنبه" },
+  { day: 3, label: "چهارشنبه" },
+  { day: 4, label: "پنجشنبه" },
+  { day: 5, label: "جمعه" },
+];
+
+function NotificationQuietHoursMockup() {
+  const [enabled, setEnabled] = React.useState(true);
+  const [selectedDays, setSelectedDays] = React.useState<number[]>([4, 5]); // Thursday, Friday
+  const [startTime, setStartTime] = React.useState("23:00");
+  const [endTime, setEndTime] = React.useState("08:00");
+
+  const toggleDay = (d: number) => {
+    setSelectedDays((prev) =>
+      prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d],
+    );
+  };
+
+  return (
+    <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-md space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
+        <div className="flex items-center gap-2">
+          <div className="flex size-9 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+            <MoonIcon className="size-5" />
+          </div>
+          <div>
+            <h4 className="font-bold text-xs text-foreground">ساعات سکوت و استراحت (Quiet Hours)</h4>
+            <p className="text-[11px] text-muted-foreground">
+              قطع موقت وب‌پوش‌ها در ساعات استراحت بدون پاک شدن پیام‌ها از صندوق
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-foreground">
+            {enabled ? "فعال" : "غیرفعال"}
+          </span>
+          <Switch
+            checked={enabled}
+            onCheckedChange={(val) => {
+              setEnabled(val);
+              toast.info(val ? "ساعات سکوت فعال شد." : "ساعات سکوت غیرفعال شد.");
+            }}
+          />
+        </div>
+      </div>
+
+      {/* 24h Timeline Visualization */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+          <span>نمودار ۲۴ ساعته روز کاری:</span>
+          <span>منطقه زمانی: تهران (IRST)</span>
+        </div>
+        <div className="relative h-6 w-full overflow-hidden rounded-lg border border-border/80 flex text-[10px] font-bold">
+          <div className="w-[33%] bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 flex items-center justify-center border-l border-indigo-500/30">
+            ۰۰:۰۰ تا ۰۸:۰۰ (سکوت)
+          </div>
+          <div className="w-[58%] bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center border-l border-emerald-500/30">
+            ۰۸:۰۰ تا ۲۲:۰۰ (پوش فعال و بلادرنگ)
+          </div>
+          <div className="w-[9%] bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 flex items-center justify-center">
+            شبانه
+          </div>
+        </div>
+      </div>
+
+      {/* Time & Days Pickers */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {/* Time Inputs */}
+        <div className="space-y-1.5 rounded-xl border border-border/60 bg-muted/10 p-3">
+          <span className="font-semibold text-xs text-foreground flex items-center gap-1.5">
+            <ClockIcon className="size-3.5 text-primary" />
+            بازه زمانی خاموشی پوش:
+          </span>
+          <div className="flex items-center gap-2 pt-1 text-xs">
+            <span>از ساعت</span>
+            <input
+              type="time"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              className="rounded border border-border bg-card px-2 py-1 text-xs"
+            />
+            <span>تا ساعت</span>
+            <input
+              type="time"
+              value={endTime}
+              onChange={(e) => setEndTime(e.target.value)}
+              className="rounded border border-border bg-card px-2 py-1 text-xs"
+            />
+          </div>
+        </div>
+
+        {/* Days Pills */}
+        <div className="space-y-1.5 rounded-xl border border-border/60 bg-muted/10 p-3">
+          <span className="font-semibold text-xs text-foreground flex items-center gap-1.5">
+            <CalendarDaysIcon className="size-3.5 text-primary" />
+            روزهای اعمال ساعات سکوت:
+          </span>
+          <div className="flex flex-wrap gap-1 pt-1">
+            {WEEKDAY_NAMES.map((d) => {
+              const active = selectedDays.includes(d.day);
+              return (
+                <button
+                  key={d.day}
+                  type="button"
+                  onClick={() => toggleDay(d.day)}
+                  className={cn(
+                    "rounded-md px-2 py-1 text-[11px] font-medium transition-colors border",
+                    active
+                      ? "border-indigo-500 bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
+                      : "border-border/60 bg-card text-muted-foreground hover:bg-muted/40",
+                  )}
+                >
+                  {d.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-lg bg-muted/20 p-2.5 text-[11px] text-muted-foreground flex items-center gap-2">
+        <CheckCircle2Icon className="size-4 text-emerald-600 shrink-0" />
+        <span>
+          در ساعات سکوت، هیچ داده‌ای از بین نمی‌رود؛ رکوردها در صندوق ذخیره شده و با شروع روز کاری آماده مرور هستند.
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* 6. Notification Role Presets Mockup */
+const ROLE_PRESETS_DATA = {
+  sales: {
+    title: "مشاور فروش و جذب مشتری",
+    lead: "صندوق و پوش (فوری)",
+    sla: "صندوق و پوش (بحرانی)",
+    activity: "صندوق و پوش",
+    property: "فقط صندوق (آرشیو بی‌صدا)",
+    reason: "در بخش فروش، سرعت عمل در کمتر از ۱۵ دقیقه سرنوشت‌ساز است؛ بنابراین پوش لید و SLA حیاتی است، اما تغییرات املاک برای عدم پراکندگی ذهن در صندوق می‌ماند.",
+  },
+  rent: {
+    title: "مشاور رهن و اجاره",
+    lead: "صندوق و پوش",
+    sla: "صندوق و پوش",
+    activity: "صندوق و پوش",
+    property: "صندوق و پوش (فوری)",
+    reason: "فایل‌های رهن و اجاره ظرف ۴۸ ساعت واگذار می‌شوند؛ لذا مشاور اجاره باید فوراً از وضعیت فایل مطلع شود تا ملکی که اجاره رفته را بیهوده بازدید نبرد.",
+  },
+  manager: {
+    title: "مدیر رنج و سرپرست آژانس",
+    lead: "فقط صندوق",
+    sla: "صندوق و پوش (نقض SLA)",
+    activity: "فقط صندوق",
+    property: "فقط صندوق",
+    reason: "مدیر به جای تک‌تک لیدها، باید روی نقض مهلت‌ها، معاملات لغو‌شده و خلاصه‌های صبحگاهی تمرکز کند تا دچار خستگی هشدار (Alert Fatigue) نشود.",
+  },
+};
+
+function NotificationRolePresetsMockup() {
+  const [selectedRole, setSelectedRole] = React.useState<"sales" | "rent" | "manager">("sales");
+  const data = ROLE_PRESETS_DATA[selectedRole];
+
+  return (
+    <div className="space-y-4">
+      {/* Role Picker Pills */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-border/60 pb-3">
+        {[
+          { id: "sales", label: "مشاور فروش و جذب" },
+          { id: "rent", label: "مشاور رهن و اجاره" },
+          { id: "manager", label: "مدیر رنج و سرپرست" },
+        ].map((r) => (
+          <Button
+            key={r.id}
+            size="sm"
+            variant={selectedRole === r.id ? "default" : "outline"}
+            className="h-7 text-xs"
+            onClick={() => setSelectedRole(r.id as any)}
+          >
+            <UserCheckIcon className="ml-1.5 size-3.5" />
+            {r.label}
+          </Button>
+        ))}
+      </div>
+
+      {/* Preset Card Display */}
+      <div className="rounded-xl border border-border/80 bg-card p-4 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="font-bold text-xs text-foreground">
+            پروفایل پیشنهادی: {data.title}
+          </span>
+          <Badge className="bg-primary/10 text-primary text-[10px]">
+            کانفیگ استاندارد سیستم
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
+          <div className="rounded-lg border border-border/60 bg-muted/10 p-2 text-center space-y-1">
+            <span className="text-[10px] text-muted-foreground">ارجاع سرنخ</span>
+            <div className="font-bold text-xs text-primary">{data.lead}</div>
+          </div>
+          <div className="rounded-lg border border-border/60 bg-muted/10 p-2 text-center space-y-1">
+            <span className="text-[10px] text-muted-foreground">هشدار SLA</span>
+            <div className="font-bold text-xs text-rose-600 dark:text-rose-400">{data.sla}</div>
+          </div>
+          <div className="rounded-lg border border-border/60 bg-muted/10 p-2 text-center space-y-1">
+            <span className="text-[10px] text-muted-foreground">قرارهای نزدیک</span>
+            <div className="font-bold text-xs text-foreground">{data.activity}</div>
+          </div>
+          <div className="rounded-lg border border-border/60 bg-muted/10 p-2 text-center space-y-1">
+            <span className="text-[10px] text-muted-foreground">وضعیت فایل‌ها</span>
+            <div className="font-bold text-xs text-foreground">{data.property}</div>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs leading-relaxed text-foreground">
+          <strong>چرا این چیدمان؟ </strong>
+          {data.reason}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Smart Matching Article Mockups                                             */
+/* -------------------------------------------------------------------------- */
+
+interface MockMatchCandidate {
+  id: string;
+  code: string;
+  title: string;
+  district: string;
+  priceToman: number;
+  area: number;
+  rooms: number;
+  score: number;
+  reasons: string[];
+  cautions?: string[];
+  hasImages: boolean;
+  freshDays: number;
+}
+
+const MOCK_MATCH_CANDIDATES: MockMatchCandidate[] = [
+  {
+    id: "prop-1082",
+    code: "P-1082",
+    title: "آپارتمان ۱۸۵ متری ۳ خوابه نیاوران",
+    district: "نیاوران (خیابان بوکان)",
+    priceToman: 22_500_000_000,
+    area: 185,
+    rooms: 3,
+    score: 94,
+    reasons: [
+      "تطابق کامل بودجه در فرعی دنج بوکان",
+      "سالن پرده‌خور سرتاسری با نور مستقیم جنوب",
+      "قیمت هر متر ۷٪ زیر فی عرف منطقه",
+    ],
+    cautions: ["واحد در طبقه اول روی لابی است"],
+    hasImages: true,
+    freshDays: 3,
+  },
+  {
+    id: "prop-1094",
+    code: "P-1094",
+    title: "آپارتمان ۱۹۰ متری ۳ خوابه فرمانیه",
+    district: "فرمانیه (خیابان سنبل)",
+    priceToman: 24_200_000_000,
+    area: 190,
+    rooms: 3,
+    score: 88,
+    reasons: [
+      "لوکیشن هم‌جوار نیاوران در دایره مترادف‌ها",
+      "فول مشاعات آبی و لابی مجلل مبله",
+      "تراس قابل چیدمان بدون مشرف",
+    ],
+    cautions: ["پارکینگ سندی دوم به صورت مزاحم است"],
+    hasImages: true,
+    freshDays: 6,
+  },
+  {
+    id: "prop-0981",
+    code: "P-0981",
+    title: "آپارتمان ۱۷۰ متری ۳ خوابه پاسداران",
+    district: "پاسداران (خیابان گلستان)",
+    priceToman: 19_800_000_000,
+    area: 170,
+    rooms: 3,
+    score: 76,
+    reasons: [
+      "قیمت استثنایی و پایین‌تر از سقف بودجه خریدار",
+      "سند تک‌برگ شخصی آماده انتقال قطعی",
+    ],
+    cautions: ["خارج از محله اولویت‌دار خریدار (پاسداران به جای نیاوران)"],
+    hasImages: false,
+    freshDays: 18,
+  },
+];
+
+/* 1. Matching Desk Mockup (Interactive Sheet simulation) */
+function MatchingDeskMockup() {
+  const [selectedIds, setSelectedIds] = React.useState<string[]>(["prop-1082", "prop-1094"]);
+  const [isScanning, setIsScanning] = React.useState(false);
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const handleScan = () => {
+    setIsScanning(true);
+    setTimeout(() => {
+      setIsScanning(false);
+      toast.success("اسکن مجدد پایگاه داده تکمیل شد: ۳ فایل با تطابق بالا کشف گردید.");
+    }, 700);
+  };
+
+  const handleSave = () => {
+    toast.success(
+      `${toPersianDigits(selectedIds.length)} فایل ملکی با موفقیت در پرونده لید ثبت و تایید شد.`,
+    );
+  };
+
+  return (
+    <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-md space-y-4">
+      {/* Desk Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h4 className="font-bold text-xs text-foreground flex items-center gap-1.5">
+              <SparklesIcon className="size-4 text-purple-600 dark:text-purple-400" />
+              میز تطبیق هوشمند لید (Matching Desk)
+            </h4>
+            <Badge className="bg-purple-500/10 text-purple-600 dark:text-purple-400 text-[10px]">
+              موتور M0 + هوش مصنوعی M1
+            </Badge>
+          </div>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            متقاضی: <strong>دکتر علیرضا رادمنش</strong> · بودجه: ۲۰ تا ۲۵ میلیارد · منطقه: نیاوران / فرمانیه · ۳ خواب
+          </p>
+        </div>
+
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 text-xs"
+          onClick={handleScan}
+          disabled={isScanning}
+        >
+          <RotateCcwIcon className={cn("ml-1 size-3.5", isScanning && "animate-spin")} />
+          {isScanning ? "در حال اسکن..." : "اسکن مجدد فایل‌ها"}
+        </Button>
+      </div>
+
+      {/* Candidate Property Cards */}
+      <div className="space-y-2.5">
+        {MOCK_MATCH_CANDIDATES.map((prop) => {
+          const isSelected = selectedIds.includes(prop.id);
+          return (
+            <div
+              key={prop.id}
+              onClick={() => toggleSelect(prop.id)}
+              className={cn(
+                "cursor-pointer rounded-xl border p-3 transition-all space-y-2",
+                isSelected
+                  ? "border-purple-500/60 bg-purple-500/5 shadow-sm ring-1 ring-purple-500/20"
+                  : "border-border/60 bg-card hover:border-purple-400/40",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Checkbox
+                    checked={isSelected}
+                    onCheckedChange={() => toggleSelect(prop.id)}
+                    className="shrink-0"
+                  />
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-xs text-foreground">{prop.title}</span>
+                      <span className="font-mono text-[10px] text-muted-foreground" dir="ltr">
+                        {prop.code}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-muted-foreground flex items-center gap-2 mt-0.5">
+                      <span>{prop.district}</span>
+                      <span>·</span>
+                      <strong className="text-foreground">
+                        {(prop.priceToman / 1_000_000_000).toFixed(1)} میلیارد تومان
+                      </strong>
+                      <span>·</span>
+                      <span>{prop.area} متر ({toPersianDigits(prop.rooms)} خواب)</span>
+                    </div>
+                  </div>
+                </div>
+
+                <Badge
+                  className={cn(
+                    "text-[10px] shrink-0 font-bold",
+                    prop.score >= 90
+                      ? "bg-emerald-600 text-white"
+                      : prop.score >= 80
+                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+                        : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30",
+                  )}
+                >
+                  {toPersianDigits(prop.score)}٪ انطباق
+                </Badge>
+              </div>
+
+              {/* Reasons Tags */}
+              <div className="flex flex-wrap items-center gap-1.5 pr-6">
+                {prop.reasons.map((r, idx) => (
+                  <span
+                    key={idx}
+                    className="rounded bg-muted/40 px-2 py-0.5 text-[10px] text-muted-foreground border border-border/50"
+                  >
+                    ✓ {r}
+                  </span>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desk Action Sticky Footer */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/20 p-2.5">
+        <span className="text-xs text-muted-foreground">
+          تعداد انتخاب:{" "}
+          <strong className="text-foreground">{toPersianDigits(selectedIds.length)} فایل</strong> جهت معرفی به متقاضی
+        </span>
+        <Button size="sm" className="h-7 text-xs bg-purple-600 hover:bg-purple-700" onClick={handleSave}>
+          <CheckIcon className="ml-1 size-3.5" />
+          تایید انطباق و ذخیره در پرونده لید
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/* 2. Matching Calculator Mockup (Live Weight Simulator) */
+function MatchingCalculatorMockup() {
+  const [areaMatch, setAreaMatch] = React.useState<"exact" | "synonym" | "none">("exact");
+  const [budgetMatch, setBudgetMatch] = React.useState<"exact" | "soft" | "none">("exact");
+  const [typeMatch, setTypeMatch] = React.useState<"exact" | "none">("exact");
+  const [roomsMatch, setRoomsMatch] = React.useState<"exact" | "none">("exact");
+  const [hasImages, setHasImages] = React.useState(true);
+  const [freshness, setFreshness] = React.useState<"fresh" | "normal" | "old">("fresh");
+
+  // Calculate live score based on Backend/internal/match/scorer.go constants
+  const areaScore = areaMatch === "exact" ? 30 : areaMatch === "synonym" ? 20 : 0;
+  const budgetScore = budgetMatch === "exact" ? 25 : budgetMatch === "soft" ? 10 : 0;
+  const typeScore = typeMatch === "exact" ? 20 : 0;
+  const roomsScore = roomsMatch === "exact" ? 15 : 0;
+  const imageScore = hasImages ? 5 : 0;
+  const freshScore = freshness === "fresh" ? 5 : freshness === "normal" ? 2.5 : 0;
+
+  const totalScore = Math.min(100, Math.round(areaScore + budgetScore + typeScore + roomsScore + imageScore + freshScore));
+
+  return (
+    <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-md space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
+        <div>
+          <h4 className="font-bold text-xs text-foreground flex items-center gap-1.5">
+            <CalculatorIcon className="size-4 text-purple-600 dark:text-purple-400" />
+            شبیه‌ساز زنده فرمول ۱۰۰ امتیازی تطابق
+          </h4>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            وزن‌های متغیرها را تغییر دهید تا محاسبه زنده نمره دیتابیس را مشاهده کنید.
+          </p>
+        </div>
+
+        {/* Live Score Dial */}
+        <div className="flex items-center gap-2 rounded-xl border border-purple-500/30 bg-purple-500/10 px-3 py-1.5">
+          <span className="text-xs text-muted-foreground">نمره تطابق نهایی:</span>
+          <span className="text-lg font-black text-purple-700 dark:text-purple-300">
+            {toPersianDigits(totalScore)}٪
+          </span>
+          <Badge
+            className={cn(
+              "text-[9px]",
+              totalScore >= 85
+                ? "bg-emerald-600 text-white"
+                : totalScore >= 70
+                  ? "bg-amber-600 text-white"
+                  : "bg-muted-foreground text-white",
+            )}
+          >
+            {totalScore >= 85 ? "تطابق طلایی" : totalScore >= 70 ? "تطابق خوب" : "تطابق ضعیف"}
+          </Badge>
+        </div>
+      </div>
+
+      {/* Variables Matrix Grid */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+        {/* Area */}
+        <div className="rounded-xl border border-border/60 bg-muted/10 p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-foreground">۱. لوکیشن و محله</span>
+            <Badge variant="outline" className="text-[10px]">{areaScore} از ۳۰</Badge>
+          </div>
+          <div className="flex flex-col gap-1">
+            <button
+              type="button"
+              onClick={() => setAreaMatch("exact")}
+              className={cn(
+                "rounded px-2 py-1 text-right text-[11px] transition-colors",
+                areaMatch === "exact" ? "bg-purple-600 text-white font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
+              )}
+            >
+              تطابق دقیق محله (۳۰ نمره)
+            </button>
+            <button
+              type="button"
+              onClick={() => setAreaMatch("synonym")}
+              className={cn(
+                "rounded px-2 py-1 text-right text-[11px] transition-colors",
+                areaMatch === "synonym" ? "bg-purple-600 text-white font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
+              )}
+            >
+              محله مترادف هم‌جوار (۲۰ نمره)
+            </button>
+            <button
+              type="button"
+              onClick={() => setAreaMatch("none")}
+              className={cn(
+                "rounded px-2 py-1 text-right text-[11px] transition-colors",
+                areaMatch === "none" ? "bg-purple-600 text-white font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
+              )}
+            >
+              نامنطبق (۰ نمره)
+            </button>
+          </div>
+        </div>
+
+        {/* Budget */}
+        <div className="rounded-xl border border-border/60 bg-muted/10 p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-foreground">۲. قیمت و بودجه</span>
+            <Badge variant="outline" className="text-[10px]">{budgetScore} از ۲۵</Badge>
+          </div>
+          <div className="flex flex-col gap-1">
+            <button
+              type="button"
+              onClick={() => setBudgetMatch("exact")}
+              className={cn(
+                "rounded px-2 py-1 text-right text-[11px] transition-colors",
+                budgetMatch === "exact" ? "bg-purple-600 text-white font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
+              )}
+            >
+              دقیقاً داخل بازه بودجه (۲۵ نمره)
+            </button>
+            <button
+              type="button"
+              onClick={() => setBudgetMatch("soft")}
+              className={cn(
+                "rounded px-2 py-1 text-right text-[11px] transition-colors",
+                budgetMatch === "soft" ? "bg-purple-600 text-white font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
+              )}
+            >
+              حاشیه تلورانس ۱۵٪ (۱۰ نمره)
+            </button>
+            <button
+              type="button"
+              onClick={() => setBudgetMatch("none")}
+              className={cn(
+                "rounded px-2 py-1 text-right text-[11px] transition-colors",
+                budgetMatch === "none" ? "bg-purple-600 text-white font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
+              )}
+            >
+              خارج از بازه بودجه (۰ نمره)
+            </button>
+          </div>
+        </div>
+
+        {/* Property Type & Rooms */}
+        <div className="rounded-xl border border-border/60 bg-muted/10 p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-foreground">۳. تیپ، متراژ و خواب</span>
+            <Badge variant="outline" className="text-[10px]">{typeScore + roomsScore} از ۳۵</Badge>
+          </div>
+          <div className="space-y-1.5 pt-1">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] text-muted-foreground">تطابق نوع کاربری (۲۰)</span>
+              <Switch
+                checked={typeMatch === "exact"}
+                onCheckedChange={(val) => setTypeMatch(val ? "exact" : "none")}
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] text-muted-foreground">تطابق متراژ و خواب (۱۵)</span>
+              <Switch
+                checked={roomsMatch === "exact"}
+                onCheckedChange={(val) => setRoomsMatch(val ? "exact" : "none")}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Images & Freshness */}
+        <div className="rounded-xl border border-border/60 bg-muted/10 p-3 space-y-2 sm:col-span-2 lg:col-span-3">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-foreground">۴. امتیازهای تکمیلی (عکس واقعی و تازگی فایل)</span>
+            <Badge variant="outline" className="text-[10px]">{imageScore + freshScore} از ۱۰</Badge>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div className="flex items-center justify-between rounded-lg bg-card p-2 border border-border/50">
+              <span className="text-[11px]">دارای آلبوم عکس کارشناسی (+۵ نمره)</span>
+              <Switch checked={hasImages} onCheckedChange={setHasImages} />
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg bg-card p-2 border border-border/50">
+              <span className="text-[11px]">قدمت فایل:</span>
+              <div className="flex gap-1">
+                <Button
+                  size="sm"
+                  variant={freshness === "fresh" ? "default" : "outline"}
+                  className="h-6 text-[10px] px-2"
+                  onClick={() => setFreshness("fresh")}
+                >
+                  زیر ۱۴ روز (۵)
+                </Button>
+                <Button
+                  size="sm"
+                  variant={freshness === "normal" ? "default" : "outline"}
+                  className="h-6 text-[10px] px-2"
+                  onClick={() => setFreshness("normal")}
+                >
+                  زیر ۶۰ روز (۲.۵)
+                </Button>
+                <Button
+                  size="sm"
+                  variant={freshness === "old" ? "default" : "outline"}
+                  className="h-6 text-[10px] px-2"
+                  onClick={() => setFreshness("old")}
+                >
+                  قدیمی (۰)
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* 3. Matching Synonyms Mockup (Tehran Area Graph) */
+const SYNONYM_CLUSTERS = {
+  saadatabad: {
+    name: "سعادت‌آباد",
+    district: "منطقه ۲ تهران",
+    satellites: [
+      "میدان کاج",
+      "خیابان علامه (شمالی/جنوبی)",
+      "صراف‌ها",
+      "بلوار شهرداری",
+      "بلوار ۲۴ متری",
+      "خیابان مروارید",
+      "دشت بهشت",
+      "کوی فراز",
+    ],
+    note: "با جستجوی «سعادت‌آباد»، سیستم تمام ۸ معبر شاخص فوق را اسکن می‌کند تا فایل‌های ثبت‌شده با نام فرعی نیز در رادار قرار گیرند.",
+  },
+  niavaran: {
+    name: "نیاوران",
+    district: "منطقه ۱ تهران",
+    satellites: [
+      "خیابان بوکان",
+      "خیابان مژده",
+      "خیابان یاسر",
+      "گلسنگ",
+      "جماران",
+      "مرجان",
+      "کاخ نیاوران",
+    ],
+    note: "خریدار متقاضی نیاوران است، اما فایل با عنوان «خیابان یاسر» ثبت شده؛ شبکه مترادف‌ها این انطباق را بدون وقفه برقرار می‌سازد.",
+  },
+  farmanieh: {
+    name: "فرمانیه",
+    district: "منطقه ۱ تهران",
+    satellites: [
+      "سنبل",
+      "کامرانیه شمالی",
+      "دیباجی شمالی",
+      "بلوار لواسانی",
+      "فرمانیه شرقی",
+      "عسگریان",
+    ],
+    note: "پوشش هم‌جوار میان فرمانیه و کامرانیه جهت جلوگیری از ریزش فرصت‌های لوکس شمیرانات.",
+  },
+};
+
+function MatchingSynonymsMockup() {
+  const [activeArea, setActiveArea] = React.useState<"saadatabad" | "niavaran" | "farmanieh">("saadatabad");
+  const data = SYNONYM_CLUSTERS[activeArea];
+
+  return (
+    <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-md space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
+        <div>
+          <h4 className="font-bold text-xs text-foreground flex items-center gap-1.5">
+            <MapPinIcon className="size-4 text-purple-600 dark:text-purple-400" />
+            شبکه هوشمند مترادف محلات تهران (M2 Area Synonyms)
+          </h4>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            اتصال خودکار خیابان‌ها، میادین و فرعی‌های وابسته به دایره جستجوی تقاضا
+          </p>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {[
+            { id: "saadatabad", label: "سعادت‌آباد" },
+            { id: "niavaran", label: "نیاوران" },
+            { id: "farmanieh", label: "فرمانیه" },
+          ].map((item) => (
+            <Button
+              key={item.id}
+              size="sm"
+              variant={activeArea === item.id ? "default" : "outline"}
+              className="h-7 text-xs"
+              onClick={() => setActiveArea(item.id as any)}
+            >
+              {item.label}
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      {/* Graph Visualizer */}
+      <div className="rounded-xl border border-border/60 bg-muted/10 p-4 space-y-4">
+        {/* Central Hub */}
+        <div className="mx-auto flex max-w-xs items-center justify-center gap-2 rounded-xl border-2 border-purple-500/50 bg-card p-3 shadow-md">
+          <MapPinIcon className="size-5 text-purple-600" />
+          <div className="text-right">
+            <div className="font-bold text-sm text-foreground">{data.name}</div>
+            <div className="text-[10px] text-muted-foreground">{data.district} (هسته مرکزی جستجو)</div>
+          </div>
+        </div>
+
+        {/* Satellites Cluster */}
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {data.satellites.map((sat, idx) => (
+            <Badge
+              key={idx}
+              variant="outline"
+              className="border-purple-500/30 bg-purple-500/5 text-purple-700 dark:text-purple-300 text-xs py-1 px-2.5"
+            >
+              ↔ {sat}
+            </Badge>
+          ))}
+        </div>
+
+        <div className="rounded-lg bg-card p-3 text-xs leading-relaxed text-muted-foreground border border-border/50">
+          <strong className="text-foreground">رفتار هوشمند الگوریتم: </strong>
+          {data.note}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* 4. Matching AI Reasons Mockup (Reasons & Cautions) */
+function MatchingAiReasonsMockup() {
+  const [copied, setCopied] = React.useState(false);
+
+  const copyPitch = () => {
+    setCopied(true);
+    toast.success("دیالوگ پیشنهادی هوش مصنوعی در حافظه کپی شد.");
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-md space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
+        <div>
+          <h4 className="font-bold text-xs text-foreground flex items-center gap-1.5">
+            <SparklesIcon className="size-4 text-purple-600 dark:text-purple-400" />
+            تحلیل هوش مصنوعی: مزایای فروش در برابر هشدارهای کارشناسی
+          </h4>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            تولید اختصاصی دلایل خرید و نکات احتیاط برای ملک P-1082 (خیابان بوکان)
+          </p>
+        </div>
+
+        <Badge variant="outline" className="text-[10px] text-muted-foreground">
+          پاسخ هوش مصنوعی در ۱.۲ ثانیه
+        </Badge>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        {/* Reasons (Green / Positives) */}
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+              <CheckCircle2Icon className="size-4" />
+              نکات برجسته و مزایای تطابق (Reasons)
+            </span>
+            <Badge className="bg-emerald-600 text-white text-[9px]">جهت گفت‌وگو با خریدار</Badge>
+          </div>
+
+          <ul className="space-y-1.5 text-xs text-foreground leading-relaxed pr-1">
+            <li className="flex items-start gap-1.5">
+              <span className="size-1.5 rounded-full bg-emerald-600 mt-1.5 shrink-0" />
+              <span>قیمت هر متر ۷٪ زیر میانگین معاملات فصل در فرعی دنج بوکان.</span>
+            </li>
+            <li className="flex items-start gap-1.5">
+              <span className="size-1.5 rounded-full bg-emerald-600 mt-1.5 shrink-0" />
+              <span>سالن پرده‌خور سرتاسری با پنجره‌های قدی و نور مستقیم جنوب بدون اشراف.</span>
+            </li>
+            <li className="flex items-start gap-1.5">
+              <span className="size-1.5 rounded-full bg-emerald-600 mt-1.5 shrink-0" />
+              <span>سند تک‌برگ شخصی، آماده استعلام و بدون کوچک‌ترین ریشه اوقافی.</span>
+            </li>
+          </ul>
+
+          <Button
+            size="sm"
+            variant="outline"
+            className="w-full h-7 text-xs border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10"
+            onClick={copyPitch}
+          >
+            <CopyIcon className="ml-1 size-3.5" />
+            {copied ? "کپی شد ✓" : "کپی دیالوگ آماده برای واتساپ / تماس"}
+          </Button>
+        </div>
+
+        {/* Cautions (Amber / Warnings) */}
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-xs text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+              <AlertTriangleIcon className="size-4" />
+              نکات احتیاط کارشناسی (Cautions)
+            </span>
+            <Badge className="bg-amber-600 text-white text-[9px]">صداقت با خریدار</Badge>
+          </div>
+
+          <ul className="space-y-1.5 text-xs text-foreground leading-relaxed pr-1">
+            <li className="flex items-start gap-1.5">
+              <span className="size-1.5 rounded-full bg-amber-600 mt-1.5 shrink-0" />
+              <span>واحد در طبقه اول روی لابی واقع شده (احتمال صدای عبور و مرور در ساعات پرتردد).</span>
+            </li>
+            <li className="flex items-start gap-1.5">
+              <span className="size-1.5 rounded-full bg-amber-600 mt-1.5 shrink-0" />
+              <span>پارکینگ سندی دوم به صورت مزاحم (پشت سر هم) ثبت شده است.</span>
+            </li>
+          </ul>
+
+          <div className="rounded-lg bg-card/60 p-2.5 text-[11px] text-muted-foreground border border-amber-500/20 leading-relaxed">
+            <strong>قانون اعتماد:</strong> بازگو کردن این دو نکته قبل از بازدید، باورپذیری شما را افزایش داده و مانع از شوکه شدن خریدار هنگام بازدید می‌شود.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* 5. Matching Near Misses Mockup (Diagnostics & Borderline Opportunities) */
+function MatchingNearMissesMockup() {
+  return (
+    <div className="rounded-2xl border border-border/80 bg-card p-4 shadow-md space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
+        <div>
+          <h4 className="font-bold text-xs text-foreground flex items-center gap-1.5">
+            <FolderSearchIcon className="size-4 text-amber-600" />
+            پنل عیب‌یابی و فرصت‌های مرزی (Near Misses)
+          </h4>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            وقتی تطابق ۱۰۰٪ یافت نمی‌شود، سیستم دلایل رد شدن را بررسی و فرصت‌های نزدیک را نجات می‌دهد.
+          </p>
+        </div>
+
+        <Badge variant="outline" className="border-amber-500/30 text-amber-600 text-[10px]">
+          تطابق سخت: صفر مورد
+        </Badge>
+      </div>
+
+      {/* Reject Counts Diagnosis Bar */}
+      <div className="rounded-xl border border-border/60 bg-muted/10 p-3 space-y-2">
+        <span className="font-semibold text-xs text-foreground">کالبدشکافی دلایل رد فایل‌ها (Reject Counts):</span>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+          <div className="rounded-lg bg-card p-2 border border-border/50 text-center">
+            <span className="text-[10px] text-muted-foreground">رد به دلیل سقف بودجه</span>
+            <div className="font-bold text-xs text-rose-600">۱۲ فایل (اختلاف کمتر از ۵٪)</div>
+          </div>
+          <div className="rounded-lg bg-card p-2 border border-border/50 text-center">
+            <span className="text-[10px] text-muted-foreground">رد به دلیل کمبود متراژ</span>
+            <div className="font-bold text-xs text-amber-600">۸ فایل (اختلاف کمتر از ۱۰ متر)</div>
+          </div>
+          <div className="rounded-lg bg-card p-2 border border-border/50 text-center">
+            <span className="text-[10px] text-muted-foreground">رد به دلیل تعداد خواب</span>
+            <div className="font-bold text-xs text-muted-foreground">۵ فایل (۲ خوابه به جای ۳ خواب)</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Near Miss Opportunities */}
+      <div className="space-y-2">
+        <span className="font-semibold text-xs text-foreground">
+          فایل‌های بسیار نزدیک که با اندکی انعطاف خریدار قابل معامله هستند:
+        </span>
+
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-xs text-foreground">
+              آپارتمان ۱۹۵ متری ۳ خواب نیاوران (خیابان مژده)
+            </span>
+            <Badge className="bg-amber-600 text-white text-[10px]">فقط ۵٪ بالاتر از بودجه</Badge>
+          </div>
+          <div className="text-[11px] text-muted-foreground flex justify-between">
+            <span>قیمت: ۲۶ میلیارد (بودجه خریدار: ۲۵ میلیارد)</span>
+            <strong className="text-emerald-700 dark:text-emerald-400">راهکار مشاور: اخذ ۱ میلیارد تخفیف پای قرارداد</strong>
+          </div>
+          <p className="text-[10px] text-muted-foreground">
+            فروشنده پول لازم است و طبق یادداشت کارشناس، تخفیف قابل توجهی برای خریدار نقد قائل می‌شود.
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-blue-500/40 bg-blue-500/5 p-3 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-xs text-foreground">
+              آپارتمان ۱۸۰ متری ۳ خواب پاسداران (دروس)
+            </span>
+            <Badge className="bg-blue-600 text-white text-[10px]">قیمت کاملاً منطبق</Badge>
+          </div>
+          <div className="text-[11px] text-muted-foreground flex justify-between">
+            <span>قیمت: ۲۳ میلیارد · فول بازسازی</span>
+            <strong className="text-blue-700 dark:text-blue-400">راهکار مشاور: پیشنهاد محله مجاور به خریدار</strong>
+          </div>
+          <p className="text-[10px] text-muted-foreground">
+            اگر خریدار روی نیاوران تعصب ندارد، این فایل در دروس با ۲ میلیارد زیر قیمت گزینه‌ای ایده‌آل است.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
 
 

@@ -5,7 +5,7 @@
  * be removed. They power the CRM push notification engine in web-push-client.ts.
  * ========================================================================== */
 
-const CACHE_VERSION = "amlak-pwa-v1";
+const CACHE_VERSION = "amlak-pwa-v1.5.1";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -27,7 +27,6 @@ self.addEventListener("install", (event) => {
     caches
       .open(STATIC_CACHE)
       .then((cache) => cache.addAll(PRECACHE_ASSETS))
-      .then(() => self.skipWaiting()),
   );
 });
 
@@ -66,20 +65,24 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Strictly NetworkOnly: API endpoints, uploads, auth, websocket, health
+  // Next.js RSC payload requests & dynamic data must NEVER be served stale from cache
+  const isRscRequest = url.searchParams.has("_rsc") || request.headers.get("RSC") === "1";
+
+  // Strictly NetworkOnly: API endpoints, uploads, auth, websocket, health, and Next.js RSC
   const isNetworkOnly =
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/uploads/") ||
     url.pathname.startsWith("/health") ||
     url.pathname.includes("/socket") ||
     url.pathname.includes("/ws") ||
-    url.origin !== self.location.origin;
+    url.origin !== self.location.origin ||
+    isRscRequest;
 
   if (isNetworkOnly) {
     return; // Pass through to browser default network stack
   }
 
-  // Strategy A: CacheFirst for fonts and static assets
+  // Strategy A: CacheFirst for fonts and static assets with hash/immutable
   const isStaticAsset =
     url.pathname.startsWith("/Fonts/") ||
     url.pathname.startsWith("/Images/") ||
@@ -112,7 +115,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Strategy B: StaleWhileRevalidate for navigation & non-sensitive pages
+  // Strategy B: NetworkFirst for navigation pages (HTML)
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)

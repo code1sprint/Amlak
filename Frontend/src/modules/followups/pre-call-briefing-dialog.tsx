@@ -52,6 +52,8 @@ export interface PreCallBriefingDialogProps {
   onOpenChange: (open: boolean) => void;
   activity: Activity;
   customer?: Pick<Customer, "id" | "name" | "mobile" | "phone" | "contactRestricted">;
+  /** Optional preloaded briefing data (e.g. for mockups or tests). */
+  preloadedData?: AIPreCallBriefingResponse | null;
 }
 
 export function PreCallBriefingDialog({
@@ -59,6 +61,7 @@ export function PreCallBriefingDialog({
   onOpenChange,
   activity,
   customer,
+  preloadedData,
 }: PreCallBriefingDialogProps) {
   const [data, setData] = React.useState<AIPreCallBriefingResponse | null>(null);
   const [loading, setLoading] = React.useState(false);
@@ -66,6 +69,10 @@ export function PreCallBriefingDialog({
   const [copiedDraftKey, setCopiedDraftKey] = React.useState<string | null>(null);
 
   const fetchBriefing = React.useCallback(async () => {
+    if (preloadedData) {
+      setData(preloadedData);
+      return;
+    }
     if (!activity.id) return;
     setLoading(true);
     setError(null);
@@ -78,7 +85,7 @@ export function PreCallBriefingDialog({
     } finally {
       setLoading(false);
     }
-  }, [activity.id]);
+  }, [activity.id, preloadedData]);
 
   React.useEffect(() => {
     if (open) {

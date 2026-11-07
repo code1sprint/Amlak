@@ -81,8 +81,21 @@ export async function getProperties(
       sectionUsage: params?.filters?.sectionUsage as string | undefined,
       city: params?.filters?.city as string | undefined,
       province: params?.filters?.province as string | undefined,
+      district: params?.filters?.district as string | undefined,
       consultantId: params?.filters?.consultantId as string | undefined,
       ownerCustomerId: params?.filters?.ownerId as string | undefined,
+      minPrice: params?.filters?.minPrice as number | undefined,
+      maxPrice: params?.filters?.maxPrice as number | undefined,
+      minMortgage: params?.filters?.minMortgage as number | undefined,
+      maxMortgage: params?.filters?.maxMortgage as number | undefined,
+      minRent: params?.filters?.minRent as number | undefined,
+      maxRent: params?.filters?.maxRent as number | undefined,
+      minArea: params?.filters?.minArea as number | undefined,
+      maxArea: params?.filters?.maxArea as number | undefined,
+      rooms: params?.filters?.rooms as number | undefined,
+      parking: params?.filters?.parking as boolean | undefined,
+      elevator: params?.filters?.elevator as boolean | undefined,
+      warehouse: params?.filters?.warehouse as boolean | undefined,
     },
   });
 }
@@ -426,7 +439,7 @@ async function suggestUniquePropertyCode(
   const page = await apiRequest<PaginatedResponse<Property>>("/api/v1/properties", {
     query: { limit: 1 },
   });
-  let n = (page.pagination?.total ?? 0) + 1;
+  const n = (page.pagination?.total ?? 0) + 1;
 
   const bumpFromPreferred = (base: string, attempt: number): string => {
     const m = base.match(/^(.*?)(\d+)$/);

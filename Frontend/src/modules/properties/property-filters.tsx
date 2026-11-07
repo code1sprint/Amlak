@@ -382,9 +382,10 @@ export function PropertyFilters({
 
         <FilterSection title="قیمت و متراژ">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <FilterField label="حداقل قیمت">
+            <FilterField label="کمترین قیمت (حداقل)">
               <NumberInput
                 allowDecimal
+                groupThousands
                 placeholder="0"
                 value={draft.minPrice ?? ""}
                 onChange={(e) =>
@@ -394,9 +395,10 @@ export function PropertyFilters({
                 }
               />
             </FilterField>
-            <FilterField label="حداکثر قیمت">
+            <FilterField label="بیشترین قیمت (حداکثر)">
               <NumberInput
                 allowDecimal
+                groupThousands
                 placeholder="∞"
                 value={draft.maxPrice ?? ""}
                 onChange={(e) =>
@@ -433,6 +435,7 @@ export function PropertyFilters({
             <FilterField label="حداقل رهن">
               <NumberInput
                 allowDecimal
+                groupThousands
                 placeholder="0"
                 value={draft.minMortgage ?? ""}
                 onChange={(e) =>
@@ -446,6 +449,7 @@ export function PropertyFilters({
             <FilterField label="حداکثر رهن">
               <NumberInput
                 allowDecimal
+                groupThousands
                 placeholder="∞"
                 value={draft.maxMortgage ?? ""}
                 onChange={(e) =>
@@ -459,6 +463,7 @@ export function PropertyFilters({
             <FilterField label="حداقل اجاره">
               <NumberInput
                 allowDecimal
+                groupThousands
                 placeholder="0"
                 value={draft.minRent ?? ""}
                 onChange={(e) =>
@@ -471,6 +476,7 @@ export function PropertyFilters({
             <FilterField label="حداکثر اجاره">
               <NumberInput
                 allowDecimal
+                groupThousands
                 placeholder="∞"
                 value={draft.maxRent ?? ""}
                 onChange={(e) =>
@@ -659,13 +665,13 @@ export function getPropertyFilterChips(
   if (filters.minPrice !== undefined) {
     chips.push({
       field: "minPrice",
-      label: `حداقل قیمت: ${formatCompact(filters.minPrice)}`,
+      label: `کمترین قیمت: ${formatCompact(filters.minPrice)} تومان`,
     });
   }
   if (filters.maxPrice !== undefined) {
     chips.push({
       field: "maxPrice",
-      label: `حداکثر قیمت: ${formatCompact(filters.maxPrice)}`,
+      label: `بیشترین قیمت: ${formatCompact(filters.maxPrice)} تومان`,
     });
   }
   if (filters.minMortgage !== undefined) {

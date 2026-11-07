@@ -131,6 +131,8 @@ export interface ActivityCardProps {
   onReschedule?: (activity: Activity, targetIso: string) => void;
   /** Optional AI prioritization info */
   aiPriority?: AIPrioritizedActivityItem;
+  /** Optional preloaded briefing data for PreCallBriefingDialog */
+  preloadedBriefingData?: import("@/services/activity-service").AIPreCallBriefingResponse | null;
   className?: string;
 }
 
@@ -152,6 +154,7 @@ export function ActivityCard({
   onDelete,
   onReschedule,
   aiPriority,
+  preloadedBriefingData,
   className,
 }: ActivityCardProps) {
   const board = compact || variant === "board";
@@ -530,6 +533,7 @@ export function ActivityCard({
         onOpenChange={setBriefingOpen}
         activity={activity}
         customer={customer}
+        preloadedData={preloadedBriefingData}
       />
     </motion.article>
   );

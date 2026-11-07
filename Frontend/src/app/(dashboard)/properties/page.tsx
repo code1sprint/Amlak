@@ -15,6 +15,8 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
+  ArrowDownWideNarrowIcon,
+  ArrowUpNarrowWideIcon,
   Building2Icon,
   DownloadIcon,
   EyeIcon,
@@ -105,6 +107,9 @@ export default function PropertiesPage() {
   const setViewMode = usePropertyStore((s) => s.setViewMode);
   const setAdvancedFilters = usePropertyStore((s) => s.setAdvancedFilters);
   const deleteProperty = usePropertyStore((s) => s.deleteProperty);
+  const sortBy = usePropertyStore((s) => s.sortBy);
+  const sortOrder = usePropertyStore((s) => s.sortOrder);
+  const setSort = usePropertyStore((s) => s.setSort);
 
   const users = useUserStore((s) => s.assignees);
   const fetchUsers = useUserStore((s) => s.fetchAssignees);
@@ -324,10 +329,56 @@ export default function PropertiesPage() {
 
   const showListExports = canExport || (canPrint && isManager);
 
-  // --- Sorting (table view) --------------------------------------------
-  const [sorting, setSorting] = React.useState<SortingState>([
-    { id: "createdAt", desc: true },
-  ]);
+  // --- Sorting & price filter -----------------------------------------
+  type SortOptionValue = "newest" | "priceDesc" | "priceAsc" | "oldest";
+
+  const currentSortValue: SortOptionValue = React.useMemo(() => {
+    if (sortBy === "price") {
+      return sortOrder === "asc" ? "priceAsc" : "priceDesc";
+    }
+    if (sortBy === "createdAt" && sortOrder === "asc") {
+      return "oldest";
+    }
+    return "newest";
+  }, [sortBy, sortOrder]);
+
+  const handleSortChange = (value: string) => {
+    switch (value) {
+      case "priceDesc":
+        setSort("price", "desc");
+        break;
+      case "priceAsc":
+        setSort("price", "asc");
+        break;
+      case "oldest":
+        setSort("createdAt", "asc");
+        break;
+      case "newest":
+      default:
+        setSort("createdAt", "desc");
+        break;
+    }
+  };
+
+  const sorting = React.useMemo<SortingState>(
+    () => (sortBy ? [{ id: sortBy, desc: sortOrder === "desc" }] : []),
+    [sortBy, sortOrder],
+  );
+
+  const handleSortingChange: React.Dispatch<React.SetStateAction<SortingState>> =
+    React.useCallback(
+      (updater) => {
+        const next =
+          typeof updater === "function" ? updater(sorting) : updater;
+        const first = next[0];
+        if (first) {
+          setSort(first.id, first.desc ? "desc" : "asc");
+        } else {
+          setSort("createdAt", "desc");
+        }
+      },
+      [sorting, setSort],
+    );
 
   const paginationConfig: DataTablePaginationConfig = {
     pageIndex: page - 1,
@@ -656,6 +707,39 @@ export default function PropertiesPage() {
               </Button>
             ) : null}
 
+            {/* گزینه‌های فیلتر/مرتب‌سازی سریع بر اساس بیشترین/کمترین قیمت */}
+            <div className="inline-flex items-center rounded-lg border border-border/60 bg-muted/30 p-0.5">
+              <Button
+                variant={currentSortValue === "newest" ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => handleSortChange("newest")}
+                aria-pressed={currentSortValue === "newest"}
+                className={currentSortValue === "newest" ? "font-semibold" : "text-muted-foreground"}
+              >
+                جدیدترین
+              </Button>
+              <Button
+                variant={currentSortValue === "priceDesc" ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => handleSortChange(currentSortValue === "priceDesc" ? "newest" : "priceDesc")}
+                aria-pressed={currentSortValue === "priceDesc"}
+                className={currentSortValue === "priceDesc" ? "font-semibold text-primary" : "text-muted-foreground"}
+              >
+                <ArrowDownWideNarrowIcon className="size-3.5" />
+                بیشترین قیمت
+              </Button>
+              <Button
+                variant={currentSortValue === "priceAsc" ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => handleSortChange(currentSortValue === "priceAsc" ? "newest" : "priceAsc")}
+                aria-pressed={currentSortValue === "priceAsc"}
+                className={currentSortValue === "priceAsc" ? "font-semibold text-primary" : "text-muted-foreground"}
+              >
+                <ArrowUpNarrowWideIcon className="size-3.5" />
+                کمترین قیمت
+              </Button>
+            </div>
+
             <Button
               variant={filtersOpen ? "default" : "outline"}
               size="sm"
@@ -974,7 +1058,7 @@ export default function PropertiesPage() {
             data={properties}
             loading={loading}
             sorting={sorting}
-            onSortingChange={setSorting}
+            onSortingChange={handleSortingChange}
             pagination={paginationConfig}
             onPaginationChange={handlePaginationChange}
             emptyStateProps={{

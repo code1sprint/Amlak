@@ -83,7 +83,7 @@ import {
 } from "./customer-schema";
 
 export interface CustomerFormProps {
-  customer?: Pick<Customer, "id"> & Partial<CreateCustomerInput>;
+  customer?: (Partial<Customer> & Partial<CreateCustomerInput>) | null;
   consultants?: User[];
   onSuccess?: (customer: Customer) => void;
   onCancel?: () => void;

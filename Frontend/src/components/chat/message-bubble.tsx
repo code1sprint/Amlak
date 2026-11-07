@@ -36,6 +36,11 @@ import {
 } from "@/components/ui/chat-bubble";
 import { VoicePlayer } from "@/components/chat/voice-player";
 import { PropertyMessageCard } from "@/components/chat/property-message-card";
+import {
+  InternalLinkPreviews,
+  LinkifiedText,
+} from "@/components/chat/internal-link-preview";
+import { extractInternalEntities } from "@/utils/internal-links";
 import { useUserStore } from "@/store/user-store";
 import { useChatStore } from "@/store/chat-store";
 import {
@@ -129,6 +134,14 @@ export function MessageBubble({ message, isMe, showSender }: MessageBubbleProps)
       return "";
     }
   }, [message.createdAt]);
+
+  const hasPreviews = React.useMemo(() => {
+    if (message.type === "PROPERTY_CARD") return true;
+    if (message.type === "TEXT" && message.content) {
+      return extractInternalEntities(message.content).length > 0;
+    }
+    return false;
+  }, [message.content, message.type]);
 
   const handleStartEdit = () => {
     setEditContent(message.content);
@@ -246,6 +259,7 @@ export function MessageBubble({ message, isMe, showSender }: MessageBubbleProps)
               align={isMe ? "end" : "start"}
               className={cn(
                 message.type === "IMAGE" && !message.isDeleted && "p-1.5",
+                hasPreviews && !message.isDeleted && "p-1.5 sm:p-2",
                 !message.isDeleted &&
                   message.reactions &&
                   message.reactions.length > 0 &&
@@ -357,9 +371,14 @@ export function MessageBubble({ message, isMe, showSender }: MessageBubbleProps)
                 /* Standard Message Content by Type */
                 <>
                   {message.type === "TEXT" && (
-                    <p className="text-xs sm:text-sm whitespace-pre-wrap leading-snug break-words">
-                      {message.content}
-                    </p>
+                    <div className="flex flex-col w-full max-w-[320px] sm:max-w-[340px]">
+                      {message.content && (
+                        <p className="text-xs sm:text-sm whitespace-pre-wrap leading-snug break-words px-1 py-0.5">
+                          <LinkifiedText text={message.content} isMe={isMe} />
+                        </p>
+                      )}
+                      <InternalLinkPreviews content={message.content} isMe={isMe} />
+                    </div>
                   )}
 
                   {message.type === "IMAGE" && (
@@ -381,9 +400,10 @@ export function MessageBubble({ message, isMe, showSender }: MessageBubbleProps)
                       )}
                       {message.content && (
                         <p className="text-xs sm:text-sm px-1 whitespace-pre-wrap break-words">
-                          {message.content}
+                          <LinkifiedText text={message.content} isMe={isMe} />
                         </p>
                       )}
+                      <InternalLinkPreviews content={message.content} isMe={isMe} />
                     </div>
                   )}
 
@@ -400,10 +420,10 @@ export function MessageBubble({ message, isMe, showSender }: MessageBubbleProps)
                   )}
 
                   {message.type === "PROPERTY_CARD" && message.metadata && (
-                    <div className="flex flex-col gap-1">
+                    <div className="flex flex-col w-full max-w-[320px] sm:max-w-[340px] gap-1">
                       <PropertyMessageCard metadata={message.metadata} isMe={isMe} />
                       {message.content && (
-                        <p className="text-xs sm:text-sm whitespace-pre-wrap break-words mt-1">
+                        <p className="text-xs sm:text-sm whitespace-pre-wrap break-words mt-1 px-1">
                           {message.content}
                         </p>
                       )}

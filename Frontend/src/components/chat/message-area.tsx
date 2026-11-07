@@ -42,6 +42,7 @@ import { useChatStore } from "@/store/chat-store";
 import { useUserStore } from "@/store/user-store";
 import { sendMessage, uploadChatAttachment } from "@/services/chat-service";
 import { resolveMediaUrl } from "@/utils/media";
+import { extractInternalEntities } from "@/utils/internal-links";
 import { apiRequest } from "@/services/http-client";
 import { UserRole } from "@/types";
 import { toast } from "sonner";
@@ -79,6 +80,7 @@ export function MessageArea({ onBack }: MessageAreaProps) {
     currentUser?.role === UserRole.MANAGER;
 
   const [text, setText] = React.useState("");
+  const typingEntities = React.useMemo(() => extractInternalEntities(text), [text]);
   const [isRecordingVoice, setIsRecordingVoice] = React.useState(false);
   const [isUploading, setIsUploading] = React.useState(false);
   const [isThemeDialogOpen, setIsThemeDialogOpen] = React.useState(false);
@@ -507,6 +509,28 @@ export function MessageArea({ onBack }: MessageAreaProps) {
             >
               <X className="h-3.5 w-3.5" />
             </Button>
+          </div>
+        )}
+
+        {/* Live internal link detected indicator */}
+        {typingEntities.length > 0 && !replyingToMessage && (
+          <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/5 border border-primary/20 rounded-xl text-xs animate-in fade-in-50 slide-in-from-bottom-1">
+            <span className="flex h-2 w-2 rounded-full bg-primary" />
+            <span className="text-[11px] text-muted-foreground truncate">
+              پیش‌نمایش فعال شد:{" "}
+              <strong className="text-foreground font-semibold">
+                {typingEntities[0].pageMeta?.title ||
+                  (typingEntities[0].type === "property"
+                    ? "فایل ملکی"
+                    : typingEntities[0].type === "article"
+                    ? "مقاله آموزشی"
+                    : typingEntities[0].type === "customer"
+                    ? "پرونده مشتری"
+                    : typingEntities[0].type === "deal"
+                    ? "معامله / قرارداد"
+                    : "صفحه داخلی")}
+              </strong>
+            </span>
           </div>
         )}
 
