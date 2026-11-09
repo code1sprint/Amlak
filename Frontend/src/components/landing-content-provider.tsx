@@ -53,6 +53,13 @@ export function LandingContentProvider({
 
   React.useEffect(() => {
     void refresh();
+    const handleRefresh = () => {
+      void refresh();
+    };
+    window.addEventListener("landing:refresh", handleRefresh);
+    return () => {
+      window.removeEventListener("landing:refresh", handleRefresh);
+    };
   }, [refresh]);
 
   const update = React.useCallback(async (data: UpdateLandingInput) => {

@@ -1576,6 +1576,7 @@ export interface LandingFeaturedOverlay {
   rooms?: number;
   hideImages?: boolean;
   image?: string;
+  consultantName?: string;
 }
 
 /** CRM file selected for the public site, plus optional landing-only copy. */

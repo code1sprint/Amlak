@@ -30,6 +30,10 @@ type UserLookup interface {
 	FindEntityByID(ctx context.Context, id string) (*user.User, error)
 }
 
+type LandingSynchronizer interface {
+	SyncPropertyPublish(ctx context.Context, propertyID string, published bool) error
+}
+
 type Service interface {
 	Create(ctx context.Context, req CreatePropertyRequest) (*PropertyResponse, error)
 	GetByID(ctx context.Context, id string) (*PropertyResponse, error)
@@ -47,6 +51,7 @@ type Service interface {
 	EnsureIndexes(ctx context.Context) error
 	ConsultantIDsForOwner(ctx context.Context, ownerCustomerID string) ([]string, error)
 	SetUserLookup(lookup UserLookup)
+	SetLandingSynchronizer(sync LandingSynchronizer)
 	SetActivityRecorder(r ActivityRecorder)
 	SetEmbedder(e Embedder)
 	BackfillEmbeddings(ctx context.Context, req BackfillEmbeddingsRequest) (*BackfillEmbeddingsResponse, error)
@@ -59,16 +64,21 @@ type UploadedFile struct {
 }
 
 type service struct {
-	repo      Repository
-	customers CustomerChecker
-	store     storage.Store
-	users     UserLookup
-	alog      ActivityRecorder
-	embedder  Embedder
+	repo        Repository
+	customers   CustomerChecker
+	store       storage.Store
+	users       UserLookup
+	landingSync LandingSynchronizer
+	alog        ActivityRecorder
+	embedder    Embedder
 }
 
 func NewService(repo Repository, customers CustomerChecker, store storage.Store) Service {
 	return &service{repo: repo, customers: customers, store: store}
+}
+
+func (s *service) SetLandingSynchronizer(sync LandingSynchronizer) {
+	s.landingSync = sync
 }
 
 func (s *service) SetUserLookup(lookup UserLookup) {
@@ -284,21 +294,6 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 			return errormap.New(400, "participation details are required", errormap.ErrValidation)
 		}
 		p := req.Participation
-		if err := requireTrimmed(p.FileRange, "participation.fileRange"); err != nil {
-			return err
-		}
-		if err := requireTrimmed(p.Neighborhood, "participation.neighborhood"); err != nil {
-			return err
-		}
-		if err := requireTrimmed(p.Street, "participation.street"); err != nil {
-			return err
-		}
-		if err := requireTrimmed(p.Alley, "participation.alley"); err != nil {
-			return err
-		}
-		if err := requireTrimmed(p.Plaque, "participation.plaque"); err != nil {
-			return err
-		}
 		if err := requirePositive(p.LandArea, "participation.landArea"); err != nil {
 			return err
 		}
@@ -308,63 +303,45 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 		if err := requireTrimmed(p.LandPosition, "participation.landPosition"); err != nil {
 			return err
 		}
-		if err := requireTrimmed(p.CurrentUsage, "participation.currentUsage"); err != nil {
-			return err
-		}
-		if err := requireTrimmed(p.OwnershipModel, "participation.ownershipModel"); err != nil {
-			return err
-		}
 		if err := requireTrimmed(p.PermitStatus, "participation.permitStatus"); err != nil {
 			return err
 		}
-		if err := requireTrimmed(p.ValuationAddendum, "participation.valuationAddendum"); err != nil {
-			return err
+		if p.OwnersSharePercent < 0 || p.OwnersSharePercent > 100 {
+			return errormap.New(400, "participation.ownersSharePercent must be between 0 and 100", errormap.ErrValidation)
 		}
-		if err := requireTrimmed(p.BuildProposalTime, "participation.buildProposalTime"); err != nil {
-			return err
-		}
-		if err := requireTrimmed(p.ProposedContractType, "participation.proposedContractType"); err != nil {
-			return err
-		}
-		if err := requireTrimmed(p.ConsultantNotes, "participation.consultantNotes"); err != nil {
-			return err
-		}
-		if err := requireTrimmed(p.GiftSuite, "participation.giftSuite"); err != nil {
-			return err
-		}
-		if len(p.Documents) == 0 {
-			return errormap.New(400, "at least one participation document is required", errormap.ErrValidation)
+		if p.BuilderSharePercent < 0 || p.BuilderSharePercent > 100 {
+			return errormap.New(400, "participation.builderSharePercent must be between 0 and 100", errormap.ErrValidation)
 		}
 		if len(p.Owners) == 0 {
 			return errormap.New(400, "at least one participation owner is required", errormap.ErrValidation)
 		}
-		for i, o := range p.Owners {
-			if err := requireTrimmed(o.Name, "participation owner name"); err != nil {
-				return err
-			}
-			if err := requireTrimmed(o.Phone, "participation owner phone"); err != nil {
-				return err
-			}
-			if !phone.IsValidIranMobile(o.Phone) {
-				return errormap.New(400, "invalid participation owner phone", errormap.ErrValidation)
-			}
-			if err := requirePositive(o.ShareArea, "participation owner shareArea"); err != nil {
-				return err
-			}
-			if err := requireTrimmed(o.DeedStatus, "participation owner deedStatus"); err != nil {
-				return err
-			}
-			if err := requireTrimmed(o.PaymentTime, "participation owner paymentTime"); err != nil {
-				return err
-			}
-			if err := requireTrimmed(o.Notes, "participation owner notes"); err != nil {
-				return err
-			}
-			req.Participation.Owners[i].Phone = phone.NormalizeIranMobile(o.Phone)
+		firstOwner := p.Owners[0]
+		if err := requireTrimmed(firstOwner.Name, "participation owner name"); err != nil {
+			return err
 		}
-		if len(req.Images) == 0 {
-			return errormap.New(400, "at least one image is required", errormap.ErrValidation)
+		if err := requireTrimmed(firstOwner.Phone, "participation owner phone"); err != nil {
+			return err
 		}
+		if !phone.IsValidIranMobile(firstOwner.Phone) {
+			return errormap.New(400, "invalid participation owner phone", errormap.ErrValidation)
+		}
+		p.Owners[0].Phone = phone.NormalizeIranMobile(firstOwner.Phone)
+
+		for i := 1; i < len(p.Owners); i++ {
+			o := p.Owners[i]
+			if strings.TrimSpace(o.Name) != "" || strings.TrimSpace(o.Phone) != "" {
+				if err := requireTrimmed(o.Name, "participation owner name"); err != nil {
+					return err
+				}
+				if strings.TrimSpace(o.Phone) != "" {
+					if !phone.IsValidIranMobile(o.Phone) {
+						return errormap.New(400, "invalid participation owner phone", errormap.ErrValidation)
+					}
+					p.Owners[i].Phone = phone.NormalizeIranMobile(o.Phone)
+				}
+			}
+		}
+
 		if len(req.Images) > imageproc.MaxFilesPerRequest {
 			return errormap.New(400, imageproc.CodeTooManyImages+": maximum "+strconv.Itoa(imageproc.MaxFilesPerRequest)+" images per property", errormap.ErrValidation)
 		}
@@ -383,62 +360,68 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	if err := requirePositive(req.Area, "area"); err != nil {
 		return err
 	}
-	if err := validateVillaFields(req.PropertyType, req.VillaStructureType, req.VillaPosition, req.LandArea); err != nil {
-		return err
+
+	isSale := req.DealType == DealSale
+	isRent := req.DealType == DealRent
+	isPreSale := IsPreSaleListing(req.PropertyType, req.DealType)
+	isQuickEntry := isSale || isRent || isPreSale
+
+	if !isQuickEntry {
+		if err := validateVillaFields(req.PropertyType, req.VillaStructureType, req.VillaPosition, req.LandArea); err != nil {
+			return err
+		}
+		if err := validateUrbanLand(req.PropertyType, urbanLandFields{
+			LandWidth:               req.LandWidth,
+			LandDepth:               req.LandDepth,
+			PassageWidth:            req.PassageWidth,
+			BuildingDensity:         req.BuildingDensity,
+			OccupancyRatio:          req.OccupancyRatio,
+			AllowedFloors:           req.AllowedFloors,
+			LandPlacement:           req.LandPlacement,
+			LandUseType:             req.LandUseType,
+			ConstructionPermit:      req.ConstructionPermit,
+			HasDilapidatedBuilding:  req.HasDilapidatedBuilding,
+			ExistingBuildingArea:    req.ExistingBuildingArea,
+			HasMunicipalCorrection:  req.HasMunicipalCorrection,
+			MunicipalCorrectionArea: req.MunicipalCorrectionArea,
+			HasThreePhasePower:      req.HasThreePhasePower,
+			CommercialGroundFloor:   req.CommercialGroundFloor,
+			RequiredParkingCount:    req.RequiredParkingCount,
+			LandSuitabilities:       req.LandSuitabilities,
+		}); err != nil {
+			return err
+		}
+		if err := validateShopFields(req.PropertyType, req.ShopFrontage, req.ShopFloor, req.ShopPlacement, req.ShopTenure, req.ShopOccupancy); err != nil {
+			return err
+		}
+	} else {
+		if IsHouseOrVilla(req.PropertyType) {
+			if err := requirePositive(req.LandArea, "landArea"); err != nil {
+				return err
+			}
+		}
+		if req.PropertyType == TypeLand {
+			if err := requireTrimmed(req.LandUseType, "landUseType"); err != nil {
+				return err
+			}
+		}
 	}
-	if err := validateUrbanLand(req.PropertyType, urbanLandFields{
-		LandWidth:               req.LandWidth,
-		LandDepth:               req.LandDepth,
-		PassageWidth:            req.PassageWidth,
-		BuildingDensity:         req.BuildingDensity,
-		OccupancyRatio:          req.OccupancyRatio,
-		AllowedFloors:           req.AllowedFloors,
-		LandPlacement:           req.LandPlacement,
-		LandUseType:             req.LandUseType,
-		ConstructionPermit:      req.ConstructionPermit,
-		HasDilapidatedBuilding:  req.HasDilapidatedBuilding,
-		ExistingBuildingArea:    req.ExistingBuildingArea,
-		HasMunicipalCorrection:  req.HasMunicipalCorrection,
-		MunicipalCorrectionArea: req.MunicipalCorrectionArea,
-		HasThreePhasePower:      req.HasThreePhasePower,
-		CommercialGroundFloor:   req.CommercialGroundFloor,
-		RequiredParkingCount:    req.RequiredParkingCount,
-		LandSuitabilities:       req.LandSuitabilities,
-	}); err != nil {
-		return err
-	}
-	if err := validateShopFields(req.PropertyType, req.ShopFrontage, req.ShopFloor, req.ShopPlacement, req.ShopTenure, req.ShopOccupancy); err != nil {
-		return err
-	}
-	if err := validatePreSaleFields(req.PropertyType, preSaleFields{
-		DealType:               req.DealType,
-		ProjectName:            req.ProjectName,
-		DeveloperName:          req.DeveloperName,
-		ProjectPhase:           req.ProjectPhase,
-		UnitUnassigned:         req.UnitUnassigned,
-		UnitNumber:             req.UnitNumber,
-		ExpectedDeliveryJalali: req.ExpectedDeliveryJalali,
-		ExpectedDeliverySeason: req.ExpectedDeliverySeason,
-		ConstructionProgress:   req.ConstructionProgress,
-		ProgressPercent:        req.ProgressPercent,
-		DownPayment:            req.DownPayment,
-		InstallmentCount:       req.InstallmentCount,
-		InstallmentAmount:      req.InstallmentAmount,
-		DeliveryPayment:        req.DeliveryPayment,
-		PreSaleContractStatus:  req.PreSaleContractStatus,
-		HasBuildingPermit:      req.HasBuildingPermit,
-	}); err != nil {
-		return err
-	}
+
 	if req.Rooms < 0 {
 		return errormap.New(400, "rooms cannot be negative", errormap.ErrValidation)
 	}
-	if err := validateMasterRooms(req.Rooms, req.MasterRooms); err != nil {
-		return err
+	if !isQuickEntry {
+		if err := validateMasterRooms(req.Rooms, req.MasterRooms); err != nil {
+			return err
+		}
+	} else if req.MasterRooms > 0 && req.Rooms > 0 && req.MasterRooms > req.Rooms {
+		return errormap.New(400, "masterRooms cannot exceed rooms", errormap.ErrValidation)
 	}
 
-	if err := requireTrimmed(req.Province, "province"); err != nil {
-		return err
+	if !isQuickEntry {
+		if err := requireTrimmed(req.Province, "province"); err != nil {
+			return err
+		}
 	}
 	if err := requireTrimmed(req.City, "city"); err != nil {
 		return err
@@ -446,142 +429,208 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	if err := requireTrimmed(req.District, "district"); err != nil {
 		return err
 	}
-	if err := requireTrimmed(req.Street, "street"); err != nil {
-		return err
-	}
-	if err := requireTrimmed(req.Alley, "alley"); err != nil {
-		return err
-	}
-	if err := requireTrimmed(req.Plaque, "plaque"); err != nil {
-		return err
-	}
+
 	if req.PropertyType == TypeShop {
 		if req.ShopPlacement == ShopPlacementMall {
 			if err := requireTrimmed(req.UnitNumber, "unitNumber"); err != nil {
 				return err
 			}
 		}
-	} else if !IsHouseOrVilla(req.PropertyType) && req.PropertyType != TypeLand {
-		// Pre-sale apartments may leave unitNumber empty when unitUnassigned.
-		if !(IsPreSaleListing(req.PropertyType, req.DealType) && req.UnitUnassigned) {
-			if err := requireTrimmed(req.UnitNumber, "unitNumber"); err != nil {
+	}
+
+	if !isQuickEntry {
+		if err := requireTrimmed(req.Street, "street"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(req.Alley, "alley"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(req.Plaque, "plaque"); err != nil {
+			return err
+		}
+		if !IsHouseOrVilla(req.PropertyType) && req.PropertyType != TypeLand {
+			if !(IsPreSaleListing(req.PropertyType, req.DealType) && req.UnitUnassigned) {
+				if err := requireTrimmed(req.UnitNumber, "unitNumber"); err != nil {
+					return err
+				}
+			}
+			if req.BuildingFloors < 0 {
+				return errormap.New(400, "buildingFloors cannot be negative", errormap.ErrValidation)
+			}
+			if err := requireTrimmed(req.UnitsPerFloor, "unitsPerFloor"); err != nil {
+				return err
+			}
+		} else if req.BuildingFloors < 0 {
+			return errormap.New(400, "buildingFloors cannot be negative", errormap.ErrValidation)
+		}
+		if req.PropertyType != TypeLand && req.PropertyType != TypeShop && !IsPreSaleListing(req.PropertyType, req.DealType) {
+			if err := requireTrimmed(req.BuildingAge, "buildingAge"); err != nil {
+				return err
+			}
+			if err := validateBuildingAgeYear(req.BuildingAge); err != nil {
+				return err
+			}
+		} else if strings.TrimSpace(req.BuildingAge) != "" {
+			if err := validateBuildingAgeYear(req.BuildingAge); err != nil {
 				return err
 			}
 		}
-		if req.BuildingFloors < 0 {
-			return errormap.New(400, "buildingFloors cannot be negative", errormap.ErrValidation)
-		}
-		if err := requireTrimmed(req.UnitsPerFloor, "unitsPerFloor"); err != nil {
+		if err := requireTrimmed(req.FullAddress, "fullAddress"); err != nil {
 			return err
 		}
-	} else if req.BuildingFloors < 0 {
-		return errormap.New(400, "buildingFloors cannot be negative", errormap.ErrValidation)
-	}
-	// Pre-sale listings use expectedDeliveryJalali instead of buildingAge.
-	if req.PropertyType != TypeLand && req.PropertyType != TypeShop && !IsPreSaleListing(req.PropertyType, req.DealType) {
-		if err := requireTrimmed(req.BuildingAge, "buildingAge"); err != nil {
-			return err
-		}
-		if err := validateBuildingAgeYear(req.BuildingAge); err != nil {
-			return err
+		if req.Coordinates.Lat == 0 && req.Coordinates.Lng == 0 {
+			return errormap.New(400, "map coordinates are required", errormap.ErrValidation)
 		}
 	} else if strings.TrimSpace(req.BuildingAge) != "" {
 		if err := validateBuildingAgeYear(req.BuildingAge); err != nil {
 			return err
 		}
 	}
-	if err := requireTrimmed(req.FullAddress, "fullAddress"); err != nil {
-		return err
-	}
-	if req.Coordinates.Lat == 0 && req.Coordinates.Lng == 0 {
-		return errormap.New(400, "map coordinates are required", errormap.ErrValidation)
-	}
 
 	if req.DealType == DealRent {
-		if err := validateRentFields(req.PropertyType, rentFields{
-			DealType:              req.DealType,
-			RentContractType:      req.RentContractType,
-			Mortgage:              req.Mortgage,
-			Rent:                  req.Rent,
-			VacancyStatus:         req.VacancyStatus,
-			LeaseDuration:         req.LeaseDuration,
-			Furnishing:            req.Furnishing,
-			RentConvertible:       req.RentConvertible,
-			ConversionRate:        req.ConversionRate,
-			MonthlyCharge:         req.MonthlyCharge,
-			RentPaymentDue:        req.RentPaymentDue,
-			PetsAllowed:           req.PetsAllowed,
-			UtilitiesPayer:        req.UtilitiesPayer,
-			CommercialRentSubject: req.CommercialRentSubject,
-		}); err != nil {
-			return err
+		if !IsValidRentContractType(req.RentContractType) {
+			return errormap.New(400, "rentContractType is required", errormap.ErrValidation)
 		}
-	} else if !req.PriceNegotiable {
-		if err := requirePositive(req.PricePerMeter, "pricePerMeter"); err != nil {
-			return err
-		}
-		if err := requirePositive(req.Price, "price"); err != nil {
-			return err
-		}
-	}
-	if !req.PaymentCash && !req.PaymentInstallment && !req.PaymentBarter {
-		return errormap.New(400, "at least one payment method is required", errormap.ErrValidation)
-	}
-	if err := requireTrimmed(req.PriceNotes, "priceNotes"); err != nil {
-		return err
-	}
-
-	if req.PropertyType == TypeShop {
-		if err := requireTrimmed(req.FacadeMaterial, "facadeMaterial"); err != nil {
-			return err
-		}
-		if err := requireTrimmed(req.FlooringType, "flooringType"); err != nil {
-			return err
-		}
-	} else if req.PropertyType != TypeLand {
-		if err := requireTrimmed(req.ArchitectureStyle, "architectureStyle"); err != nil {
-			return err
-		}
-		if err := requireTrimmed(req.ParkingType, "parkingType"); err != nil {
-			return err
-		}
-		if req.Elevator && (!IsHouseOrVilla(req.PropertyType) || VillaShowsElevator(req.VillaStructureType)) {
-			if err := requireTrimmed(req.ElevatorType, "elevatorType"); err != nil {
+		switch req.RentContractType {
+		case RentContractMortgageOnly:
+			if err := requirePositive(req.Mortgage, "mortgage"); err != nil {
+				return err
+			}
+			if req.Rent < 0 {
+				return errormap.New(400, "rent cannot be negative", errormap.ErrValidation)
+			}
+			if req.Rent != 0 {
+				return errormap.New(400, "rent must be zero for mortgage-only", errormap.ErrValidation)
+			}
+		case RentContractMortgageAndRent:
+			if err := requirePositive(req.Mortgage, "mortgage"); err != nil {
+				return err
+			}
+			if err := requirePositive(req.Rent, "rent"); err != nil {
+				return err
+			}
+		case RentContractRentOnly:
+			if req.Mortgage < 0 {
+				return errormap.New(400, "mortgage cannot be negative", errormap.ErrValidation)
+			}
+			if err := requirePositive(req.Rent, "rent"); err != nil {
 				return err
 			}
 		}
-		if err := requireTrimmed(req.FacadeMaterial, "facadeMaterial"); err != nil {
+		if !IsValidVacancyStatus(req.VacancyStatus) {
+			return errormap.New(400, "vacancyStatus is required", errormap.ErrValidation)
+		}
+		if req.RentConvertible {
+			if err := requirePositive(req.ConversionRate, "conversionRate"); err != nil {
+				return err
+			}
+		}
+		if req.MonthlyCharge < 0 {
+			return errormap.New(400, "monthlyCharge cannot be negative", errormap.ErrValidation)
+		}
+	} else if isPreSale {
+		if strings.TrimSpace(req.ProjectName) == "" && strings.TrimSpace(req.DeveloperName) == "" {
+			return errormap.New(400, "projectName or developerName is required", errormap.ErrValidation)
+		}
+		if !IsValidConstructionStage(req.ConstructionProgress) {
+			return errormap.New(400, "constructionProgress is required", errormap.ErrValidation)
+		}
+		if err := validateExpectedDeliveryJalali(req.ExpectedDeliveryJalali, req.ExpectedDeliverySeason); err != nil {
 			return err
 		}
-		if err := requireTrimmed(req.FlooringType, "flooringType"); err != nil {
+		if err := requirePositive(req.DownPayment, "downPayment"); err != nil {
 			return err
 		}
-		if err := requireTrimmed(req.CabinetType, "cabinetType"); err != nil {
+		if req.InstallmentCount < 0 {
+			return errormap.New(400, "installmentCount cannot be negative", errormap.ErrValidation)
+		}
+		if req.InstallmentAmount < 0 {
+			return errormap.New(400, "installmentAmount cannot be negative", errormap.ErrValidation)
+		}
+		if req.DeliveryPayment < 0 {
+			return errormap.New(400, "deliveryPayment cannot be negative", errormap.ErrValidation)
+		}
+	} else if !req.PriceNegotiable {
+		if isSale {
+			if req.Price <= 0 && req.PricePerMeter <= 0 {
+				return errormap.New(400, "price or pricePerMeter is required", errormap.ErrValidation)
+			}
+		} else {
+			if err := requirePositive(req.PricePerMeter, "pricePerMeter"); err != nil {
+				return err
+			}
+			if err := requirePositive(req.Price, "price"); err != nil {
+				return err
+			}
+		}
+	}
+
+	if req.DealType != DealRent && req.DealType != DealPreSale {
+		if !req.PaymentCash && !req.PaymentInstallment && !req.PaymentBarter {
+			return errormap.New(400, "at least one payment method is required", errormap.ErrValidation)
+		}
+	}
+
+	if !isQuickEntry {
+		if err := requireTrimmed(req.PriceNotes, "priceNotes"); err != nil {
 			return err
 		}
-		if err := requireTrimmed(req.PropertyCondition, "propertyCondition"); err != nil {
-			return err
+		if req.PropertyType == TypeShop {
+			if err := requireTrimmed(req.FacadeMaterial, "facadeMaterial"); err != nil {
+				return err
+			}
+			if err := requireTrimmed(req.FlooringType, "flooringType"); err != nil {
+				return err
+			}
+		} else if req.PropertyType != TypeLand {
+			if err := requireTrimmed(req.ArchitectureStyle, "architectureStyle"); err != nil {
+				return err
+			}
+			if err := requireTrimmed(req.ParkingType, "parkingType"); err != nil {
+				return err
+			}
+			if req.Elevator && (!IsHouseOrVilla(req.PropertyType) || VillaShowsElevator(req.VillaStructureType)) {
+				if err := requireTrimmed(req.ElevatorType, "elevatorType"); err != nil {
+					return err
+				}
+			}
+			if err := requireTrimmed(req.FacadeMaterial, "facadeMaterial"); err != nil {
+				return err
+			}
+			if err := requireTrimmed(req.FlooringType, "flooringType"); err != nil {
+				return err
+			}
+			if err := requireTrimmed(req.CabinetType, "cabinetType"); err != nil {
+				return err
+			}
+			if err := requireTrimmed(req.PropertyCondition, "propertyCondition"); err != nil {
+				return err
+			}
+			if err := ValidatePropertyCondition(req.PropertyType, req.PropertyCondition); err != nil {
+				return err
+			}
+			if !IsHouseOrVilla(req.PropertyType) {
+				if err := requireTrimmed(req.UnitPosition, "unitPosition"); err != nil {
+					return err
+				}
+			}
 		}
+
+		if !IsPreSaleListing(req.PropertyType, req.DealType) {
+			if len(req.DeedStatuses) == 0 {
+				return errormap.New(400, "at least one deed status is required", errormap.ErrValidation)
+			}
+			if err := requireTrimmed(req.DeliveryStatus, "deliveryStatus"); err != nil {
+				return err
+			}
+		}
+		if len(req.Amenities) == 0 {
+			return errormap.New(400, "at least one amenity is required", errormap.ErrValidation)
+		}
+	} else if strings.TrimSpace(req.PropertyCondition) != "" {
 		if err := ValidatePropertyCondition(req.PropertyType, req.PropertyCondition); err != nil {
 			return err
 		}
-		if !IsHouseOrVilla(req.PropertyType) {
-			if err := requireTrimmed(req.UnitPosition, "unitPosition"); err != nil {
-				return err
-			}
-		}
-	}
-
-	if !IsPreSaleListing(req.PropertyType, req.DealType) {
-		if len(req.DeedStatuses) == 0 {
-			return errormap.New(400, "at least one deed status is required", errormap.ErrValidation)
-		}
-		if err := requireTrimmed(req.DeliveryStatus, "deliveryStatus"); err != nil {
-			return err
-		}
-	}
-	if len(req.Amenities) == 0 {
-		return errormap.New(400, "at least one amenity is required", errormap.ErrValidation)
 	}
 
 	if err := requireTrimmed(req.OwnerName, "ownerName"); err != nil {
@@ -590,14 +639,17 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	if err := requireTrimmed(req.OwnerMobile, "ownerMobile"); err != nil {
 		return err
 	}
-	if err := requireTrimmed(req.IntroductionMethod, "introductionMethod"); err != nil {
-		return err
-	}
-	if err := requireTrimmed(req.PublicNotes, "publicNotes"); err != nil {
-		return err
-	}
-	if len(req.Images) == 0 {
-		return errormap.New(400, "at least one image is required", errormap.ErrValidation)
+
+	if !isQuickEntry {
+		if err := requireTrimmed(req.IntroductionMethod, "introductionMethod"); err != nil {
+			return err
+		}
+		if err := requireTrimmed(req.PublicNotes, "publicNotes"); err != nil {
+			return err
+		}
+		if len(req.Images) == 0 {
+			return errormap.New(400, "at least one image is required", errormap.ErrValidation)
+		}
 	}
 	if len(req.Images) > imageproc.MaxFilesPerRequest {
 		return errormap.New(400, imageproc.CodeTooManyImages+": maximum "+strconv.Itoa(imageproc.MaxFilesPerRequest)+" images per property", errormap.ErrValidation)
@@ -863,6 +915,9 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 				Description: "ملک ایجاد شد",
 				Changes:     activitylog.SnapshotFields(propertyAuditFields(p)),
 			})
+			if s.landingSync != nil && p.PublishToSite {
+				_ = s.landingSync.SyncPropertyPublish(ctx, p.ID, true)
+			}
 			s.maybeRefreshEmbedding(p)
 			resp := ToResponse(p)
 			ApplyOwnerPhonePrivacyFromCtx(ctx, resp)
@@ -983,8 +1038,16 @@ func (s *service) TogglePublishToSite(ctx context.Context, id string, publish bo
 	}
 	p.PublishToSite = publish
 	p.UpdatedAt = time.Now().UTC()
+	if strings.TrimSpace(p.ConsultantName) == "" && strings.TrimSpace(p.ConsultantID) != "" && s.users != nil {
+		if u, err := s.users.FindEntityByID(ctx, p.ConsultantID); err == nil && u != nil && strings.TrimSpace(u.Name) != "" {
+			p.ConsultantName = strings.TrimSpace(u.Name)
+		}
+	}
 	if err := s.repo.Update(ctx, p); err != nil {
 		return nil, err
+	}
+	if s.landingSync != nil {
+		_ = s.landingSync.SyncPropertyPublish(ctx, p.ID, publish)
 	}
 	s.record(ctx, activitylog.Input{
 		Action:      activitylog.ActionUpdate,
@@ -1019,6 +1082,9 @@ func (s *service) Delete(ctx context.Context, id string) error {
 	}
 	if err := s.repo.SoftDelete(ctx, id, deletedBy, deletedByName, deletedByRole, p.Status); err != nil {
 		return err
+	}
+	if s.landingSync != nil {
+		_ = s.landingSync.SyncPropertyPublish(ctx, id, false)
 	}
 	s.record(ctx, activitylog.Input{
 		Action:      activitylog.ActionDelete,
@@ -1502,6 +1568,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 
 	if err := s.repo.Update(ctx, p); err != nil {
 		return nil, err
+	}
+	if s.landingSync != nil && req.PublishToSite != nil {
+		_ = s.landingSync.SyncPropertyPublish(ctx, p.ID, p.PublishToSite)
 	}
 	changes := activitylog.DiffMaps(before, propertyAuditFields(p))
 	action := activitylog.ActionUpdate

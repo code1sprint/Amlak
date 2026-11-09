@@ -44,6 +44,7 @@ interface PropertyState {
   setLimit: (limit: number) => void;
   setSort: (sortBy: string, sortOrder: "asc" | "desc") => void;
   setViewMode: (mode: PropertyViewMode) => void;
+  setPropertyPublishToSite: (id: string, publishToSite: boolean) => void;
 }
 
 const initialPagination: PaginationMeta = {
@@ -176,6 +177,14 @@ export const usePropertyStore = create<PropertyState>((set, get) => {
 
     setViewMode(mode) {
       set({ viewMode: mode });
+    },
+
+    setPropertyPublishToSite(id, publishToSite) {
+      set((state) => ({
+        properties: state.properties.map((p) =>
+          p.id === id ? { ...p, publishToSite } : p,
+        ),
+      }));
     },
   };
 });

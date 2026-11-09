@@ -43,6 +43,8 @@ export function AmenitiesStep({
   const shop = isShop(propertyType);
   const preSale = isPreSaleListing(propertyType, dealType);
   const isRent = dealType === DealType.RENT;
+  const isSale = dealType === DealType.SALE;
+  const isQuickEntry = isSale || isRent;
   const deedLabel = deedStatusesFieldLabel(propertyType);
   const amenityGroups = React.useMemo(
     () => amenityGroupsForPropertyType(propertyType, landUseType),
@@ -89,9 +91,9 @@ export function AmenitiesStep({
           <div className="space-y-2">
             <p className="text-sm font-medium">
               {deedLabel}{" "}
-              {preSale ? (
+              {preSale || isQuickEntry ? (
                 <span className="text-xs font-normal text-muted-foreground">
-                  (اختیاری برای پیش‌فروش)
+                  (اختیاری)
                 </span>
               ) : (
                 <span className="text-destructive">*</span>
@@ -140,7 +142,7 @@ export function AmenitiesStep({
                     ? "زمین چه زمانی قابل واگذاری است؟"
                     : "ملک چه زمانی آماده تحویل است؟"
             }
-            required
+            required={!preSale && !isQuickEntry}
             error={errors.deliveryStatus?.message}
             className="max-w-md"
           >
@@ -180,16 +182,22 @@ export function AmenitiesStep({
               : "امکانات رفاهی و تفریحی"
         }
         description={
-          shop
-            ? "ویژگی‌های مغازه را انتخاب کنید. حداقل یک مورد لازم است."
-            : land
-              ? "انشعاب و ویژگی‌های واقعی قطعه را انتخاب کنید."
-              : "با لمس برچسب‌ها، امکانات مورد نظر را انتخاب کنید."
+          isQuickEntry
+            ? "انتخاب امکانات و ویژگی‌ها برای این فایل اختیاری است."
+            : shop
+              ? "ویژگی‌های مغازه را انتخاب کنید. حداقل یک مورد لازم است."
+              : land
+                ? "انشعاب و ویژگی‌های واقعی قطعه را انتخاب کنید."
+                : "با لمس برچسب‌ها، امکانات مورد نظر را انتخاب کنید."
         }
       />
       <p className="text-sm font-medium">
         {shop ? "ویژگی‌های مغازه" : land ? "ویژگی‌ها" : "امکانات"}{" "}
-        <span className="text-destructive">*</span>
+        {isQuickEntry ? (
+          <span className="text-xs font-normal text-muted-foreground">(اختیاری)</span>
+        ) : (
+          <span className="text-destructive">*</span>
+        )}
       </p>
 
       <div className="space-y-5">

@@ -113,6 +113,7 @@ export function listingFacts(
   if (property.deedStatuses?.length) {
     add("سند", property.deedStatuses.join("، "));
   }
+  add("مشاور مسئول", property.consultantName);
 
   const payments: string[] = [];
   if (property.paymentCash) payments.push("نقدی");

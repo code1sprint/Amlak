@@ -74,6 +74,7 @@ func sanitizeOverlay(o FeaturedListingOverlay) FeaturedListingOverlay {
 	o.PriceDisplay = strings.TrimSpace(o.PriceDisplay)
 	o.SubPrice = strings.TrimSpace(o.SubPrice)
 	o.Image = strings.TrimSpace(o.Image)
+	o.ConsultantName = strings.TrimSpace(o.ConsultantName)
 	if o.Area != nil && *o.Area < 0 {
 		o.Area = nil
 	}

@@ -40,11 +40,13 @@ export function trimOverlay(
   const priceDisplay = overlay.priceDisplay?.trim();
   const subPrice = overlay.subPrice?.trim();
   const image = overlay.image?.trim();
+  const consultantName = overlay.consultantName?.trim();
   if (title) next.title = title;
   if (place) next.place = place;
   if (priceDisplay) next.priceDisplay = priceDisplay;
   if (subPrice) next.subPrice = subPrice;
   if (image) next.image = image;
+  if (consultantName) next.consultantName = consultantName;
   if (overlay.hideImages) next.hideImages = true;
   if (overlay.priceValue != null && overlay.priceValue >= 0) {
     next.priceValue = overlay.priceValue;
@@ -62,6 +64,7 @@ export function hasOverlay(overlay?: LandingFeaturedOverlay | null): boolean {
       overlay.priceDisplay?.trim() ||
       overlay.subPrice?.trim() ||
       overlay.image?.trim() ||
+      overlay.consultantName?.trim() ||
       overlay.hideImages ||
       overlay.priceValue != null ||
       overlay.area != null ||

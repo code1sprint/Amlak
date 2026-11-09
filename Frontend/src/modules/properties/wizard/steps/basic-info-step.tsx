@@ -116,6 +116,7 @@ export function BasicInfoStep({
     formState: { errors },
   } = form;
   const dealType = watch("dealType");
+  const isSale = dealType === DealType.SALE;
   const propertyType = watch("propertyType");
   const houseOrVilla = isHouseOrVilla(propertyType);
   const land = isLand(propertyType);
@@ -511,24 +512,22 @@ export function BasicInfoStep({
             <div className="space-y-4 rounded-lg border border-border/60 p-4">
               <SectionTitle
                 title="اطلاعات پیش‌فروش"
-                description="نام پروژه، سازنده، مرحله ساخت و زمان تحویل تقریبی."
+                description="ثبت حداقل نام پروژه یا سازنده، مرحله ساخت و زمان تحویل الزامی است."
               />
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field
                   label="نام پروژه / مجتمع"
                   htmlFor="projectName"
-                  required
                   error={errors.projectName?.message}
                 >
-                  <Input id="projectName" {...register("projectName")} />
+                  <Input id="projectName" placeholder="نام پروژه یا مجتمع" {...register("projectName")} />
                 </Field>
                 <Field
                   label="سازنده / شرکت"
                   htmlFor="developerName"
-                  required
                   error={errors.developerName?.message}
                 >
-                  <Input id="developerName" {...register("developerName")} />
+                  <Input id="developerName" placeholder="نام سازنده یا شرکت" {...register("developerName")} />
                 </Field>
                 <Field
                   label="فاز / بلوک"
@@ -1218,7 +1217,7 @@ export function BasicInfoStep({
             <div className="space-y-3 rounded-lg border border-border/60 p-3">
               <div>
                 <p className="text-sm font-medium">
-                  نوع خواب <span className="text-destructive">*</span>
+                  نوع خواب {isSale ? null : <span className="text-destructive">*</span>}
                 </p>
                 <p className="text-xs text-muted-foreground">
                   مشخص کنید چند خواب مستر و چند خواب عادی است. جمع باید برابر{" "}

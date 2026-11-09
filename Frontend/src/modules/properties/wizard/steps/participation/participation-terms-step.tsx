@@ -67,36 +67,41 @@ export function ParticipationTermsStep({
             )}
           />
         </Field>
-        <Field label="تعداد طبقات مجاز" htmlFor="allowedFloors" required error={pErrors?.allowedFloors?.message}>
+        <Field label="تعداد طبقات مجاز" htmlFor="allowedFloors" error={pErrors?.allowedFloors?.message}>
           <NumberInput
             id="allowedFloors"
+            placeholder="اختیاری"
             {...register("participation.allowedFloors")}
           />
         </Field>
-        <Field label="تراکم مجاز (%)" htmlFor="allowedDensity" required error={pErrors?.allowedDensity?.message}>
+        <Field label="تراکم مجاز (%)" htmlFor="allowedDensity" error={pErrors?.allowedDensity?.message}>
           <NumberInput
             id="allowedDensity"
             allowDecimal
+            placeholder="اختیاری"
             {...register("participation.allowedDensity")}
           />
         </Field>
-        <Field label="سطح اشغال (%)" htmlFor="occupancyRatio" required error={pErrors?.occupancyRatio?.message}>
+        <Field label="سطح اشغال (%)" htmlFor="occupancyRatio" error={pErrors?.occupancyRatio?.message}>
           <NumberInput
             id="occupancyRatio"
             allowDecimal
+            placeholder="اختیاری"
             {...register("participation.occupancyRatio")}
           />
         </Field>
-        <Field label="تعداد واحد قابل ساخت" htmlFor="buildableUnits" required error={pErrors?.buildableUnits?.message}>
+        <Field label="تعداد واحد قابل ساخت" htmlFor="buildableUnits" error={pErrors?.buildableUnits?.message}>
           <NumberInput
             id="buildableUnits"
+            placeholder="اختیاری"
             {...register("participation.buildableUnits")}
           />
         </Field>
-        <Field label="متراژ تقریبی مفید کل" htmlFor="approxUsefulArea" required error={pErrors?.approxUsefulArea?.message}>
+        <Field label="متراژ تقریبی مفید کل" htmlFor="approxUsefulArea" error={pErrors?.approxUsefulArea?.message}>
           <NumberInput
             id="approxUsefulArea"
             allowDecimal
+            placeholder="اختیاری"
             {...register("participation.approxUsefulArea")}
           />
         </Field>
@@ -108,6 +113,7 @@ export function ParticipationTermsStep({
           <NumberInput
             id="ownersSharePercent"
             allowDecimal
+            placeholder="مثلاً ۶۰"
             {...register("participation.ownersSharePercent")}
           />
         </Field>
@@ -115,18 +121,21 @@ export function ParticipationTermsStep({
           <NumberInput
             id="builderSharePercent"
             allowDecimal
+            placeholder="مثلاً ۴۰"
             {...register("participation.builderSharePercent")}
           />
         </Field>
-        <Field label="مبلغ بلاعوض کل پروژه" htmlFor="totalBlaavaz" required error={pErrors?.totalBlaavaz?.message}>
+        <Field label="مبلغ بلاعوض کل پروژه" htmlFor="totalBlaavaz" error={pErrors?.totalBlaavaz?.message}>
           <NumberInput
             id="totalBlaavaz"
+            placeholder="اختیاری (در صورت وجود)"
             {...register("participation.totalBlaavaz")}
           />
         </Field>
-        <Field label="متمم ارزش‌گذاری پروژه" htmlFor="valuationAddendum" required error={pErrors?.valuationAddendum?.message}>
+        <Field label="متمم ارزش‌گذاری پروژه" htmlFor="valuationAddendum" error={pErrors?.valuationAddendum?.message}>
           <Input
             id="valuationAddendum"
+            placeholder="اختیاری"
             {...register("participation.valuationAddendum")}
           />
         </Field>
@@ -134,19 +143,21 @@ export function ParticipationTermsStep({
 
       <SectionTitle title="درخواست‌های مالکین از سازنده" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Field label="زمان تعیین ساخت / پیشنهاد" htmlFor="buildProposalTime" required error={pErrors?.buildProposalTime?.message}>
+        <Field label="زمان تعیین ساخت / پیشنهاد" htmlFor="buildProposalTime" error={pErrors?.buildProposalTime?.message}>
           <Input
             id="buildProposalTime"
+            placeholder="اختیاری"
             {...register("participation.buildProposalTime")}
           />
         </Field>
-        <Field label="مبلغ متریال مورد انتظار" htmlFor="expectedMaterialCost" required error={pErrors?.expectedMaterialCost?.message}>
+        <Field label="مبلغ متریال مورد انتظار" htmlFor="expectedMaterialCost" error={pErrors?.expectedMaterialCost?.message}>
           <NumberInput
             id="expectedMaterialCost"
+            placeholder="اختیاری"
             {...register("participation.expectedMaterialCost")}
           />
         </Field>
-        <Field label="نوع قرارداد پیشنهادی" required error={pErrors?.proposedContractType?.message}>
+        <Field label="نوع قرارداد پیشنهادی" error={pErrors?.proposedContractType?.message}>
           <Controller
             control={control}
             name="participation.proposedContractType"
@@ -205,12 +216,12 @@ export function ParticipationFinalizeStep({
       <Field
         label="توضیحات"
         htmlFor="consultantNotes"
-        required
         error={errors.participation?.consultantNotes?.message}
       >
         <Textarea
           id="consultantNotes"
           rows={4}
+          placeholder="اختیاری"
           {...register("participation.consultantNotes")}
         />
       </Field>
@@ -222,13 +233,12 @@ export function ParticipationFinalizeStep({
       <Field
         label="مدارک (هر خط یک مورد)"
         htmlFor="documents"
-        required
         error={errors.participation?.documents?.message}
       >
         <Textarea
           id="documents"
           rows={3}
-          placeholder="مثلاً سند ملک&#10;پروانه ساخت"
+          placeholder="اختیاری - مثلاً سند ملک&#10;دستور نقشه"
           value={(watch("participation.documents") ?? []).join("\n")}
           onChange={(e) =>
             setValue(
@@ -267,7 +277,10 @@ export function ParticipationFinalizeStep({
         </Field>
         <div className="space-y-2">
           <p className="text-sm font-medium">
-            سوئیت هدیه <span className="text-destructive">*</span>
+            سوئیت هدیه{" "}
+            <span className="text-xs font-normal text-muted-foreground">
+              (اختیاری)
+            </span>
           </p>
           <div className="flex flex-wrap gap-2">
             {Object.values(GiftSuiteStatus).map((v) => (

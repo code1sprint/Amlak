@@ -182,7 +182,7 @@ export function ActivityCard({
           heat.level === "overdue-hot" && "bg-destructive",
           heat.level === "overdue" && "bg-amber-500",
           heat.level === "soon" && "bg-orange-400",
-          heat.level === "today" && "bg-sky-500",
+          heat.level === "today" && "bg-primary",
         )}
         title={heat.label}
         aria-hidden
@@ -446,7 +446,7 @@ export function ActivityCard({
             type="button"
             size="icon"
             variant="ghost"
-            className="size-8 text-sky-600 hover:bg-sky-500/10 hover:text-sky-700 dark:text-sky-400"
+            className="size-8 text-primary hover:bg-primary/10 hover:text-primary"
             aria-label="آماده‌سازی قبل از پیگیری"
             title="آماده‌سازی قبل از پیگیری (هوش مصنوعی)"
             onClick={() => setBriefingOpen(true)}
@@ -459,7 +459,7 @@ export function ActivityCard({
             href={telHref}
             className={cn(
               buttonVariants({ variant: "ghost", size: "icon" }),
-              "size-8 text-sky-700 hover:bg-sky-500/10 hover:text-sky-800 dark:text-sky-300",
+              "size-8 text-primary hover:bg-primary/10 hover:text-primary",
             )}
             aria-label="تماس با مشتری"
             title="تماس"

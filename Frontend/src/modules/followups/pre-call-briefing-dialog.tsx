@@ -116,13 +116,13 @@ export function PreCallBriefingDialog({
         <ResponsiveDialogHeader className="space-y-1.5 pb-2 border-b">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <div className="flex size-9 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
+              <div className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <SparklesIcon className="size-5" />
               </div>
               <div>
                 <ResponsiveDialogTitle className="text-base sm:text-lg font-bold flex items-center gap-2">
                   <span>آماده‌سازی قبل از پیگیری (Pre-Call Briefing)</span>
-                  <Badge variant="outline" className="text-[11px] font-normal border-sky-300 dark:border-sky-800 text-sky-700 dark:text-sky-300 bg-sky-50/50 dark:bg-sky-950/30">
+                  <Badge variant="outline" className="text-[11px] font-normal border-primary/30 text-primary bg-primary/10">
                     هوش مصنوعی
                   </Badge>
                 </ResponsiveDialogTitle>
@@ -150,7 +150,7 @@ export function PreCallBriefingDialog({
 
         {loading ? (
           <div className="py-14 flex flex-col items-center justify-center gap-3 text-muted-foreground">
-            <Loader2Icon className="size-8 animate-spin text-sky-600" />
+            <Loader2Icon className="size-8 animate-spin text-primary" />
             <p className="text-xs sm:text-sm animate-pulse">در حال تحلیل سوابق، تطبیق بلادرنگ فایل‌ها و استخراج بریف هوشمند...</p>
           </div>
         ) : error ? (
@@ -164,10 +164,10 @@ export function PreCallBriefingDialog({
         ) : data ? (
           <div className="space-y-5 pt-2">
             {/* 1. Three-Line Executive Summary Card */}
-            <div className="rounded-xl border border-sky-200/80 bg-gradient-to-br from-sky-50/60 via-background to-indigo-50/30 p-4 dark:border-sky-900/50 dark:from-sky-950/20 dark:to-indigo-950/10 shadow-sm">
+            <div className="rounded-xl border border-primary/20 bg-gradient-to-br from-primary/10 via-background to-primary/5 p-4 dark:border-primary/30 dark:from-primary/15 dark:to-background shadow-sm">
               <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2 text-xs font-bold text-sky-900 dark:text-sky-200">
-                  <UserCheckIcon className="size-4 text-sky-600 dark:text-sky-400" />
+                <div className="flex items-center gap-2 text-xs font-bold text-foreground">
+                  <UserCheckIcon className="size-4 text-primary" />
                   <span>خلاصه ۳ خطی کارت مشتری / لید</span>
                 </div>
                 <span className="text-[11px] text-muted-foreground">
@@ -178,7 +178,7 @@ export function PreCallBriefingDialog({
               <div className="space-y-2.5">
                 {data.threeLineSummary.map((line, idx) => (
                   <div key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm text-foreground/90">
-                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-sky-200/70 text-[11px] font-bold text-sky-900 dark:bg-sky-800 dark:text-sky-100 mt-0.5">
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/20 text-[11px] font-bold text-primary mt-0.5">
                       {idx + 1}
                     </span>
                     <p className="leading-relaxed font-medium">{line}</p>
@@ -309,7 +309,7 @@ function PropertyMiniCard({ prop }: { prop: AIBriefingPropertyItem }) {
   }, [prop]);
 
   return (
-    <div className="rounded-lg border bg-card p-3 text-xs space-y-2 hover:border-sky-300 dark:hover:border-sky-800 transition-colors">
+    <div className="rounded-lg border bg-card p-3 text-xs space-y-2 hover:border-primary/40 transition-colors">
       <div className="flex items-start justify-between gap-1.5">
         <div className="flex items-center gap-1.5 font-semibold text-foreground line-clamp-1">
           <Badge variant="outline" className="text-[10px] h-4.5 px-1 font-mono font-bold bg-muted/60">

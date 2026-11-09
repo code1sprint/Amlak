@@ -411,11 +411,7 @@ export const propertyWizardSchema = z
         return;
       }
 
-      requireTrimmed(p.fileRange, ctx, ["participation", "fileRange"], "رانج فایل الزامی است");
-      requireTrimmed(p.neighborhood, ctx, ["participation", "neighborhood"], "محله الزامی است");
-      requireTrimmed(p.street, ctx, ["participation", "street"], "خیابان الزامی است");
-      requireTrimmed(p.alley, ctx, ["participation", "alley"], "کوچه الزامی است");
-      requireTrimmed(p.plaque, ctx, ["participation", "plaque"], "پلاک الزامی است");
+      // Essential land metrics
       requireDefinedNumber(p.landArea, ctx, ["participation", "landArea"], "متراژ زمین الزامی است", {
         allowZero: false,
       });
@@ -427,97 +423,41 @@ export const propertyWizardSchema = z
         { allowZero: false },
       );
       requireEnum(p.landPosition, ctx, ["participation", "landPosition"], "موقعیت زمین الزامی است");
-      requireTrimmed(p.currentUsage, ctx, ["participation", "currentUsage"], "کاربری فعلی الزامی است");
-      requireEnum(p.ownershipModel, ctx, ["participation", "ownershipModel"], "وضعیت مالکیت الزامی است");
+
+      // Essential agreement metrics
       requireEnum(p.permitStatus, ctx, ["participation", "permitStatus"], "وضعیت مجوز الزامی است");
-      requireDefinedNumber(
-        p.allowedFloors,
-        ctx,
-        ["participation", "allowedFloors"],
-        "تعداد طبقات مجاز الزامی است",
-      );
-      requireDefinedNumber(
-        p.allowedDensity,
-        ctx,
-        ["participation", "allowedDensity"],
-        "تراکم مجاز الزامی است",
-      );
-      requireDefinedNumber(
-        p.occupancyRatio,
-        ctx,
-        ["participation", "occupancyRatio"],
-        "سطح اشغال الزامی است",
-      );
-      requireDefinedNumber(
-        p.buildableUnits,
-        ctx,
-        ["participation", "buildableUnits"],
-        "تعداد واحد قابل ساخت الزامی است",
-      );
-      requireDefinedNumber(
-        p.approxUsefulArea,
-        ctx,
-        ["participation", "approxUsefulArea"],
-        "متراژ تقریبی مفید الزامی است",
-        { allowZero: false },
-      );
       requireDefinedNumber(
         p.ownersSharePercent,
         ctx,
         ["participation", "ownersSharePercent"],
         "درصد سهم مالکین الزامی است",
+        { allowZero: false },
       );
       requireDefinedNumber(
         p.builderSharePercent,
         ctx,
         ["participation", "builderSharePercent"],
         "درصد سهم سازنده الزامی است",
+        { allowZero: false },
       );
-      requireDefinedNumber(
-        p.totalBlaavaz,
-        ctx,
-        ["participation", "totalBlaavaz"],
-        "مبلغ بلاعوض الزامی است",
-      );
-      requireTrimmed(
-        p.valuationAddendum,
-        ctx,
-        ["participation", "valuationAddendum"],
-        "متمم ارزش‌گذاری الزامی است",
-      );
-      requireTrimmed(
-        p.buildProposalTime,
-        ctx,
-        ["participation", "buildProposalTime"],
-        "زمان تعیین ساخت الزامی است",
-      );
-      requireDefinedNumber(
-        p.expectedMaterialCost,
-        ctx,
-        ["participation", "expectedMaterialCost"],
-        "مبلغ متریال الزامی است",
-      );
-      requireEnum(
-        p.proposedContractType,
-        ctx,
-        ["participation", "proposedContractType"],
-        "نوع قرارداد الزامی است",
-      );
-      requireTrimmed(
-        p.consultantNotes,
-        ctx,
-        ["participation", "consultantNotes"],
-        "توضیحات مشاور الزامی است",
-      );
-      requireEnum(p.giftSuite, ctx, ["participation", "giftSuite"], "وضعیت سوئیت هدیه الزامی است");
-      if (!p.documents?.length) {
+
+      // Validate percentage bounds if entered
+      if (p.ownersSharePercent !== undefined && (p.ownersSharePercent < 0 || p.ownersSharePercent > 100)) {
         ctx.addIssue({
           code: "custom",
-          message: "حداقل یک مدرک الزامی است",
-          path: ["participation", "documents"],
+          message: "درصد سهم مالکین باید بین ۰ تا ۱۰۰ باشد",
+          path: ["participation", "ownersSharePercent"],
+        });
+      }
+      if (p.builderSharePercent !== undefined && (p.builderSharePercent < 0 || p.builderSharePercent > 100)) {
+        ctx.addIssue({
+          code: "custom",
+          message: "درصد سهم سازنده باید بین ۰ تا ۱۰۰ باشد",
+          path: ["participation", "builderSharePercent"],
         });
       }
 
+      // Owners: at least one owner with name and phone
       const owners = p.owners ?? [];
       if (owners.length === 0) {
         ctx.addIssue({
@@ -525,62 +465,39 @@ export const propertyWizardSchema = z
           message: "حداقل یک مالک الزامی است",
           path: ["participation", "owners"],
         });
-      }
-      owners.forEach((o, i) => {
-        requireTrimmed(o.name, ctx, ["participation", "owners", i, "name"], "نام مالک الزامی است");
-        if (!o.phone?.trim()) {
+      } else {
+        const first = owners[0];
+        requireTrimmed(first.name, ctx, ["participation", "owners", 0, "name"], "نام مالک الزامی است");
+        if (!first.phone?.trim()) {
           ctx.addIssue({
             code: "custom",
-            message: "شماره موبایل الزامی است",
-            path: ["participation", "owners", i, "phone"],
+            message: "شماره موبایل مالک الزامی است",
+            path: ["participation", "owners", 0, "phone"],
           });
-        } else if (!isValidIranMobile(o.phone)) {
+        } else if (!isValidIranMobile(first.phone)) {
           ctx.addIssue({
             code: "custom",
             message: "شماره موبایل معتبر نیست",
-            path: ["participation", "owners", i, "phone"],
+            path: ["participation", "owners", 0, "phone"],
           });
         }
-        requireDefinedNumber(
-          o.shareArea,
-          ctx,
-          ["participation", "owners", i, "shareArea"],
-          "متراژ سهم الزامی است",
-          { allowZero: false },
-        );
-        requireTrimmed(
-          o.deedStatus,
-          ctx,
-          ["participation", "owners", i, "deedStatus"],
-          "وضعیت سند الزامی است",
-        );
-        requireDefinedNumber(
-          o.qarzAmount,
-          ctx,
-          ["participation", "owners", i, "qarzAmount"],
-          "مبلغ قرض‌الحسنه الزامی است",
-        );
-        requireTrimmed(
-          o.paymentTime,
-          ctx,
-          ["participation", "owners", i, "paymentTime"],
-          "زمان پرداخت الزامی است",
-        );
-        requireTrimmed(
-          o.notes,
-          ctx,
-          ["participation", "owners", i, "notes"],
-          "توضیحات مالک الزامی است",
-        );
+      }
+
+      // Validate optional additional owners if entered
+      owners.forEach((o, i) => {
+        if (i === 0) return;
+        if (o.name?.trim() || o.phone?.trim()) {
+          requireTrimmed(o.name, ctx, ["participation", "owners", i, "name"], "نام مالک الزامی است");
+          if (o.phone?.trim() && !isValidIranMobile(o.phone)) {
+            ctx.addIssue({
+              code: "custom",
+              message: "شماره موبایل معتبر نیست",
+              path: ["participation", "owners", i, "phone"],
+            });
+          }
+        }
       });
 
-      if (!data.images?.length) {
-        ctx.addIssue({
-          code: "custom",
-          message: "حداقل یک تصویر الزامی است",
-          path: ["images"],
-        });
-      }
       return;
     }
 
@@ -589,6 +506,9 @@ export const propertyWizardSchema = z
     const land = isLand(data.propertyType);
     const shop = isShop(data.propertyType);
     const preSale = isPreSaleListing(data.propertyType, data.dealType);
+    const isSale = data.dealType === DealType.SALE;
+    const isRent = data.dealType === DealType.RENT;
+    const isSaleOrRent = isSale || isRent || preSale;
     if (
       data.dealType === DealType.PRE_SALE &&
       data.propertyType &&
@@ -699,81 +619,87 @@ export const propertyWizardSchema = z
       { allowZero: false },
     );
     if (shop) {
-      requireDefinedNumber(data.shopFrontage, ctx, ["shopFrontage"], "عرض دهنه الزامی است", {
-        allowZero: false,
-      });
-      requireEnum(data.shopFloor, ctx, ["shopFloor"], "طبقه مغازه الزامی است");
-      requireEnum(data.shopPlacement, ctx, ["shopPlacement"], "موقعیت مغازه الزامی است");
+      if (!isSaleOrRent) {
+        requireDefinedNumber(data.shopFrontage, ctx, ["shopFrontage"], "عرض دهنه الزامی است", {
+          allowZero: false,
+        });
+        requireEnum(data.shopFloor, ctx, ["shopFloor"], "طبقه مغازه الزامی است");
+        requireEnum(data.shopPlacement, ctx, ["shopPlacement"], "موقعیت مغازه الزامی است");
+      }
     }
     if (houseOrVilla) {
       requireDefinedNumber(data.landArea, ctx, ["landArea"], "متراژ زمین الزامی است", {
         allowZero: false,
       });
-      requireEnum(
-        data.villaStructureType,
-        ctx,
-        ["villaStructureType"],
-        "نوع ویلا / سازه الزامی است",
-      );
-      requireEnum(data.villaPosition, ctx, ["villaPosition"], "موقعیت ملک الزامی است");
+      if (!isSaleOrRent) {
+        requireEnum(
+          data.villaStructureType,
+          ctx,
+          ["villaStructureType"],
+          "نوع ویلا / سازه الزامی است",
+        );
+        requireEnum(data.villaPosition, ctx, ["villaPosition"], "موقعیت ملک الزامی است");
+      }
     }
     if (land) {
-      requireDefinedNumber(data.landWidth, ctx, ["landWidth"], "عرض ملک الزامی است", {
-        allowZero: false,
-      });
-      requireDefinedNumber(data.landDepth, ctx, ["landDepth"], "طول / عمق ملک الزامی است", {
-        allowZero: false,
-      });
-      requireDefinedNumber(data.passageWidth, ctx, ["passageWidth"], "عرض گذر الزامی است", {
-        allowZero: false,
-      });
-      requireDefinedNumber(
-        data.buildingDensity,
-        ctx,
-        ["buildingDensity"],
-        "تراکم ساخت الزامی است",
-        { allowZero: false },
-      );
-      if ((data.buildingDensity ?? 0) > 1000) {
-        ctx.addIssue({
-          code: "custom",
-          message: "تراکم ساخت نامعتبر است",
-          path: ["buildingDensity"],
+      if (!isSaleOrRent) {
+        requireDefinedNumber(data.landWidth, ctx, ["landWidth"], "عرض ملک الزامی است", {
+          allowZero: false,
         });
-      }
-      requireDefinedNumber(
-        data.occupancyRatio,
-        ctx,
-        ["occupancyRatio"],
-        "سطح اشغال الزامی است",
-        { allowZero: false },
-      );
-      if ((data.occupancyRatio ?? 0) > 100) {
-        ctx.addIssue({
-          code: "custom",
-          message: "سطح اشغال نمی‌تواند بیش از ۱۰۰ درصد باشد",
-          path: ["occupancyRatio"],
+        requireDefinedNumber(data.landDepth, ctx, ["landDepth"], "طول / عمق ملک الزامی است", {
+          allowZero: false,
         });
-      }
-      requireDefinedNumber(
-        data.allowedFloors,
-        ctx,
-        ["allowedFloors"],
-        "طبقات مجاز ساخت الزامی است",
-        { allowZero: false },
-      );
-      if (
-        data.allowedFloors !== undefined &&
-        data.allowedFloors !== null &&
-        (!Number.isInteger(data.allowedFloors) || data.allowedFloors < 1)
-      ) {
-        ctx.addIssue({
-          code: "custom",
-          message: "طبقات مجاز ساخت باید حداقل ۱ باشد",
-          path: ["allowedFloors"],
+        requireDefinedNumber(data.passageWidth, ctx, ["passageWidth"], "عرض گذر الزامی است", {
+          allowZero: false,
         });
+        requireDefinedNumber(
+          data.buildingDensity,
+          ctx,
+          ["buildingDensity"],
+          "تراکم ساخت الزامی است",
+          { allowZero: false },
+        );
+        if ((data.buildingDensity ?? 0) > 1000) {
+          ctx.addIssue({
+            code: "custom",
+            message: "تراکم ساخت نامعتبر است",
+            path: ["buildingDensity"],
+          });
+        }
+        requireDefinedNumber(
+          data.occupancyRatio,
+          ctx,
+          ["occupancyRatio"],
+          "سطح اشغال الزامی است",
+          { allowZero: false },
+        );
+        if ((data.occupancyRatio ?? 0) > 100) {
+          ctx.addIssue({
+            code: "custom",
+            message: "سطح اشغال نمی‌تواند بیش از ۱۰۰ درصد باشد",
+            path: ["occupancyRatio"],
+          });
+        }
+        requireDefinedNumber(
+          data.allowedFloors,
+          ctx,
+          ["allowedFloors"],
+          "طبقات مجاز ساخت الزامی است",
+          { allowZero: false },
+        );
+        if (
+          data.allowedFloors !== undefined &&
+          data.allowedFloors !== null &&
+          (!Number.isInteger(data.allowedFloors) || data.allowedFloors < 1)
+        ) {
+          ctx.addIssue({
+            code: "custom",
+            message: "طبقات مجاز ساخت باید حداقل ۱ باشد",
+            path: ["allowedFloors"],
+          });
+        }
+        requireEnum(data.landPlacement, ctx, ["landPlacement"], "موقعیت قرارگیری الزامی است");
       }
-      requireEnum(data.landPlacement, ctx, ["landPlacement"], "موقعیت قرارگیری الزامی است");
       requireEnum(data.landUseType, ctx, ["landUseType"], "کاربری طبق طرح الزامی است");
       if (data.hasMunicipalCorrection) {
         requireDefinedNumber(
@@ -794,13 +720,23 @@ export const propertyWizardSchema = z
     }
     const rooms = data.rooms ?? 0;
     if (!land && !shop && rooms > 0) {
-      if (data.masterRooms === undefined || data.masterRooms === null || Number.isNaN(Number(data.masterRooms))) {
+      if (
+        !isSaleOrRent &&
+        (data.masterRooms === undefined ||
+          data.masterRooms === null ||
+          Number.isNaN(Number(data.masterRooms)))
+      ) {
         ctx.addIssue({
           code: "custom",
           message: "تعداد خواب مستر را مشخص کنید",
           path: ["masterRooms"],
         });
-      } else if (data.masterRooms > rooms) {
+      } else if (
+        data.masterRooms !== undefined &&
+        data.masterRooms !== null &&
+        !Number.isNaN(Number(data.masterRooms)) &&
+        data.masterRooms > rooms
+      ) {
         ctx.addIssue({
           code: "custom",
           message: "تعداد مستر نمی‌تواند بیشتر از تعداد خواب باشد",
@@ -809,35 +745,40 @@ export const propertyWizardSchema = z
       }
     }
 
-    requireTrimmed(data.province, ctx, ["province"], "استان الزامی است");
+    if (!isSaleOrRent) {
+      requireTrimmed(data.province, ctx, ["province"], "استان الزامی است");
+    }
     requireTrimmed(data.city, ctx, ["city"], "شهر الزامی است");
     requireTrimmed(data.district, ctx, ["district"], "محدوده / منطقه الزامی است");
-    requireTrimmed(data.street, ctx, ["street"], "خیابان الزامی است");
-    requireTrimmed(data.alley, ctx, ["alley"], "کوچه الزامی است");
-    requireTrimmed(data.plaque, ctx, ["plaque"], "پلاک الزامی است");
     if (shop) {
       if (data.shopPlacement === ShopPlacement.MALL) {
         requireTrimmed(data.unitNumber, ctx, ["unitNumber"], "شماره واحد الزامی است");
       }
-    } else if (!houseOrVilla && !land) {
-      if (!(preSale && data.unitUnassigned)) {
-        requireTrimmed(data.unitNumber, ctx, ["unitNumber"], "شماره واحد الزامی است");
-      }
-      requireDefinedNumber(
-        data.buildingFloors,
-        ctx,
-        ["buildingFloors"],
-        "تعداد طبقات ساختمان الزامی است",
-      );
-      requireTrimmed(data.unitsPerFloor, ctx, ["unitsPerFloor"], "واحد در هر طبقه الزامی است");
-      if (data.floor === undefined || data.floor === null || Number.isNaN(data.floor)) {
-        ctx.addIssue({ code: "custom", message: "طبقه الزامی است", path: ["floor"] });
+    }
+    if (!isSaleOrRent) {
+      requireTrimmed(data.street, ctx, ["street"], "خیابان الزامی است");
+      requireTrimmed(data.alley, ctx, ["alley"], "کوچه الزامی است");
+      requireTrimmed(data.plaque, ctx, ["plaque"], "پلاک الزامی است");
+      if (!shop && !houseOrVilla && !land) {
+        if (!(preSale && data.unitUnassigned)) {
+          requireTrimmed(data.unitNumber, ctx, ["unitNumber"], "شماره واحد الزامی است");
+        }
+        requireDefinedNumber(
+          data.buildingFloors,
+          ctx,
+          ["buildingFloors"],
+          "تعداد طبقات ساختمان الزامی است",
+        );
+        requireTrimmed(data.unitsPerFloor, ctx, ["unitsPerFloor"], "واحد در هر طبقه الزامی است");
+        if (data.floor === undefined || data.floor === null || Number.isNaN(data.floor)) {
+          ctx.addIssue({ code: "custom", message: "طبقه الزامی است", path: ["floor"] });
+        }
       }
     }
     if (!land && !shop && !preSale) {
-      if (!data.buildingAge?.trim()) {
+      if (!isSaleOrRent && !data.buildingAge?.trim()) {
         ctx.addIssue({ code: "custom", message: "سال ساخت الزامی است", path: ["buildingAge"] });
-      } else if (!isValidBuildingYear(data.buildingAge, BUILDING_YEAR_SPAN)) {
+      } else if (data.buildingAge?.trim() && !isValidBuildingYear(data.buildingAge, BUILDING_YEAR_SPAN)) {
         ctx.addIssue({
           code: "custom",
           message: "سال ساخت باید یکی از ۲۰ سال اخیر باشد",
@@ -853,8 +794,13 @@ export const propertyWizardSchema = z
     }
 
     if (preSale) {
-      requireTrimmed(data.projectName, ctx, ["projectName"], "نام پروژه / مجتمع الزامی است");
-      requireTrimmed(data.developerName, ctx, ["developerName"], "نام سازنده / شرکت الزامی است");
+      if (!data.projectName?.trim() && !data.developerName?.trim()) {
+        ctx.addIssue({
+          code: "custom",
+          message: "نام پروژه یا نام سازنده الزامی است",
+          path: ["projectName"],
+        });
+      }
       requireEnum(
         data.constructionProgress,
         ctx,
@@ -880,56 +826,55 @@ export const propertyWizardSchema = z
         allowZero: false,
       });
       if (
-        data.installmentCount === undefined ||
-        data.installmentCount === null ||
-        Number.isNaN(Number(data.installmentCount)) ||
-        data.installmentCount < 1
+        data.installmentCount !== undefined &&
+        data.installmentCount !== null &&
+        Number(data.installmentCount) < 0
       ) {
         ctx.addIssue({
           code: "custom",
-          message: "تعداد اقساط الزامی است",
+          message: "تعداد اقساط نمی‌تواند منفی باشد",
           path: ["installmentCount"],
         });
       }
       if (
-        data.deliveryPayment === undefined ||
-        data.deliveryPayment === null ||
-        Number.isNaN(Number(data.deliveryPayment)) ||
-        data.deliveryPayment < 0
+        data.deliveryPayment !== undefined &&
+        data.deliveryPayment !== null &&
+        Number(data.deliveryPayment) < 0
       ) {
         ctx.addIssue({
           code: "custom",
-          message: "مبلغ زمان تحویل الزامی است",
+          message: "مبلغ زمان تحویل نمی‌تواند منفی باشد",
           path: ["deliveryPayment"],
         });
       }
-      requireEnum(
-        data.preSaleContractStatus,
-        ctx,
-        ["preSaleContractStatus"],
-        "وضعیت قرارداد پیش‌فروش الزامی است",
-      );
-      if (data.hasBuildingPermit === undefined || data.hasBuildingPermit === null) {
+      if (
+        data.preSaleContractStatus &&
+        !Object.values(PreSaleContractStatus).includes(
+          data.preSaleContractStatus as PreSaleContractStatus,
+        )
+      ) {
         ctx.addIssue({
           code: "custom",
-          message: "وضعیت پروانه ساخت را مشخص کنید",
-          path: ["hasBuildingPermit"],
+          message: "وضعیت قرارداد پیش‌فروش نامعتبر است",
+          path: ["preSaleContractStatus"],
         });
       }
     }
 
-    requireTrimmed(data.fullAddress, ctx, ["fullAddress"], "آدرس کامل الزامی است");
-    if (
-      !data.coordinates ||
-      data.coordinates.lat === undefined ||
-      data.coordinates.lng === undefined ||
-      (data.coordinates.lat === 0 && data.coordinates.lng === 0)
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: "موقعیت روی نقشه الزامی است",
-        path: ["coordinates"],
-      });
+    if (!isSaleOrRent) {
+      requireTrimmed(data.fullAddress, ctx, ["fullAddress"], "آدرس کامل الزامی است");
+      if (
+        !data.coordinates ||
+        data.coordinates.lat === undefined ||
+        data.coordinates.lng === undefined ||
+        (data.coordinates.lat === 0 && data.coordinates.lng === 0)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "موقعیت روی نقشه الزامی است",
+          path: ["coordinates"],
+        });
+      }
     }
 
     if (data.dealType === DealType.RENT) {
@@ -981,10 +926,6 @@ export const propertyWizardSchema = z
         });
       }
       requireEnum(data.vacancyStatus, ctx, ["vacancyStatus"], "وضعیت تخلیه الزامی است");
-      requireEnum(data.leaseDuration, ctx, ["leaseDuration"], "مدت قرارداد الزامی است");
-      if (requiresRentFurnishing(data.propertyType)) {
-        requireEnum(data.furnishing, ctx, ["furnishing"], "وضعیت مبله الزامی است");
-      }
       if (data.rentConvertible) {
         requireDefinedNumber(
           data.conversionRate,
@@ -1007,19 +948,6 @@ export const propertyWizardSchema = z
         });
       }
       if (
-        rentContractHasMonthlyRent(data.rentContractType) &&
-        data.rent !== undefined &&
-        data.rent !== null &&
-        Number(data.rent) > 0
-      ) {
-        requireEnum(
-          data.rentPaymentDue,
-          ctx,
-          ["rentPaymentDue"],
-          "موعد پرداخت اجاره الزامی است",
-        );
-      }
-      if (
         data.petsAllowed &&
         !Object.values(PetsAllowed).includes(data.petsAllowed as PetsAllowed)
       ) {
@@ -1039,39 +967,59 @@ export const propertyWizardSchema = z
           path: ["utilitiesPayer"],
         });
       }
-      if (requiresCommercialRentSubject(data.propertyType)) {
-        requireEnum(
-          data.commercialRentSubject,
-          ctx,
-          ["commercialRentSubject"],
-          "موضوع اجاره (ملک / سرقفلی) الزامی است",
-        );
-      }
     } else if (!data.priceNegotiable) {
-      requireDefinedNumber(data.pricePerMeter, ctx, ["pricePerMeter"], "قیمت هر متر الزامی است", {
-        allowZero: false,
-      });
-      requireDefinedNumber(data.price, ctx, ["price"], "قیمت کل الزامی است", {
-        allowZero: false,
-      });
+      if (isSale) {
+        const hasPrice =
+          data.price !== undefined &&
+          data.price !== null &&
+          !Number.isNaN(Number(data.price)) &&
+          Number(data.price) > 0;
+        const hasPpm =
+          data.pricePerMeter !== undefined &&
+          data.pricePerMeter !== null &&
+          !Number.isNaN(Number(data.pricePerMeter)) &&
+          Number(data.pricePerMeter) > 0;
+        if (!hasPrice && !hasPpm) {
+          ctx.addIssue({
+            code: "custom",
+            message: "قیمت کل یا قیمت هر متر الزامی است",
+            path: ["price"],
+          });
+        }
+      } else {
+        requireDefinedNumber(data.pricePerMeter, ctx, ["pricePerMeter"], "قیمت هر متر الزامی است", {
+          allowZero: false,
+        });
+        requireDefinedNumber(data.price, ctx, ["price"], "قیمت کل الزامی است", {
+          allowZero: false,
+        });
+      }
     }
-    if (!data.paymentCash && !data.paymentInstallment && !data.paymentBarter) {
+    if (
+      data.dealType !== DealType.RENT &&
+      data.dealType !== DealType.PRE_SALE &&
+      !data.paymentCash &&
+      !data.paymentInstallment &&
+      !data.paymentBarter
+    ) {
       ctx.addIssue({
         code: "custom",
         message: "حداقل یک روش پرداخت الزامی است",
         path: ["paymentCash"],
       });
     }
-    requireTrimmed(data.priceNotes, ctx, ["priceNotes"], "توضیح قیمت الزامی است");
+    if (!isSaleOrRent) {
+      requireTrimmed(data.priceNotes, ctx, ["priceNotes"], "توضیح قیمت الزامی است");
+    }
 
     if (land) {
-      if (!data.landSuitabilities?.length) {
+      if (!isSaleOrRent && !data.landSuitabilities?.length) {
         ctx.addIssue({
           code: "custom",
           message: "حداقل یک مورد «مناسب برای» الزامی است",
           path: ["landSuitabilities"],
         });
-      } else if (data.landUseType) {
+      } else if (data.landUseType && data.landSuitabilities?.length) {
         const allowed = new Set(
           LAND_SUITABILITIES_BY_USE[data.landUseType as LandUseType] ?? [],
         );
@@ -1104,45 +1052,51 @@ export const propertyWizardSchema = z
           path: ["requiredParkingCount"],
         });
       }
-      requireEnum(
-        data.constructionPermit,
-        ctx,
-        ["constructionPermit"],
-        "وضعیت مجوز ساخت الزامی است",
-      );
+      if (!isSaleOrRent) {
+        requireEnum(
+          data.constructionPermit,
+          ctx,
+          ["constructionPermit"],
+          "وضعیت مجوز ساخت الزامی است",
+        );
+      }
     } else if (shop) {
-      requireEnum(data.facadeMaterial, ctx, ["facadeMaterial"], "متریال نما الزامی است");
-      requireEnum(data.flooringType, ctx, ["flooringType"], "کفپوش الزامی است");
-      requireEnum(data.shopTenure, ctx, ["shopTenure"], "نوع حق الزامی است");
-      requireEnum(data.shopOccupancy, ctx, ["shopOccupancy"], "وضعیت کسب الزامی است");
+      if (!isSaleOrRent) {
+        requireEnum(data.facadeMaterial, ctx, ["facadeMaterial"], "متریال نما الزامی است");
+        requireEnum(data.flooringType, ctx, ["flooringType"], "کفپوش الزامی است");
+        requireEnum(data.shopTenure, ctx, ["shopTenure"], "نوع حق الزامی است");
+        requireEnum(data.shopOccupancy, ctx, ["shopOccupancy"], "وضعیت کسب الزامی است");
+      }
     } else {
-    requireEnum(data.architectureStyle, ctx, ["architectureStyle"], "دیزاین داخلی الزامی است");
-    requireEnum(data.parkingType, ctx, ["parkingType"], "نوع پارکینگ الزامی است");
-    const showElevator = !houseOrVilla || villaShowsElevator(data.villaStructureType);
-    if (showElevator && data.elevator) {
-      requireEnum(data.elevatorType, ctx, ["elevatorType"], "نوع آسانسور الزامی است");
-    }
-    requireEnum(data.facadeMaterial, ctx, ["facadeMaterial"], "متریال نما الزامی است");
-    requireEnum(data.flooringType, ctx, ["flooringType"], "کفپوش الزامی است");
-    requireEnum(data.cabinetType, ctx, ["cabinetType"], "نوع کابینت الزامی است");
-    requireEnum(data.propertyCondition, ctx, ["propertyCondition"], "وضعیت کلی ملک الزامی است");
-    if (
-      data.propertyType &&
-      data.propertyCondition &&
-      !isConditionAllowedForPropertyType(data.propertyType, data.propertyCondition)
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        message: "این وضعیت برای نوع ملک انتخاب‌شده مجاز نیست",
-        path: ["propertyCondition"],
-      });
-    }
-    if (!houseOrVilla) {
-      requireEnum(data.unitPosition, ctx, ["unitPosition"], "موقعیت واحد الزامی است");
-    }
+      if (!isSaleOrRent) {
+        requireEnum(data.architectureStyle, ctx, ["architectureStyle"], "دیزاین داخلی الزامی است");
+        requireEnum(data.parkingType, ctx, ["parkingType"], "نوع پارکینگ الزامی است");
+        const showElevator = !houseOrVilla || villaShowsElevator(data.villaStructureType);
+        if (showElevator && data.elevator) {
+          requireEnum(data.elevatorType, ctx, ["elevatorType"], "نوع آسانسور الزامی است");
+        }
+        requireEnum(data.facadeMaterial, ctx, ["facadeMaterial"], "متریال نما الزامی است");
+        requireEnum(data.flooringType, ctx, ["flooringType"], "کفپوش الزامی است");
+        requireEnum(data.cabinetType, ctx, ["cabinetType"], "نوع کابینت الزامی است");
+        requireEnum(data.propertyCondition, ctx, ["propertyCondition"], "وضعیت کلی ملک الزامی است");
+        if (!houseOrVilla) {
+          requireEnum(data.unitPosition, ctx, ["unitPosition"], "موقعیت واحد الزامی است");
+        }
+      }
+      if (
+        data.propertyType &&
+        data.propertyCondition &&
+        !isConditionAllowedForPropertyType(data.propertyType, data.propertyCondition)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "این وضعیت برای نوع ملک انتخاب‌شده مجاز نیست",
+          path: ["propertyCondition"],
+        });
+      }
     }
 
-    if (!preSale) {
+    if (!preSale && !isSaleOrRent) {
       if (!data.deedStatuses?.length) {
         ctx.addIssue({
           code: "custom",
@@ -1159,7 +1113,7 @@ export const propertyWizardSchema = z
         shop ? "زمان تخلیه / واگذاری الزامی است" : "وضعیت تحویل الزامی است",
       );
     }
-    if (!data.amenities?.length) {
+    if (!isSaleOrRent && !data.amenities?.length) {
       ctx.addIssue({
         code: "custom",
         message: shop
@@ -1191,19 +1145,21 @@ export const propertyWizardSchema = z
         path: ["ownerMobile"],
       });
     }
-    requireEnum(
-      data.introductionMethod,
-      ctx,
-      ["introductionMethod"],
-      "طریقه معرفی ملک الزامی است",
-    );
-    requireTrimmed(data.publicNotes, ctx, ["publicNotes"], "توضیحات عمومی الزامی است");
-    if (!data.images?.length) {
-      ctx.addIssue({
-        code: "custom",
-        message: "حداقل یک تصویر الزامی است",
-        path: ["images"],
-      });
+    if (!isSaleOrRent) {
+      requireEnum(
+        data.introductionMethod,
+        ctx,
+        ["introductionMethod"],
+        "طریقه معرفی ملک الزامی است",
+      );
+      requireTrimmed(data.publicNotes, ctx, ["publicNotes"], "توضیحات عمومی الزامی است");
+      if (!data.images?.length) {
+        ctx.addIssue({
+          code: "custom",
+          message: "حداقل یک تصویر الزامی است",
+          path: ["images"],
+        });
+      }
     }
   });
 
@@ -1608,7 +1564,7 @@ export const propertyDefaultValues: PropertyFormValues = {
   priceNegotiable: false,
   mortgage: undefined,
   rent: undefined,
-  paymentCash: false,
+  paymentCash: true,
   paymentInstallment: false,
   paymentBarter: false,
   priceNotes: "",

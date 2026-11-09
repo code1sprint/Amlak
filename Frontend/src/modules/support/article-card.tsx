@@ -48,11 +48,11 @@ const ARTICLE_ICONS: Record<
   },
   "smart-matching": {
     icon: SparklesIcon,
-    colorClass: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/25",
+    colorClass: "bg-primary/10 text-primary border-primary/25",
   },
   "activities-and-followup": {
     icon: BellRingIcon,
-    colorClass: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25",
+    colorClass: "bg-primary/10 text-primary border-primary/25",
   },
   "deals-management": {
     icon: HandshakeIcon,

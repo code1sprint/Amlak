@@ -504,6 +504,7 @@ export function ArticleMockup({ type, caption }: MockupProps) {
         {type === "property-participation-stepper" && <PropertyParticipationStepperMockup />}
         {type === "property-divar-generator" && <PropertyDivarGeneratorMockup />}
         {type === "property-sheet-mockup" && <PropertySheetMockup />}
+        {type === "property-completeness-score" && <PropertyCompletenessScoreMockup />}
         {type === "lead-concept-diagram" && <LeadConceptDiagramMockup />}
         {type === "lead-form-mockup" && <LeadFormMockup />}
         {type === "lead-pipeline-funnel" && <LeadPipelineFunnelMockup />}
@@ -1502,6 +1503,247 @@ function PropertySheetMockup() {
 }
 
 /* -------------------------------------------------------------------------- */
+/* 15.5 Property Completeness Score Mockup                                    */
+/* -------------------------------------------------------------------------- */
+function PropertyCompletenessScoreMockup() {
+  const [activeTab, setActiveTab] = React.useState<"overview" | "breakdown" | "widget">("overview");
+
+  const milestones = [
+    {
+      label: "اطلاعات پایه و هویتی",
+      max: 40,
+      earned: 40,
+      desc: "عنوان، متراژ، شهر/محله، قیمت، مشخصات مالک، خواب",
+      color: "text-emerald-600 bg-emerald-500/10 border-emerald-500/20",
+    },
+    {
+      label: "تصاویر و مدارک گالری",
+      max: 20,
+      earned: 20,
+      desc: "حداقل ۳ تصویر باکیفیت (تصویر در ثبت اولیه اختیاری است)",
+      color: "text-emerald-600 bg-emerald-500/10 border-emerald-500/20",
+    },
+    {
+      label: "موقعیت مکانی و نقشه",
+      max: 15,
+      earned: 5,
+      desc: "آدرس و معبر ثبت‌شده (پین ماهواره‌ای هنوز ثبت نشده)",
+      color: "text-amber-600 bg-amber-500/10 border-amber-500/20",
+    },
+    {
+      label: "مشخصات فنی و سازه",
+      max: 15,
+      earned: 15,
+      desc: "نما، دیزاین، کف، کابینت، پارکینگ، آسانسور، سن بنا",
+      color: "text-emerald-600 bg-emerald-500/10 border-emerald-500/20",
+    },
+    {
+      label: "سند حقوقی و امکانات",
+      max: 10,
+      earned: 5,
+      desc: "امکانات انتخاب‌شده (وضعیت سند تکمیلی تعیین نشده)",
+      color: "text-amber-600 bg-amber-500/10 border-amber-500/20",
+    },
+  ];
+
+  const totalScore = milestones.reduce((acc, m) => acc + m.earned, 0); // 85%
+
+  return (
+    <Card className="mx-auto max-w-2xl border-border bg-card p-4 sm:p-5 text-right shadow-sm space-y-4">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+        <div>
+          <h4 className="flex items-center gap-2 font-bold text-sm text-foreground">
+            <SparklesIcon className="size-4 text-emerald-500" />
+            سیستم نمره‌دهی و سنجش کیفیت ۱۰۰ امتیازی فایل ملکی
+          </h4>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            ارزیابی دقیق مستندسازی فایل، محاسبه آنی در ویزارد و ویجت هوشمند ارتقا
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+          <CheckCircle2Icon className="size-3.5" />
+          <span>{toPersianDigits(totalScore)}٪ تکمیل (عالی)</span>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex rounded-lg bg-muted/50 p-1 text-xs">
+        <button
+          type="button"
+          onClick={() => setActiveTab("overview")}
+          className={cn(
+            "flex-1 rounded-md py-1.5 font-medium transition-colors cursor-pointer",
+            activeTab === "overview"
+              ? "bg-card text-foreground shadow-xs font-bold"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          نوار ویزارد (زنده)
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("breakdown")}
+          className={cn(
+            "flex-1 rounded-md py-1.5 font-medium transition-colors cursor-pointer",
+            activeTab === "breakdown"
+              ? "bg-card text-foreground shadow-xs font-bold"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          تفکیک ۵ گانه اوزان
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("widget")}
+          className={cn(
+            "flex-1 rounded-md py-1.5 font-medium transition-colors cursor-pointer",
+            activeTab === "widget"
+              ? "bg-card text-foreground shadow-xs font-bold"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          ویجت پرونده ملک
+        </button>
+      </div>
+
+      {/* Tab 1: Wizard Live Header Banner */}
+      {activeTab === "overview" && (
+        <div className="space-y-3">
+          <div className="rounded-xl border border-border/80 bg-muted/20 p-3.5 text-xs space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-muted-foreground">کیفیت و درصد تکمیل فایل:</span>
+                <span className="font-heading font-extrabold text-sm text-foreground">
+                  {toPersianDigits(totalScore)}٪
+                </span>
+                <span className="rounded-md border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                  کیفیت عالی
+                </span>
+              </div>
+              <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                محاسبه بلادرنگ حین ورود اطلاعات
+              </span>
+            </div>
+
+            {/* Progress bar */}
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted/70">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+                style={{ width: `${totalScore}%` }}
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1">
+              <span>ثبت سریع پایه: ۴۰٪ (انجام شد)</span>
+              <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                آماده انتشار در سایت و ضریب تطابق حداکثری
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-2.5">
+              <div className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                <CheckCircle2Icon className="size-3.5" />
+                رده عالی (≥ ۸۰٪)
+              </div>
+              <p className="text-muted-foreground mt-1">عکس کامل، موقعیت دقیق و مشخصات فنی کامل؛ اولویت اول معرفی به متقاضیان</p>
+            </div>
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5">
+              <div className="font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                <AlertCircleIcon className="size-3.5" />
+                رده خوب (۵۰ تا ۷۹٪)
+              </div>
+              <p className="text-muted-foreground mt-1">اطلاعات پایه برای مذاکره آماده است؛ نیاز به افزودن عکس یا پین نقشه دارد</p>
+            </div>
+            <div className="rounded-lg border border-rose-500/30 bg-rose-500/5 p-2.5">
+              <div className="font-bold text-rose-700 dark:text-rose-400 flex items-center gap-1">
+                <AlertCircleIcon className="size-3.5" />
+                نیازمند تکمیل (&lt; ۵۰٪)
+              </div>
+              <p className="text-muted-foreground mt-1">ثبت سریع اولیه با فیلدهای مینیمال؛ جهت عرضه رسمی نیازمند تکمیل جزئیات است.</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 2: 5-Part Weighting Breakdown */}
+      {activeTab === "breakdown" && (
+        <div className="space-y-2 text-xs">
+          {milestones.map((m, idx) => (
+            <div
+              key={idx}
+              className="flex items-center justify-between rounded-lg border border-border/70 bg-card p-2.5 hover:bg-muted/20 transition-colors"
+            >
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-foreground text-xs">{m.label}</span>
+                  <span className="text-[10px] text-muted-foreground">({toPersianDigits(m.max)} امتیاز)</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground">{m.desc}</p>
+              </div>
+              <div className="text-left font-mono">
+                <span className={cn("rounded-md border px-2 py-0.5 font-bold text-xs", m.color)}>
+                  {toPersianDigits(m.earned)} / {toPersianDigits(m.max)}
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Tab 3: Actionable Property Completeness Widget */}
+      {activeTab === "widget" && (
+        <div className="rounded-xl border border-primary/20 bg-muted/10 p-3.5 text-xs space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="font-bold text-foreground block">ویجت هوشمند ارتقای کیفیت در صفحه جزئیات ملک</span>
+              <span className="text-[11px] text-muted-foreground">چک‌لیست اقلام کسری همراه با هدایت مستقیم به گام ویرایش</span>
+            </div>
+            <Badge variant="outline" className="text-[11px]">
+              ۲ قلم مانده تا ۱۰۰٪
+            </Badge>
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-xs">
+              <div className="flex items-center gap-2">
+                <AlertCircleIcon className="size-4 text-amber-600 shrink-0" />
+                <div>
+                  <span className="font-semibold text-foreground">پین دقیق لوکیشن روی نقشه ماهواره‌ای</span>
+                  <span className="text-[10px] text-muted-foreground block">۱۰ نمره نهایی بخش موقعیت مکانی</span>
+                </div>
+              </div>
+              <Button size="sm" variant="outline" className="h-7 text-[11px] gap-1 cursor-pointer">
+                تکمیل در گام ۲ <ArrowLeftIcon className="size-3" />
+              </Button>
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-xs">
+              <div className="flex items-center gap-2">
+                <AlertCircleIcon className="size-4 text-amber-600 shrink-0" />
+                <div>
+                  <span className="font-semibold text-foreground">تعیین وضعیت سند و نوع واگذاری</span>
+                  <span className="text-[10px] text-muted-foreground block">۵ نمره بخش سند و امکانات</span>
+                </div>
+              </div>
+              <Button size="sm" variant="outline" className="h-7 text-[11px] gap-1 cursor-pointer">
+                تکمیل در گام ۵ <ArrowLeftIcon className="size-3" />
+              </Button>
+            </div>
+          </div>
+
+          <p className="text-[10px] text-muted-foreground text-center pt-1">
+            «کلیک روی دکمه هر قلم، مشاور را مستقیماً به مرحله ویرایش مربوطه (مثلاً properties/AML-102/edit?step=2) هدایت می‌کند.»
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /* 16. Lead Concept Diagram Mockup (Customer -> Multiple Leads -> Deal)      */
 /* -------------------------------------------------------------------------- */
 function LeadConceptDiagramMockup() {
@@ -2120,7 +2362,7 @@ function ActivityHubFlowMockup() {
       <div className="relative z-10 w-full max-w-xl space-y-2">
         <div className="flex items-center justify-between text-xs px-1">
           <span className="font-bold text-foreground">کارت پیگیری به عنوان هاب مرکزی سیستم:</span>
-          <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30 text-[10px]">
+          <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px]">
             هسته اتصال ۴ جانبه (Activity Hub)
           </Badge>
         </div>
@@ -2139,18 +2381,18 @@ function ActivityHubFlowMockup() {
       {/* 4 Surrounding Connected Nodes */}
       <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Node 1: Customer */}
-        <div className="relative rounded-xl border border-blue-500/30 bg-blue-500/5 p-4 text-right shadow-sm transition-all hover:border-blue-500/60">
+        <div className="relative rounded-xl border border-primary/30 bg-primary/5 p-4 text-right shadow-sm transition-all hover:border-primary/60">
           <div className="flex items-center justify-between">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-blue-500/20 text-blue-600 dark:text-blue-400">
+            <span className="flex size-7 items-center justify-center rounded-lg bg-primary/20 text-primary">
               <UserIcon className="size-4" />
             </span>
-            <Badge variant="outline" className="text-[10px] text-blue-600 border-blue-500/30">
+            <Badge variant="outline" className="text-[10px] text-primary border-primary/30">
               طرف اول (متقاضی)
             </Badge>
           </div>
           <h5 className="mt-2 text-sm font-bold text-foreground">دکتر علیرضا رادمنش</h5>
           <p className="mt-1 text-xs text-muted-foreground">مشتری خریدار VIP با بودجه نقد ۳۵ میلیارد</p>
-          <div className="mt-3 flex items-center gap-1.5 text-[11px] text-blue-600 font-mono" dir="ltr">
+          <div className="mt-3 flex items-center gap-1.5 text-[11px] text-primary font-mono" dir="ltr">
             0912 345 6789
           </div>
         </div>
@@ -2190,18 +2432,18 @@ function ActivityHubFlowMockup() {
         </div>
 
         {/* Node 4: Deal / Room */}
-        <div className="relative rounded-xl border border-purple-500/30 bg-purple-500/5 p-4 text-right shadow-sm transition-all hover:border-purple-500/60">
+        <div className="relative rounded-xl border border-primary/30 bg-primary/5 p-4 text-right shadow-sm transition-all hover:border-primary/60">
           <div className="flex items-center justify-between">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-purple-500/20 text-purple-600 dark:text-purple-400">
+            <span className="flex size-7 items-center justify-center rounded-lg bg-primary/20 text-primary">
               <HandshakeIcon className="size-4" />
             </span>
-            <Badge variant="outline" className="text-[10px] text-purple-600 border-purple-500/30">
+            <Badge variant="outline" className="text-[10px] text-primary border-primary/30">
               اتاق قرارداد
             </Badge>
           </div>
           <h5 className="mt-2 text-sm font-bold text-foreground">پرونده #DL-104 (رزرو نشست)</h5>
           <p className="mt-1 text-xs text-muted-foreground">هدایت مستقیم پس از توافق بازدید</p>
-          <div className="mt-3 text-[11px] text-purple-600 font-medium">
+          <div className="mt-3 text-[11px] text-primary font-medium">
             کمیسیون پیش‌بینی: ۳۵۰ میلیون
           </div>
         </div>
@@ -2247,7 +2489,7 @@ function ActivityWorkbenchMockup() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
         <div>
           <h4 className="flex items-center gap-2 font-bold text-sm text-foreground">
-            <KanbanIcon className="size-4 text-rose-500" />
+            <KanbanIcon className="size-4 text-primary" />
             میزکار روزانه مشاور (مدیریت وظایف و پیگیری‌ها)
           </h4>
           <p className="text-xs text-muted-foreground">
@@ -2265,13 +2507,13 @@ function ActivityWorkbenchMockup() {
       {/* 3 Columns with REAL ActivityCard components */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Column 1: Overdue */}
-        <div className="flex flex-col rounded-xl border border-rose-500/30 bg-rose-500/5 p-3 space-y-3">
-          <div className="flex items-center justify-between border-b border-rose-500/20 pb-2">
+        <div className="flex flex-col rounded-xl border border-destructive/30 bg-destructive/5 p-3 space-y-3">
+          <div className="flex items-center justify-between border-b border-destructive/20 pb-2">
             <div className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-rose-500 animate-pulse" />
-              <span className="font-bold text-xs text-rose-700 dark:text-rose-400">معوقات (Overdue)</span>
+              <span className="size-2 rounded-full bg-destructive animate-pulse" />
+              <span className="font-bold text-xs text-destructive">معوقات (Overdue)</span>
             </div>
-            <Badge className="bg-rose-500 text-white text-[10px] px-1.5 py-0.5">{overdueActs.length} مورد</Badge>
+            <Badge className="bg-destructive text-destructive-foreground text-[10px] px-1.5 py-0.5">{overdueActs.length} مورد</Badge>
           </div>
           <ActivityCard
             activity={activities[0]}
@@ -2298,13 +2540,13 @@ function ActivityWorkbenchMockup() {
         </div>
 
         {/* Column 2: Today */}
-        <div className="flex flex-col rounded-xl border border-blue-500/30 bg-blue-500/5 p-3 space-y-3">
-          <div className="flex items-center justify-between border-b border-blue-500/20 pb-2">
+        <div className="flex flex-col rounded-xl border border-primary/30 bg-primary/5 p-3 space-y-3">
+          <div className="flex items-center justify-between border-b border-primary/20 pb-2">
             <div className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-blue-500" />
-              <span className="font-bold text-xs text-blue-700 dark:text-blue-400">برنامه امروز (Today)</span>
+              <span className="size-2 rounded-full bg-primary" />
+              <span className="font-bold text-xs text-primary">برنامه امروز (Today)</span>
             </div>
-            <Badge className="bg-blue-600 text-white text-[10px] px-1.5 py-0.5">{todayActs.length} مورد</Badge>
+            <Badge className="bg-primary text-primary-foreground text-[10px] px-1.5 py-0.5">{todayActs.length} مورد</Badge>
           </div>
           <ActivityCard
             activity={activities[2]}
@@ -2421,8 +2663,8 @@ function ActivityDualPartyMockup() {
   return (
     <div className="rounded-2xl border border-border bg-card p-5 text-right shadow-sm space-y-4">
       {/* Banner */}
-      <div className="rounded-xl border border-purple-500/40 bg-gradient-to-r from-purple-500/10 via-rose-500/5 to-purple-500/10 p-3.5 text-center">
-        <Badge className="bg-purple-600 text-white text-xs mb-1">ویژگی انحصاری Dual-Party</Badge>
+      <div className="rounded-xl border border-primary/30 bg-gradient-to-r from-primary/10 via-primary/5 to-primary/10 p-3.5 text-center">
+        <Badge className="bg-primary text-primary-foreground text-xs mb-1">ویژگی انحصاری Dual-Party</Badge>
         <h4 className="font-bold text-sm text-foreground">
           نشست هم‌زمان خریدار و فروشنده در یک رکورد پیگیری واحد
         </h4>
@@ -2434,12 +2676,12 @@ function ActivityDualPartyMockup() {
       {/* Two Real Activity Cards */}
       <div className="space-y-4">
         {/* Card 1: Standard Dual Party Card */}
-        <div className="space-y-2 rounded-xl border border-purple-500/30 bg-purple-500/[0.02] p-3.5">
+        <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/[0.02] p-3.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-purple-700 dark:text-purple-400">
+            <span className="font-bold text-primary">
               ۱. کارت نشست دوطرفه در میزکار (خریدار دکتر رادمنش + فروشنده مهندس افشار):
             </span>
-            <Badge className="bg-purple-600 text-white text-[10px]">نشست مشترک</Badge>
+            <Badge className="bg-primary text-primary-foreground text-[10px]">نشست مشترک</Badge>
           </div>
           <ActivityCard
             activity={MOCK_TODAY_ACT_2}
@@ -2455,15 +2697,15 @@ function ActivityDualPartyMockup() {
         </div>
 
         {/* Card 2: Security Masked Proxy View for Colleagues */}
-        <div className="space-y-2 rounded-xl border border-blue-500/30 bg-blue-500/[0.02] p-3.5">
+        <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/[0.02] p-3.5">
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-1.5">
-              <LockIcon className="size-3.5 text-blue-600" />
-              <span className="font-bold text-blue-700 dark:text-blue-400">
+              <LockIcon className="size-3.5 text-primary" />
+              <span className="font-bold text-primary">
                 ۲. نمایش امنیتی پروکسی برای سایر مشاوران (شماره ماسک‌شده و ارسال خودکار سرور):
               </span>
             </div>
-            <Badge variant="outline" className="text-blue-600 border-blue-500/30 text-[10px]">امنیت داده‌ها</Badge>
+            <Badge variant="outline" className="text-primary border-primary/30 text-[10px]">امنیت داده‌ها</Badge>
           </div>
           <ActivityCard
             activity={{
@@ -2655,11 +2897,11 @@ function ActivitySmsFlowMockup() {
   return (
     <div className="rounded-2xl border border-border bg-card p-5 text-right shadow-sm space-y-4">
       {/* Interactive Trigger Button */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 p-3">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
-            <SparklesIcon className="size-4 text-rose-600 animate-pulse" />
-            <h5 className="font-bold text-xs text-rose-800 dark:text-rose-300">
+            <SparklesIcon className="size-4 text-primary animate-pulse" />
+            <h5 className="font-bold text-xs text-primary">
               پیش‌نمایش و تایید پیامک‌های هماهنگی
             </h5>
           </div>
@@ -2669,7 +2911,7 @@ function ActivitySmsFlowMockup() {
         </div>
         <Button
           size="sm"
-          className="bg-rose-600 hover:bg-rose-700 text-white gap-1.5 shadow-xs"
+          className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 shadow-xs"
           onClick={() => setOpen(true)}
         >
           <MessageSquareIcon className="size-4" />
@@ -2681,7 +2923,7 @@ function ActivitySmsFlowMockup() {
       <div className="space-y-1.5 pb-2 border-b">
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold text-foreground">کارت پیگیری با هماهنگی خودکار پیامکی دو مرحله‌ای:</span>
-          <Badge variant="outline" className="text-rose-600 border-rose-500/30 text-[10px]">هماهنگی پیامکی</Badge>
+          <Badge variant="outline" className="text-primary border-primary/30 text-[10px]">هماهنگی پیامکی</Badge>
         </div>
         <ActivityCard
           activity={MOCK_TODAY_ACT_1}
@@ -2698,14 +2940,14 @@ function ActivitySmsFlowMockup() {
       <div className="flex items-center justify-between border-b pb-3">
         <div>
           <h4 className="flex items-center gap-2 font-bold text-sm text-foreground">
-            <MessageSquareIcon className="size-4 text-rose-500" />
+            <MessageSquareIcon className="size-4 text-primary" />
             موتور هماهنگی پیامکی دو مرحله‌ای (SMS Coordination Engine)
           </h4>
           <p className="text-xs text-muted-foreground">
             پیش‌نمایش، برآورد هزینه، ارسال آنی تاییدیه و صف‌بندی یادآوری خودکار ۱ ساعت قبل
           </p>
         </div>
-        <Badge className="bg-rose-500/10 text-rose-600 border-rose-500/20 text-xs">
+        <Badge className="bg-primary/10 text-primary border-primary/20 text-xs">
           Dual-Party SMS
         </Badge>
       </div>
@@ -2713,9 +2955,9 @@ function ActivitySmsFlowMockup() {
       {/* 3 Phases Stepper */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {/* Phase 1: Preview & Cost */}
-        <div className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-3 space-y-2">
+        <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 space-y-2">
           <div className="flex items-center justify-between">
-            <Badge variant="outline" className="text-[10px] text-blue-600 border-blue-500/30">
+            <Badge variant="outline" className="text-[10px] text-primary border-primary/30">
               مرحله ۱: پیش‌نمایش
             </Badge>
             <span className="text-[10px] font-mono text-muted-foreground">Preview</span>
@@ -2724,7 +2966,7 @@ function ActivitySmsFlowMockup() {
           <div className="space-y-1 text-[11px] text-muted-foreground">
             <div className="flex justify-between"><span>تعداد پیامک:</span><strong>۲ گیرنده</strong></div>
             <div className="flex justify-between"><span>تعداد پارت:</span><strong>۳ پارت فارسی</strong></div>
-            <div className="flex justify-between"><span>هزینه کل:</span><strong className="text-blue-600">۲,۸۵۰ ریال</strong></div>
+            <div className="flex justify-between"><span>هزینه کل:</span><strong className="text-primary">۲,۸۵۰ ریال</strong></div>
           </div>
         </div>
 
@@ -2896,9 +3138,9 @@ function ActivitySaConflictMockup() {
       </div>
 
       {/* Manager Presence Feature Banner */}
-      <div className="rounded-xl border border-purple-500/30 bg-purple-500/5 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="rounded-xl border border-primary/30 bg-primary/5 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2.5">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-purple-600 text-white">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <ShieldCheckIcon className="size-4" />
           </span>
           <div>
@@ -2908,7 +3150,7 @@ function ActivitySaConflictMockup() {
             </p>
           </div>
         </div>
-        <Badge className="bg-purple-600 text-white text-xs">
+        <Badge className="bg-primary text-primary-foreground text-xs">
           ✓ هماهنگی فعال
         </Badge>
       </div>
@@ -2971,10 +3213,10 @@ function ActivityLeadDealMockup() {
         </div>
 
         {/* Deal Linked Card */}
-        <div className="space-y-2 rounded-xl border border-purple-500/30 bg-purple-500/[0.02] p-3">
+        <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/[0.02] p-3">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-purple-700 dark:text-purple-400">۲. فعالیت متصل به معامله (فاز بعد از قرارداد):</span>
-            <Badge className="bg-purple-600 text-white text-[10px]">تعهدات قرارداد</Badge>
+            <span className="font-bold text-primary">۲. فعالیت متصل به معامله (فاز بعد از قرارداد):</span>
+            <Badge className="bg-primary text-primary-foreground text-[10px]">تعهدات قرارداد</Badge>
           </div>
           <ActivityCard
             activity={MOCK_UPCOMING_ACT_2}
@@ -3030,11 +3272,11 @@ function ActivityLeadDealMockup() {
           </div>
         </div>
 
-        {/* Deal Column (Purple/Indigo) */}
-        <div className="rounded-xl border border-purple-500/30 bg-purple-500/[0.03] p-4 space-y-3">
-          <div className="flex items-center justify-between border-b border-purple-500/20 pb-2">
+        {/* Deal Column (Primary Theme) */}
+        <div className="rounded-xl border border-primary/30 bg-primary/[0.03] p-4 space-y-3">
+          <div className="flex items-center justify-between border-b border-primary/20 pb-2">
             <div className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-purple-500/20 text-purple-600 font-bold">
+              <span className="flex size-8 items-center justify-center rounded-lg bg-primary/20 text-primary font-bold">
                 🤝
               </span>
               <div>
@@ -3042,7 +3284,7 @@ function ActivityLeadDealMockup() {
                 <span className="text-[10px] text-muted-foreground">فاز بعد از قرارداد (Post-Deal Execution)</span>
               </div>
             </div>
-            <Badge className="bg-purple-600 text-white text-[10px]">تعهدات قرارداد</Badge>
+            <Badge className="bg-primary text-primary-foreground text-[10px]">تعهدات قرارداد</Badge>
           </div>
 
           <div className="space-y-2 text-xs">
@@ -3058,7 +3300,7 @@ function ActivityLeadDealMockup() {
 
             <div className="rounded-lg bg-card p-2.5 border border-border/60 space-y-1">
               <span className="text-[10px] text-muted-foreground font-semibold">اثر سیستمی تکمیل پیگیری:</span>
-              <p className="font-medium text-purple-600 dark:text-purple-400">
+              <p className="font-medium text-primary">
                 ثبت وصولی در جدول تسویه‌حساب و بایگانی در سابقه قرارداد
               </p>
             </div>
@@ -3094,11 +3336,11 @@ function ActivityAiBriefingMockup() {
   return (
     <div className="max-w-2xl mx-auto rounded-2xl border border-border bg-card p-5 text-right shadow-sm space-y-4">
       {/* Interactive Trigger Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/30 bg-primary/10 p-3">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
-            <SparklesIcon className="size-4 text-sky-600 animate-pulse" />
-            <h5 className="font-bold text-xs text-sky-800 dark:text-sky-300">
+            <SparklesIcon className="size-4 text-primary animate-pulse" />
+            <h5 className="font-bold text-xs text-primary">
               آماده‌سازی هوشمند پیش از تماس (Pre-Call Briefing)
             </h5>
           </div>
@@ -3108,7 +3350,7 @@ function ActivityAiBriefingMockup() {
         </div>
         <Button
           size="sm"
-          className="bg-sky-600 hover:bg-sky-700 text-white gap-1.5 shadow-xs"
+          className="bg-primary hover:bg-primary/90 text-primary-foreground gap-1.5 shadow-xs"
           onClick={() => setOpen(true)}
         >
           <SparklesIcon className="size-4" />
@@ -3120,7 +3362,7 @@ function ActivityAiBriefingMockup() {
       <div className="space-y-1.5 pb-2 border-b">
         <div className="flex items-center justify-between text-xs">
           <span className="font-bold text-foreground">کارت پیگیری (کلیک روی آیکون جرقه ⚡ بریفینگ را باز می‌کند):</span>
-          <Badge variant="outline" className="text-sky-600 border-sky-500/30 text-[10px]">دستیار هوش مصنوعی</Badge>
+          <Badge variant="outline" className="text-primary border-primary/30 text-[10px]">دستیار هوش مصنوعی</Badge>
         </div>
         <ActivityCard
           activity={MOCK_TODAY_ACT_1}
@@ -3136,20 +3378,20 @@ function ActivityAiBriefingMockup() {
       </div>
 
       {/* Summary Highlight Card */}
-      <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-3.5 space-y-2">
+      <div className="rounded-xl border border-primary/30 bg-primary/5 p-3.5 space-y-2">
         <div className="flex items-center justify-between">
-          <span className="flex items-center gap-1.5 text-xs font-bold text-sky-800 dark:text-sky-300">
-            <CheckCircle2Icon className="size-4 text-sky-600" />
+          <span className="flex items-center gap-1.5 text-xs font-bold text-primary">
+            <CheckCircle2Icon className="size-4 text-primary" />
             خلاصه اجرایی ۳ خطی سوابق و رفتار متقاضی (تولیدشده با هوش مصنوعی)
           </span>
-          <Badge variant="outline" className="text-[10px] text-sky-600 border-sky-500/30">
+          <Badge variant="outline" className="text-[10px] text-primary border-primary/30">
             ۳ خط طلایی
           </Badge>
         </div>
         <ul className="space-y-1.5 text-xs text-foreground leading-relaxed pr-1">
           {MOCK_PRE_CALL_BRIEFING.threeLineSummary.map((line, idx) => (
             <li key={idx} className="flex items-start gap-2">
-              <span className="size-1.5 rounded-full bg-sky-500 mt-1.5 shrink-0" />
+              <span className="size-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
               <span>{line}</span>
             </li>
           ))}
@@ -4277,10 +4519,10 @@ function MatchingDeskMockup() {
         <div>
           <div className="flex items-center gap-2">
             <h4 className="font-bold text-xs text-foreground flex items-center gap-1.5">
-              <SparklesIcon className="size-4 text-purple-600 dark:text-purple-400" />
+              <SparklesIcon className="size-4 text-primary" />
               میز تطبیق هوشمند لید (Matching Desk)
             </h4>
-            <Badge className="bg-purple-500/10 text-purple-600 dark:text-purple-400 text-[10px]">
+            <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px]">
               موتور M0 + هوش مصنوعی M1
             </Badge>
           </div>
@@ -4312,8 +4554,8 @@ function MatchingDeskMockup() {
               className={cn(
                 "cursor-pointer rounded-xl border p-3 transition-all space-y-2",
                 isSelected
-                  ? "border-purple-500/60 bg-purple-500/5 shadow-sm ring-1 ring-purple-500/20"
-                  : "border-border/60 bg-card hover:border-purple-400/40",
+                  ? "border-primary/60 bg-primary/5 shadow-sm ring-1 ring-primary/20"
+                  : "border-border/60 bg-card hover:border-primary/40",
               )}
             >
               <div className="flex items-start justify-between gap-2">
@@ -4378,7 +4620,7 @@ function MatchingDeskMockup() {
           تعداد انتخاب:{" "}
           <strong className="text-foreground">{toPersianDigits(selectedIds.length)} فایل</strong> جهت معرفی به متقاضی
         </span>
-        <Button size="sm" className="h-7 text-xs bg-purple-600 hover:bg-purple-700" onClick={handleSave}>
+        <Button size="sm" className="h-7 text-xs" onClick={handleSave}>
           <CheckIcon className="ml-1 size-3.5" />
           تایید انطباق و ذخیره در پرونده لید
         </Button>
@@ -4411,7 +4653,7 @@ function MatchingCalculatorMockup() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
         <div>
           <h4 className="font-bold text-xs text-foreground flex items-center gap-1.5">
-            <CalculatorIcon className="size-4 text-purple-600 dark:text-purple-400" />
+            <CalculatorIcon className="size-4 text-primary" />
             شبیه‌ساز زنده فرمول ۱۰۰ امتیازی تطابق
           </h4>
           <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -4420,9 +4662,9 @@ function MatchingCalculatorMockup() {
         </div>
 
         {/* Live Score Dial */}
-        <div className="flex items-center gap-2 rounded-xl border border-purple-500/30 bg-purple-500/10 px-3 py-1.5">
+        <div className="flex items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3 py-1.5">
           <span className="text-xs text-muted-foreground">نمره تطابق نهایی:</span>
-          <span className="text-lg font-black text-purple-700 dark:text-purple-300">
+          <span className="text-lg font-black text-primary">
             {toPersianDigits(totalScore)}٪
           </span>
           <Badge
@@ -4454,7 +4696,7 @@ function MatchingCalculatorMockup() {
               onClick={() => setAreaMatch("exact")}
               className={cn(
                 "rounded px-2 py-1 text-right text-[11px] transition-colors",
-                areaMatch === "exact" ? "bg-purple-600 text-white font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
+                areaMatch === "exact" ? "bg-primary text-primary-foreground font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
               )}
             >
               تطابق دقیق محله (۳۰ نمره)
@@ -4464,7 +4706,7 @@ function MatchingCalculatorMockup() {
               onClick={() => setAreaMatch("synonym")}
               className={cn(
                 "rounded px-2 py-1 text-right text-[11px] transition-colors",
-                areaMatch === "synonym" ? "bg-purple-600 text-white font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
+                areaMatch === "synonym" ? "bg-primary text-primary-foreground font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
               )}
             >
               محله مترادف هم‌جوار (۲۰ نمره)
@@ -4474,7 +4716,7 @@ function MatchingCalculatorMockup() {
               onClick={() => setAreaMatch("none")}
               className={cn(
                 "rounded px-2 py-1 text-right text-[11px] transition-colors",
-                areaMatch === "none" ? "bg-purple-600 text-white font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
+                areaMatch === "none" ? "bg-primary text-primary-foreground font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
               )}
             >
               نامنطبق (۰ نمره)
@@ -4494,7 +4736,7 @@ function MatchingCalculatorMockup() {
               onClick={() => setBudgetMatch("exact")}
               className={cn(
                 "rounded px-2 py-1 text-right text-[11px] transition-colors",
-                budgetMatch === "exact" ? "bg-purple-600 text-white font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
+                budgetMatch === "exact" ? "bg-primary text-primary-foreground font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
               )}
             >
               دقیقاً داخل بازه بودجه (۲۵ نمره)
@@ -4504,7 +4746,7 @@ function MatchingCalculatorMockup() {
               onClick={() => setBudgetMatch("soft")}
               className={cn(
                 "rounded px-2 py-1 text-right text-[11px] transition-colors",
-                budgetMatch === "soft" ? "bg-purple-600 text-white font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
+                budgetMatch === "soft" ? "bg-primary text-primary-foreground font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
               )}
             >
               حاشیه تلورانس ۱۵٪ (۱۰ نمره)
@@ -4514,7 +4756,7 @@ function MatchingCalculatorMockup() {
               onClick={() => setBudgetMatch("none")}
               className={cn(
                 "rounded px-2 py-1 text-right text-[11px] transition-colors",
-                budgetMatch === "none" ? "bg-purple-600 text-white font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
+                budgetMatch === "none" ? "bg-primary text-primary-foreground font-bold" : "bg-card text-muted-foreground hover:bg-muted/40",
               )}
             >
               خارج از بازه بودجه (۰ نمره)
@@ -4649,7 +4891,7 @@ function MatchingSynonymsMockup() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
         <div>
           <h4 className="font-bold text-xs text-foreground flex items-center gap-1.5">
-            <MapPinIcon className="size-4 text-purple-600 dark:text-purple-400" />
+            <MapPinIcon className="size-4 text-primary" />
             شبکه هوشمند مترادف محلات تهران (M2 Area Synonyms)
           </h4>
           <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -4679,8 +4921,8 @@ function MatchingSynonymsMockup() {
       {/* Graph Visualizer */}
       <div className="rounded-xl border border-border/60 bg-muted/10 p-4 space-y-4">
         {/* Central Hub */}
-        <div className="mx-auto flex max-w-xs items-center justify-center gap-2 rounded-xl border-2 border-purple-500/50 bg-card p-3 shadow-md">
-          <MapPinIcon className="size-5 text-purple-600" />
+        <div className="mx-auto flex max-w-xs items-center justify-center gap-2 rounded-xl border-2 border-primary/50 bg-card p-3 shadow-md">
+          <MapPinIcon className="size-5 text-primary" />
           <div className="text-right">
             <div className="font-bold text-sm text-foreground">{data.name}</div>
             <div className="text-[10px] text-muted-foreground">{data.district} (هسته مرکزی جستجو)</div>
@@ -4693,7 +4935,7 @@ function MatchingSynonymsMockup() {
             <Badge
               key={idx}
               variant="outline"
-              className="border-purple-500/30 bg-purple-500/5 text-purple-700 dark:text-purple-300 text-xs py-1 px-2.5"
+              className="border-primary/30 bg-primary/5 text-primary text-xs py-1 px-2.5"
             >
               ↔ {sat}
             </Badge>
@@ -4724,7 +4966,7 @@ function MatchingAiReasonsMockup() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
         <div>
           <h4 className="font-bold text-xs text-foreground flex items-center gap-1.5">
-            <SparklesIcon className="size-4 text-purple-600 dark:text-purple-400" />
+            <SparklesIcon className="size-4 text-primary" />
             تحلیل هوش مصنوعی: مزایای فروش در برابر هشدارهای کارشناسی
           </h4>
           <p className="text-[11px] text-muted-foreground mt-0.5">

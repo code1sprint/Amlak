@@ -10,6 +10,7 @@ import {
   ChevronDownIcon,
   GripVerticalIcon,
   Loader2Icon,
+  PlusIcon,
   SearchIcon,
   Trash2Icon,
 } from "lucide-react";
@@ -29,6 +30,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 function propertyPlace(p: Property): string {
@@ -92,7 +99,7 @@ export function FeaturedPropertyPicker({
       try {
         const page = await propertyService.getProperties({
           page: 1,
-          limit: 100,
+          limit: 500,
           search: query || undefined,
           sortBy: "updatedAt",
           sortOrder: "desc",
@@ -163,6 +170,11 @@ export function FeaturedPropertyPicker({
     [selectedIds],
   );
 
+  const unselectedCatalog = React.useMemo(
+    () => catalog.filter((p) => !selectedSet.has(p.id)),
+    [catalog, selectedSet],
+  );
+
   function toggle(id: string) {
     if (disabled) return;
     if (selectedSet.has(id)) {
@@ -197,188 +209,212 @@ export function FeaturedPropertyPicker({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2">
-        <Label>انتخاب از فایل‌های ملکی</Label>
+      <div className="space-y-1">
+        <Label className="text-sm font-semibold">فایل‌های بخش «املاک ویژه» لندینگ</Label>
         <p className="text-xs text-muted-foreground">
-          فایل را انتخاب کنید، سپس در «نمایش در سایت» عنوان، موقعیت و قیمت
-          عمومی را عوض کنید. فایل واقعی CRM دست‌نخورده می‌ماند.
+          فایل‌های انتخاب‌شده در سایت و لندینگ نمایش داده می‌شوند. در تب «نمایش در سایت» می‌توانید عنوان، قیمت یا محله عمومی را تغییر دهید.
         </p>
-        <div className="relative">
-          <SearchIcon className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="pr-9"
-            placeholder="جستجو بر اساس عنوان، کد، محله…"
-            value={search}
-            disabled={disabled}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
       </div>
 
-      {selectedIds.length > 0 ? (
-        <div className="space-y-2 rounded-lg border p-3">
-          <p className="text-sm font-medium">
-            انتخاب‌شده‌ها ({selectedIds.length})
-          </p>
-          <ul className="space-y-2">
-            {listings.map((listing, idx) => {
-              const id = listing.propertyId;
-              const p = selectedCache[id];
-              const open = expandedId === id;
-              return (
-                <li
-                  key={id}
-                  className="space-y-2 rounded-md border bg-muted/30 px-2 py-1.5"
-                >
-                  <div className="flex items-center gap-2">
-                    <GripVerticalIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1 truncate text-sm">
-                      {p
-                        ? `${p.code ? `${p.code} · ` : ""}${p.title}`
-                        : id}
-                    </span>
-                    {hasOverlay(listing.overlay) ? (
-                      <Badge variant="secondary" className="text-[10px]">
-                        سفارشی
-                      </Badge>
-                    ) : null}
-                    <div className="flex shrink-0 gap-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        disabled={disabled}
-                        onClick={() => setExpandedId(open ? null : id)}
-                      >
-                        نمایش در سایت
-                        <ChevronDownIcon
-                          className={cn(
-                            "size-3.5 transition-transform",
-                            open && "rotate-180",
-                          )}
+      <Tabs defaultValue="selected" className="w-full space-y-3">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="selected" className="flex items-center justify-center gap-2">
+            <span>انتخاب‌شده‌ها</span>
+            <Badge variant="secondary" className="px-1.5 py-0 text-xs">
+              {selectedIds.length}
+            </Badge>
+          </TabsTrigger>
+          <TabsTrigger value="unselected" className="flex items-center justify-center gap-2">
+            <span>سایر فایل‌ها (انتخاب‌نشده)</span>
+            <Badge variant="outline" className="px-1.5 py-0 text-xs">
+              {unselectedCatalog.length}
+            </Badge>
+          </TabsTrigger>
+        </TabsList>
+
+        {/* تب فایل‌های انتخاب‌شده */}
+        <TabsContent value="selected" className="space-y-3 focus-visible:outline-none">
+          {selectedIds.length > 0 ? (
+            <div className="space-y-2 rounded-lg border p-3">
+              <div className="flex items-center justify-between pb-1">
+                <p className="text-xs text-muted-foreground">
+                  ترتیب نمایش در لندینگ را با دکمه‌های فلش تغییر دهید.
+                </p>
+                <Badge variant="secondary" className="text-[11px]">
+                  {selectedIds.length} ملک
+                </Badge>
+              </div>
+              <ul className="space-y-2">
+                {listings.map((listing, idx) => {
+                  const id = listing.propertyId;
+                  const p = selectedCache[id];
+                  const open = expandedId === id;
+                  return (
+                    <li
+                      key={id}
+                      className="space-y-2 rounded-md border bg-muted/30 px-2 py-1.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <GripVerticalIcon className="size-3.5 shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 flex-1 truncate text-sm">
+                          {p
+                            ? `${p.code ? `${p.code} · ` : ""}${p.title}`
+                            : id}
+                        </span>
+                        {hasOverlay(listing.overlay) ? (
+                          <Badge variant="secondary" className="text-[10px]">
+                            سفارشی
+                          </Badge>
+                        ) : null}
+                        <div className="flex shrink-0 gap-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={disabled}
+                            onClick={() => setExpandedId(open ? null : id)}
+                          >
+                            نمایش در سایت
+                            <ChevronDownIcon
+                              className={cn(
+                                "size-3.5 transition-transform",
+                                open && "rotate-180",
+                              )}
+                            />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            disabled={disabled || idx === 0}
+                            onClick={() => move(id, -1)}
+                            aria-label="بالا"
+                          >
+                            ↑
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            disabled={disabled || idx === listings.length - 1}
+                            onClick={() => move(id, 1)}
+                            aria-label="پایین"
+                          >
+                            ↓
+                          </Button>
+                          <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="ghost"
+                            className="text-destructive hover:bg-destructive/10"
+                            disabled={disabled}
+                            onClick={() => toggle(id)}
+                            aria-label="حذف از ویژه"
+                            title="حذف از انتخاب‌شده‌ها"
+                          >
+                            <Trash2Icon className="size-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                      {open ? (
+                        <FeaturedListingOverlayEditor
+                          property={p}
+                          overlay={listing.overlay ?? {}}
+                          disabled={disabled}
+                          switchId={`hide-landing-image-${id}`}
+                          onChange={(overlay) => patchOverlay(id, overlay)}
                         />
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="ghost"
-                        disabled={disabled || idx === 0}
-                        onClick={() => move(id, -1)}
-                        aria-label="بالا"
-                      >
-                        ↑
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="ghost"
-                        disabled={disabled || idx === listings.length - 1}
-                        onClick={() => move(id, 1)}
-                        aria-label="پایین"
-                      >
-                        ↓
-                      </Button>
-                      <Button
-                        type="button"
-                        size="icon-sm"
-                        variant="ghost"
-                        className="text-destructive"
-                        disabled={disabled}
-                        onClick={() => toggle(id)}
-                        aria-label="حذف از ویژه"
-                      >
-                        <Trash2Icon className="size-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                  {open ? (
-                    <FeaturedListingOverlayEditor
-                      property={p}
-                      overlay={listing.overlay ?? {}}
-                      disabled={disabled}
-                      switchId={`hide-landing-image-${id}`}
-                      onChange={(overlay) => patchOverlay(id, overlay)}
-                    />
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : (
-        <p className="rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
-          هنوز ملکی انتخاب نشده است.
-        </p>
-      )}
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : (
+            <p className="rounded-lg border border-dashed px-3 py-8 text-center text-sm text-muted-foreground">
+              هنوز ملکی برای نمایش در لندینگ انتخاب نشده است. از تب «سایر فایل‌ها» ملک‌های مورد نظر را انتخاب کنید.
+            </p>
+          )}
+        </TabsContent>
 
-      <div className="max-h-80 space-y-2 overflow-y-auto rounded-lg border p-2">
-        {loading ? (
-          <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-            <Loader2Icon className="size-4 animate-spin" />
-            در حال بارگذاری فایل‌ها…
+        {/* تب فایل‌های انتخاب‌نشده */}
+        <TabsContent value="unselected" className="space-y-3 focus-visible:outline-none">
+          <div className="relative">
+            <SearchIcon className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              className="pr-9"
+              placeholder="جستجو بر اساس عنوان، کد، محله…"
+              value={search}
+              disabled={disabled}
+              onChange={(e) => setSearch(e.target.value)}
+            />
           </div>
-        ) : catalog.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            فایلی یافت نشد.
-          </p>
-        ) : (
-          catalog.map((p) => {
-            const selected = selectedSet.has(p.id);
-            const thumb = propertyThumb(p);
-            return (
-              <button
-                key={p.id}
-                type="button"
-                disabled={disabled}
-                onClick={() => toggle(p.id)}
-                className={cn(
-                  "flex w-full items-center gap-3 rounded-lg border p-2 text-right transition-colors",
-                  selected
-                    ? "border-primary bg-primary/5"
-                    : "hover:bg-muted/40",
-                  disabled && "opacity-60",
-                )}
-              >
-                <div className="relative size-12 shrink-0 overflow-hidden rounded-md bg-muted">
-                  {thumb ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={thumb}
-                      alt=""
-                      className="size-full object-cover"
-                    />
-                  ) : null}
-                </div>
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="truncate text-sm font-medium">{p.title}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {p.code ? `${p.code} · ` : ""}
-                    {propertyPlace(p)}
-                  </p>
-                  <div className="flex flex-wrap gap-1">
-                    <Badge variant="secondary" className="text-[10px]">
-                      {typeLabel(p.propertyType)}
-                    </Badge>
-                    <Badge variant="outline" className="text-[10px]">
-                      {dealLabel(p.dealType)}
-                    </Badge>
+
+          <div className="max-h-96 space-y-2 overflow-y-auto rounded-lg border p-2">
+            {loading ? (
+              <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
+                <Loader2Icon className="size-4 animate-spin" />
+                در حال بارگذاری فایل‌ها…
+              </div>
+            ) : unselectedCatalog.length === 0 ? (
+              <p className="py-8 text-center text-sm text-muted-foreground">
+                {catalog.length === 0
+                  ? "فایلی یافت نشد."
+                  : "همه فایل‌های موجود در لندینگ انتخاب شده‌اند."}
+              </p>
+            ) : (
+              unselectedCatalog.map((p) => {
+                const thumb = propertyThumb(p);
+                return (
+                  <div
+                    key={p.id}
+                    className="flex w-full items-center justify-between gap-3 rounded-lg border p-2 text-right transition-colors hover:bg-muted/40"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div className="relative size-12 shrink-0 overflow-hidden rounded-md bg-muted">
+                        {thumb ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={thumb}
+                            alt=""
+                            className="size-full object-cover"
+                          />
+                        ) : null}
+                      </div>
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <p className="truncate text-sm font-medium">{p.title}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {p.code ? `${p.code} · ` : ""}
+                          {propertyPlace(p)}
+                        </p>
+                        <div className="flex flex-wrap gap-1">
+                          <Badge variant="secondary" className="text-[10px]">
+                            {typeLabel(p.propertyType)}
+                          </Badge>
+                          <Badge variant="outline" className="text-[10px]">
+                            {dealLabel(p.dealType)}
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="gap-1 text-xs shrink-0 hover:border-primary hover:bg-primary hover:text-primary-foreground"
+                      disabled={disabled}
+                      onClick={() => toggle(p.id)}
+                    >
+                      <PlusIcon className="size-3.5" />
+                      <span>انتخاب برای لندینگ</span>
+                    </Button>
                   </div>
-                </div>
-                <span
-                  className={cn(
-                    "flex size-6 shrink-0 items-center justify-center rounded-full border",
-                    selected
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-muted-foreground/30",
-                  )}
-                >
-                  {selected ? <CheckIcon className="size-3.5" /> : null}
-                </span>
-              </button>
-            );
-          })
-        )}
-      </div>
+                );
+              })
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

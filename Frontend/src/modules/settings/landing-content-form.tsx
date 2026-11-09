@@ -23,6 +23,7 @@ import type {
 } from "@/types";
 import { useLandingContent } from "@/components/landing-content-provider";
 import { usePermissionStore } from "@/store/permission-store";
+import { usePropertyStore } from "@/store/property-store";
 import { AvatarCropDialog } from "@/modules/settings/avatar-crop-dialog";
 import { FeaturedPropertyPicker } from "@/modules/settings/featured-property-picker";
 import { LandingAgentPicker } from "@/modules/settings/landing-agent-picker";
@@ -297,7 +298,8 @@ export function LandingContentForm() {
         footer: draft.footer,
       };
       await update(payload);
-      toast.success("محتوای سایت ذخیره شد");
+      void usePropertyStore.getState().fetchProperties();
+      toast.success("محتوای سایت ذخیره شد و وضعیت انتشار فایل‌ها همگام‌سازی شد");
     } catch (err) {
       toast.error(
         err instanceof ApiError

@@ -20,6 +20,7 @@ type Service interface {
 	EnsureIndexes(ctx context.Context) error
 	EnsureDefault(ctx context.Context) error
 	SetActivityRecorder(r ActivityRecorder)
+	SyncPropertyPublish(ctx context.Context, propertyID string, published bool) error
 }
 
 type service struct {
@@ -39,8 +40,14 @@ func (s *service) EnsureIndexes(ctx context.Context) error {
 }
 
 func (s *service) EnsureDefault(ctx context.Context) error {
-	_, err := s.repo.Get(ctx)
+	l, err := s.repo.Get(ctx)
 	if err == nil {
+		if s.properties != nil && len(l.Featured.Listings) > 0 {
+			f := &l.Featured
+			f.Listings = normalizeFeaturedListings(f.Listings, f.PropertyIDs)
+			f.PropertyIDs = listingPropertyIDs(f.Listings)
+			_ = s.properties.SyncPublishedProperties(ctx, f.PropertyIDs)
+		}
 		return nil
 	}
 	if err != errormap.ErrNotFound {
@@ -109,6 +116,9 @@ func (s *service) Update(ctx context.Context, req UpdateLandingRequest) (*Landin
 		l.Featured.Listings = mergeFeaturedListings(prevListings, l.Featured.Listings, l.Featured.PropertyIDs)
 		l.Featured.PropertyIDs = listingPropertyIDs(l.Featured.Listings)
 		l.Featured.Items = nil
+		if s.properties != nil {
+			_ = s.properties.SyncPublishedProperties(ctx, l.Featured.PropertyIDs)
+		}
 	}
 	// Map section retired — ignore client payload and keep cleared.
 	l.Map = MapContent{}
@@ -223,3 +233,48 @@ func (s *service) UploadMedia(ctx context.Context, kind, mediaID string, content
 	}
 	return &MediaUploadResponse{URL: publicPath}, nil
 }
+
+func (s *service) SyncPropertyPublish(ctx context.Context, propertyID string, published bool) error {
+	propertyID = strings.TrimSpace(propertyID)
+	if propertyID == "" {
+		return nil
+	}
+	l, err := s.getOrDefault(ctx)
+	if err != nil {
+		return err
+	}
+	f := &l.Featured
+	f.Listings = normalizeFeaturedListings(f.Listings, f.PropertyIDs)
+
+	idx := -1
+	for i, item := range f.Listings {
+		if item.PropertyID == propertyID {
+			idx = i
+			break
+		}
+	}
+
+	changed := false
+	if published {
+		if idx < 0 {
+			f.Listings = append(f.Listings, FeaturedListing{
+				PropertyID: propertyID,
+				PublicID:   publicListingID(propertyID),
+			})
+			changed = true
+		}
+	} else {
+		if idx >= 0 {
+			f.Listings = append(f.Listings[:idx], f.Listings[idx+1:]...)
+			changed = true
+		}
+	}
+
+	if changed {
+		f.PropertyIDs = listingPropertyIDs(f.Listings)
+		f.Items = nil
+		return s.repo.Upsert(ctx, l)
+	}
+	return nil
+}
+

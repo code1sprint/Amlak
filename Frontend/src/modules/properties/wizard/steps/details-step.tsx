@@ -105,8 +105,10 @@ export function DetailsStep({
   const land = isLand(propertyType);
   const shop = isShop(propertyType);
   const dealType = watch("dealType");
+  const isSale = dealType === DealType.SALE;
   const preSale = isPreSaleListing(propertyType, dealType);
   const isRent = dealType === DealType.RENT;
+  const isQuickEntry = isSale || isRent || preSale;
   const showFurnishing = isRent && requiresRentFurnishing(propertyType);
   const showPets = isRent && showsRentPets(propertyType);
   const showCommercialRentSubject = isRent && requiresCommercialRentSubject(propertyType);
@@ -234,7 +236,7 @@ export function DetailsStep({
             )}
           />
         </Field>
-        <Field label="مدت قرارداد" required error={errors.leaseDuration?.message}>
+        <Field label="مدت قرارداد" error={errors.leaseDuration?.message}>
           <Controller
             control={control}
             name="leaseDuration"
@@ -255,7 +257,7 @@ export function DetailsStep({
           />
         </Field>
         {showFurnishing ? (
-          <Field label="مبله" required error={errors.furnishing?.message}>
+          <Field label="مبله" error={errors.furnishing?.message}>
             <Controller
               control={control}
               name="furnishing"
@@ -279,7 +281,6 @@ export function DetailsStep({
         {showCommercialRentSubject ? (
           <Field
             label="موضوع اجاره"
-            required
             error={errors.commercialRentSubject?.message}
           >
             <Controller
@@ -426,7 +427,7 @@ export function DetailsStep({
 
         <div className="space-y-2">
           <p className="text-sm font-medium">
-            مناسب برای <span className="text-destructive">*</span>
+            مناسب برای {isQuickEntry ? null : <span className="text-destructive">*</span>}
           </p>
           {!landUseType ? (
             <p className="text-xs text-muted-foreground">
@@ -503,7 +504,7 @@ export function DetailsStep({
 
         <Field
           label="وضعیت مجوز ساخت (پروانه)"
-          required
+          required={!isQuickEntry}
           error={errors.constructionPermit?.message}
           className="max-w-md"
         >
@@ -539,7 +540,7 @@ export function DetailsStep({
           description="نما، کف، نوع حق، وضعیت کسب و وضعیت سند / مدرک."
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="متریال نما" required error={errors.facadeMaterial?.message}>
+          <Field label="متریال نما" required={!isQuickEntry} error={errors.facadeMaterial?.message}>
             <Controller
               control={control}
               name="facadeMaterial"
@@ -559,7 +560,7 @@ export function DetailsStep({
               )}
             />
           </Field>
-          <Field label="کفپوش" required error={errors.flooringType?.message}>
+          <Field label="کفپوش" required={!isQuickEntry} error={errors.flooringType?.message}>
             <Controller
               control={control}
               name="flooringType"
@@ -579,7 +580,7 @@ export function DetailsStep({
               )}
             />
           </Field>
-          <Field label="نوع حق" required error={errors.shopTenure?.message}>
+          <Field label="نوع حق" required={!isQuickEntry} error={errors.shopTenure?.message}>
             <Controller
               control={control}
               name="shopTenure"
@@ -599,7 +600,7 @@ export function DetailsStep({
               )}
             />
           </Field>
-          <Field label="وضعیت کسب" required error={errors.shopOccupancy?.message}>
+          <Field label="وضعیت کسب" required={!isQuickEntry} error={errors.shopOccupancy?.message}>
             <Controller
               control={control}
               name="shopOccupancy"
@@ -621,7 +622,7 @@ export function DetailsStep({
           </Field>
           <div className="space-y-2">
             <p className="text-sm font-medium">
-              {deedLabel} <span className="text-destructive">*</span>
+              {deedLabel} {isQuickEntry ? null : <span className="text-destructive">*</span>}
             </p>
             <div className="grid grid-cols-1 gap-2">
               {deedOptions.map((status) => (
@@ -654,7 +655,7 @@ export function DetailsStep({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field
               label="نوع ویلا / سازه"
-              required
+              required={!isQuickEntry}
               error={errors.villaStructureType?.message}
             >
               <Controller
@@ -676,7 +677,7 @@ export function DetailsStep({
                 )}
               />
             </Field>
-            <Field label="موقعیت ملک" required error={errors.villaPosition?.message}>
+            <Field label="موقعیت ملک" required={!isQuickEntry} error={errors.villaPosition?.message}>
               <Controller
                 control={control}
                 name="villaPosition"
@@ -703,7 +704,7 @@ export function DetailsStep({
       <SectionTitle title="دیزاین داخلی و پارکینگ" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="دیزاین داخلی" required error={errors.architectureStyle?.message}>
+        <Field label="دیزاین داخلی" required={!isQuickEntry} error={errors.architectureStyle?.message}>
           <Controller
             control={control}
             name="architectureStyle"
@@ -723,7 +724,7 @@ export function DetailsStep({
             )}
           />
         </Field>
-        <Field label="پارکینگ" required error={errors.parkingType?.message}>
+        <Field label="پارکینگ" required={!isQuickEntry} error={errors.parkingType?.message}>
           <Controller
             control={control}
             name="parkingType"
@@ -788,7 +789,7 @@ export function DetailsStep({
           </Field>
         ) : null}
         {showElevator && hasElevator ? (
-          <Field label="نوع آسانسور" required error={errors.elevatorType?.message}>
+          <Field label="نوع آسانسور" required={!isQuickEntry} error={errors.elevatorType?.message}>
             <Controller
               control={control}
               name="elevatorType"
@@ -814,7 +815,7 @@ export function DetailsStep({
       <SectionTitle title="نما، کفپوش و کابینت" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Field label="متریال نما" required error={errors.facadeMaterial?.message}>
+        <Field label="متریال نما" required={!isQuickEntry} error={errors.facadeMaterial?.message}>
           <Controller
             control={control}
             name="facadeMaterial"
@@ -834,7 +835,7 @@ export function DetailsStep({
             )}
           />
         </Field>
-        <Field label="کفپوش" required error={errors.flooringType?.message}>
+        <Field label="کفپوش" required={!isQuickEntry} error={errors.flooringType?.message}>
           <Controller
             control={control}
             name="flooringType"
@@ -854,7 +855,7 @@ export function DetailsStep({
             )}
           />
         </Field>
-        <Field label="نوع کابینت آشپزخانه" required error={errors.cabinetType?.message}>
+        <Field label="نوع کابینت آشپزخانه" required={!isQuickEntry} error={errors.cabinetType?.message}>
           <Controller
             control={control}
             name="cabinetType"
@@ -911,7 +912,7 @@ export function DetailsStep({
             </Field>
           </>
         ) : null}
-        <Field label="وضعیت کلی ملک" required error={errors.propertyCondition?.message}>
+        <Field label="وضعیت کلی ملک" required={!isQuickEntry} error={errors.propertyCondition?.message}>
           <Controller
             control={control}
             name="propertyCondition"
@@ -932,7 +933,7 @@ export function DetailsStep({
           />
         </Field>
         {!houseOrVilla ? (
-          <Field label="موقعیت واحد" required error={errors.unitPosition?.message}>
+          <Field label="موقعیت واحد" required={!isQuickEntry} error={errors.unitPosition?.message}>
             <Controller
               control={control}
               name="unitPosition"
@@ -964,7 +965,6 @@ export function DetailsStep({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field
               label="وضعیت قرارداد پیش‌فروش"
-              required
               error={errors.preSaleContractStatus?.message}
             >
               <Controller
@@ -988,7 +988,6 @@ export function DetailsStep({
             </Field>
             <Field
               label="پروانه ساخت دارد؟"
-              required
               error={errors.hasBuildingPermit?.message}
             >
               <Controller

@@ -16,7 +16,7 @@ import {
   isPreSaleListing,
   isShop,
 } from "@/constants";
-import { ShopPlacement } from "@/types";
+import { DealType, ShopPlacement } from "@/types";
 import {
   getMapZoomForLocation,
   lookupCityCenter,
@@ -74,9 +74,13 @@ export function LocationStep({
   const unitUnassigned = watch("unitUnassigned");
   const shop = isShop(propertyType);
   const preSale = isPreSaleListing(propertyType, dealType);
+  const isQuickEntry =
+    dealType === DealType.SALE ||
+    dealType === DealType.RENT ||
+    dealType === DealType.PRE_SALE;
   const hideBuildingDetails = isHouseOrVilla(propertyType) || isLand(propertyType) || shop;
   const showMallUnit = shop && shopPlacement === ShopPlacement.MALL;
-  const unitRequired = showMallUnit || (!hideBuildingDetails && !(preSale && unitUnassigned));
+  const unitRequired = showMallUnit || (!isQuickEntry && !hideBuildingDetails && !(preSale && unitUnassigned));
   const showBuildingAge = !hideBuildingDetails && !preSale;
 
   React.useEffect(() => {
@@ -177,7 +181,7 @@ export function LocationStep({
       <SectionTitle title="موقعیت جغرافیایی" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Field label="استان" required error={errors.province?.message}>
+        <Field label="استان" required={!isQuickEntry} error={errors.province?.message}>
           <Controller
             control={control}
             name="province"
@@ -254,13 +258,13 @@ export function LocationStep({
             : "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
         }
       >
-        <Field label="خیابان" htmlFor="street" required error={errors.street?.message}>
+        <Field label="خیابان" htmlFor="street" required={!isQuickEntry} error={errors.street?.message}>
           <Input id="street" {...register("street")} />
         </Field>
-        <Field label="کوچه" htmlFor="alley" required error={errors.alley?.message}>
+        <Field label="کوچه" htmlFor="alley" required={!isQuickEntry} error={errors.alley?.message}>
           <Input id="alley" {...register("alley")} />
         </Field>
-        <Field label="پلاک" htmlFor="plaque" required error={errors.plaque?.message}>
+        <Field label="پلاک" htmlFor="plaque" required={!isQuickEntry} error={errors.plaque?.message}>
           <NumberInput id="plaque" {...register("plaque")} />
         </Field>
         {!hideBuildingDetails || showMallUnit ? (
@@ -283,7 +287,7 @@ export function LocationStep({
             <Field
               label="تعداد طبقات ساختمان"
               htmlFor="buildingFloors"
-              required
+              required={!isQuickEntry}
               error={errors.buildingFloors?.message}
             >
               <NumberInput
@@ -291,7 +295,7 @@ export function LocationStep({
                 {...register("buildingFloors")}
               />
             </Field>
-            <Field label="واحد در هر طبقه" required error={errors.unitsPerFloor?.message}>
+            <Field label="واحد در هر طبقه" required={!isQuickEntry} error={errors.unitsPerFloor?.message}>
               <Controller
                 control={control}
                 name="unitsPerFloor"
@@ -308,7 +312,7 @@ export function LocationStep({
                 )}
               />
             </Field>
-            <Field label="طبقه این واحد" htmlFor="floor" required error={errors.floor?.message}>
+            <Field label="طبقه این واحد" htmlFor="floor" required={!isQuickEntry} error={errors.floor?.message}>
               <div className="space-y-2">
                 <NumberInput id="floor" allowNegative {...register("floor")} />
                 <div className="flex gap-2">
@@ -336,7 +340,7 @@ export function LocationStep({
               </div>
             </Field>
             {showBuildingAge ? (
-            <Field label="سن بنا (سال ساخت)" required error={errors.buildingAge?.message}>
+            <Field label="سن بنا (سال ساخت)" required={!isQuickEntry} error={errors.buildingAge?.message}>
               <Controller
                 control={control}
                 name="buildingAge"
@@ -369,14 +373,14 @@ export function LocationStep({
 
       <SectionTitle title="آدرس کامل و نقشه" />
 
-      <Field label="آدرس کامل" htmlFor="fullAddress" required error={errors.fullAddress?.message}>
+      <Field label="آدرس کامل" htmlFor="fullAddress" required={!isQuickEntry} error={errors.fullAddress?.message}>
         <Textarea id="fullAddress" rows={3} {...register("fullAddress")} />
       </Field>
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium">
-            مکان روی نقشه <span className="text-destructive">*</span>
+            مکان روی نقشه {isQuickEntry ? null : <span className="text-destructive">*</span>}
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <MapPlaceSearch

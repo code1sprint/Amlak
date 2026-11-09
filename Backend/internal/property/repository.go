@@ -45,6 +45,7 @@ type Repository interface {
 	// MaxCodeNumber returns the highest numeric suffix among P-NNNN codes (0 if none).
 	MaxCodeNumber(ctx context.Context) (int64, error)
 	DistinctConsultantIDsByOwner(ctx context.Context, ownerCustomerID string) ([]string, error)
+	SyncPublishedProperties(ctx context.Context, publishedIDs []string) error
 }
 
 type mongoRepository struct {
@@ -1494,5 +1495,33 @@ func persianFlexibleRegex(term string) string {
 
 	return strings.Join(parts, ".*")
 }
+
+func (r *mongoRepository) SyncPublishedProperties(ctx context.Context, publishedIDs []string) error {
+	if r.col == nil {
+		return errormap.ErrInternal
+	}
+	publishedIDs = normalizeIDs(publishedIDs, 0)
+	now := time.Now().UTC()
+
+	if len(publishedIDs) > 0 {
+		_, err := r.col.UpdateMany(ctx,
+			bson.M{"publicId": bson.M{"$in": publishedIDs}},
+			bson.M{"$set": bson.M{"publishToSite": true, "updatedAt": now}},
+		)
+		if err != nil {
+			return err
+		}
+	}
+
+	_, err := r.col.UpdateMany(ctx,
+		bson.M{
+			"publicId":      bson.M{"$nin": publishedIDs},
+			"publishToSite": bson.M{"$ne": false},
+		},
+		bson.M{"$set": bson.M{"publishToSite": false, "updatedAt": now}},
+	)
+	return err
+}
+
 
 

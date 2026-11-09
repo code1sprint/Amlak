@@ -152,8 +152,9 @@ type FeaturedListingOverlay struct {
 	PriceValue   *float64 `json:"priceValue,omitempty" bson:"priceValue,omitempty"`
 	Area         *int     `json:"area,omitempty" bson:"area,omitempty"`
 	Rooms        *int     `json:"rooms,omitempty" bson:"rooms,omitempty"`
-	HideImages   bool     `json:"hideImages,omitempty" bson:"hideImages,omitempty"`
-	Image        string   `json:"image,omitempty" bson:"image,omitempty"`
+	HideImages     bool     `json:"hideImages,omitempty" bson:"hideImages,omitempty"`
+	Image          string   `json:"image,omitempty" bson:"image,omitempty"`
+	ConsultantName string   `json:"consultantName,omitempty" bson:"consultantName,omitempty"`
 }
 
 // FeaturedListing is a CRM file selected for the public site, plus optional

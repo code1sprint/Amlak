@@ -204,8 +204,8 @@ export function PropertyCard({
           ) : null}
         </div>
 
-        {/* specs */}
-        <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3 text-xs text-muted-foreground">
+        {/* specs & consultant */}
+        <div className="mt-4 flex items-center justify-between gap-2 border-t border-border/60 pt-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-3">
             <Spec icon={Ruler} value={`${toFa(property.area)} متر`} />
             <Spec icon={BedDouble} value={`${toFa(property.rooms)} خواب`} />
@@ -214,9 +214,12 @@ export function PropertyCard({
             ) : null}
           </div>
           {property.consultantName ? (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-foreground/80">
-              <User className="size-3 text-muted-foreground" />
-              {property.consultantName}
+            <span
+              className="inline-flex max-w-[140px] items-center gap-1.5 rounded-full bg-muted/70 px-2.5 py-0.5 text-[11px] font-medium text-foreground/90 transition-colors"
+              title={`مشاور: ${property.consultantName}`}
+            >
+              <User className="size-3 shrink-0 text-primary" />
+              <span className="truncate">مشاور: {property.consultantName}</span>
             </span>
           ) : null}
         </div>

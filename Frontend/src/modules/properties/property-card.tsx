@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { togglePropertyPublishToSite } from "@/services/property-service";
+import { usePropertyStore } from "@/store/property-store";
 
 import {
   PROPERTY_STATUS_COLORS,
@@ -35,6 +36,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { formatCompact, formatCurrency, getInitials } from "@/utils/format";
 import { resolveMediaUrl } from "@/utils/media";
 import { propertyGradient, propertyIcon } from "./property-visuals";
+import { PropertyCompletenessBadge } from "./property-completeness-badge";
 
 export interface PropertyCardProps {
   property: Property;
@@ -95,6 +97,10 @@ export function PropertyCard({
     setPublished(next);
     try {
       await togglePropertyPublishToSite(property.id, next);
+      usePropertyStore.getState().setPropertyPublishToSite(property.id, next);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("landing:refresh"));
+      }
       toast.success(next ? "ملک در وب‌سایت منتشر شد" : "ملک از وب‌سایت برداشته شد");
     } catch {
       setPublished(!next);
@@ -279,19 +285,24 @@ export function PropertyCard({
           )}
         </div>
 
-        {/* Consultant */}
-        {consultant ? (
-          <div className="flex items-center gap-1.5 border-t border-border/60 pt-2">
-            <Avatar className="size-5">
-              <AvatarFallback className="text-[9px]">
-                {getInitials(consultant.name)}
-              </AvatarFallback>
-            </Avatar>
-            <span className="line-clamp-1 text-[11px] text-muted-foreground">
-              {consultant.name}
-            </span>
-          </div>
-        ) : null}
+        {/* Footer: Consultant & Completeness */}
+        <div className="flex items-center justify-between gap-1 border-t border-border/60 pt-2">
+          {consultant ? (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Avatar className="size-5 shrink-0">
+                <AvatarFallback className="text-[9px]">
+                  {getInitials(consultant.name)}
+                </AvatarFallback>
+              </Avatar>
+              <span className="truncate text-[11px] text-muted-foreground">
+                {consultant.name}
+              </span>
+            </div>
+          ) : (
+            <div />
+          )}
+          <PropertyCompletenessBadge property={property} className="shrink-0 text-[10px]" />
+        </div>
 
         {actions ? (
           <div

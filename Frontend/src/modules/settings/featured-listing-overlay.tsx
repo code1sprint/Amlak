@@ -82,6 +82,7 @@ export function FeaturedListingOverlayEditor({
         crmPrice: "—",
         crmArea: "—",
         crmRooms: "—",
+        crmConsultant: "—",
       };
     }
     const price = defaultPublicPrice(property);
@@ -106,6 +107,7 @@ export function FeaturedListingOverlayEditor({
       crmPrice: rentLine,
       crmArea: property.area ? `${property.area} متر` : "—",
       crmRooms: property.rooms != null ? String(property.rooms) : "—",
+      crmConsultant: property.consultantName || "—",
     };
   }, [property]);
 
@@ -139,6 +141,7 @@ export function FeaturedListingOverlayEditor({
           <Fact label="قیمت" value={defaults.crmPrice} />
           <Fact label="متراژ" value={defaults.crmArea} />
           <Fact label="خواب" value={defaults.crmRooms} />
+          <Fact label="مشاور" value={defaults.crmConsultant} />
         </div>
 
         <div className="space-y-3">
@@ -149,6 +152,14 @@ export function FeaturedListingOverlayEditor({
               value={overlay.title ?? ""}
               placeholder={defaults.title}
               onChange={(e) => patch({ title: e.target.value })}
+            />
+          </Field>
+          <Field label="مشاور نمایشی">
+            <Input
+              disabled={disabled}
+              value={overlay.consultantName ?? ""}
+              placeholder={property?.consultantName ? `پیش‌فرض: ${property.consultantName}` : "خالی = نام مشاور فایل"}
+              onChange={(e) => patch({ consultantName: e.target.value })}
             />
           </Field>
           <Field label="موقعیت (محله / شهر)">

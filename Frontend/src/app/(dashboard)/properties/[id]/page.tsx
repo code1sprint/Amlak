@@ -29,6 +29,10 @@ import {
   ZapIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  PropertyCompletenessBadge,
+  PropertyCompletenessWidget,
+} from "@/modules/properties/property-completeness-badge";
 
 import {
   ARCHITECTURE_STYLE_LABELS,
@@ -265,6 +269,9 @@ export default function PropertyDetailPage() {
     setIsPublished(next);
     try {
       await propertyService.togglePropertyPublishToSite(property.id, next);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("landing:refresh"));
+      }
       toast.success(next ? "ملک در وب‌سایت عمومی منتشر شد" : "ملک از وب‌سایت عمومی برداشته شد");
     } catch {
       setIsPublished(!next);
@@ -472,6 +479,7 @@ export default function PropertyDetailPage() {
                 <GlobeIcon className="size-3.5" />
                 <span>{isPublished ? "منتشر شده در وب‌سایت" : "عدم انتشار در وب‌سایت"}</span>
               </button>
+              <PropertyCompletenessBadge property={property} />
             </div>
           </div>
 
@@ -591,8 +599,12 @@ export default function PropertyDetailPage() {
           />
         </div>
 
-        <aside className="min-w-0 lg:col-span-5 xl:col-span-4">
-          <div className="flex h-full flex-col gap-5 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
+        <aside className="min-w-0 lg:col-span-5 xl:col-span-4 space-y-4">
+          <PropertyCompletenessWidget
+            property={property}
+            editHref={`/properties/${property.id}/edit`}
+          />
+          <div className="flex flex-col gap-5 rounded-2xl bg-card p-5 ring-1 ring-foreground/10">
             <div className="space-y-2">
               <p className="text-xs text-muted-foreground">
                 {hasRental

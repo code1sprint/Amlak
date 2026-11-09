@@ -4,6 +4,10 @@ import * as React from "react";
 import { toast } from "sonner";
 import { getLatestRelease } from "@/constants/changelog";
 
+const UPDATE_VERSION_KEY = "amlak_updating_version";
+const UPDATE_TIMESTAMP_KEY = "amlak_update_timestamp";
+const DISMISSED_VERSION_KEY = "amlak_update_dismissed_version";
+
 // Early global capture of beforeinstallprompt so dynamic chunks never miss it
 if (typeof window !== "undefined") {
   window.addEventListener("beforeinstallprompt", (e: Event) => {
@@ -45,44 +49,123 @@ export function ServiceWorkerRegister() {
       return;
     }
 
+    // Clean up any cache-busting `?v=` parameter from URL on page load
+    try {
+      if (window.location.search.includes("v=")) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("v");
+        const cleanUrl = url.pathname + (url.search ? url.search : "") + url.hash;
+        window.history.replaceState({}, "", cleanUrl);
+      }
+    } catch {
+      // Ignore URL cleanup error
+    }
+
     const currentLocalVersion = getLatestRelease()?.version ?? "1.0.0";
     let isPromptActive = false;
     let waitingWorker: ServiceWorker | null = null;
+    let swRegistration: ServiceWorkerRegistration | null = null;
+    let refreshing = false;
 
-    async function applyUpdateAndReload() {
+    async function applyUpdateAndReload(targetVersion?: string) {
+      if (refreshing) return;
+      refreshing = true;
+
+      if (targetVersion) {
+        try {
+          window.sessionStorage.setItem(UPDATE_VERSION_KEY, targetVersion);
+          window.sessionStorage.setItem(UPDATE_TIMESTAMP_KEY, String(Date.now()));
+        } catch {
+          // Ignore sessionStorage error
+        }
+      }
+
       try {
-        // Clear runtime browser caches
+        // Clear all runtime caches in CacheStorage
         if ("caches" in window) {
           const keys = await window.caches.keys();
           await Promise.all(keys.map((k) => window.caches.delete(k)));
         }
       } catch {
-        // ignore cache clearing error
+        // Ignore cache deletion error
       }
 
-      // Notify service worker to skip waiting if waiting
-      if (waitingWorker) {
-        waitingWorker.postMessage({ type: "SKIP_WAITING" });
-      }
+      const reg = swRegistration || (await navigator.serviceWorker?.getRegistration("/sw.js"));
+      const worker = waitingWorker || reg?.waiting;
 
-      // Trigger hard reload
-      window.location.reload();
+      let reloaded = false;
+      const navigateFresh = () => {
+        if (!reloaded) {
+          reloaded = true;
+          // Use query string to force browser to bypass HTTP disk cache on reload
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.set("v", String(Date.now()));
+            window.location.replace(url.toString());
+          } catch {
+            window.location.reload();
+          }
+        }
+      };
+
+      if (worker) {
+        // Wait for the new service worker to take control, then navigate
+        navigator.serviceWorker.addEventListener("controllerchange", navigateFresh, { once: true });
+        worker.postMessage({ type: "SKIP_WAITING" });
+
+        // Fallback timeout in case controllerchange does not fire
+        setTimeout(navigateFresh, 800);
+      } else {
+        if (reg) {
+          void reg.update();
+        }
+        navigateFresh();
+      }
     }
 
-    function promptUserToUpdate(worker?: ServiceWorker | null) {
+    function promptUserToUpdate(worker?: ServiceWorker | null, targetVersion?: string) {
       if (isPromptActive) return;
+
+      const ver = targetVersion || "new";
+
+      // 1. Prevent loop: Check if an update to this version was already attempted recently (within 45s)
+      try {
+        const lastAttemptVersion = window.sessionStorage.getItem(UPDATE_VERSION_KEY);
+        const lastAttemptTime = Number(window.sessionStorage.getItem(UPDATE_TIMESTAMP_KEY) || "0");
+        if (lastAttemptVersion === ver && Date.now() - lastAttemptTime < 45000) {
+          return;
+        }
+
+        // 2. Prevent nuisance: Check if user already dismissed this version during this session
+        const dismissed = window.sessionStorage.getItem(DISMISSED_VERSION_KEY);
+        if (dismissed === ver) {
+          return;
+        }
+      } catch {
+        // Ignore storage access error
+      }
+
       isPromptActive = true;
       if (worker) {
         waitingWorker = worker;
       }
 
       toast("نسخه جدید سامانه آماده است", {
+        id: "amlak-pwa-update-toast",
         description: "جهت اعمال آخرین تغییرات و بهبود عملکرد، دکمه به‌روزرسانی را بزنید.",
         action: {
           label: "به‌روزرسانی",
           onClick: () => {
-            void applyUpdateAndReload();
+            void applyUpdateAndReload(ver);
           },
+        },
+        onDismiss: () => {
+          isPromptActive = false;
+          try {
+            window.sessionStorage.setItem(DISMISSED_VERSION_KEY, ver);
+          } catch {
+            // Ignore
+          }
         },
         duration: Infinity,
       });
@@ -98,20 +181,19 @@ export function ServiceWorkerRegister() {
         if (!res.ok) return;
         const data = (await res.json()) as { version?: string };
         if (data.version && data.version !== currentLocalVersion) {
-          promptUserToUpdate();
+          promptUserToUpdate(swRegistration?.waiting || waitingWorker, data.version);
         }
       } catch {
         // Offline or temporary network glitch
       }
     }
 
-    // Check version once on mount
-    void checkServerVersion();
+    // Delay check slightly so initial render and hydration finish cleanly
+    const initialCheckTimer = window.setTimeout(() => {
+      void checkServerVersion();
+    }, 1500);
 
     // 2. Service Worker Registration & Update Lifecycle
-    let swRegistration: ServiceWorkerRegistration | null = null;
-    let refreshing = false;
-
     const handleControllerChange = () => {
       if (!refreshing) {
         refreshing = true;
@@ -172,6 +254,7 @@ export function ServiceWorkerRegister() {
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
+      window.clearTimeout(initialCheckTimer);
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       if ("serviceWorker" in navigator) {

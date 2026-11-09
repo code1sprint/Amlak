@@ -40,10 +40,9 @@ export function ParticipationLocationStep({
       <Field
         label="رانج / محدوده فایل"
         htmlFor="fileRange"
-        required
         error={pErrors?.fileRange?.message}
       >
-        <Input id="fileRange" {...register("participation.fileRange")} />
+        <Input id="fileRange" placeholder="اختیاری" {...register("participation.fileRange")} />
       </Field>
 
       <SectionTitle title="اطلاعات موقعیت ملک" />
@@ -82,18 +81,19 @@ export function ParticipationLocationStep({
             )}
           />
         </Field>
-        <Field label="محله" htmlFor="neighborhood" required error={pErrors?.neighborhood?.message}>
-          <Input id="neighborhood" {...register("participation.neighborhood")} />
+        <Field label="محله" htmlFor="neighborhood" error={pErrors?.neighborhood?.message}>
+          <Input id="neighborhood" placeholder="اختیاری" {...register("participation.neighborhood")} />
         </Field>
-        <Field label="خیابان" htmlFor="p-street" required error={pErrors?.street?.message}>
-          <Input id="p-street" {...register("participation.street")} />
+        <Field label="خیابان" htmlFor="p-street" error={pErrors?.street?.message}>
+          <Input id="p-street" placeholder="اختیاری (محرمانه)" {...register("participation.street")} />
         </Field>
-        <Field label="کوچه" htmlFor="p-alley" required error={pErrors?.alley?.message}>
-          <Input id="p-alley" {...register("participation.alley")} />
+        <Field label="کوچه" htmlFor="p-alley" error={pErrors?.alley?.message}>
+          <Input id="p-alley" placeholder="اختیاری (محرمانه)" {...register("participation.alley")} />
         </Field>
-        <Field label="پلاک" htmlFor="p-plaque" required error={pErrors?.plaque?.message}>
+        <Field label="پلاک" htmlFor="p-plaque" error={pErrors?.plaque?.message}>
           <NumberInput
             id="p-plaque"
+            placeholder="اختیاری (محرمانه)"
             {...register("participation.plaque")}
           />
         </Field>
@@ -131,13 +131,13 @@ export function ParticipationLocationStep({
             )}
           />
         </Field>
-        <Field label="کاربری فعلی" htmlFor="currentUsage" required error={pErrors?.currentUsage?.message}>
-          <Input id="currentUsage" {...register("participation.currentUsage")} />
+        <Field label="کاربری فعلی" htmlFor="currentUsage" error={pErrors?.currentUsage?.message}>
+          <Input id="currentUsage" placeholder="اختیاری" {...register("participation.currentUsage")} />
         </Field>
       </div>
 
       <SectionTitle title="وضعیت مالکیت" />
-      <Field label="وضعیت مالکیت" required error={pErrors?.ownershipModel?.message} className="max-w-md">
+      <Field label="وضعیت مالکیت" error={pErrors?.ownershipModel?.message} className="max-w-md">
         <Controller
           control={control}
           name="participation.ownershipModel"
@@ -201,13 +201,14 @@ export function ParticipationOwnersStep({
             ) : null}
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="نام و نام خانوادگی" htmlFor={`owner-name-${index}`} required>
+            <Field label="نام و نام خانوادگی" htmlFor={`owner-name-${index}`} required={index === 0}>
               <Input
                 id={`owner-name-${index}`}
+                placeholder={index === 0 ? "نام مالک اصلی" : "اختیاری"}
                 {...register(`participation.owners.${index}.name`)}
               />
             </Field>
-            <Field label="شماره تماس" htmlFor={`owner-phone-${index}`} required>
+            <Field label="شماره تماس" htmlFor={`owner-phone-${index}`} required={index === 0}>
               <Controller
                 control={control}
                 name={`participation.owners.${index}.phone`}
@@ -222,39 +223,43 @@ export function ParticipationOwnersStep({
                 )}
               />
             </Field>
-            <Field label="متراژ سهم از زمین" htmlFor={`owner-share-${index}`} required>
+            <Field label="متراژ سهم از زمین" htmlFor={`owner-share-${index}`}>
               <NumberInput
                 id={`owner-share-${index}`}
                 allowDecimal
+                placeholder="اختیاری"
                 {...register(`participation.owners.${index}.shareArea`)}
               />
             </Field>
-            <Field label="وضعیت سند" htmlFor={`owner-deed-${index}`} required>
+            <Field label="وضعیت سند" htmlFor={`owner-deed-${index}`}>
               <Input
                 id={`owner-deed-${index}`}
+                placeholder="اختیاری"
                 {...register(`participation.owners.${index}.deedStatus`)}
               />
             </Field>
-            <Field label="مبلغ قرض‌الحسنه (بلاعوض)" htmlFor={`owner-qarz-${index}`} required>
+            <Field label="مبلغ قرض‌الحسنه (بلاعوض)" htmlFor={`owner-qarz-${index}`}>
               <NumberInput
                 id={`owner-qarz-${index}`}
+                placeholder="اختیاری"
                 {...register(`participation.owners.${index}.qarzAmount`)}
               />
             </Field>
-            <Field label="زمان پرداخت" htmlFor={`owner-pay-${index}`} required>
+            <Field label="زمان پرداخت" htmlFor={`owner-pay-${index}`}>
               <Input
                 id={`owner-pay-${index}`}
+                placeholder="اختیاری"
                 {...register(`participation.owners.${index}.paymentTime`)}
               />
             </Field>
             <Field
               label="توضیحات"
               htmlFor={`owner-notes-${index}`}
-              required
               className="sm:col-span-2 lg:col-span-3"
             >
               <Input
                 id={`owner-notes-${index}`}
+                placeholder="اختیاری"
                 {...register(`participation.owners.${index}.notes`)}
               />
             </Field>

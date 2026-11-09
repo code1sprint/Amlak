@@ -302,6 +302,7 @@ func NewApp(ctx context.Context) (*App, error) {
 	landingRepo := landing.NewRepository(mongoDB)
 	landingService := landing.NewService(landingRepo, fileStore, propertyRepo, userRepo)
 	landingHandler := landing.NewHandler(landingService)
+	propertyService.SetLandingSynchronizer(landingService)
 
 	securityRepo := security.NewRepository(mongoDB)
 	securityService := security.NewService(securityRepo, cfg.JWT.AccessTTL, cfg.JWT.RefreshTTL)

@@ -93,10 +93,12 @@ export function PricingStep({
   const rentConvertible = watch("rentConvertible");
   const area = resolveArea(watch("area"));
   const isRent = dealType === DealType.RENT;
+  const isSale = dealType === DealType.SALE;
   const propertyType = watch("propertyType");
   const land = isLand(propertyType);
   const shop = isShop(propertyType);
   const preSale = isPreSaleListing(propertyType, dealType);
+  const isQuickEntry = isSale || isRent || preSale;
 
   const showMortgage =
     !isRent ||
@@ -350,41 +352,45 @@ export function PricingStep({
         </>
       )}
 
-      <SectionTitle title="روش پرداخت" />
-      <div className="space-y-2">
-        <p className="text-sm font-medium">
-          روش پرداخت <span className="text-destructive">*</span>
-        </p>
-        <div className="flex flex-wrap gap-4">
-          {(
-            [
-              ["paymentCash", "نقد"],
-              ["paymentInstallment", "اقساط"],
-              ["paymentBarter", "تهاتر / معاوضه"],
-            ] as const
-          ).map(([name, label]) => (
-            <label key={name} className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={watch(name)}
-                onCheckedChange={(v) =>
-                  setValue(name, Boolean(v), {
-                    shouldDirty: true,
-                    shouldValidate: true,
-                  })
-                }
-              />
-              <span>{label}</span>
-            </label>
-          ))}
-        </div>
-        {errors.paymentCash?.message ? (
-          <p className="text-xs font-medium text-destructive">
-            {errors.paymentCash.message}
-          </p>
-        ) : null}
-      </div>
+      {dealType !== DealType.RENT && dealType !== DealType.PRE_SALE && (
+        <>
+          <SectionTitle title="روش پرداخت" />
+          <div className="space-y-2">
+            <p className="text-sm font-medium">
+              روش پرداخت <span className="text-destructive">*</span>
+            </p>
+            <div className="flex flex-wrap gap-4">
+              {(
+                [
+                  ["paymentCash", "نقد"],
+                  ["paymentInstallment", "اقساط"],
+                  ["paymentBarter", "تهاتر / معاوضه"],
+                ] as const
+              ).map(([name, label]) => (
+                <label key={name} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={watch(name)}
+                    onCheckedChange={(v) =>
+                      setValue(name, Boolean(v), {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+            {errors.paymentCash?.message ? (
+              <p className="text-xs font-medium text-destructive">
+                {errors.paymentCash.message}
+              </p>
+            ) : null}
+          </div>
+        </>
+      )}
 
-      <Field label="توضیح قیمت" htmlFor="priceNotes" required error={errors.priceNotes?.message}>
+      <Field label="توضیح قیمت" htmlFor="priceNotes" required={!isQuickEntry} error={errors.priceNotes?.message}>
         <Textarea id="priceNotes" rows={3} {...register("priceNotes")} />
       </Field>
       {preSale ? (
@@ -405,10 +411,9 @@ export function PricingStep({
             <Field
               label="تعداد اقساط"
               htmlFor="installmentCount"
-              required
               error={errors.installmentCount?.message}
             >
-              <NumberInput id="installmentCount" {...register("installmentCount")} />
+              <NumberInput id="installmentCount" placeholder="اختیاری" {...register("installmentCount")} />
             </Field>
             <Field
               label="مبلغ هر قسط تقریبی (تومان)"
@@ -420,7 +425,6 @@ export function PricingStep({
             <Field
               label="مبلغ زمان تحویل (تومان)"
               htmlFor="deliveryPayment"
-              required
               error={errors.deliveryPayment?.message}
             >
               {moneyField("deliveryPayment", "deliveryPayment")}

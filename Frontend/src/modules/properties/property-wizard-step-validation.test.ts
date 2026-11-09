@@ -58,6 +58,7 @@ const {
   RentPaymentDue,
   ConstructionStage,
   PreSaleContractStatus,
+  LandPosition,
   PermitStatus,
   ParticipationContractType,
   GiftSuiteStatus,
@@ -138,10 +139,15 @@ test("Villa step 0 validation only reports missing step 0 fields, never step 3 f
   assert.equal(errorKeys.includes("villaPosition"), false);
 });
 
-test("Villa step 3 (Details) properly validates villaStructureType and villaPosition", async () => {
+test("Villa step 3 (Details) allows empty villaStructureType and villaPosition for pre-sale listings", async () => {
   const baseVilla = {
     ...propertyDefaultValues,
-    dealType: DealType.SALE,
+    dealType: DealType.PRE_SALE,
+    projectName: "پروژه ویلایی بام لواسان",
+    developerName: "سازنده برتر",
+    expectedDeliveryJalali: "1405",
+    constructionProgress: ConstructionStage.STRUCTURE,
+    downPayment: 5000000000,
     title: "ویلای مدرن لواسان",
     code: "P-101",
     propertyType: PropertyType.VILLA,
@@ -149,47 +155,76 @@ test("Villa step 3 (Details) properly validates villaStructureType and villaPosi
     area: 250,
     landArea: 500,
     rooms: 3,
-    masterRooms: 1,
-    buildingAge: "1400",
-    architectureStyle: ArchitectureStyle.MODERN,
-    parkingType: ParkingType.ONE,
-    facadeMaterial: FacadeMaterial.STONE,
-    flooringType: FlooringType.CERAMIC,
-    cabinetType: CabinetType.MDF,
-    propertyCondition: PropertyCondition.EXCELLENT,
+    villaStructureType: "",
+    villaPosition: "",
   };
 
   const formIncomplete = createFormControl({
     resolver: zodResolver(propertyWizardSchema),
-    defaultValues: {
-      ...baseVilla,
-      villaStructureType: "",
-      villaPosition: "",
-    },
+    defaultValues: baseVilla,
   });
 
   const step3Fields = standardStep3Fields(PropertyType.VILLA);
   assert.equal(step3Fields.includes("villaStructureType"), true);
   assert.equal(step3Fields.includes("villaPosition"), true);
 
-  const failOk = await formIncomplete.trigger(step3Fields);
-  assert.equal(failOk, false, "Step 3 should fail when villa fields are empty");
-  const failErrors = Object.keys(formIncomplete.control._formState.errors);
-  assert.equal(failErrors.includes("villaStructureType"), true);
-  assert.equal(failErrors.includes("villaPosition"), true);
+  const ok = await formIncomplete.trigger(step3Fields);
+  assert.equal(ok, true, "Step 3 should pass when villa fields are empty for pre-sale");
+  assert.deepEqual(formIncomplete.control._formState.errors, {});
+});
 
-  const formComplete = createFormControl({
+test("Villa step 3 (Details) allows empty villaStructureType and villaPosition for rent listings", async () => {
+  const formRentVilla = createFormControl({
     resolver: zodResolver(propertyWizardSchema),
     defaultValues: {
-      ...baseVilla,
-      villaStructureType: VillaStructureType.DUPLEX,
-      villaPosition: VillaPosition.TWO_FRONT,
+      ...propertyDefaultValues,
+      dealType: DealType.RENT,
+      rentContractType: RentContractType.MORTGAGE_AND_RENT,
+      mortgage: 1000000000,
+      rent: 20000000,
+      vacancyStatus: VacancyStatus.VACANT,
+      title: "ویلای اجاره‌ای لواسان",
+      code: "P-RENT-VILLA",
+      propertyType: PropertyType.VILLA,
+      usageType: UsageType.RESIDENTIAL,
+      area: 250,
+      landArea: 500,
+      rooms: 3,
+      masterRooms: 1,
+      villaStructureType: "",
+      villaPosition: "",
     },
   });
 
-  const successOk = await formComplete.trigger(step3Fields);
-  assert.equal(successOk, true, "Step 3 should pass when villa fields are filled");
-  assert.deepEqual(formComplete.control._formState.errors, {});
+  const step3Fields = standardStep3Fields(PropertyType.VILLA);
+  const ok = await formRentVilla.trigger(step3Fields);
+  assert.equal(ok, true, "Rent villa should pass Step 3 with optional structure and position");
+  assert.deepEqual(formRentVilla.control._formState.errors, {});
+});
+
+test("Villa step 3 (Details) allows empty villaStructureType and villaPosition for sale listings", async () => {
+  const formSaleVilla = createFormControl({
+    resolver: zodResolver(propertyWizardSchema),
+    defaultValues: {
+      ...propertyDefaultValues,
+      dealType: DealType.SALE,
+      title: "ویلای مدرن لواسان",
+      code: "P-101",
+      propertyType: PropertyType.VILLA,
+      usageType: UsageType.RESIDENTIAL,
+      area: 250,
+      landArea: 500,
+      rooms: 3,
+      masterRooms: 1,
+      villaStructureType: "",
+      villaPosition: "",
+    },
+  });
+
+  const step3Fields = standardStep3Fields(PropertyType.VILLA);
+  const ok = await formSaleVilla.trigger(step3Fields);
+  assert.equal(ok, true, "Sale villa should pass Step 3 with optional structure and position");
+  assert.deepEqual(formSaleVilla.control._formState.errors, {});
 });
 
 test("Step transition validation across all property types with realistic inputs", async () => {
@@ -963,4 +998,485 @@ test("Villa creation wizard flow allows step transitions without villaStructureT
   assert.equal(ok, true, "Villa Step 0 transition must succeed with valid Step 0 fields");
   assert.deepEqual(form.control._formState.errors, {}, "No errors should be recorded");
 });
+
+test("Apartment Sale listing succeeds with ONLY essential mandatory fields (others optional)", async () => {
+  const minimalSaleForm = createFormControl({
+    resolver: zodResolver(propertyWizardSchema),
+    defaultValues: {
+      ...propertyDefaultValues,
+      dealType: DealType.SALE,
+      title: "آپارتمان ۷۵ متری بازسازی شده",
+      code: "P-SALE-MIN",
+      propertyType: PropertyType.APARTMENT,
+      area: 75,
+      usageType: UsageType.RESIDENTIAL,
+      rooms: 2,
+      // Location: only city and district provided; street/plaque/floors/coordinates empty
+      city: "تهران",
+      district: "پونک",
+      street: "",
+      alley: "",
+      plaque: "",
+      unitNumber: "",
+      buildingFloors: undefined,
+      unitsPerFloor: "",
+      floor: undefined,
+      buildingAge: "",
+      fullAddress: "",
+      coordinates: undefined,
+      // Pricing: price provided, priceNotes empty
+      price: 6500000000,
+      pricePerMeter: 86666667,
+      paymentCash: true,
+      priceNotes: "",
+      // Details: completely empty
+      architectureStyle: "",
+      parkingType: "",
+      facadeMaterial: "",
+      flooringType: "",
+      cabinetType: "",
+      propertyCondition: "",
+      unitPosition: "",
+      // Amenities: completely empty
+      deedStatuses: [],
+      deliveryStatus: "",
+      amenities: [],
+      // Owner: name and mobile provided, notes/images empty
+      ownerName: "آقای رضایی",
+      ownerMobile: "09121112233",
+      introductionMethod: "",
+      publicNotes: "",
+      images: [],
+    },
+  });
+
+  // Verify step by step
+  // Step 0: Basic info
+  const step0Ok = await minimalSaleForm.trigger(standardStep0Fields(false, PropertyType.APARTMENT, DealType.SALE));
+  assert.equal(step0Ok, true, "Step 0 should succeed with minimal basic info");
+
+  // Step 1: Location (only city and district)
+  const step1Ok = await minimalSaleForm.trigger(STANDARD_STEP_FIELDS[1]);
+  assert.equal(step1Ok, true, "Step 1 should succeed without street/plaque/coordinates");
+
+  // Step 2: Pricing
+  const step2Ok = await minimalSaleForm.trigger(STANDARD_STEP_FIELDS[2]);
+  assert.equal(step2Ok, true, "Step 2 should succeed without priceNotes");
+
+  // Step 3: Details (all empty)
+  const step3Ok = await minimalSaleForm.trigger(standardStep3Fields(PropertyType.APARTMENT));
+  assert.equal(step3Ok, true, "Step 3 should succeed without design/material specs");
+
+  // Step 4: Amenities (all empty)
+  const step4Ok = await minimalSaleForm.trigger(standardStep4Fields(PropertyType.APARTMENT));
+  assert.equal(step4Ok, true, "Step 4 should succeed without deed/delivery/amenities");
+
+  // Step 5: Owner & Gallery (valid owner, no images)
+  const step5Ok = await minimalSaleForm.trigger(STANDARD_STEP_FIELDS[5]);
+  assert.equal(step5Ok, true, "Step 5 should succeed with owner info and empty gallery");
+
+  // Full form trigger
+  const fullOk = await minimalSaleForm.trigger();
+  assert.equal(fullOk, true, "Full submit should succeed with only essential fields");
+  assert.deepEqual(minimalSaleForm.control._formState.errors, {});
+});
+
+test("Apartment Sale fails if essential fields (e.g. district, price, ownerMobile) are missing", async () => {
+  const incompleteForm = createFormControl({
+    resolver: zodResolver(propertyWizardSchema),
+    defaultValues: {
+      ...propertyDefaultValues,
+      dealType: DealType.SALE,
+      title: "",
+      code: "P-SALE-ERR",
+      propertyType: PropertyType.APARTMENT,
+      area: undefined,
+      usageType: UsageType.RESIDENTIAL,
+      rooms: undefined,
+      city: "تهران",
+      district: "",
+      price: undefined,
+      pricePerMeter: undefined,
+      paymentCash: true,
+      ownerName: "",
+      ownerMobile: "",
+    },
+  });
+
+  const fullOk = await incompleteForm.trigger();
+  assert.equal(fullOk, false, "Should fail when essential fields are omitted");
+  const errors = Object.keys(incompleteForm.control._formState.errors);
+  assert.equal(errors.includes("title"), true);
+  assert.equal(errors.includes("area"), true);
+  assert.equal(errors.includes("rooms"), true);
+  assert.equal(errors.includes("district"), true);
+  assert.equal(errors.includes("price"), true);
+  assert.equal(errors.includes("ownerName"), true);
+  assert.equal(errors.includes("ownerMobile"), true);
+});
+
+test("Apartment Rent listing succeeds with ONLY essential mandatory fields (others optional)", async () => {
+  const minimalRentForm = createFormControl({
+    resolver: zodResolver(propertyWizardSchema),
+    defaultValues: {
+      ...propertyDefaultValues,
+      dealType: DealType.RENT,
+      title: "آپارتمان ۱۰۰ متری رهن و اجاره سعادت‌آباد",
+      code: "P-RENT-MIN",
+      propertyType: PropertyType.APARTMENT,
+      area: 100,
+      usageType: UsageType.RESIDENTIAL,
+      rooms: 2,
+      // Location: only city and district
+      city: "تهران",
+      district: "سعادت‌آباد",
+      street: "",
+      alley: "",
+      plaque: "",
+      unitNumber: "",
+      buildingFloors: undefined,
+      unitsPerFloor: "",
+      floor: undefined,
+      buildingAge: "",
+      fullAddress: "",
+      coordinates: undefined,
+      // Pricing: rentContractType + mortgage + rent
+      rentContractType: RentContractType.MORTGAGE_AND_RENT,
+      mortgage: 500000000,
+      rent: 25000000,
+      // Details: only vacancyStatus is essential
+      vacancyStatus: VacancyStatus.VACANT,
+      architectureStyle: "",
+      parkingType: "",
+      facadeMaterial: "",
+      flooringType: "",
+      cabinetType: "",
+      propertyCondition: "",
+      unitPosition: "",
+      // Amenities: empty
+      deedStatuses: [],
+      deliveryStatus: "",
+      amenities: [],
+      // Owner: name and mobile
+      ownerName: "خانم کاظمی",
+      ownerMobile: "09123334455",
+      introductionMethod: "",
+      publicNotes: "",
+      images: [],
+    },
+  });
+
+  // Verify step by step
+  const step0Ok = await minimalRentForm.trigger(standardStep0Fields(false, PropertyType.APARTMENT, DealType.RENT));
+  assert.equal(step0Ok, true, "Step 0 should succeed with minimal basic info for rent");
+
+  const step1Ok = await minimalRentForm.trigger(STANDARD_STEP_FIELDS[1]);
+  assert.equal(step1Ok, true, "Step 1 should succeed without street/plaque/coordinates for rent");
+
+  const step2Ok = await minimalRentForm.trigger(STANDARD_STEP_FIELDS[2]);
+  assert.equal(step2Ok, true, "Step 2 should succeed with rent contract and amounts");
+
+  const step3Ok = await minimalRentForm.trigger(standardStep3Fields(PropertyType.APARTMENT));
+  assert.equal(step3Ok, true, "Step 3 should succeed with vacancyStatus only");
+
+  const step4Ok = await minimalRentForm.trigger(standardStep4Fields(PropertyType.APARTMENT));
+  assert.equal(step4Ok, true, "Step 4 should succeed without deed/delivery/amenities for rent");
+
+  const step5Ok = await minimalRentForm.trigger(STANDARD_STEP_FIELDS[5]);
+  assert.equal(step5Ok, true, "Step 5 should succeed with owner info and empty gallery for rent");
+
+  const fullOk = await minimalRentForm.trigger();
+  assert.equal(fullOk, true, "Full submit should succeed with only essential rent fields");
+  assert.deepEqual(minimalRentForm.control._formState.errors, {});
+});
+
+test("Apartment Rent fails if essential rent fields (e.g. rentContractType, vacancyStatus) are missing", async () => {
+  const incompleteRentForm = createFormControl({
+    resolver: zodResolver(propertyWizardSchema),
+    defaultValues: {
+      ...propertyDefaultValues,
+      dealType: DealType.RENT,
+      title: "آپارتمان ناقص",
+      code: "P-RENT-ERR",
+      propertyType: PropertyType.APARTMENT,
+      area: 80,
+      usageType: UsageType.RESIDENTIAL,
+      rooms: 2,
+      city: "تهران",
+      district: "پونک",
+      rentContractType: "",
+      vacancyStatus: "",
+      ownerName: "علی",
+      ownerMobile: "09121112233",
+    },
+  });
+
+  const fullOk = await incompleteRentForm.trigger();
+  assert.equal(fullOk, false, "Should fail when rentContractType or vacancyStatus is missing");
+  const errors = Object.keys(incompleteRentForm.control._formState.errors);
+  assert.equal(errors.includes("rentContractType"), true);
+  assert.equal(errors.includes("vacancyStatus"), true);
+});
+
+test("Apartment Pre-Sale listing succeeds with ONLY essential mandatory fields (others optional)", async () => {
+  const minimalPreSaleForm = createFormControl({
+    resolver: zodResolver(propertyWizardSchema),
+    defaultValues: {
+      ...propertyDefaultValues,
+      dealType: DealType.PRE_SALE,
+      title: "پیش‌فروش آپارتمان ۱۱۰ متری چیتگر",
+      code: "P-PRESALE-MIN",
+      propertyType: PropertyType.APARTMENT,
+      area: 110,
+      usageType: UsageType.RESIDENTIAL,
+      rooms: 2,
+      // Pre-sale core: project/developer + progress + delivery
+      projectName: "برج آسمان",
+      developerName: "",
+      constructionProgress: ConstructionStage.STRUCTURE,
+      expectedDeliveryJalali: "1406",
+      // Location: only city and district
+      city: "تهران",
+      district: "چیتگر",
+      street: "",
+      alley: "",
+      plaque: "",
+      unitNumber: "",
+      buildingFloors: undefined,
+      unitsPerFloor: "",
+      floor: undefined,
+      fullAddress: "",
+      coordinates: undefined,
+      // Pricing: price + down payment (installments optional)
+      price: 6000000000,
+      pricePerMeter: 54500000,
+      downPayment: 2000000000,
+      installmentCount: undefined,
+      deliveryPayment: undefined,
+      // Details: materials optional
+      architectureStyle: "",
+      parkingType: "",
+      facadeMaterial: "",
+      flooringType: "",
+      cabinetType: "",
+      propertyCondition: "",
+      unitPosition: "",
+      preSaleContractStatus: "",
+      hasBuildingPermit: undefined,
+      // Amenities: empty
+      deedStatuses: [],
+      deliveryStatus: "",
+      amenities: [],
+      // Owner: name and mobile
+      ownerName: "آقای رضایی",
+      ownerMobile: "09129998877",
+      introductionMethod: "",
+      publicNotes: "",
+      images: [],
+    },
+  });
+
+  // Verify step by step
+  const step0Ok = await minimalPreSaleForm.trigger(standardStep0Fields(false, PropertyType.APARTMENT, DealType.PRE_SALE));
+  assert.equal(step0Ok, true, "Step 0 should succeed with minimal pre-sale info");
+
+  const step1Ok = await minimalPreSaleForm.trigger(STANDARD_STEP_FIELDS[1]);
+  assert.equal(step1Ok, true, "Step 1 should succeed without street/plaque/coordinates for pre-sale");
+
+  const step2Ok = await minimalPreSaleForm.trigger(STANDARD_STEP_FIELDS[2]);
+  assert.equal(step2Ok, true, "Step 2 should succeed with price and down payment for pre-sale");
+
+  const step3Ok = await minimalPreSaleForm.trigger(standardStep3Fields(PropertyType.APARTMENT));
+  assert.equal(step3Ok, true, "Step 3 should succeed without materials or permit for pre-sale");
+
+  const step4Ok = await minimalPreSaleForm.trigger(standardStep4Fields(PropertyType.APARTMENT));
+  assert.equal(step4Ok, true, "Step 4 should succeed without deed/delivery/amenities for pre-sale");
+
+  const step5Ok = await minimalPreSaleForm.trigger(STANDARD_STEP_FIELDS[5]);
+  assert.equal(step5Ok, true, "Step 5 should succeed with owner info and empty gallery for pre-sale");
+
+  const fullOk = await minimalPreSaleForm.trigger();
+  assert.equal(fullOk, true, "Full submit should succeed with only essential pre-sale fields");
+  assert.deepEqual(minimalPreSaleForm.control._formState.errors, {});
+});
+
+test("Apartment Pre-Sale fails if essential pre-sale fields are missing", async () => {
+  const incompletePreSaleForm = createFormControl({
+    resolver: zodResolver(propertyWizardSchema),
+    defaultValues: {
+      ...propertyDefaultValues,
+      dealType: DealType.PRE_SALE,
+      title: "پیش‌فروش ناقص",
+      code: "P-PRESALE-ERR",
+      propertyType: PropertyType.APARTMENT,
+      area: 90,
+      usageType: UsageType.RESIDENTIAL,
+      rooms: 2,
+      city: "تهران",
+      district: "پونک",
+      projectName: "",
+      developerName: "",
+      constructionProgress: "",
+      expectedDeliveryJalali: "",
+      price: 5000000000,
+      downPayment: undefined,
+      ownerName: "علی",
+      ownerMobile: "09121112233",
+    },
+  });
+
+  const fullOk = await incompletePreSaleForm.trigger();
+  assert.equal(fullOk, false, "Should fail when project name, progress, delivery year or down payment is missing");
+  const errors = Object.keys(incompletePreSaleForm.control._formState.errors);
+  assert.equal(errors.includes("projectName"), true);
+  assert.equal(errors.includes("constructionProgress"), true);
+  assert.equal(errors.includes("expectedDeliveryJalali"), true);
+  assert.equal(errors.includes("downPayment"), true);
+});
+
+test("Participation listing succeeds with ONLY essential mandatory fields (others optional)", async () => {
+  const minimalParticipationForm = createFormControl({
+    resolver: zodResolver(propertyWizardSchema),
+    defaultValues: {
+      ...propertyDefaultValues,
+      dealType: DealType.PARTICIPATION,
+      title: "مشارکت در ساخت ملک ۵۰۰ متری نیاوران",
+      code: "P-PART-MIN",
+      city: "تهران",
+      district: "نیاوران",
+      participation: {
+        fileRange: "",
+        neighborhood: "",
+        street: "",
+        alley: "",
+        plaque: "",
+        landArea: 500,
+        landFrontage: 20,
+        landPosition: LandPosition.ONE_SIDE,
+        currentUsage: "",
+        ownershipModel: "",
+        permitStatus: PermitStatus.NO_PERMIT,
+        allowedFloors: 0,
+        allowedDensity: 0,
+        occupancyRatio: 0,
+        buildableUnits: 0,
+        approxUsefulArea: 0,
+        ownersSharePercent: 60,
+        builderSharePercent: 40,
+        totalBlaavaz: 0,
+        valuationAddendum: "",
+        buildProposalTime: "",
+        expectedMaterialCost: 0,
+        proposedContractType: "",
+        consultantNotes: "",
+        documents: [],
+        giftSuite: "",
+        owners: [
+          {
+            name: "حاج آقا حسینی",
+            phone: "09121112233",
+            shareArea: 0,
+            deedStatus: "",
+            qarzAmount: 0,
+            paymentTime: "",
+            notes: "",
+          },
+        ],
+      },
+      fileOwnership: FileOwnership.AGENCY,
+      status: PropertyStatus.AVAILABLE,
+      images: [],
+    },
+  });
+
+  // Verify step by step
+  const s0Fields = standardStep0Fields(true, "", DealType.PARTICIPATION);
+  const s0Ok = await minimalParticipationForm.trigger(s0Fields);
+  assert.equal(s0Ok, true, "Participation Step 0 failed");
+
+  const s1Ok = await minimalParticipationForm.trigger(PARTICIPATION_STEP_FIELDS[1]);
+  assert.equal(s1Ok, true, "Participation Step 1 should pass without street/alley/plaque/range");
+
+  const s2Ok = await minimalParticipationForm.trigger(PARTICIPATION_STEP_FIELDS[2]);
+  assert.equal(s2Ok, true, "Participation Step 2 should pass with only owner name and phone");
+
+  const s3Ok = await minimalParticipationForm.trigger(PARTICIPATION_STEP_FIELDS[3]);
+  assert.equal(s3Ok, true, "Participation Step 3 should pass without floors/density/blaavaz/addendum");
+
+  const s4Ok = await minimalParticipationForm.trigger(PARTICIPATION_STEP_FIELDS[4]);
+  assert.equal(s4Ok, true, "Participation Step 4 should pass without consultant notes, documents, or images");
+
+  const finalOk = await minimalParticipationForm.trigger();
+  assert.equal(finalOk, true, "Participation final submit should pass with minimal essential fields");
+  assert.deepEqual(minimalParticipationForm.control._formState.errors, {});
+});
+
+test("Participation fails if essential fields are missing", async () => {
+  const incompleteParticipationForm = createFormControl({
+    resolver: zodResolver(propertyWizardSchema),
+    defaultValues: {
+      ...propertyDefaultValues,
+      dealType: DealType.PARTICIPATION,
+      title: "مشارکت ناقص",
+      code: "P-PART-ERR",
+      city: "",
+      district: "",
+      participation: {
+        fileRange: "",
+        neighborhood: "",
+        street: "",
+        alley: "",
+        plaque: "",
+        landArea: 0,
+        landFrontage: 0,
+        landPosition: "",
+        currentUsage: "",
+        ownershipModel: "",
+        permitStatus: "",
+        allowedFloors: 0,
+        allowedDensity: 0,
+        occupancyRatio: 0,
+        buildableUnits: 0,
+        approxUsefulArea: 0,
+        ownersSharePercent: 0,
+        builderSharePercent: 0,
+        totalBlaavaz: 0,
+        valuationAddendum: "",
+        buildProposalTime: "",
+        expectedMaterialCost: 0,
+        proposedContractType: "",
+        consultantNotes: "",
+        documents: [],
+        giftSuite: "",
+        owners: [],
+      },
+    },
+  });
+
+  const fullOk = await incompleteParticipationForm.trigger();
+  assert.equal(fullOk, false, "Should fail when city, landArea, landFrontage, shares or owners are missing");
+  const errors = minimalErrorPaths(incompleteParticipationForm.control._formState.errors);
+  assert.equal(errors.includes("city"), true);
+  assert.equal(errors.includes("district"), true);
+  assert.equal(errors.includes("participation.landArea"), true);
+  assert.equal(errors.includes("participation.landFrontage"), true);
+  assert.equal(errors.includes("participation.landPosition"), true);
+  assert.equal(errors.includes("participation.permitStatus"), true);
+  assert.equal(errors.includes("participation.ownersSharePercent"), true);
+  assert.equal(errors.includes("participation.builderSharePercent"), true);
+  assert.equal(errors.includes("participation.owners"), true);
+});
+
+function minimalErrorPaths(errors: Record<string, unknown>, prefix = ""): string[] {
+  let paths: string[] = [];
+  for (const [key, value] of Object.entries(errors)) {
+    const fullPath = prefix ? `${prefix}.${key}` : key;
+    if (value && typeof value === "object" && "message" in value && typeof value.message === "string") {
+      paths.push(fullPath);
+    } else if (value && typeof value === "object") {
+      paths = paths.concat(minimalErrorPaths(value as Record<string, unknown>, fullPath));
+    }
+  }
+  return paths;
+}
 

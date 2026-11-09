@@ -1,11 +1,14 @@
 package landing
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/soheil/amlak/backend/internal/property"
+	"github.com/soheil/amlak/backend/internal/user"
+	"github.com/soheil/amlak/backend/pkg/errormap"
 )
 
 func sampleSaleProperty() *property.Property {
@@ -229,5 +232,79 @@ func TestIsPubliclyListable(t *testing.T) {
 	p.Status = property.StatusReserved
 	if !isPubliclyListable(p) {
 		t.Fatal("reserved should still list")
+	}
+}
+
+type mockUserFinder struct {
+	users map[string]*user.User
+}
+
+func (m *mockUserFinder) FindByID(ctx context.Context, id string) (*user.User, error) {
+	u, ok := m.users[id]
+	if !ok {
+		return nil, errormap.ErrNotFound
+	}
+	return u, nil
+}
+
+func TestPropertyToFeaturedItemConsultant(t *testing.T) {
+	p := sampleSaleProperty()
+	p.ConsultantName = "علی رضایی"
+
+	// 1. Uses property's ConsultantName
+	item := propertyToFeaturedItem(p, FeaturedListing{PropertyID: p.ID}, 0)
+	if item.ConsultantName != "علی رضایی" {
+		t.Fatalf("expected 'علی رضایی', got %q", item.ConsultantName)
+	}
+
+	// 2. Overlay overrides property's ConsultantName
+	itemWithOverlay := propertyToFeaturedItem(p, FeaturedListing{
+		PropertyID: p.ID,
+		Overlay: FeaturedListingOverlay{
+			ConsultantName: "مهندس حسینی",
+		},
+	}, 0)
+	if itemWithOverlay.ConsultantName != "مهندس حسینی" {
+		t.Fatalf("expected 'مهندس حسینی', got %q", itemWithOverlay.ConsultantName)
+	}
+}
+
+func TestResolveFeaturedItemsResolvesConsultantFromUserFinder(t *testing.T) {
+	ctx := context.Background()
+	p := sampleSaleProperty()
+	p.ConsultantName = "" // empty on property
+	p.ConsultantID = "user-123"
+
+	mockProps := &mockPropertyFinder{
+		props: map[string]*property.Property{
+			p.ID: p,
+		},
+	}
+	mockUsers := &mockUserFinder{
+		users: map[string]*user.User{
+			"user-123": {
+				ID:   "user-123",
+				Name: "سارا احمدی",
+			},
+		},
+	}
+
+	s := &service{
+		properties: mockProps,
+		users:      mockUsers,
+	}
+
+	f := &FeaturedContent{
+		Listings: []FeaturedListing{
+			{PropertyID: p.ID},
+		},
+	}
+
+	s.resolveFeaturedItems(ctx, f)
+	if len(f.Items) != 1 {
+		t.Fatalf("expected 1 item, got %d", len(f.Items))
+	}
+	if f.Items[0].ConsultantName != "سارا احمدی" {
+		t.Fatalf("expected consultant name 'سارا احمدی', got %q", f.Items[0].ConsultantName)
 	}
 }

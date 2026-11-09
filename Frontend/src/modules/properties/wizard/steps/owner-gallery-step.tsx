@@ -16,6 +16,7 @@ import {
   PROPERTY_STATUS_LABELS,
 } from "@/constants";
 import {
+  DealType,
   IntroductionMethod,
   PropertyStatus,
   type Customer,
@@ -85,6 +86,7 @@ function OwnerNameCombobox({
   invalid,
   disabled,
   onSelect,
+  onSelectName,
 }: {
   id?: string;
   owners: Customer[];
@@ -93,6 +95,7 @@ function OwnerNameCombobox({
   invalid?: boolean;
   disabled?: boolean;
   onSelect: (customer: Customer) => void;
+  onSelectName?: (name: string) => void;
 }) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
@@ -140,6 +143,7 @@ function OwnerNameCombobox({
   }, [owners, remote, query]);
 
   const label = selectedName.trim();
+  const trimmedQuery = query.trim();
 
   return (
     <Popover
@@ -167,7 +171,7 @@ function OwnerNameCombobox({
           />
         }
       >
-        <span className="truncate">{label || "انتخاب مالک"}</span>
+        <span className="truncate">{label || "انتخاب یا ثبت مالک"}</span>
         <ChevronsUpDownIcon className="size-4 shrink-0 opacity-50" />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-(--anchor-width) p-0">
@@ -175,14 +179,50 @@ function OwnerNameCombobox({
           <CommandInput
             value={query}
             onValueChange={setQuery}
-            placeholder="جستجو با نام یا شماره…"
+            placeholder="جستجو با نام یا شماره، یا تایپ نام جدید…"
           />
           <CommandList>
             <CommandEmpty>
-              {searching ? "در حال جستجو…" : "مخاطبی یافت نشد."}
+              <div className="p-3 text-center space-y-2">
+                <p className="text-xs text-muted-foreground">
+                  {searching ? "در حال جستجو…" : "مخاطبی با این مشخصات یافت نشد."}
+                </p>
+                {trimmedQuery && onSelectName && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    className="w-full text-xs gap-1.5"
+                    onClick={() => {
+                      onSelectName(trimmedQuery);
+                      setOpen(false);
+                      setQuery("");
+                    }}
+                  >
+                    <UserPlusIcon className="size-3.5" />
+                    استفاده از «{trimmedQuery}» به عنوان نام مالک
+                  </Button>
+                )}
+              </div>
             </CommandEmpty>
+            {trimmedQuery && onSelectName && !options.some((c) => c.name.trim() === trimmedQuery) && (
+              <CommandGroup heading="نام جدید">
+                <CommandItem
+                  value={`custom-name-${trimmedQuery}`}
+                  onSelect={() => {
+                    onSelectName(trimmedQuery);
+                    setOpen(false);
+                    setQuery("");
+                  }}
+                  className="items-center gap-2 text-primary font-medium cursor-pointer"
+                >
+                  <UserPlusIcon className="size-4 shrink-0" />
+                  <span>ثبت «{trimmedQuery}» به عنوان نام مالک</span>
+                </CommandItem>
+              </CommandGroup>
+            )}
             {options.length > 0 ? (
-              <CommandGroup>
+              <CommandGroup heading="مخاطبین موجود">
                 {options.map((customer) => (
                   <CommandItem
                     key={customer.id}
@@ -251,6 +291,11 @@ export function OwnerGalleryStep({
   const ownerId = watch("ownerId");
   const ownerName = watch("ownerName");
   const ownerContactRestricted = watch("ownerContactRestricted");
+  const dealType = watch("dealType");
+  const isQuickEntry =
+    dealType === DealType.SALE ||
+    dealType === DealType.RENT ||
+    dealType === DealType.PRE_SALE;
 
   React.useEffect(() => {
     setDirectory((prev) => mergeCustomers(prev, owners));
@@ -300,6 +345,15 @@ export function OwnerGalleryStep({
     );
   };
 
+  const applyCustomOwnerName = (name: string) => {
+    setValue("ownerId", "", { shouldDirty: true });
+    setValue("ownerName", name, { shouldDirty: true, shouldValidate: true });
+    setValue("ownerContactRestricted", false, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  };
+
   const handleOwnerCreated = (customer: Customer) => {
     applyOwner(customer);
     setOwnerDialogOpen(false);
@@ -337,6 +391,7 @@ export function OwnerGalleryStep({
               invalid={Boolean(errors.ownerName)}
               disabled={!canFullManage}
               onSelect={applyOwner}
+              onSelectName={applyCustomOwnerName}
             />
           </Field>
           <Field
@@ -360,7 +415,7 @@ export function OwnerGalleryStep({
               )}
             />
           </Field>
-          <Field label="طریقه معرفی ملک" required error={errors.introductionMethod?.message}>
+          <Field label="طریقه معرفی ملک" required={!isQuickEntry} error={errors.introductionMethod?.message}>
             <Controller
               control={control}
               name="introductionMethod"
@@ -454,7 +509,7 @@ export function OwnerGalleryStep({
         <Field
           label="توضیحات عمومی"
           htmlFor="publicNotes"
-          required
+          required={!isQuickEntry}
           error={errors.publicNotes?.message}
         >
           <Textarea id="publicNotes" rows={3} {...register("publicNotes")} />
@@ -465,7 +520,14 @@ export function OwnerGalleryStep({
           description="پس از آپلود، از روی همین تصاویر مشخص کنید کدام پیش‌نمایش باشد."
         />
         <p className="text-sm font-medium">
-          تصاویر ملک <span className="text-destructive">*</span>
+          تصاویر ملک{" "}
+          {isQuickEntry ? (
+            <span className="text-xs font-normal text-muted-foreground">
+              (اختیاری)
+            </span>
+          ) : (
+            <span className="text-destructive">*</span>
+          )}
         </p>
         <PropertyImageUpload
           images={imageMeta}

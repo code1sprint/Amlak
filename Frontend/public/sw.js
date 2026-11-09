@@ -5,7 +5,7 @@
  * be removed. They power the CRM push notification engine in web-push-client.ts.
  * ========================================================================== */
 
-const CACHE_VERSION = "amlak-pwa-v1.5.1";
+const CACHE_VERSION = "amlak-pwa-v1.6.0";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 

@@ -79,6 +79,17 @@ func (m *mockPropertyRepo) ConsultantIDsForOwner(ctx context.Context, ownerCusto
 	return nil, nil
 }
 
+func (m *mockPropertyRepo) SyncPublishedProperties(ctx context.Context, publishedIDs []string) error {
+	idMap := make(map[string]bool, len(publishedIDs))
+	for _, id := range publishedIDs {
+		idMap[id] = true
+	}
+	for id, p := range m.props {
+		p.PublishToSite = idMap[id]
+	}
+	return nil
+}
+
 func (m *mockPropertyRepo) BackfillEmbeddings(ctx context.Context, batchSize int, fn func(p *Property) ([]float64, string, error)) (int, error) {
 	return 0, nil
 }
@@ -180,3 +191,56 @@ func TestUpdateStatus_SetsAndClearsSoldAt(t *testing.T) {
 		t.Fatalf("expected SoldAt to be nil when returning to AVAILABLE, got %v", saved.SoldAt)
 	}
 }
+
+type mockLandingSync struct {
+	syncedID string
+	syncedPub bool
+	callCount int
+}
+
+func (m *mockLandingSync) SyncPropertyPublish(ctx context.Context, propertyID string, published bool) error {
+	m.syncedID = propertyID
+	m.syncedPub = published
+	m.callCount++
+	return nil
+}
+
+func TestTogglePublishToSite_SyncsLanding(t *testing.T) {
+	repo := &mockPropertyRepo{props: make(map[string]*Property)}
+	svc := &service{repo: repo}
+	sync := &mockLandingSync{}
+	svc.SetLandingSynchronizer(sync)
+
+	p := &Property{
+		ID:            "prop_landing_test",
+		Title:         "ملک تستی",
+		Status:        StatusAvailable,
+		PublishToSite: false,
+	}
+	_ = repo.Create(context.Background(), p)
+
+	// Toggle to true
+	res, err := svc.TogglePublishToSite(context.Background(), p.ID, true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !res.PublishToSite {
+		t.Fatalf("expected response PublishToSite to be true")
+	}
+	if sync.callCount != 1 || sync.syncedID != p.ID || !sync.syncedPub {
+		t.Fatalf("expected sync called with true, got count=%d, id=%s, pub=%v", sync.callCount, sync.syncedID, sync.syncedPub)
+	}
+
+	// Toggle to false
+	res, err = svc.TogglePublishToSite(context.Background(), p.ID, false)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if res.PublishToSite {
+		t.Fatalf("expected response PublishToSite to be false")
+	}
+	if sync.callCount != 2 || sync.syncedID != p.ID || sync.syncedPub {
+		t.Fatalf("expected sync called with false, got count=%d, id=%s, pub=%v", sync.callCount, sync.syncedID, sync.syncedPub)
+	}
+}
+

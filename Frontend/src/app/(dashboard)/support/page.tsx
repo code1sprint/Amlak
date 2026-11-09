@@ -7,6 +7,7 @@
  */
 
 import * as React from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   BookOpenIcon,
@@ -52,7 +53,24 @@ const FAQ_ITEMS = [
   },
 ];
 
+const SUPPORT_TABS = [
+  { value: "tickets", label: "تیکت‌های پشتیبانی کاراپردازآوند", icon: LifeBuoyIcon },
+  { value: "kb", label: "دانش‌نامه و راهنمای پنل", icon: BookOpenIcon },
+  { value: "faq", label: "سوالات متداول", icon: HelpCircleIcon },
+] as const;
+
+type SupportTab = (typeof SUPPORT_TABS)[number]["value"];
+
 export default function SupportPage() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const tabParam = searchParams.get("tab");
+
+  const activeTab: SupportTab =
+    tabParam === "kb" || tabParam === "faq" || tabParam === "tickets"
+      ? tabParam
+      : "tickets";
+
   // Knowledge base filters
   const [articleSearch, setArticleSearch] = React.useState("");
   const [selectedCategory, setSelectedCategory] = React.useState("همه");
@@ -81,33 +99,46 @@ export default function SupportPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-4 sm:space-y-6">
       <PageHeader
         title="مرکز پشتیبانی و پایگاه دانش"
         description="راهنمای جامع پنل املاک و سوالات متداول"
         breadcrumbs={breadcrumbs}
       />
 
-      <Tabs defaultValue="tickets">
-        <TabsList className="flex-wrap">
-          <TabsTrigger value="tickets" className="gap-1.5 font-bold">
-            <LifeBuoyIcon className="h-4 w-4" /> تیکت‌های پشتیبانی کاراپردازآوند
-          </TabsTrigger>
-          <TabsTrigger value="kb" className="gap-1.5">
-            <BookOpenIcon className="h-4 w-4" /> دانش‌نامه و راهنمای پنل
-          </TabsTrigger>
-          <TabsTrigger value="faq" className="gap-1.5">
-            <HelpCircleIcon className="h-4 w-4" /> سوالات متداول
-          </TabsTrigger>
-        </TabsList>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          if (typeof value !== "string") return;
+          router.replace(`/support?tab=${value}`);
+        }}
+        className="w-full"
+      >
+        <div className="min-w-0 overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch] lg:overflow-visible">
+          <TabsList className="inline-flex h-auto w-max max-w-none gap-1 p-1 lg:flex lg:w-full">
+            {SUPPORT_TABS.map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <TabsTrigger
+                  key={tab.value}
+                  value={tab.value}
+                  className="flex-none gap-1.5 px-3 py-2 text-xs sm:text-sm lg:min-w-0 lg:flex-1"
+                >
+                  <Icon className="size-4 shrink-0" />
+                  <span className="whitespace-nowrap lg:truncate">{tab.label}</span>
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </div>
 
         {/* Tickets tab */}
-        <TabsContent value="tickets">
+        <TabsContent value="tickets" className="pt-4 sm:pt-6">
           <TicketTabContent />
         </TabsContent>
 
         {/* Knowledge base */}
-        <TabsContent value="kb" className="space-y-6 pt-4">
+        <TabsContent value="kb" className="space-y-6 pt-4 sm:pt-6">
           {/* Featured Guide Banner: Customer Management */}
           <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/[0.08] via-primary/[0.03] to-background p-4 sm:p-5 shadow-xs">
             <div className="relative z-10 flex flex-col justify-between gap-4 md:flex-row md:items-center">
@@ -207,7 +238,7 @@ export default function SupportPage() {
         </TabsContent>
 
         {/* FAQ */}
-        <TabsContent value="faq" className="space-y-3 pt-4">
+        <TabsContent value="faq" className="space-y-3 pt-4 sm:pt-6">
           {FAQ_ITEMS.map((item, i) => (
             <FaqItem key={i} question={item.q} answer={item.a} />
           ))}

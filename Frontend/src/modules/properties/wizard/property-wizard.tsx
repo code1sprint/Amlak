@@ -7,7 +7,7 @@
  */
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   type FieldErrors,
   type Resolver,
@@ -17,8 +17,9 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeftIcon, ArrowRightIcon, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
-import { formatJalaliDateTime } from "@/lib/jalali";
+import { formatJalaliDateTime, toPersianDigits } from "@/lib/jalali";
 import { revokePreviewUrl } from "@/lib/image";
+import { calculatePropertyCompleteness } from "@/modules/properties/property-completeness";
 
 import {
   ArchiveCategory,
@@ -220,8 +221,16 @@ function mapPropertySaveError(err: unknown): string {
     "owner mobile does not match":
       "شماره واردشده با شماره ثبت‌شده مالک هم‌خوان نیست",
     "ownerMobile is required": "شماره موبایل مالک الزامی است",
+    "ownerName is required": "نام مالک الزامی است",
     "owner customer not found": "مالک انتخاب‌شده یافت نشد",
     "invalid mobile number": "شماره موبایل معتبر نیست",
+    "title is required": "عنوان ملک الزامی است",
+    "area is required": "متراژ الزامی است",
+    "city is required": "شهر الزامی است",
+    "district is required": "محدوده / منطقه الزامی است",
+    "price or pricePerMeter is required": "قیمت کل یا قیمت هر متر الزامی است",
+    "at least one payment method is required": "حداقل یک روش پرداخت الزامی است",
+    "at least one image is required": "حداقل یک تصویر الزامی است",
   };
   if (message && map[message]) return map[message];
   return message || "ذخیره ملک ناموفق بود";
@@ -328,6 +337,7 @@ export function PropertyWizard({
   className,
 }: PropertyWizardProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const isEdit = Boolean(property?.id);
   const createProperty = usePropertyStore((s) => s.createProperty);
   const updateProperty = usePropertyStore((s) => s.updateProperty);
@@ -335,6 +345,16 @@ export function PropertyWizard({
   const currentUser = useUserStore((s) => s.currentUser);
 
   const [step, setStep] = React.useState(0);
+
+  React.useEffect(() => {
+    const s = searchParams?.get("step");
+    if (s !== null && s !== undefined) {
+      const parsed = parseInt(s, 10);
+      if (!Number.isNaN(parsed) && parsed >= 0) {
+        setStep(parsed);
+      }
+    }
+  }, [searchParams]);
   const [owners, setOwners] = React.useState(initialOwners);
   const [archiving, setArchiving] = React.useState(false);
   const [checkingCode, setCheckingCode] = React.useState(false);
@@ -618,6 +638,14 @@ export function PropertyWizard({
     setStep((s) => Math.min(s, stepLabels.length - 1));
   }, [isParticipation, stepLabels.length]);
 
+  const currentValues = watch();
+  const completeness = React.useMemo(() => {
+    return calculatePropertyCompleteness({
+      ...currentValues,
+      images: imageMeta.map((i) => i.url),
+    });
+  }, [currentValues, imageMeta]);
+
   const handleImagesChange = (next: PropertyImage[]) => {
     const cover = watch("coverImageIndex") ?? 0;
     const coverUrl = imageMeta[cover]?.url;
@@ -838,14 +866,6 @@ export function PropertyWizard({
 
     // Prefer freshly picked gallery files over stale form URLs.
     const syncedImages = imageMeta.map((i) => i.url).filter(Boolean);
-    if (syncedImages.length === 0) {
-      setError("images", {
-        type: "manual",
-        message: "حداقل یک تصویر الزامی است",
-      });
-      toastRequiredFields([FIELD_LABELS.images!]);
-      return;
-    }
     values.images = syncedImages;
 
     const payload = formValuesToCreateInput(values);
@@ -960,6 +980,39 @@ export function PropertyWizard({
           </div>
         </div>
       ) : null}
+
+      <div className="flex items-center justify-between rounded-xl border border-border/60 bg-muted/20 px-3.5 py-2 text-xs">
+        <div className="flex items-center gap-2">
+          <span className="text-muted-foreground">کیفیت و درصد تکمیل فایل:</span>
+          <span className="font-heading font-bold text-foreground">
+            {toPersianDigits(completeness.score)}٪
+          </span>
+          <span
+            className={cn(
+              "rounded-md border px-1.5 py-0.5 text-[10px] font-medium",
+              completeness.badgeClass,
+            )}
+          >
+            {completeness.tierLabel}
+          </span>
+        </div>
+        <div className="hidden sm:flex items-center gap-2">
+          <div className="h-1.5 w-24 overflow-hidden rounded-full bg-muted/60">
+            <div
+              className={cn(
+                "h-full transition-all duration-300 rounded-full",
+                completeness.bgClass,
+              )}
+              style={{ width: `${completeness.score}%` }}
+            />
+          </div>
+          <span className="text-[10px] text-muted-foreground">
+            {completeness.score >= 80
+              ? "کیفیت عالی"
+              : "پر کردن فیلدهای اختیاری کیفیت فایل را ارتقا می‌دهد"}
+          </span>
+        </div>
+      </div>
 
       <WizardStepper
         steps={stepLabels}
@@ -1203,7 +1256,12 @@ export function PropertyWizard({
               canFullManage={!isEdit || property?.canFullManage !== false}
             />
             <div className="space-y-2">
-              <p className="text-sm font-medium">تصاویر / مدارک تصویری</p>
+              <p className="text-sm font-medium">
+                تصاویر / مدارک تصویری{" "}
+                <span className="text-xs font-normal text-muted-foreground">
+                  (اختیاری)
+                </span>
+              </p>
               <PropertyImageUpload
                 images={imageMeta}
                 onChange={handleImagesChange}
