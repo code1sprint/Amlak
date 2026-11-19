@@ -480,7 +480,7 @@ function ListingBody({ property }: { property: LandingFeaturedProperty }) {
 
             <div className="mt-5 grid gap-6 lg:grid-cols-12 lg:items-end">
               <div className="lg:col-span-8">
-                <h1 className="max-w-3xl text-balance font-heading text-4xl font-extrabold leading-[1.15] tracking-tight text-foreground sm:text-5xl md:text-6xl">
+                <h1 className="max-w-3xl text-balance font-heading text-4xl font-bold leading-[1.15] tracking-tight text-foreground sm:text-5xl md:text-6xl">
                   {property.title}
                 </h1>
                 <p className="mt-4 text-base text-muted-foreground">{property.place}</p>
@@ -704,13 +704,26 @@ function ListingBody({ property }: { property: LandingFeaturedProperty }) {
   );
 }
 
-export function PropertyDetailView({ listingId }: { listingId: string }) {
+export function PropertyDetailView({
+  listingId,
+  initialProperty = null,
+}: {
+  listingId: string;
+  /** Server-resolved featured card — avoids skeleton-only HTML for bots. */
+  initialProperty?: LandingFeaturedProperty | null;
+}) {
   const { content, loading } = useLandingContent();
   const id = decodeURIComponent(listingId || "").trim();
-  const property = React.useMemo(
-    () => (content.featured?.items ?? []).find((p) => p.id === id) ?? null,
-    [content.featured?.items, id],
-  );
+  const property = React.useMemo(() => {
+    const fromCms =
+      (content.featured?.items ?? []).find((p) => p.id === id) ?? null;
+    if (fromCms) return fromCms;
+    // SSR seed only while client landing fetch is still in flight.
+    if (loading && initialProperty?.id === id) return initialProperty;
+    return null;
+  }, [content.featured?.items, id, initialProperty, loading]);
+
+  const showSkeleton = loading && !property;
 
   React.useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
@@ -721,7 +734,7 @@ export function PropertyDetailView({ listingId }: { listingId: string }) {
       <ScrollProgress />
       <SiteNav solid />
       <main className="relative min-h-[70vh]">
-        {loading ? (
+        {showSkeleton ? (
           <ListingSkeleton />
         ) : property ? (
           <ListingBody property={property} />

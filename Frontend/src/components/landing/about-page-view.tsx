@@ -6,11 +6,8 @@ import {
   ArrowRight,
   Building2,
   Compass,
-  Globe,
   Handshake,
-  Headphones,
   HeartHandshake,
-  MapPin,
   Smile,
   Target,
   Users,
@@ -18,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { useAgency } from "@/components/agency-provider";
+import { buildAgencyContactRows } from "@/components/landing/agency-contact";
 import { SmoothScroll } from "@/components/landing/effects/smooth-scroll";
 import {
   AuroraBackground,
@@ -84,14 +82,15 @@ function AboutHero() {
       <NoiseOverlay />
 
       <div className="mx-auto flex min-h-[88vh] max-w-6xl flex-col justify-end px-4 pb-16 pt-36 sm:pb-24 sm:pt-40">
-        <Reveal y={30}>
-          <Eyebrow accent="var(--brand-secondary)">درباره ما</Eyebrow>
-          <p className="mt-5 font-heading text-sm font-semibold tracking-[0.2em] text-primary sm:text-base">
-            {agency.englishName || agency.shortName}
-          </p>
-          <h1 className="mt-3 max-w-3xl text-balance font-heading text-4xl font-extrabold leading-[1.15] tracking-tight text-foreground sm:text-5xl md:text-6xl">
-            {agency.name}
-          </h1>
+        <Eyebrow accent="var(--brand-secondary)">درباره ما</Eyebrow>
+        <p className="mt-5 font-heading text-sm font-semibold tracking-[0.2em] text-primary sm:text-base">
+          {agency.englishName || agency.shortName}
+        </p>
+        {/* H1 stays visible in SSR HTML — do not wrap in opacity:0 motion. */}
+        <h1 className="mt-3 max-w-3xl text-balance font-heading text-4xl font-bold leading-[1.15] tracking-tight text-foreground sm:text-5xl md:text-6xl">
+          {agency.name}
+        </h1>
+        <Reveal y={20}>
           <p className="mt-5 max-w-xl text-pretty text-base leading-8 text-muted-foreground sm:text-lg">
             {agency.tagline ||
               "خرید، فروش و اجارهٔ املاک با استانداردی لوکس و حرفه‌ای"}
@@ -378,25 +377,7 @@ function TeamPreview() {
 
 function ContactSection() {
   const { agency } = useAgency();
-  const rows = [
-    agency.address
-      ? { icon: MapPin, label: agency.address, href: undefined as string | undefined }
-      : null,
-    agency.phone
-      ? {
-          icon: Headphones,
-          label: agency.phone,
-          href: `tel:${agency.phone.replace(/[^\d+]/g, "")}`,
-        }
-      : null,
-    agency.supportEmail || agency.email
-      ? {
-          icon: Globe,
-          label: agency.supportEmail || agency.email,
-          href: `mailto:${agency.supportEmail || agency.email}`,
-        }
-      : null,
-  ].filter(Boolean) as { icon: typeof MapPin; label: string; href?: string }[];
+  const rows = buildAgencyContactRows(agency);
 
   return (
     <section id="contact" className="relative scroll-mt-28 py-24 sm:py-32">
@@ -439,7 +420,7 @@ function ContactSection() {
                   );
                   return row.href ? (
                     <a
-                      key={row.label}
+                      key={row.key}
                       href={row.href}
                       className="flex items-start gap-3 rounded-xl border border-border/50 bg-background/50 p-4 transition-colors hover:border-foreground/15"
                     >
@@ -447,19 +428,13 @@ function ContactSection() {
                     </a>
                   ) : (
                     <div
-                      key={row.label}
+                      key={row.key}
                       className="flex items-start gap-3 rounded-xl border border-border/50 bg-background/50 p-4"
                     >
                       {Inner}
                     </div>
                   );
                 })}
-                {rows.length === 0 ? (
-                  <div className="flex items-center gap-3 rounded-xl border border-border/50 bg-background/50 p-4 text-sm text-muted-foreground">
-                    <Building2 className="size-4" />
-                    اطلاعات تماس به‌زودی تکمیل می‌شود.
-                  </div>
-                ) : null}
               </div>
             </div>
           </div>

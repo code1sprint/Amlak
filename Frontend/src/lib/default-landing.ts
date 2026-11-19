@@ -9,12 +9,12 @@ export const DEFAULT_LANDING: LandingContent = {
   "id": "",
   "seo": {
     "title": "املاک پالیز | خرید، فروش و اجاره املاک",
-    "description": "جستجوی هوشمند املاک، نقشهٔ تعاملی و مشاوران حرفه‌ای در املاک پالیز — خرید، فروش و اجاره با استانداردی لوکس.",
+    "description": "جستجو و معرفی فایل‌های تأییدشده، مشاوران متخصص و مسیر شفاف معامله در املاک پالیز؛ خرید خانه، اجاره آپارتمان، رهن و ویلا با کارت عمومی قابل مشاهده.",
     "keywords": [
       "املاک پالیز",
-      "املاک",
       "خرید خانه",
       "اجاره آپارتمان",
+      "رهن",
       "ویلا",
       "مشاور املاک",
       "پالیز"
@@ -55,10 +55,10 @@ export const DEFAULT_LANDING: LandingContent = {
     "categories": true,
     "why": true,
     "workflow": true,
-    "analytics": true,
+    "analytics": false,
     "testimonials": true,
     "agents": true,
-    "mobile": true,
+    "mobile": false,
     "blog": false,
     "faq": true,
     "cta": true,
@@ -69,8 +69,8 @@ export const DEFAULT_LANDING: LandingContent = {
     "eyebrow": "پلتفرم هوشمند خرید، فروش و اجاره املاک",
     "titleLine1": "خانهٔ رویایی‌تان،",
     "titleHighlight": "اینجا پیدا می‌شود",
-    "subtitle": "هزاران ملک تأییدشده، نقشهٔ تعاملی و مشاوران حرفه‌ای؛ املاک پالیز تجربه‌ای شفاف، سریع و امن از اولین جستجو تا تحویل کلید را برایتان رقم می‌زند.",
-    "trustLabel": "مورد اعتماد بیش از ۱۲٬۵۰۰ مشتری",
+    "subtitle": "فایل‌های تأییدشده، نقشهٔ تعاملی و مشاوران حرفه‌ای؛ املاک پالیز تجربه‌ای شفاف و امن از اولین جستجو تا تحویل کلید را برایتان رقم می‌زند.",
+    "trustLabel": "همراه شما در مسیر معاملهٔ شفاف",
     "backgroundImage": "/Images/939-1600x900.webp",
     "liveBadge": "به‌روزرسانی لحظه‌ای املاک",
     "bannerTitle": "ملک دلخواهتان را پیدا نکردید؟",
@@ -87,32 +87,7 @@ export const DEFAULT_LANDING: LandingContent = {
     "searchPlaceholder1": "شهر یا محله موردنظر…",
     "searchPlaceholder2": "نوع ملک (آپارتمان، ویلا…)",
     "searchButtonLabel": "جستجو",
-    "stats": [
-      {
-        "value": 8920,
-        "suffix": "",
-        "label": "ملک فعال",
-        "color": "var(--brand-primary)"
-      },
-      {
-        "value": 3240,
-        "suffix": "",
-        "label": "معامله موفق",
-        "color": "var(--chart-emerald)"
-      },
-      {
-        "value": 12500,
-        "suffix": "",
-        "label": "مشتری راضی",
-        "color": "var(--brand-secondary)"
-      },
-      {
-        "value": 180,
-        "suffix": "",
-        "label": "مشاور حرفه‌ای",
-        "color": "var(--chart-amber)"
-      }
-    ],
+    "stats": [],
     "floatingCards": [
       {
         "title": "ویلا دوبلکس نیاوران",
@@ -352,7 +327,7 @@ export const DEFAULT_LANDING: LandingContent = {
       },
       {
         "title": "پشتیبانی ۲۴/۷",
-        "desc": "هر ساعت از شبانه‌روز، تیم پشتیبانی املاک پالیز از طریق چت، تماس و اپلیکیشن پاسخگوی شماست.",
+        "desc": "تیم پشتیبانی املاک پالیز از طریق چت و تماس پاسخگوی شماست.",
         "icon": "Headphones",
         "accent": "var(--chart-cyan)"
       }
@@ -427,36 +402,11 @@ export const DEFAULT_LANDING: LandingContent = {
     "eyebrow": "اعداد پالیز",
     "title": "اعتماد، در اعداد دیده می‌شود",
     "titleHighlight": "اعداد",
-    "description": "هر روز هزاران نفر به املاک پالیز اعتماد می‌کنند تا مهم‌ترین تصمیم مالی زندگی‌شان را بگیرند.",
-    "stats": [
-      {
-        "value": 5000,
-        "suffix": "+",
-        "label": "ملک فعال",
-        "color": "var(--chart-blue)"
-      },
-      {
-        "value": 1500,
-        "suffix": "+",
-        "label": "مشتری راضی",
-        "color": "var(--chart-violet)"
-      },
-      {
-        "value": 320,
-        "suffix": "+",
-        "label": "معامله موفق",
-        "color": "var(--chart-emerald)"
-      },
-      {
-        "value": 98,
-        "suffix": "٪",
-        "label": "رضایت مشتریان",
-        "color": "var(--chart-amber)"
-      }
-    ],
+    "description": "آمار عمومی پس از تأیید کسب‌وکار در این بخش نمایش داده می‌شود.",
+    "stats": [],
     "chartTitle": "روند معاملات",
     "chartSubtitle": "مقایسهٔ ۸ ماه اخیر",
-    "chartTrend": "+۳۲٪",
+    "chartTrend": "",
     "barTitle": "املاک به تفکیک نوع",
     "barSubtitle": "توزیع موجودی"
   },
@@ -594,11 +544,7 @@ export const DEFAULT_LANDING: LandingContent = {
       },
       {
         "q": "چگونه ملک خودم را برای فروش یا اجاره ثبت کنم؟",
-        "a": "با ثبت‌نام در پنل کاربری، ملک خود را همراه با تصاویر و مشخصات ثبت کنید. کارشناسان املاک پالیز پس از تأیید، ملک شما را در معرض دید هزاران خریدار قرار می‌دهند."
-      },
-      {
-        "q": "آیا اپلیکیشن موبایل املاک پالیز در دسترس است؟",
-        "a": "بله. اپلیکیشن املاک پالیز برای اندروید و iOS در دسترس است تا جستجو، بازدید و پیگیری املاک را هر زمان و هر کجا انجام دهید."
+        "a": "با هماهنگی مشاوران املاک پالیز، ملک خود را همراه با تصاویر و مشخصات ثبت کنید. پس از تأیید، کارت عمومی ملک در سایت قابل مشاهده خواهد بود."
       }
     ]
   },
@@ -615,7 +561,7 @@ export const DEFAULT_LANDING: LandingContent = {
     "cards": [
       {
         "title": "جستجوی ملک",
-        "desc": "هزاران ملک تأییدشده",
+        "desc": "فایل‌های ویژهٔ تأییدشده",
         "href": "#featured",
         "icon": "Search",
         "accent": "var(--chart-blue)"

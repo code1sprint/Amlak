@@ -107,7 +107,7 @@ export function FeaturedPropertiesSection() {
               }}
               className="h-full"
             >
-              <PropertyCard property={p} priority={i < 3} className="h-full" />
+              <PropertyCard property={p} className="h-full" />
             </motion.div>
           ))}
         </div>

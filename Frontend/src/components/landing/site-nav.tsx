@@ -48,7 +48,7 @@ function Brand({ onClick }: { onClick?: () => void }) {
       }}
       className="group flex items-center gap-2.5"
     >
-      <BrandLogo size={40} priority className="transition-transform duration-300 group-hover:scale-105" />
+      <BrandLogo size={40} className="transition-transform duration-300 group-hover:scale-105" />
       <span className="font-heading text-base font-bold tracking-tight text-foreground">
         {agency.name}
       </span>

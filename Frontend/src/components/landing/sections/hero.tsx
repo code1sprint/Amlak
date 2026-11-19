@@ -194,16 +194,12 @@ export function HeroSection() {
             </Eyebrow>
           </motion.div>
 
-          <motion.h1
-            initial={{ opacity: 0, y: 24, filter: "blur(10px)" }}
-            animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-            transition={{ duration: 0.8, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-6 text-balance text-4xl font-extrabold leading-[1.12] tracking-tight text-foreground sm:text-5xl md:text-6xl lg:text-7xl"
-          >
+          {/* Plain H1: visible in SSR for bots/GEO — motion must not start at opacity:0. */}
+          <h1 className="mt-6 text-balance text-4xl font-bold leading-[1.12] tracking-tight text-foreground sm:text-5xl md:text-6xl lg:text-7xl">
             {hero.titleLine1}
             <br />
             <span className="text-gradient-accent [--accent:var(--brand-secondary)]">{hero.titleHighlight}</span>
-          </motion.h1>
+          </h1>
 
           <motion.p
             initial={{ opacity: 0, y: 16 }}
@@ -269,6 +265,10 @@ export function HeroSection() {
                 <img
                   src={backgroundSrc}
                   alt=""
+                  width={1600}
+                  height={900}
+                  fetchPriority="high"
+                  decoding="async"
                   className="size-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/20" />
@@ -316,19 +316,21 @@ export function HeroSection() {
           </div>
         </Reveal>
 
-        <Reveal y={30} delay={0.2} className="mt-12">
-          <div className="grid grid-cols-2 gap-3 rounded-2xl border border-border/60 bg-card/60 p-4 backdrop-blur-md sm:gap-4 lg:grid-cols-4">
-            {hero.stats.map((s) => (
-              <div key={s.label} className="flex flex-col items-center gap-1 px-2 py-2 text-center">
-                <span className="flex items-center gap-1.5 font-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-                  <span className="size-1.5 rounded-full" style={{ background: s.color }} aria-hidden />
-                  <Counter value={s.value} />
-                </span>
-                <span className="text-xs text-muted-foreground">{s.label}</span>
-              </div>
-            ))}
-          </div>
-        </Reveal>
+        {hero.stats.length > 0 ? (
+          <Reveal y={30} delay={0.2} className="mt-12">
+            <div className="grid grid-cols-2 gap-3 rounded-2xl border border-border/60 bg-card/60 p-4 backdrop-blur-md sm:gap-4 lg:grid-cols-4">
+              {hero.stats.map((s) => (
+                <div key={s.label} className="flex flex-col items-center gap-1 px-2 py-2 text-center">
+                  <span className="flex items-center gap-1.5 font-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
+                    <span className="size-1.5 rounded-full" style={{ background: s.color }} aria-hidden />
+                    <Counter value={s.value} />
+                  </span>
+                  <span className="text-xs text-muted-foreground">{s.label}</span>
+                </div>
+              ))}
+            </div>
+          </Reveal>
+        ) : null}
       </div>
     </section>
   );

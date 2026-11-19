@@ -16,6 +16,7 @@ export const metadata: Metadata = {
     template: "%s · املاک پالیز",
   },
   description: "سیستم مدیریت املاک پالیز — مشتریان، املاک و فعالیت‌ها.",
+  robots: { index: false, follow: false },
 };
 
 /**

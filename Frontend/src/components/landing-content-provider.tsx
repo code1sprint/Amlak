@@ -28,11 +28,18 @@ const LandingContext = React.createContext<LandingContextValue | null>(null);
 
 export function LandingContentProvider({
   children,
+  initialContent,
 }: {
   children: React.ReactNode;
+  /** Optional SSR-seeded CMS payload (home page). */
+  initialContent?: LandingContent | null;
 }) {
-  const [content, setContent] = React.useState<LandingContent>(DEFAULT_LANDING);
-  const [loading, setLoading] = React.useState(true);
+  const [content, setContent] = React.useState<LandingContent>(() =>
+    initialContent
+      ? landingService.mergeLandingWithDefaults(initialContent)
+      : DEFAULT_LANDING,
+  );
+  const [loading, setLoading] = React.useState(!initialContent);
   const [error, setError] = React.useState<string | null>(null);
 
   const refresh = React.useCallback(async () => {

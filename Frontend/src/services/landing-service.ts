@@ -118,6 +118,8 @@ export function mergeLandingWithDefaults(
       ...data.visibility,
       map: false,
       blog: false,
+      // No public mobile-app section until real store links exist (SEO/GEO).
+      mobile: false,
     },
     hero,
     trustedBy: { ...base.trustedBy, ...data.trustedBy },
@@ -152,7 +154,16 @@ export function mergeLandingWithDefaults(
     },
     mobile: { ...base.mobile, ...data.mobile },
     blog: { ...base.blog, ...data.blog },
-    faq: { ...base.faq, ...data.faq },
+    faq: {
+      ...base.faq,
+      ...data.faq,
+      items: (data.faq?.items ?? base.faq.items).filter(
+        (item) =>
+          !/اپلیکیشن موبایل|اندروید و\s*iOS|App Store|Google Play/i.test(
+            `${item.q} ${item.a}`,
+          ),
+      ),
+    },
     cta: { ...base.cta, ...data.cta },
     footer,
     id: data.id ?? base.id,

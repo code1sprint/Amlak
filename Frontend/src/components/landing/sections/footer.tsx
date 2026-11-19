@@ -2,19 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  Camera,
-  Send,
-  MessageCircle,
-  Globe,
-  MapPin,
-  Headphones,
-  type LucideIcon,
-} from "lucide-react";
+import { Send } from "lucide-react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { useAgency } from "@/components/agency-provider";
 import { useLandingContent } from "@/components/landing-content-provider";
+import {
+  buildAgencyContactRows,
+  buildAgencySocialLinks,
+} from "@/components/landing/agency-contact";
 
 function resolveFooterHref(href: string, label: string, isHome: boolean): string {
   const raw = (href || "").trim();
@@ -43,40 +39,8 @@ export function SiteFooter() {
     setIsHome(window.location.pathname === "/");
   }, []);
 
-  const contactRows: { label: string; icon: LucideIcon }[] = [
-    ...(agency.address
-      ? [{ label: agency.address, icon: MapPin }]
-      : []),
-    ...(agency.phone
-      ? [{ label: agency.phone, icon: Headphones }]
-      : []),
-    ...(agency.supportEmail || agency.email
-      ? [{ label: agency.supportEmail || agency.email, icon: Globe }]
-      : []),
-  ];
-
-  const socials: { icon: LucideIcon; label: string; href: string }[] = [
-    ...(agency.instagram
-      ? [{ icon: Camera, label: "اینستاگرام", href: agency.instagram }]
-      : []),
-    ...(agency.whatsapp
-      ? [
-          {
-            icon: MessageCircle,
-            label: "واتساپ",
-            href: agency.whatsapp.startsWith("http")
-              ? agency.whatsapp
-              : `https://wa.me/${agency.whatsapp.replace(/\D/g, "")}`,
-          },
-        ]
-      : []),
-    ...(agency.telegram
-      ? [{ icon: Send, label: "تلگرام", href: agency.telegram }]
-      : []),
-    ...(agency.website
-      ? [{ icon: Globe, label: "وب‌سایت", href: agency.website }]
-      : []),
-  ];
+  const contactRows = buildAgencyContactRows(agency);
+  const socials = buildAgencySocialLinks(agency);
 
   return (
     <footer className="relative overflow-hidden border-t border-border/60 bg-muted/20">
@@ -96,12 +60,18 @@ export function SiteFooter() {
 
             <ul className="mt-5 space-y-2">
               {contactRows.map((c) => (
-                <li
-                  key={c.label}
-                  className="flex items-center gap-2 text-xs text-muted-foreground"
-                >
+                <li key={c.key} className="flex items-center gap-2 text-xs text-muted-foreground">
                   <c.icon className="size-3.5 shrink-0 text-muted-foreground" />
-                  {c.label}
+                  {c.href ? (
+                    <a
+                      href={c.href}
+                      className="transition-colors hover:text-foreground"
+                    >
+                      {c.label}
+                    </a>
+                  ) : (
+                    c.label
+                  )}
                 </li>
               ))}
             </ul>
@@ -158,13 +128,13 @@ export function SiteFooter() {
             </div>
           ))}
 
-          <div className="col-span-2 md:col-span-1">
-            <h4 className="text-sm font-semibold text-foreground">ما را دنبال کنید</h4>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {socials.length > 0 ? (
-                socials.map((s) => (
+          {socials.length > 0 ? (
+            <div className="col-span-2 md:col-span-1">
+              <h4 className="text-sm font-semibold text-foreground">ما را دنبال کنید</h4>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {socials.map((s) => (
                   <a
-                    key={s.label}
+                    key={s.key}
                     href={s.href}
                     target="_blank"
                     rel="noreferrer"
@@ -173,12 +143,10 @@ export function SiteFooter() {
                   >
                     <s.icon className="size-4" />
                   </a>
-                ))
-              ) : (
-                <p className="text-xs text-muted-foreground">به‌زودی</p>
-              )}
+                ))}
+              </div>
             </div>
-          </div>
+          ) : null}
         </div>
 
         <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-border/60 pt-6 sm:flex-row">

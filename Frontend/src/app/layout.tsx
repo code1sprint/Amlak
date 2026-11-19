@@ -10,12 +10,11 @@ import {
   agencyIconMetadata,
   fetchAgencyForMetadata,
 } from "@/lib/agency-icons";
+import { publicLayoutMetadataBase } from "@/lib/seo/metadata";
 
 /**
- * Vazirmatn — Core high-usage weights preloaded for instant above-the-fold render:
- *   • Regular (400) → Body text
- *   • Medium  (500) → Form controls, badges, buttons
- *   • Bold    (700) → Titles and headings
+ * Vazirmatn — preload ONLY 400/500/700 (S7). Extra weights were preloading 9 TTF in prod.
+ * Prefer font-bold (700) over font-extrabold/black on public first paint.
  */
 const vazirmatn = localFont({
   src: [
@@ -26,24 +25,6 @@ const vazirmatn = localFont({
   variable: "--font-vazirmatn",
   display: "swap",
   preload: true,
-});
-
-/**
- * Secondary weights loaded on-demand (preload: false) to prevent downloading
- * 1.5MB of unused font files during initial page load.
- */
-const vazirmatnExtended = localFont({
-  src: [
-    { path: "../../public/Fonts/Vazirmatn-Thin.ttf", weight: "100", style: "normal" },
-    { path: "../../public/Fonts/Vazirmatn-ExtraLight.ttf", weight: "200", style: "normal" },
-    { path: "../../public/Fonts/Vazirmatn-Light.ttf", weight: "300", style: "normal" },
-    { path: "../../public/Fonts/Vazirmatn-SemiBold.ttf", weight: "600", style: "normal" },
-    { path: "../../public/Fonts/Vazirmatn-ExtraBold.ttf", weight: "800", style: "normal" },
-    { path: "../../public/Fonts/Vazirmatn-Black.ttf", weight: "900", style: "normal" },
-  ],
-  variable: "--font-vazirmatn-extended",
-  display: "swap",
-  preload: false,
 });
 
 export const viewport: Viewport = {
@@ -60,9 +41,10 @@ export const viewport: Viewport = {
 export async function generateMetadata(): Promise<Metadata> {
   const agency = await fetchAgencyForMetadata();
   return {
+    ...publicLayoutMetadataBase(),
     title: "املاک پالیز | خرید، فروش و اجاره املاک",
     description:
-      "جستجوی هوشمند املاک، نقشهٔ تعاملی و مشاوران حرفه‌ای در املاک پالیز — خرید، فروش و اجاره با استانداردی لوکس.",
+      "جستجو و معرفی فایل‌های تأییدشده، مشاوران متخصص و مسیر شفاف معامله در املاک پالیز؛ خرید خانه، اجاره آپارتمان، رهن و ویلا با کارت عمومی قابل مشاهده.",
     icons: agencyIconMetadata(agency),
     manifest: "/manifest.webmanifest",
     appleWebApp: {
@@ -83,7 +65,7 @@ export default function RootLayout({
       lang="fa"
       dir="rtl"
       suppressHydrationWarning
-      className={`${vazirmatn.variable} ${vazirmatnExtended.variable} h-full antialiased`}
+      className={`${vazirmatn.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider

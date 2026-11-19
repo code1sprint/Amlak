@@ -9,8 +9,8 @@ func DefaultPalizLanding() *Landing {
 		Key: SingletonKey,
 		SEO: SEO{
 			Title:       "املاک پالیز | خرید، فروش و اجاره املاک",
-			Description: "جستجوی هوشمند املاک، نقشهٔ تعاملی و مشاوران حرفه‌ای در املاک پالیز — خرید، فروش و اجاره با استانداردی لوکس.",
-			Keywords:    []string{"املاک پالیز", "املاک", "خرید خانه", "اجاره آپارتمان", "ویلا", "مشاور املاک", "پالیز"},
+			Description: "جستجو و معرفی فایل‌های تأییدشده، مشاوران متخصص و مسیر شفاف معامله در املاک پالیز؛ خرید خانه، اجاره آپارتمان، رهن و ویلا با کارت عمومی قابل مشاهده.",
+			Keywords:    []string{"املاک پالیز", "خرید خانه", "اجاره آپارتمان", "رهن", "ویلا", "مشاور املاک", "پالیز"},
 			OgImage:     "/Images/939-1600x900.webp",
 		},
 		NavLinks: []NavLink{
@@ -22,15 +22,15 @@ func DefaultPalizLanding() *Landing {
 		},
 		Visibility: SectionVisibility{
 			Hero: true, TrustedBy: true, SmartSearch: true, Featured: true, Map: false,
-			Categories: true, Why: true, Workflow: true, Analytics: true, Testimonials: true,
-			Agents: true, Mobile: true, Blog: false, FAQ: true, CTA: true,
+			Categories: true, Why: true, Workflow: true, Analytics: false, Testimonials: true,
+			Agents: true, Mobile: false, Blog: false, FAQ: true, CTA: true,
 		},
 		Hero: HeroContent{
 			Eyebrow:            "پلتفرم هوشمند خرید، فروش و اجاره املاک",
 			TitleLine1:         "خانهٔ رویایی‌تان،",
 			TitleHighlight:     "اینجا پیدا می‌شود",
-			Subtitle:           "هزاران ملک تأییدشده، نقشهٔ تعاملی و مشاوران حرفه‌ای؛ املاک پالیز تجربه‌ای شفاف، سریع و امن از اولین جستجو تا تحویل کلید را برایتان رقم می‌زند.",
-			TrustLabel:         "مورد اعتماد بیش از ۱۲٬۵۰۰ مشتری",
+			Subtitle:           "فایل‌های تأییدشده، نقشهٔ تعاملی و مشاوران حرفه‌ای؛ املاک پالیز تجربه‌ای شفاف و امن از اولین جستجو تا تحویل کلید را برایتان رقم می‌زند.",
+			TrustLabel:         "همراه شما در مسیر معاملهٔ شفاف",
 			BackgroundImage:    "/Images/939-1600x900.webp",
 			LiveBadge:          "به‌روزرسانی لحظه‌ای املاک",
 			BannerTitle:        "ملک دلخواهتان را پیدا نکردید؟",
@@ -42,12 +42,7 @@ func DefaultPalizLanding() *Landing {
 			SearchPlaceholder1: "شهر یا محله موردنظر…",
 			SearchPlaceholder2: "نوع ملک (آپارتمان، ویلا…)",
 			SearchButtonLabel:  "جستجو",
-			Stats: []StatItem{
-				{Value: 8920, Label: "ملک فعال", Color: "var(--brand-primary)"},
-				{Value: 3240, Label: "معامله موفق", Color: "var(--chart-emerald)"},
-				{Value: 12500, Label: "مشتری راضی", Color: "var(--brand-secondary)"},
-				{Value: 180, Label: "مشاور حرفه‌ای", Color: "var(--chart-amber)"},
-			},
+			Stats:              []StatItem{},
 			FloatingCards: []HeroFloatingCard{
 				{Title: "ویلا دوبلکس نیاوران", Place: "نیاوران، تهران", Price: "۲۵ میلیارد", Tag: "فروش", Color: "var(--chart-amber)", Img: "/Images/216-400x300.webp"},
 				{Title: "آپارتمان لوکس سعادت‌آباد", Place: "سعادت‌آباد، تهران", Price: "۸٫۲ میلیارد", Tag: "فروش", Color: "var(--brand-secondary)", Img: "/Images/689-400x300.webp"},
@@ -124,7 +119,7 @@ func DefaultPalizLanding() *Landing {
 				{Title: "معاملات سریع", Desc: "با ابزار هوشمند تطبیق و فرایند روان، ملک دلخواه را در کمترین زمان پیدا و معامله کنید.", Icon: "Zap", Accent: "var(--chart-emerald)"},
 				{Title: "پشتیبانی حقوقی", Desc: "کارشناسان حقوقی املاک پالیز در تنظیم قرارداد و انتقال سند کنار شما هستند؛ امنیت کامل معامله.", Icon: "Scale", Accent: "var(--chart-amber)"},
 				{Title: "سرمایه‌گذاری امن", Desc: "تحلیل بازار و مناطق پررشد، تصمیم سرمایه‌گذاری شما را داده‌محور و مطمئن می‌کند.", Icon: "PieChart", Accent: "var(--chart-rose)"},
-				{Title: "پشتیبانی ۲۴/۷", Desc: "هر ساعت از شبانه‌روز، تیم پشتیبانی املاک پالیز از طریق چت، تماس و اپلیکیشن پاسخگوی شماست.", Icon: "Headphones", Accent: "var(--chart-cyan)"},
+				{Title: "پشتیبانی ۲۴/۷", Desc: "تیم پشتیبانی املاک پالیز از طریق چت و تماس پاسخگوی شماست.", Icon: "Headphones", Accent: "var(--chart-cyan)"},
 			},
 			Secondary: []WhySecondaryItem{
 				{Icon: "FileCheck2", Title: "اسناد شفاف", Desc: "بررسی کامل مدارک"},
@@ -149,15 +144,10 @@ func DefaultPalizLanding() *Landing {
 		Analytics: AnalyticsContent{
 			SectionHeading: SectionHeading{
 				Eyebrow: "اعداد پالیز", Title: "اعتماد، در اعداد دیده می‌شود", TitleHighlight: "اعداد",
-				Description: "هر روز هزاران نفر به املاک پالیز اعتماد می‌کنند تا مهم‌ترین تصمیم مالی زندگی‌شان را بگیرند.",
+				Description: "آمار عمومی پس از تأیید کسب‌وکار در این بخش نمایش داده می‌شود.",
 			},
-			Stats: []StatItem{
-				{Value: 5000, Suffix: "+", Label: "ملک فعال", Color: "var(--chart-blue)"},
-				{Value: 1500, Suffix: "+", Label: "مشتری راضی", Color: "var(--chart-violet)"},
-				{Value: 320, Suffix: "+", Label: "معامله موفق", Color: "var(--chart-emerald)"},
-				{Value: 98, Suffix: "٪", Label: "رضایت مشتریان", Color: "var(--chart-amber)"},
-			},
-			ChartTitle: "روند معاملات", ChartSubtitle: "مقایسهٔ ۸ ماه اخیر", ChartTrend: "+۳۲٪",
+			Stats:      []StatItem{},
+			ChartTitle: "روند معاملات", ChartSubtitle: "مقایسهٔ ۸ ماه اخیر", ChartTrend: "",
 			BarTitle: "املاک به تفکیک نوع", BarSubtitle: "توزیع موجودی",
 		},
 		Testimonials: TestimonialsContent{
@@ -215,8 +205,7 @@ func DefaultPalizLanding() *Landing {
 				{Q: "آیا بازدید آنلاین و حضوری ملک امکان‌پذیر است؟", A: "بله. برای هر ملک می‌توانید بازدید مجازی و گالری تصاویر را ببینید و سپس بازدید حضوری را به‌صورت آنلاین با هماهنگی مشاور رزرو کنید."},
 				{Q: "هزینه خدمات املاک پالیز برای خریدار و فروشنده چقدر است؟", A: "مشاوره اولیه و جستجوی املاک کاملاً رایگان است. کارمزد معامله مطابق تعرفه رسمی سازمان نظام املاک محاسبه و پیش از عقد قرارداد شفاف اعلام می‌شود."},
 				{Q: "آیا املاک پالیز از نظر سندی و حقوقی تأییدشده هستند؟", A: "بله. تمام املاک پیش از انتشار، از نظر سندی و حقوقی توسط کارشناسان املاک پالیز بررسی می‌شوند و در تنظیم قرارداد نیز تیم حقوقی همراه شماست."},
-				{Q: "چگونه ملک خودم را برای فروش یا اجاره ثبت کنم؟", A: "با ثبت‌نام در پنل کاربری، ملک خود را همراه با تصاویر و مشخصات ثبت کنید. کارشناسان املاک پالیز پس از تأیید، ملک شما را در معرض دید هزاران خریدار قرار می‌دهند."},
-				{Q: "آیا اپلیکیشن موبایل املاک پالیز در دسترس است؟", A: "بله. اپلیکیشن املاک پالیز برای اندروید و iOS در دسترس است تا جستجو، بازدید و پیگیری املاک را هر زمان و هر کجا انجام دهید."},
+				{Q: "چگونه ملک خودم را برای فروش یا اجاره ثبت کنم؟", A: "با هماهنگی مشاوران املاک پالیز، ملک خود را همراه با تصاویر و مشخصات ثبت کنید. پس از تأیید، کارت عمومی ملک در سایت قابل مشاهده خواهد بود."},
 			},
 		},
 		CTA: CTAContent{
@@ -228,7 +217,7 @@ func DefaultPalizLanding() *Landing {
 			SecondaryLabel: "ثبت ملک من", SecondaryHref: "#agents",
 			Footnote: "بدون هزینهٔ پنهان · مشاورهٔ رایگان · پشتیبانی ۲۴/۷",
 			Cards: []CTACard{
-				{Title: "جستجوی ملک", Desc: "هزاران ملک تأییدشده", Href: "#featured", Icon: "Search", Accent: "var(--chart-blue)"},
+				{Title: "جستجوی ملک", Desc: "فایل‌های ویژهٔ تأییدشده", Href: "#featured", Icon: "Search", Accent: "var(--chart-blue)"},
 				{Title: "مشاوره تخصصی", Desc: "گفتگو با مشاور املاک پالیز", Href: "#agents", Icon: "Headphones", Accent: "var(--chart-violet)"},
 				{Title: "ثبت ملک شما", Desc: "ملک خود را منتشر کنید", Href: "#cta", Icon: "Building2", Accent: "var(--chart-emerald)"},
 				{Title: "رزرو بازدید", Desc: "هماهنگی بازدید حضوری", Href: "#cta", Icon: "CalendarCheck", Accent: "var(--chart-amber)"},
