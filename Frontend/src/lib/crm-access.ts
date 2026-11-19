@@ -8,6 +8,17 @@ export function isCrmManagerRole(
 }
 
 /**
+ * Agency-wide KPI / reports scope: managers always, or any role with REPORTS:VIEW_ORG.
+ * Pass `hasViewOrg` from `hasPermission(REPORTS, VIEW_ORG)`.
+ */
+export function canViewOrgReports(
+  role: string | UserRole | null | undefined,
+  hasViewOrg: boolean,
+): boolean {
+  return isCrmManagerRole(role) || hasViewOrg;
+}
+
+/**
  * Who may pick another staff member as «مشاور مسئول» / activity assignee.
  * CONSULTANT and ASSISTANT are locked to themselves.
  */

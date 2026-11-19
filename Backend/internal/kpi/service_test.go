@@ -1,12 +1,15 @@
 package kpi
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"github.com/soheil/amlak/backend/internal/lead"
+	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/bizhours"
 	"github.com/soheil/amlak/backend/pkg/jalali"
+	"github.com/soheil/amlak/backend/pkg/requestctx"
 )
 
 func TestMedian(t *testing.T) {
@@ -228,3 +231,46 @@ func TestIncompleteHistory_EstimatedFlag(t *testing.T) {
 }
 
 func ptrTime(t time.Time) *time.Time { return &t }
+
+type stubPerms struct {
+	ok  bool
+	err error
+}
+
+func (s stubPerms) HasPermission(_ context.Context, _, _, _ string) (bool, error) {
+	return s.ok, s.err
+}
+
+func TestCanViewOrg(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name string
+		role string
+		uid  string
+		perm *stubPerms
+		want bool
+	}{
+		{name: "manager_always", role: user.RoleManager, uid: "m1", want: true},
+		{name: "super_admin_always", role: user.RoleSuperAdmin, uid: "sa", want: true},
+		{name: "assistant_without_perm", role: user.RoleAssistant, uid: "a1", perm: &stubPerms{ok: false}, want: false},
+		{name: "assistant_with_view_org", role: user.RoleAssistant, uid: "a1", perm: &stubPerms{ok: true}, want: true},
+		{name: "consultant_with_view_org", role: user.RoleConsultant, uid: "c1", perm: &stubPerms{ok: true}, want: true},
+		{name: "nil_perms_non_manager", role: user.RoleAssistant, uid: "a1", want: false},
+	}
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var checker PermissionChecker
+			if tc.perm != nil {
+				checker = tc.perm
+			}
+			svc := &service{perms: checker}
+			ctx := requestctx.WithUserRole(requestctx.WithUserID(context.Background(), tc.uid), tc.role)
+			if got := svc.canViewOrg(ctx); got != tc.want {
+				t.Fatalf("canViewOrg=%v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+

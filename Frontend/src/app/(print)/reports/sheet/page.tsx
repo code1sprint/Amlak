@@ -10,7 +10,7 @@ import { getKpi } from "@/services/kpi-service";
 import { useAgency } from "@/components/agency-provider";
 import { usePermissionStore } from "@/store/permission-store";
 import { useUserStore } from "@/store/user-store";
-import { isCrmManagerRole } from "@/lib/crm-access";
+import { canViewOrgReports } from "@/lib/crm-access";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared";
 import { buildPropertySheetBrand } from "@/modules/properties/property-sheet-data";
@@ -53,7 +53,10 @@ function ReportSheetContent() {
   const permissionsReady = usePermissionStore((s) => s.ready);
   const hasPermission = usePermissionStore((s) => s.hasPermission);
   const canView = hasPermission(PermissionModule.REPORTS, PermissionAction.VIEW);
-  const isManager = isCrmManagerRole(currentUser?.role);
+  const canViewOrg = canViewOrgReports(
+    currentUser?.role,
+    hasPermission(PermissionModule.REPORTS, PermissionAction.VIEW_ORG),
+  );
 
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -68,13 +71,13 @@ function ReportSheetContent() {
   }, [currentUser, setRole]);
 
   React.useEffect(() => {
-    if (isManager) void fetchUsers();
-  }, [isManager, fetchUsers]);
+    if (canViewOrg) void fetchUsers();
+  }, [canViewOrg, fetchUsers]);
 
   React.useEffect(() => {
     let active = true;
     const { from, to } = reportRangeBounds(range);
-    const consultantId = isManager && consultantParam ? consultantParam : undefined;
+    const consultantId = canViewOrg && consultantParam ? consultantParam : undefined;
     setLoading(true);
     setError(null);
     getKpi({ from, to, consultantId })
@@ -93,7 +96,7 @@ function ReportSheetContent() {
     return () => {
       active = false;
     };
-  }, [range, consultantParam, isManager]);
+  }, [range, consultantParam, canViewOrg]);
 
   const brand = buildPropertySheetBrand(agency);
   const consultantName = consultantParam

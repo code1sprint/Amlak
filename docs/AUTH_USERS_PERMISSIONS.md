@@ -41,12 +41,14 @@
 | `ASSISTANT` | دستیار |
 
 ### Modules
-`CUSTOMERS` · `PROPERTIES` · `ACTIVITIES` · `LEADS` · `DEALS` · `REPORTS` · `USERS` · `SETTINGS`
+`CUSTOMERS` · `PROPERTIES` · `ACTIVITIES` · `LEADS` · `DEALS` · `REPORTS` · `USERS` · `SETTINGS` · `CHAT` · `MARKETING`
 
 ### Actions
-`VIEW` · `CREATE` · `UPDATE` · `DELETE` · `EXPORT` · `DOWNLOAD` · `PRINT` · `REASSIGN`
+`VIEW` · `CREATE` · `UPDATE` · `DELETE` · `EXPORT` · `DOWNLOAD` · `PRINT` · `REASSIGN` · `VIEW_ORG`
 
 `REASSIGN` روی ماژول‌های `LEADS` و `DEALS`: انتقال مالکیت (`assignedConsultantId` / `primaryConsultantId`) به کاربر دیگر. Seed پیش‌فرض فقط برای `SUPER_ADMIN` و `MANAGER`.
+
+`VIEW_ORG` روی ماژول `REPORTS`: مشاهده KPI/گزارش با دانهٔ سازمانی (کل آژانس). مدیران ارشد/مدیر بدون این مجوز هم سازمانی می‌بینند (بر اساس نقش). Seed پیش‌فرض فقط برای `SUPER_ADMIN` و `MANAGER`؛ برای `CONSULTANT` / `ASSISTANT` پیش‌فرض خاموش است و از ماتریس مجوزها روشن می‌شود.
 
 ### Row-level visibility (Leads / Deals)
 

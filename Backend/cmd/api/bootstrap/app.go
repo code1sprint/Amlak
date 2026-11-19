@@ -190,7 +190,7 @@ func NewApp(ctx context.Context) (*App, error) {
 	activityHandler := activity.NewHandler(activityService)
 
 	kpiRepo := kpi.NewRepository(mongoDB)
-	kpiService := kpi.NewService(kpiRepo)
+	kpiService := kpi.NewService(kpiRepo, permService)
 	kpiHandler := kpi.NewHandler(kpiService)
 
 	activityLogRepo := activitylog.NewRepository(mongoDB)

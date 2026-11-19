@@ -28,11 +28,19 @@ import {
   DEAL_TYPE_LABELS,
   LEAD_STAGE_LABELS,
 } from "@/constants";
-import { ActivityType, DealType, FollowUpStatus, type KpiResponse } from "@/types";
-import { isCrmManagerRole } from "@/lib/crm-access";
+import {
+  ActivityType,
+  DealType,
+  FollowUpStatus,
+  PermissionAction,
+  PermissionModule,
+  type KpiResponse,
+} from "@/types";
+import { canViewOrgReports, isCrmManagerRole } from "@/lib/crm-access";
 import { getKpi } from "@/services/kpi-service";
 import * as notify from "@/services/notification-service";
 import type { StaffNotification } from "@/services/notification-service";
+import { usePermissionStore } from "@/store/permission-store";
 import { useUserStore } from "@/store/user-store";
 import { PageHeader, type Breadcrumb } from "@/components/shared";
 import {
@@ -149,11 +157,16 @@ export default function ReportsPage() {
   const currentUser = useUserStore((s) => s.currentUser);
   const users = useUserStore((s) => s.assignees);
   const fetchUsers = useUserStore((s) => s.fetchAssignees);
+  const hasPermission = usePermissionStore((s) => s.hasPermission);
   const isManager = isCrmManagerRole(currentUser?.role);
+  const canViewOrg = canViewOrgReports(
+    currentUser?.role,
+    hasPermission(PermissionModule.REPORTS, PermissionAction.VIEW_ORG),
+  );
 
   React.useEffect(() => {
-    if (isManager) void fetchUsers();
-  }, [isManager, fetchUsers]);
+    if (canViewOrg) void fetchUsers();
+  }, [canViewOrg, fetchUsers]);
 
   React.useEffect(() => {
     if (!isManager) {
@@ -189,7 +202,7 @@ export default function ReportsPage() {
     getKpi({
       from,
       to,
-      consultantId: isManager && consultantId !== "all" ? consultantId : undefined,
+      consultantId: canViewOrg && consultantId !== "all" ? consultantId : undefined,
     })
       .then((res) => {
         if (!active) return;
@@ -206,11 +219,11 @@ export default function ReportsPage() {
     return () => {
       active = false;
     };
-  }, [dateRange, consultantId, isManager]);
+  }, [dateRange, consultantId, canViewOrg]);
 
   function openReportSheet() {
     const params = new URLSearchParams({ range: dateRange });
-    if (isManager && consultantId !== "all") params.set("consultant", consultantId);
+    if (canViewOrg && consultantId !== "all") params.set("consultant", consultantId);
     window.open(`/reports/sheet?${params.toString()}`, "_blank", "noopener,noreferrer");
   }
 
@@ -231,7 +244,7 @@ export default function ReportsPage() {
 
   const totals = closedTotals(kpi);
   const activityTotal = sumCounts(kpi?.activitiesByType);
-  const showOrg = isManager && kpi?.scope === "org";
+  const showOrg = canViewOrg && kpi?.scope === "org";
 
   const activityChartData = React.useMemo(
     () =>
@@ -374,7 +387,7 @@ export default function ReportsPage() {
               />
             ),
           },
-          ...(isManager
+          ...(canViewOrg
             ? [
                 {
                   id: "consultant",

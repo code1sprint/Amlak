@@ -52,7 +52,7 @@ func DefaultPermissions() []*permission.Permission {
 		{user.RoleSuperAdmin, permission.ModuleActivities, all},
 		{user.RoleSuperAdmin, permission.ModuleLeads, all},
 		{user.RoleSuperAdmin, permission.ModuleDeals, all},
-		{user.RoleSuperAdmin, permission.ModuleReports, []string{permission.ActionView, permission.ActionExport, permission.ActionDownload, permission.ActionPrint}},
+		{user.RoleSuperAdmin, permission.ModuleReports, []string{permission.ActionView, permission.ActionExport, permission.ActionDownload, permission.ActionPrint, permission.ActionViewOrg}},
 		{user.RoleSuperAdmin, permission.ModuleUsers, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionDelete, permission.ActionExport}},
 		{user.RoleSuperAdmin, permission.ModuleSettings, []string{permission.ActionView, permission.ActionUpdate}},
 		{user.RoleSuperAdmin, permission.ModuleChat, all},
@@ -63,7 +63,7 @@ func DefaultPermissions() []*permission.Permission {
 		{user.RoleManager, permission.ModuleActivities, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionDelete, permission.ActionExport}},
 		{user.RoleManager, permission.ModuleLeads, all},
 		{user.RoleManager, permission.ModuleDeals, all},
-		{user.RoleManager, permission.ModuleReports, []string{permission.ActionView, permission.ActionExport, permission.ActionDownload, permission.ActionPrint}},
+		{user.RoleManager, permission.ModuleReports, []string{permission.ActionView, permission.ActionExport, permission.ActionDownload, permission.ActionPrint, permission.ActionViewOrg}},
 		{user.RoleManager, permission.ModuleUsers, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate}},
 		{user.RoleManager, permission.ModuleSettings, []string{permission.ActionView, permission.ActionUpdate}},
 		{user.RoleManager, permission.ModuleChat, []string{permission.ActionView, permission.ActionCreate, permission.ActionUpdate, permission.ActionDelete, permission.ActionDownload}},
@@ -142,6 +142,13 @@ func Run(ctx context.Context, users user.Service, perms permission.Service) erro
 	// ensure other roles keep the seed default so the dashboard is not 403.
 	for _, role := range []string{user.RoleManager, user.RoleConsultant, user.RoleAssistant} {
 		if err := perms.EnsureActions(ctx, role, permission.ModuleReports, permission.ActionView); err != nil {
+			return err
+		}
+	}
+	// REPORTS:VIEW_ORG — agency-wide KPI for managers (role already sees org; keep matrix in sync).
+	// Not granted to CONSULTANT/ASSISTANT by default; toggle in permissions UI when needed.
+	for _, role := range []string{user.RoleSuperAdmin, user.RoleManager} {
+		if err := perms.EnsureActions(ctx, role, permission.ModuleReports, permission.ActionViewOrg); err != nil {
 			return err
 		}
 	}

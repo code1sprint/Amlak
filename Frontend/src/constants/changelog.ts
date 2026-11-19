@@ -8,10 +8,44 @@ export const CHANGELOG_STORAGE_KEY = "amlak_crm_last_seen_changelog_version";
  */
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
   {
+    version: "1.6.1",
+    date: "۱۴۰۵/۰۸/۲۸",
+    title: "زیربنای SEO/GEO سایت عمومی، مجوز گزارش سازمانی، و رفع میکروفون چت",
+    badge: "جدید",
+    summary:
+      "در این نسخه زیربنای SEO و GEO سایت عمومی (metadata، robots/sitemap، JSON-LD، SSR لیستینگ و جلوگیری از نشت CRM)، مجوز دانه‌ای گزارش سازمانی (VIEW_ORG)، بازطراحی بنتوی «چرا ما»، و رفع مسدود شدن ضبط صوت چت افزوده شد.",
+    items: [
+      {
+        type: "feature",
+        title: "زیربنای SEO و GEO سایت عمومی",
+        description:
+          "metadataBase و OG مطلق، robots/sitemap میزبان‌آگاه، JSON-LD سرورساید، SSR لیستینگ‌ها با 404 واقعی، redirect/noindex مسیرهای CRM، پاک‌سازی overclaim لندینگ، و بهینه‌سازی فونت و LCP هیرو.",
+      },
+      {
+        type: "feature",
+        title: "مجوز گزارش سازمانی (REPORTS:VIEW_ORG)",
+        description:
+          "اعطای دید سازمانی KPI، داشبورد و برگه چاپ گزارش به نقش‌های غیرمدیر از طریق ماتریس مجوزها؛ مدیران همچنان بر اساس نقش سازمانی می‌بینند و مشاور/دستیار به‌صورت پیش‌فرض شخصی می‌مانند.",
+      },
+      {
+        type: "improvement",
+        title: "بازطراحی بنتوی بخش «چرا ما» در لندینگ",
+        description:
+          "چیدمان واکنش‌گرای ۴ ستونه با کارت قهرمان، کارت‌های عریض و کاشی‌ها، همراه با آمار اعتماد و چک‌لیست کوتاه اعتبارسنجی ملک.",
+      },
+      {
+        type: "fix",
+        title: "رفع بلاک شدن ضبط صوت چت (Permissions-Policy)",
+        description:
+          "اجازهٔ microphone=(self) در Nginx و API تا پیام صوتی چت کار کند؛ دوربین بسته و geolocation برای Live Location حفظ شد.",
+      },
+    ],
+  },
+  {
     version: "1.6.0",
     date: "۱۴۰۵/۰۸/۱۹",
     title: "سیستم سنجش کیفیت ۱۰۰ امتیازی فایل، ثبت سریع و روان ملک، و همگام‌سازی لندینگ",
-    badge: "جدید",
+    badge: "پایدار",
     summary:
       "در این نسخه سیستم نمره‌دهی و سنجش جامعیت ۱۰۰ امتیازی فایل‌های ملکی با ویجت ارتقای کیفیت، ثبت سریع و منعطف فایل بدون فیلدهای مسدودکننده، همگام‌سازی دوطرفه انتشار با لندینگ، و ماک‌آپ‌های تعاملی دانشنامه افزوده شد.",
     items: [

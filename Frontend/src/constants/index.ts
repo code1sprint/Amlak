@@ -1425,6 +1425,7 @@ export const PERMISSION_ACTION_LABELS: Record<PermissionAction, string> = {
   [PermissionAction.DOWNLOAD]: "دانلود",
   [PermissionAction.PRINT]: "چاپ",
   [PermissionAction.REASSIGN]: "انتقال مالکیت",
+  [PermissionAction.VIEW_ORG]: "گزارش سازمانی",
 };
 
 export const PERMISSION_MODULE_LABELS: Record<PermissionModule, string> = {

@@ -11,14 +11,20 @@
 import * as React from "react";
 import { reportRangeBounds } from "@/modules/reports/report-range";
 
-import { isCrmManagerRole } from "@/lib/crm-access";
+import { canViewOrgReports } from "@/lib/crm-access";
 import * as activityService from "@/services/activity-service";
 import * as customerService from "@/services/customer-service";
 import { getKpi } from "@/services/kpi-service";
 import * as propertyService from "@/services/property-service";
 import * as userService from "@/services/user-service";
+import { usePermissionStore } from "@/store/permission-store";
 import { useUserStore } from "@/store/user-store";
-import { DealType, UserRole } from "@/types";
+import {
+  DealType,
+  PermissionAction,
+  PermissionModule,
+  UserRole,
+} from "@/types";
 import type { Activity, Customer, KpiResponse, Property, User } from "@/types";
 
 /* ----------------------------------------------------------------------------
@@ -230,7 +236,11 @@ async function resolveCustomerNames(
 
 export function useDashboardData(rangePreset: string = "month"): DashboardData {
   const currentUser = useUserStore((s) => s.currentUser);
-  const isManager = isCrmManagerRole(currentUser?.role);
+  const hasPermission = usePermissionStore((s) => s.hasPermission);
+  const canViewOrg = canViewOrgReports(
+    currentUser?.role,
+    hasPermission(PermissionModule.REPORTS, PermissionAction.VIEW_ORG),
+  );
 
   const [kpiLoading, setKpiLoading] = React.useState(true);
   const [listsLoading, setListsLoading] = React.useState(true);
@@ -294,7 +304,7 @@ export function useDashboardData(rangePreset: string = "month"): DashboardData {
             sortBy: "createdAt",
             sortOrder: "desc",
           }),
-          isManager
+          canViewOrg
             ? userService.getActiveUsers().catch(() => [] as User[])
             : Promise.resolve([] as User[]),
         ]);
@@ -332,11 +342,11 @@ export function useDashboardData(rangePreset: string = "month"): DashboardData {
     return () => {
       cancelled = true;
     };
-  }, [isManager]);
+  }, [canViewOrg]);
 
   const leaderboard = React.useMemo(
-    () => (isManager ? buildConsultantLeaderboard(kpi, lists?.users ?? []) : []),
-    [isManager, kpi, lists?.users],
+    () => (canViewOrg ? buildConsultantLeaderboard(kpi, lists?.users ?? []) : []),
+    [canViewOrg, kpi, lists?.users],
   );
 
   return {

@@ -128,8 +128,9 @@ func SecureHeaders() echo.MiddlewareFunc {
 			h.Set("X-Content-Type-Options", "nosniff")
 			h.Set("X-Frame-Options", "DENY")
 			h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
-			// geolocation=(self) — required for staff Live Location; () would block it.
-			h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)")
+			// microphone=(self) — chat voice notes; geolocation=(self) — Live Location.
+			// Empty allowlists () would block those features in the browser.
+			h.Set("Permissions-Policy", "camera=(), microphone=(self), geolocation=(self)")
 			h.Set("Cross-Origin-Opener-Policy", "same-origin")
 			// API responses are not HTML; a restrictive CSP still helps if content-type is confused.
 			h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'")

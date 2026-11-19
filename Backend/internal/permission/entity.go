@@ -22,6 +22,8 @@ const (
 	ActionDownload = "DOWNLOAD"
 	ActionPrint    = "PRINT"
 	ActionReassign = "REASSIGN"
+	// ActionViewOrg grants agency-wide (org-scope) KPI/reports for non-manager roles.
+	ActionViewOrg = "VIEW_ORG"
 )
 
 var AllModules = []string{
@@ -46,6 +48,7 @@ var AllActions = []string{
 	ActionDownload,
 	ActionPrint,
 	ActionReassign,
+	ActionViewOrg,
 }
 
 type Permission struct {

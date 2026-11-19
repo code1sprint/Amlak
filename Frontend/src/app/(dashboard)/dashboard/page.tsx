@@ -15,12 +15,18 @@ import { RecentProperties } from "@/modules/dashboard/recent-properties";
 import { ConsultantLeaderboard } from "@/modules/dashboard/consultant-leaderboard";
 import { FollowUpTeamPulse } from "@/modules/dashboard/follow-up-team-pulse";
 import { FollowUpCueBanner } from "@/modules/followups/follow-up-cue-banner";
-import { isCrmManagerRole } from "@/lib/crm-access";
+import { canViewOrgReports } from "@/lib/crm-access";
+import { usePermissionStore } from "@/store/permission-store";
 import { useUserStore } from "@/store/user-store";
 import { BarChart, DonutChart, Heatmap, MetricCardSkeleton } from "@/components/analytics";
 import type { ChartColor } from "@/components/analytics/types/analytics";
 import { ACTIVITY_TYPE_LABELS, DEAL_TYPE_LABELS } from "@/constants";
-import { ActivityType, DealType } from "@/types";
+import {
+  ActivityType,
+  DealType,
+  PermissionAction,
+  PermissionModule,
+} from "@/types";
 
 const PALETTE: ChartColor[] = ["blue", "violet", "emerald", "amber", "rose", "cyan"];
 
@@ -56,7 +62,11 @@ export default function DashboardPage() {
     users,
   } = useDashboardData(dateRange);
   const currentUser = useUserStore((s) => s.currentUser);
-  const isManager = isCrmManagerRole(currentUser?.role);
+  const hasPermission = usePermissionStore((s) => s.hasPermission);
+  const canViewOrg = canViewOrgReports(
+    currentUser?.role,
+    hasPermission(PermissionModule.REPORTS, PermissionAction.VIEW_ORG),
+  );
 
   const activityChartData = React.useMemo(
     () =>
@@ -177,7 +187,7 @@ export default function DashboardPage() {
         <DashboardMetrics kpi={kpi} />
       )}
 
-      {isManager ? (
+      {canViewOrg ? (
         <FollowUpTeamPulse
           activities={activities}
           users={users}
@@ -185,8 +195,8 @@ export default function DashboardPage() {
         />
       ) : null}
 
-      <div className={isManager ? "grid grid-cols-1 gap-4 lg:grid-cols-3" : "space-y-4"}>
-        <div className={isManager ? "lg:col-span-2" : undefined}>
+      <div className={canViewOrg ? "grid grid-cols-1 gap-4 lg:grid-cols-3" : "space-y-4"}>
+        <div className={canViewOrg ? "lg:col-span-2" : undefined}>
           <BarChart
             title="فعالیت‌های تکمیل‌شده"
             subtitle={`بر اساس نوع فعالیت در ${reportRangeLabel(dateRange)}`}
@@ -204,7 +214,7 @@ export default function DashboardPage() {
             status={kpiLoading ? "loading" : "success"}
           />
         </div>
-        {isManager ? (
+        {canViewOrg ? (
           <DonutChart
             title="معاملات بر اساس نوع"
             subtitle={`تعداد بسته‌شده در ${reportRangeLabel(dateRange)} — مشارکت جدا نمایش داده می‌شود`}
@@ -215,14 +225,14 @@ export default function DashboardPage() {
             status={kpiLoading ? "loading" : "success"}
           />
         ) : null}
-        <div className={isManager ? "lg:col-span-2" : undefined}>
+        <div className={canViewOrg ? "lg:col-span-2" : undefined}>
           <Heatmap
             title="نقشه حرارتی فعالیت‌ها"
             subtitle="حداکثر ۱۰۰۰ فعالیت اخیر، پنجرهٔ ۶۰ روز بر اساس زمان برنامه‌ریزی — روزهای قدیمی‌تر در حجم بالا ناقص‌اند. شاخص کلیدی نیست."
             data={heatmap}
           />
         </div>
-        {isManager ? (
+        {canViewOrg ? (
           <ConsultantLeaderboard
             ranking={leaderboard}
             loading={kpiLoading || listsLoading}

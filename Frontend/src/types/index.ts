@@ -570,6 +570,8 @@ export enum PermissionAction {
   DOWNLOAD = "DOWNLOAD",
   PRINT = "PRINT",
   REASSIGN = "REASSIGN",
+  /** Agency-wide (org-scope) KPI / reports for non-manager roles. */
+  VIEW_ORG = "VIEW_ORG",
 }
 
 /* ============================================================================

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/soheil/amlak/backend/internal/deal"
+	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/bizhours"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
@@ -17,6 +18,11 @@ const (
 	scopePersonal = "personal"
 )
 
+// PermissionChecker looks up module actions for the caller's role.
+type PermissionChecker interface {
+	HasPermission(ctx context.Context, role, module, action string) (bool, error)
+}
+
 type Service interface {
 	Get(ctx context.Context, q Query) (*Response, error)
 	EnsureIndexes(ctx context.Context) error
@@ -24,11 +30,12 @@ type Service interface {
 }
 
 type service struct {
-	repo Repository
+	repo  Repository
+	perms PermissionChecker
 }
 
-func NewService(repo Repository) Service {
-	return &service{repo: repo}
+func NewService(repo Repository, perms PermissionChecker) Service {
+	return &service{repo: repo, perms: perms}
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
@@ -43,6 +50,18 @@ func isManagerRole(role string) bool {
 	return role == user.RoleSuperAdmin || role == user.RoleManager
 }
 
+func (s *service) canViewOrg(ctx context.Context) bool {
+	role := requestctx.UserRole(ctx)
+	if isManagerRole(role) {
+		return true
+	}
+	if s.perms == nil {
+		return false
+	}
+	ok, err := s.perms.HasPermission(ctx, role, permission.ModuleReports, permission.ActionViewOrg)
+	return err == nil && ok
+}
+
 func (s *service) Get(ctx context.Context, q Query) (*Response, error) {
 	from, to, err := resolveRange(q.From, q.To, time.Now())
 	if err != nil {
@@ -51,7 +70,7 @@ func (s *service) Get(ctx context.Context, q Query) (*Response, error) {
 
 	consultantID := strings.TrimSpace(q.ConsultantID)
 	scope := scopeOrg
-	if !isManagerRole(requestctx.UserRole(ctx)) {
+	if !s.canViewOrg(ctx) {
 		consultantID = strings.TrimSpace(requestctx.UserID(ctx))
 		scope = scopePersonal
 	} else if consultantID != "" {
