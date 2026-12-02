@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Star, Quote, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ function FeaturedSlider({ items }: { items: LandingTestimonial[] }) {
   const [index, setIndex] = React.useState(0);
   const [dir, setDir] = React.useState(1);
   const count = items.length || 1;
+  const reduce = useReducedMotion();
 
   const go = React.useCallback(
     (next: number) => {
@@ -27,10 +28,10 @@ function FeaturedSlider({ items }: { items: LandingTestimonial[] }) {
   );
 
   React.useEffect(() => {
-    if (items.length < 2) return;
+    if (reduce || items.length < 2) return;
     const id = setInterval(() => setIndex((i) => (i + 1) % count), 5500);
     return () => clearInterval(id);
-  }, [count, items.length]);
+  }, [count, items.length, reduce]);
 
   const t = items[index];
   if (!t) return null;
@@ -46,10 +47,10 @@ function FeaturedSlider({ items }: { items: LandingTestimonial[] }) {
             <motion.figure
               key={index}
               custom={dir}
-              initial={{ opacity: 0, x: dir * 40, filter: "blur(6px)" }}
-              animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
-              exit={{ opacity: 0, x: dir * -40, filter: "blur(6px)" }}
-              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+              initial={{ opacity: 0, x: dir * 24 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: dir * -24 }}
+              transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
             >
               <blockquote className="text-pretty text-lg font-medium leading-9 text-foreground sm:text-xl">
                 «{t.quote}»

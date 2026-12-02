@@ -554,22 +554,22 @@ export const DEFAULT_LANDING: LandingContent = {
     "titleHighlight": "رویایی‌تان",
     "description": "همین حالا جستجو را آغاز کنید یا ملک خود را برای فروش و اجاره ثبت نمایید. مشاوران املاک پالیز رایگان همراه شما هستند.",
     "primaryLabel": "جستجوی املاک",
-    "primaryHref": "#featured",
-    "secondaryLabel": "ثبت ملک من",
-    "secondaryHref": "#agents",
+    "primaryHref": "/listings",
+    "secondaryLabel": "درباره ما",
+    "secondaryHref": "/about",
     "footnote": "بدون هزینهٔ پنهان · مشاورهٔ رایگان · پشتیبانی ۲۴/۷",
     "cards": [
       {
         "title": "جستجوی ملک",
         "desc": "فایل‌های ویژهٔ تأییدشده",
-        "href": "#featured",
+        "href": "/listings",
         "icon": "Search",
         "accent": "var(--chart-blue)"
       },
       {
-        "title": "مشاوره تخصصی",
-        "desc": "گفتگو با مشاور املاک پالیز",
-        "href": "#agents",
+        "title": "درباره پالیز",
+        "desc": "ماموریت، تیم و تماس",
+        "href": "/about",
         "icon": "Headphones",
         "accent": "var(--chart-violet)"
       },
@@ -600,7 +600,7 @@ export const DEFAULT_LANDING: LandingContent = {
         "links": [
           {
             "label": "املاک ویژه",
-            "href": "#featured"
+            "href": "/listings"
           },
           {
             "label": "دسته‌بندی املاک",

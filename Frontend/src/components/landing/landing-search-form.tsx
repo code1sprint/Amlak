@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Search, ChevronDown, Check, MapPin, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { Search, ChevronDown, Check, SlidersHorizontal, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { CTAButton } from "@/components/landing/ui/blocks";
@@ -115,6 +115,7 @@ export function LandingSearchForm({
   layoutId = "search-tab-pill",
   className,
   includeAllTab = false,
+  variant = "default",
 }: {
   search: LandingSmartSearch;
   initial?: LandingSearchParams;
@@ -123,7 +124,10 @@ export function LandingSearchForm({
   className?: string;
   /** When true, adds an «همه» tab so clearing deal-type filter is explicit. */
   includeAllTab?: boolean;
+  /** Narrow single-column layout for listings sticky sidebar / sheet. */
+  variant?: "default" | "sidebar";
 }) {
+  const isSidebar = variant === "sidebar";
   const baseTabs = search.tabs?.length ? search.tabs : [{ id: "buy", label: "خرید" }];
   const tabs = React.useMemo(
     () =>
@@ -184,14 +188,27 @@ export function LandingSearchForm({
         className,
       )}
     >
-      <div className="flex items-center gap-1 border-b border-border/60 bg-muted/30 p-2">
-        <div className="flex gap-1 rounded-xl bg-background p-1">
+      <div
+        className={cn(
+          "flex items-center gap-1 border-b border-border/60 bg-muted/30 p-2",
+          isSidebar && "w-full",
+        )}
+      >
+        <div
+          className={cn(
+            "flex gap-1 rounded-xl bg-background p-1",
+            isSidebar ? "w-full" : undefined,
+          )}
+        >
           {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className="relative rounded-lg px-5 py-1.5 text-sm font-medium transition-colors"
+              className={cn(
+                "relative rounded-lg py-1.5 text-sm font-medium transition-colors",
+                isSidebar ? "flex-1 px-2 text-center" : "px-5",
+              )}
               style={{ color: tab === t.id ? "var(--foreground)" : "var(--muted-foreground)" }}
             >
               {tab === t.id ? (
@@ -210,12 +227,21 @@ export function LandingSearchForm({
             </button>
           ))}
         </div>
-        <span className="ms-auto hidden items-center gap-1.5 rounded-lg bg-card px-3 py-1.5 text-xs text-muted-foreground sm:inline-flex">
-          <SlidersHorizontal className="size-3.5" /> فیلتر پیشرفته
-        </span>
+        {!isSidebar ? (
+          <span className="ms-auto hidden items-center gap-1.5 rounded-lg bg-card px-3 py-1.5 text-xs text-muted-foreground sm:inline-flex">
+            <SlidersHorizontal className="size-3.5" /> فیلتر پیشرفته
+          </span>
+        ) : null}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div
+        className={cn(
+          "grid",
+          isSidebar
+            ? "grid-cols-1 gap-3 p-4"
+            : "grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3",
+        )}
+      >
         {search.fields.map((f) => (
           <SearchDropdown
             key={f.id}
@@ -229,7 +255,12 @@ export function LandingSearchForm({
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 px-5 pb-2">
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-2 pb-2",
+          isSidebar ? "px-4" : "px-5",
+        )}
+      >
         <span className="text-xs font-medium text-muted-foreground">{search.facilitiesLabel}:</span>
         {search.facilities.map((f) => {
           const active = facilities.includes(f);
@@ -261,16 +292,13 @@ export function LandingSearchForm({
         ) : null}
       </div>
 
-      <div className="flex flex-col items-center justify-between gap-3 border-t border-border/60 bg-muted/20 px-5 py-4 sm:flex-row">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1">
-            <MapPin className="size-3.5 text-[var(--chart-blue)]" /> جستجو در املاک ویژه سایت
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Sparkles className="size-3.5 text-[var(--chart-violet)]" /> فقط فایل‌های انتخاب‌شده مدیر
-          </span>
-        </div>
-        <CTAButton onClick={handleSubmit} icon={false}>
+      <div
+        className={cn(
+          "border-t border-border/60 bg-muted/20 py-4",
+          isSidebar ? "px-4" : "px-5",
+        )}
+      >
+        <CTAButton onClick={handleSubmit} icon={false} className="w-full">
           <Search className="size-4" /> {search.submitLabel}
         </CTAButton>
       </div>

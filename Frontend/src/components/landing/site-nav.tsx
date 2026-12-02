@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { MenuIcon, XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { resolvePublicMarketingHref } from "@/lib/public-href";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { useAgency } from "@/components/agency-provider";
@@ -99,13 +100,13 @@ export function SiteNav({ solid = false }: { solid?: boolean }) {
 
   const resolvedLinks = React.useMemo(
     () =>
-      navLinks.map((link) => {
-        const href = (link.href || "").trim();
-        if (href.startsWith("#") && !isHome) {
-          return { ...link, href: `/${href}` };
-        }
-        return link;
-      }),
+      navLinks.map((link) => ({
+        ...link,
+        href: resolvePublicMarketingHref(link.href || "", {
+          onHome: isHome,
+          keepFeaturedHash: true,
+        }),
+      })),
     [navLinks, isHome],
   );
 

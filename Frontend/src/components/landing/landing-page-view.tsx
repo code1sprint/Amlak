@@ -1,7 +1,6 @@
 "use client";
 
 import { SmoothScroll } from "@/components/landing/effects/smooth-scroll";
-import { ScrollProgress } from "@/components/landing/effects/ambient";
 import { SiteNav } from "@/components/landing/site-nav";
 import { SiteFooter } from "@/components/landing/sections/footer";
 import { BackToTop } from "@/components/landing/back-to-top";
@@ -38,7 +37,6 @@ export function LandingPageView() {
 
   return (
     <SmoothScroll>
-      <ScrollProgress />
       <SiteNav />
       <main className="relative">
         {showHero ? <HeroSection /> : null}

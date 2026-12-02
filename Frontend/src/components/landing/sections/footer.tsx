@@ -11,6 +11,7 @@ import {
   buildAgencyContactRows,
   buildAgencySocialLinks,
 } from "@/components/landing/agency-contact";
+import { resolvePublicMarketingHref } from "@/lib/public-href";
 
 function resolveFooterHref(href: string, label: string, isHome: boolean): string {
   const raw = (href || "").trim();
@@ -19,13 +20,10 @@ function resolveFooterHref(href: string, label: string, isHome: boolean): string
   if (raw === "#" || raw === "") {
     if (name.includes("درباره")) return "/about";
     if (name.includes("تماس")) return "/about#contact";
+    if (name.includes("املاک ویژه") || name.includes("جستجو")) return "/listings";
   }
 
-  if (raw.startsWith("#") && !isHome) {
-    return `/${raw}`;
-  }
-
-  return raw || "#";
+  return resolvePublicMarketingHref(raw || "#", { onHome: isHome });
 }
 
 export function SiteFooter() {

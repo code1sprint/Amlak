@@ -14,7 +14,7 @@ export function CategoriesSection() {
   return (
     <section id="categories" className="relative overflow-hidden py-24 sm:py-32">
       <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/2 top-10 h-72 w-72 -translate-x-1/2 rounded-full bg-[var(--chart-violet)] opacity-10 blur-[120px]" />
+        <div className="absolute left-1/2 top-10 h-40 w-40 -translate-x-1/2 rounded-full bg-[var(--chart-violet)] opacity-10 blur-3xl" />
       </div>
 
       <div className="mx-auto max-w-6xl px-4">

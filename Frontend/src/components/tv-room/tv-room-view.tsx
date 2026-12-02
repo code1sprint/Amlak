@@ -6,8 +6,10 @@
  */
 
 import * as React from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowLeft,
   Bath,
   BedDouble,
   Building2,
@@ -25,6 +27,7 @@ import { useAgency } from "@/components/agency-provider";
 import { useLandingContent } from "@/components/landing-content-provider";
 import { toFa } from "@/components/landing/data/content";
 import {
+  landingListingPath,
   listingFacts,
   listingGallery,
   listingHighlights,
@@ -583,6 +586,17 @@ export function TvRoomView() {
               ) : null}
             </div>
             <SlideDetails property={current} />
+            {current.id?.trim() ? (
+              <div className="mt-4 sm:mt-5">
+                <Link
+                  href={landingListingPath(current.id)}
+                  className="pointer-events-auto inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/25 sm:px-5 sm:py-3 sm:text-base"
+                >
+                  جزئیات ملک
+                  <ArrowLeft className="size-4 sm:size-5" aria-hidden />
+                </Link>
+              </div>
+            ) : null}
           </div>
 
           <div

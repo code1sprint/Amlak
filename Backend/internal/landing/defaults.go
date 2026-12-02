@@ -213,12 +213,12 @@ func DefaultPalizLanding() *Landing {
 				Title: "آماده‌اید ملک رویایی‌تان را پیدا کنید؟", TitleHighlight: "رویایی‌تان",
 				Description: "همین حالا جستجو را آغاز کنید یا ملک خود را برای فروش و اجاره ثبت نمایید. مشاوران املاک پالیز رایگان همراه شما هستند.",
 			},
-			PrimaryLabel: "جستجوی املاک", PrimaryHref: "#featured",
-			SecondaryLabel: "ثبت ملک من", SecondaryHref: "#agents",
+			PrimaryLabel: "جستجوی املاک", PrimaryHref: "/listings",
+			SecondaryLabel: "درباره ما", SecondaryHref: "/about",
 			Footnote: "بدون هزینهٔ پنهان · مشاورهٔ رایگان · پشتیبانی ۲۴/۷",
 			Cards: []CTACard{
-				{Title: "جستجوی ملک", Desc: "فایل‌های ویژهٔ تأییدشده", Href: "#featured", Icon: "Search", Accent: "var(--chart-blue)"},
-				{Title: "مشاوره تخصصی", Desc: "گفتگو با مشاور املاک پالیز", Href: "#agents", Icon: "Headphones", Accent: "var(--chart-violet)"},
+				{Title: "جستجوی ملک", Desc: "فایل‌های ویژهٔ تأییدشده", Href: "/listings", Icon: "Search", Accent: "var(--chart-blue)"},
+				{Title: "درباره پالیز", Desc: "ماموریت، تیم و تماس", Href: "/about", Icon: "Headphones", Accent: "var(--chart-violet)"},
 				{Title: "ثبت ملک شما", Desc: "ملک خود را منتشر کنید", Href: "#cta", Icon: "Building2", Accent: "var(--chart-emerald)"},
 				{Title: "رزرو بازدید", Desc: "هماهنگی بازدید حضوری", Href: "#cta", Icon: "CalendarCheck", Accent: "var(--chart-amber)"},
 			},
@@ -230,7 +230,7 @@ func DefaultPalizLanding() *Landing {
 			Copyright:             "© ۱۴۰۵ املاک پالیز. تمامی حقوق محفوظ است.",
 			Columns: []FooterColumn{
 				{Title: "املاک", Links: []FooterLink{
-					{Label: "املاک ویژه", Href: "#featured"},
+					{Label: "املاک ویژه", Href: "/listings"},
 					{Label: "دسته‌بندی املاک", Href: "#categories"},
 					{Label: "ثبت ملک", Href: "#cta"},
 				}},

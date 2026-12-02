@@ -5,12 +5,7 @@ import {
   animate,
   motion,
   useInView,
-  useMotionTemplate,
-  useMotionValue,
   useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
   type Variants,
 } from "framer-motion";
 
@@ -62,6 +57,8 @@ export function Reveal({
   ...props
 }: RevealProps) {
   const reduce = useReducedMotion();
+  // Skip filter blur on entrance — paint-heavy and not needed for feel.
+  void blur;
   const initial = reduce
     ? { opacity: 0 }
     : {
@@ -69,7 +66,6 @@ export function Reveal({
         y,
         x,
         scale: scale === 1 ? 1 : scale,
-        filter: blur ? "blur(12px)" : "blur(0px)",
       };
 
   return (
@@ -80,10 +76,9 @@ export function Reveal({
         y: 0,
         x: 0,
         scale: 1,
-        filter: "blur(0px)",
       }}
       viewport={{ once, amount, margin: "0px 0px -10% 0px" }}
-      transition={{ duration, delay, ease: EASE.out }}
+      transition={{ duration: reduce ? 0.01 : duration, delay: reduce ? 0 : delay, ease: EASE.out }}
       className={className}
       {...props}
     >
@@ -109,6 +104,7 @@ export function StaggerGroup({
   amount?: number;
   delay?: number;
 }) {
+  const reduce = useReducedMotion();
   return (
     <motion.div
       className={className}
@@ -118,7 +114,10 @@ export function StaggerGroup({
       variants={{
         hidden: {},
         show: {
-          transition: { staggerChildren: stagger, delayChildren: delay },
+          transition: {
+            staggerChildren: reduce ? 0 : stagger,
+            delayChildren: reduce ? 0 : delay,
+          },
         },
       }}
       {...props}
@@ -135,11 +134,10 @@ export function StaggerItem({
   ...props
 }: React.ComponentProps<typeof motion.div> & { y?: number }) {
   const variants: Variants = {
-    hidden: { opacity: 0, y, filter: "blur(6px)" },
+    hidden: { opacity: 0, y },
     show: {
       opacity: 1,
       y: 0,
-      filter: "blur(0px)",
       transition: { duration: 0.6, ease: EASE.out },
     },
   };
@@ -203,144 +201,41 @@ export function Counter({
 }
 
 /* ============================================================================
- * Magnetic — element drifts toward the cursor with spring physics.
+ * Magnetic / TiltCard / Parallax — inert wrappers (springs removed for perf).
  * ========================================================================== */
 export function Magnetic({
   children,
   className,
-  strength = 0.35,
-  as = "div",
 }: {
   children: React.ReactNode;
   className?: string;
   strength?: number;
   as?: "div" | "a" | "button";
 }) {
-  const reduce = useReducedMotion();
-  const ref = React.useRef<HTMLDivElement>(null);
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const sx = useSpring(x, { stiffness: 250, damping: 18, mass: 0.4 });
-  const sy = useSpring(y, { stiffness: 250, damping: 18, mass: 0.4 });
-
-  function onMove(e: React.MouseEvent) {
-    if (reduce || !ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
-    const relX = e.clientX - (rect.left + rect.width / 2);
-    const relY = e.clientY - (rect.top + rect.height / 2);
-    x.set(relX * strength);
-    y.set(relY * strength);
-  }
-  function onLeave() {
-    x.set(0);
-    y.set(0);
-  }
-
-  const Comp = motion[as] as typeof motion.div;
-  return (
-    <Comp
-      ref={ref as React.Ref<HTMLDivElement>}
-      onMouseMove={onMove}
-      onMouseLeave={onLeave}
-      style={{ x: sx, y: sy }}
-      className={className}
-    >
-      {children}
-    </Comp>
-  );
+  return <div className={className}>{children}</div>;
 }
 
-/* ============================================================================
- * TiltCard — 3D pointer-tracking tilt + optional glare highlight.
- * ========================================================================== */
 export function TiltCard({
   children,
   className,
-  glare = true,
-  max = 8,
 }: {
   children: React.ReactNode;
   className?: string;
   glare?: boolean;
   max?: number;
 }) {
-  const reduce = useReducedMotion();
-  const ref = React.useRef<HTMLDivElement>(null);
-  const rx = useMotionValue(0);
-  const ry = useMotionValue(0);
-  const gx = useMotionValue(50);
-  const gy = useMotionValue(50);
-  const srx = useSpring(rx, { stiffness: 200, damping: 16 });
-  const sry = useSpring(ry, { stiffness: 200, damping: 16 });
-
-  function onMove(e: React.MouseEvent) {
-    if (reduce || !ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
-    const px = (e.clientX - rect.left) / rect.width;
-    const py = (e.clientY - rect.top) / rect.height;
-    ry.set((px - 0.5) * max * 2);
-    rx.set(-(py - 0.5) * max * 2);
-    gx.set(px * 100);
-    gy.set(py * 100);
-  }
-  function onLeave() {
-    rx.set(0);
-    ry.set(0);
-  }
-
-  const glareBg = useMotionTemplate`radial-gradient(circle at ${gx}% ${gy}%, color-mix(in oklab, var(--brand-secondary) 22%, transparent), transparent 55%)`;
-
-  return (
-    <motion.div
-      ref={ref}
-      onMouseMove={onMove}
-      onMouseLeave={onLeave}
-      style={{
-        rotateX: srx,
-        rotateY: sry,
-        transformPerspective: 1000,
-        transformStyle: "preserve-3d",
-      }}
-      className={cn("relative", className)}
-    >
-      {children}
-      {glare ? (
-        <motion.div
-          aria-hidden
-          style={{ background: glareBg }}
-          className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-0 transition-opacity duration-300 [.group:hover_&]:opacity-100"
-        />
-      ) : null}
-    </motion.div>
-  );
+  return <div className={cn("relative", className)}>{children}</div>;
 }
 
-/* ============================================================================
- * Parallax — translate child on scroll for depth. Positive speed = down.
- * ========================================================================== */
 export function Parallax({
   children,
   className,
-  speed = 0.3,
 }: {
   children: React.ReactNode;
   className?: string;
   speed?: number;
 }) {
-  const reduce = useReducedMotion();
-  const ref = React.useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start end", "end start"],
-  });
-  const y = useTransform(scrollYProgress, [0, 1], [`${speed * 100}%`, `${-speed * 100}%`]);
-  const sy = useSpring(y, { stiffness: 120, damping: 30 });
-  if (reduce) return <div className={className}>{children}</div>;
-  return (
-    <motion.div ref={ref} style={{ y: sy }} className={className}>
-      {children}
-    </motion.div>
-  );
+  return <div className={className}>{children}</div>;
 }
 
 export { toFa };

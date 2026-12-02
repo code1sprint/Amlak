@@ -56,6 +56,54 @@ func (m *mockLandingRepo) Upsert(ctx context.Context, l *Landing) error {
 	return nil
 }
 
+type mockSearchNotifier struct {
+	calls [][]string
+}
+
+func (m *mockSearchNotifier) SubmitAsync(urls []string) {
+	cp := append([]string(nil), urls...)
+	m.calls = append(m.calls, cp)
+}
+
+func TestSyncPropertyPublish_NotifiesIndexNow(t *testing.T) {
+	ctx := context.Background()
+	repo := &mockLandingRepo{}
+	props := &mockPropertyFinder{props: make(map[string]*property.Property)}
+	svc := NewService(repo, nil, props, nil)
+	n := &mockSearchNotifier{}
+	svc.SetSearchNotifier(n)
+	svc.SetPublicSiteOrigin("https://amlakepaliz.ir")
+
+	if err := svc.SyncPropertyPublish(ctx, "p1", true); err != nil {
+		t.Fatalf("publish: %v", err)
+	}
+	if len(n.calls) != 1 {
+		t.Fatalf("expected 1 notify, got %d", len(n.calls))
+	}
+	wantListing := "https://amlakepaliz.ir/listings/" + publicListingID("p1")
+	found := false
+	for _, u := range n.calls[0] {
+		if u == wantListing {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected %s in %v", wantListing, n.calls[0])
+	}
+
+	l, _ := repo.Get(ctx)
+	if l.UpdatedAt.IsZero() {
+		t.Fatalf("expected UpdatedAt bumped on publish")
+	}
+
+	if err := svc.SyncPropertyPublish(ctx, "p1", false); err != nil {
+		t.Fatalf("unpublish: %v", err)
+	}
+	if len(n.calls) != 2 {
+		t.Fatalf("expected 2 notifies, got %d", len(n.calls))
+	}
+}
+
 func TestSyncPropertyPublish_AddAndRemove(t *testing.T) {
 	ctx := context.Background()
 	repo := &mockLandingRepo{}

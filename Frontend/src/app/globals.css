@@ -185,12 +185,14 @@
 
 .dark {
   /* Solid fills + light label text (same pattern as light mode) so primary
-     buttons stay readable; chroma kept high enough for accents on dark UI. */
-  --brand-primary: oklch(0.52 0.145 18);
-  --brand-primary-hover: oklch(0.44 0.13 18);
+     buttons stay readable; chroma kept high enough for accents on dark UI.
+     Primary/secondary lightness is high enough for text accents on dark
+     surfaces (hero overlays, body copy highlights), not only button fills. */
+  --brand-primary: oklch(0.68 0.14 18);
+  --brand-primary-hover: oklch(0.60 0.13 18);
   --brand-primary-foreground: oklch(0.985 0.004 20);
-  --brand-secondary: oklch(0.62 0.12 24);
-  --brand-secondary-hover: oklch(0.54 0.12 24);
+  --brand-secondary: oklch(0.74 0.11 24);
+  --brand-secondary-hover: oklch(0.66 0.11 24);
   --brand-secondary-foreground: oklch(0.985 0.004 20);
   --brand-tint: oklch(0.26 0.03 18);
   --brand-tint-strong: oklch(0.30 0.04 18);
@@ -930,12 +932,10 @@
       color-mix(in oklab, var(--accent, var(--brand-secondary)) 55%, var(--brand-primary)) 55%,
       color-mix(in oklab, var(--brand-primary) 70%, white) 100%
     );
-    background-size: 200% auto;
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
     color: transparent;
-    animation: landing-gradient-pan 8s linear infinite;
   }
 
   /* Background grid / dot-grid textures. */
@@ -994,7 +994,7 @@
     filter: blur(8px);
   }
 
-  /* Animated gradient border — premium card highlight. */
+  /* Static gradient border — premium card highlight (no infinite pan). */
   .landing-gradient-border {
     position: relative;
     isolation: isolate;
@@ -1012,7 +1012,6 @@
       transparent 70%,
       color-mix(in oklab, var(--brand-primary) 70%, transparent)
     );
-    background-size: 200% 200%;
     -webkit-mask:
       linear-gradient(#000 0 0) content-box,
       linear-gradient(#000 0 0);
@@ -1020,35 +1019,11 @@
     mask-composite: exclude;
     pointer-events: none;
     z-index: -1;
-    animation: landing-gradient-pan 6s ease infinite;
-  }
-
-  /* Noise overlay — fractal sum via inline SVG data URI. */
-  .landing-noise {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 }
 
 /* ----------------------------- keyframes ----------------------------- */
-@keyframes landing-gradient-pan {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
-@keyframes landing-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-14px); }
-}
-@keyframes landing-float-slow {
-  0%, 100% { transform: translateY(0) translateX(0); }
-  50% { transform: translateY(-22px) translateX(10px); }
-}
-@keyframes landing-drift {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  33% { transform: translate3d(4%, -6%, 0) scale(1.08); }
-  66% { transform: translate3d(-5%, 4%, 0) scale(0.96); }
-  100% { transform: translate3d(0, 0, 0) scale(1); }
-}
+/* Marquee only — other continuous landing loops stay removed for idle CPU. */
 @keyframes landing-marquee {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
@@ -1057,28 +1032,8 @@
   from { transform: translateX(-50%); }
   to { transform: translateX(0); }
 }
-@keyframes landing-shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-@keyframes landing-spin-slow {
-  to { transform: rotate(360deg); }
-}
-
-.animate-landing-float { animation: landing-float 7s ease-in-out infinite; }
-.animate-landing-float-slow { animation: landing-float-slow 11s ease-in-out infinite; }
-.animate-landing-drift { animation: landing-drift 18s ease-in-out infinite; }
-.animate-landing-spin-slow { animation: landing-spin-slow 26s linear infinite; }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-landing-float,
-  .animate-landing-float-slow,
-  .animate-landing-drift,
-  .animate-landing-spin-slow,
-  .text-gradient-accent,
-  .landing-gradient-border::before {
-    animation: none !important;
-  }
   html {
     scroll-behavior: auto;
   }

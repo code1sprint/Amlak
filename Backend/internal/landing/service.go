@@ -13,6 +13,12 @@ import (
 	"github.com/soheil/amlak/backend/pkg/storage"
 )
 
+// SearchNotifier pushes public URL changes to search engines (IndexNow).
+// Nil / disabled implementations are safe no-ops.
+type SearchNotifier interface {
+	SubmitAsync(urls []string)
+}
+
 type Service interface {
 	Get(ctx context.Context) (*LandingResponse, error)
 	Update(ctx context.Context, req UpdateLandingRequest) (*LandingResponse, error)
@@ -20,6 +26,8 @@ type Service interface {
 	EnsureIndexes(ctx context.Context) error
 	EnsureDefault(ctx context.Context) error
 	SetActivityRecorder(r ActivityRecorder)
+	SetSearchNotifier(n SearchNotifier)
+	SetPublicSiteOrigin(origin string)
 	SyncPropertyPublish(ctx context.Context, propertyID string, published bool) error
 }
 
@@ -29,10 +37,21 @@ type service struct {
 	properties PropertyFinder
 	users      UserFinder
 	alog       ActivityRecorder
+	search     SearchNotifier
+	siteOrigin string
 }
 
 func NewService(repo Repository, store storage.Store, properties PropertyFinder, users UserFinder) Service {
 	return &service{repo: repo, store: store, properties: properties, users: users}
+}
+
+func (s *service) SetSearchNotifier(n SearchNotifier) {
+	s.search = n
+}
+
+// SetPublicSiteOrigin sets the marketing host used when building IndexNow URLs.
+func (s *service) SetPublicSiteOrigin(origin string) {
+	s.siteOrigin = strings.TrimRight(strings.TrimSpace(origin), "/")
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
@@ -273,8 +292,26 @@ func (s *service) SyncPropertyPublish(ctx context.Context, propertyID string, pu
 	if changed {
 		f.PropertyIDs = listingPropertyIDs(f.Listings)
 		f.Items = nil
-		return s.repo.Upsert(ctx, l)
+		l.UpdatedAt = time.Now().UTC()
+		if err := s.repo.Upsert(ctx, l); err != nil {
+			return err
+		}
+		s.notifySearchAfterPublish(propertyID)
+		return nil
 	}
 	return nil
+}
+
+func (s *service) notifySearchAfterPublish(propertyID string) {
+	if s.search == nil || s.siteOrigin == "" {
+		return
+	}
+	publicID := publicListingID(propertyID)
+	base := s.siteOrigin
+	s.search.SubmitAsync([]string{
+		base + "/listings/" + publicID,
+		base + "/listings",
+		base + "/sitemap.xml",
+	})
 }
 

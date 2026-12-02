@@ -14,7 +14,6 @@ import { CTAButton } from "@/components/landing/ui/blocks";
 import {
   AuroraBackground,
   GridBackdrop,
-  NoiseOverlay,
 } from "@/components/landing/effects/ambient";
 import { ErrorIllustration, type ErrorKind } from "./error-illustration";
 
@@ -91,7 +90,6 @@ export function AppErrorPage({
     >
       <AuroraBackground variant="hero" />
       <GridBackdrop />
-      <NoiseOverlay />
 
       {layout === "full" ? (
         <header className="relative z-10 flex items-center justify-between px-5 py-4 md:px-10">

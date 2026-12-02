@@ -12,6 +12,11 @@ try {
 const nextConfig: NextConfig = {
   async rewrites() {
     return [
+      // IndexNow ownership file at site root (must not go through /api → backend).
+      {
+        source: "/:key.txt",
+        destination: "/indexnow-key/:key",
+      },
       {
         source: "/uploads/:path*",
         destination: `${apiUrl.replace(/\/$/, "")}/uploads/:path*`,

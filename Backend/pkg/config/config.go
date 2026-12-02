@@ -24,6 +24,14 @@ type Config struct {
 	Location  LocationConfig
 	AI        AIConfig
 	Marketing MarketingConfig
+	IndexNow  IndexNowConfig
+}
+
+// IndexNowConfig notifies Bing/Yandex/etc when public listing URLs change.
+// Empty Key disables submissions (safe for local/dev).
+type IndexNowConfig struct {
+	Key    string
+	Origin string // marketing site, e.g. https://amlakepaliz.ir
 }
 
 type MarketingConfig struct {
@@ -323,6 +331,10 @@ func Load(envFiles ...string) (*Config, error) {
 			APIKey:      getEnvAny([]string{"SMS_IR_API_KEY", "SMS_API_KEY"}, ""),
 			BaseURL:     getEnvAny([]string{"SMS_IR_BASE_URL", "SMS_BASE_URL"}, "https://api.sms.ir/v1"),
 			DefaultLine: getEnvAny([]string{"SMS_IR_DEFAULT_LINE", "SMS_DEFAULT_LINE"}, "30004505000017"),
+		},
+		IndexNow: IndexNowConfig{
+			Key:    strings.TrimSpace(os.Getenv("INDEXNOW_KEY")),
+			Origin: getEnv("PUBLIC_SITE_ORIGIN", "https://amlakepaliz.ir"),
 		},
 	}
 

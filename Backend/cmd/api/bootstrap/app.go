@@ -18,6 +18,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/chat"
 	"github.com/soheil/amlak/backend/internal/customer"
 	"github.com/soheil/amlak/backend/internal/deal"
+	"github.com/soheil/amlak/backend/internal/indexnow"
 	"github.com/soheil/amlak/backend/internal/kpi"
 	"github.com/soheil/amlak/backend/internal/landing"
 	"github.com/soheil/amlak/backend/internal/lead"
@@ -303,6 +304,18 @@ func NewApp(ctx context.Context) (*App, error) {
 	landingService := landing.NewService(landingRepo, fileStore, propertyRepo, userRepo)
 	landingHandler := landing.NewHandler(landingService)
 	propertyService.SetLandingSynchronizer(landingService)
+	landingService.SetPublicSiteOrigin(cfg.IndexNow.Origin)
+	if cfg.IndexNow.Key != "" {
+		landingService.SetSearchNotifier(&indexnow.Client{
+			Key:    cfg.IndexNow.Key,
+			Origin: cfg.IndexNow.Origin,
+			Log:    log,
+		})
+		log.Info("indexnow enabled",
+			zap.String("origin", cfg.IndexNow.Origin),
+			zap.String("keyLocation", strings.TrimRight(cfg.IndexNow.Origin, "/")+"/"+cfg.IndexNow.Key+".txt"),
+		)
+	}
 
 	securityRepo := security.NewRepository(mongoDB)
 	securityService := security.NewService(securityRepo, cfg.JWT.AccessTTL, cfg.JWT.RefreshTTL)

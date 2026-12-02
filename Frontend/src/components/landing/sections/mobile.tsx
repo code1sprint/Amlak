@@ -3,7 +3,7 @@
 import { Bell, Heart, MapPin, Search, Home, Star } from "lucide-react";
 
 import { SectionHeading } from "@/components/landing/ui/blocks";
-import { Reveal, Parallax } from "@/components/landing/motion/primitives";
+import { Reveal } from "@/components/landing/motion/primitives";
 import { MiniAreaChart } from "@/components/landing/mockup/charts";
 import { useLandingContent } from "@/components/landing-content-provider";
 import { HighlightTitle } from "@/lib/landing-icons";
@@ -160,21 +160,21 @@ export function MobileSection() {
 
           {/* phones */}
           <div className="relative flex h-[34rem] items-center justify-center">
-            <Parallax speed={0.12} className="absolute right-[14%] top-4 z-20 rotate-[-8deg]">
+            <div className="absolute right-[14%] top-4 z-20 rotate-[-8deg]">
               <PhoneFrame>
                 <PhoneScreen variant="discover" />
               </PhoneFrame>
-            </Parallax>
+            </div>
             <div className="relative z-30">
               <PhoneFrame>
                 <PhoneScreen variant="favorites" />
               </PhoneFrame>
             </div>
-            <Parallax speed={0.16} className="absolute left-[14%] bottom-4 z-10 rotate-[8deg]">
+            <div className="absolute left-[14%] bottom-4 z-10 rotate-[8deg]">
               <PhoneFrame>
                 <PhoneScreen variant="map" />
               </PhoneFrame>
-            </Parallax>
+            </div>
           </div>
         </div>
       </div>

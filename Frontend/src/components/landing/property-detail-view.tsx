@@ -31,7 +31,6 @@ import { useAgency } from "@/components/agency-provider";
 import { useLandingContent } from "@/components/landing-content-provider";
 import { BackToTop } from "@/components/landing/back-to-top";
 import { toFa } from "@/components/landing/data/content";
-import { NoiseOverlay, ScrollProgress } from "@/components/landing/effects/ambient";
 import { SmoothScroll } from "@/components/landing/effects/smooth-scroll";
 import { PropertyCard } from "@/components/landing/mockup/property-card";
 import { Reveal } from "@/components/landing/motion/primitives";
@@ -152,7 +151,6 @@ function ListingHeroImage({
       )}
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background via-background/45 to-black/20" />
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-l from-background/50 via-transparent to-transparent" />
-      <NoiseOverlay className="opacity-[0.05]" />
     </div>
   );
 }
@@ -190,21 +188,28 @@ function ImageLightbox({
     <motion.div
       role="dialog"
       aria-modal="true"
-      aria-label="گالری ملک"
+      aria-label="نمایش تمام‌صفحه تصویر"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-black/88 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[1000] flex items-center justify-center bg-black"
       onClick={onClose}
     >
       <button
         type="button"
         onClick={onClose}
         aria-label="بستن"
-        className="absolute left-4 top-4 flex size-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+        className="absolute left-4 top-4 z-20 flex size-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 sm:left-5 sm:top-5"
       >
         <X className="size-4" />
       </button>
+
+      {hasMany ? (
+        <p className="absolute right-4 top-4 z-20 rounded-md bg-black/50 px-2.5 py-1 text-xs text-white sm:right-5 sm:top-5">
+          {toFa(index + 1)} / {toFa(images.length)}
+        </p>
+      ) : null}
+
       {hasMany ? (
         <>
           <button
@@ -214,7 +219,7 @@ function ImageLightbox({
               e.stopPropagation();
               onIndex((index + 1) % images.length);
             }}
-            className="absolute right-4 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+            className="absolute right-4 top-1/2 z-20 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 sm:right-5"
           >
             <ChevronRight className="size-5" />
           </button>
@@ -225,24 +230,20 @@ function ImageLightbox({
               e.stopPropagation();
               onIndex((index - 1 + images.length) % images.length);
             }}
-            className="absolute left-4 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+            className="absolute left-4 top-1/2 z-20 flex size-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20 sm:left-5"
           >
             <ChevronLeft className="size-5" />
           </button>
         </>
       ) : null}
+
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={src}
         alt={alt}
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[88vh] max-w-full rounded-2xl object-contain shadow-2xl"
+        className="max-h-[100dvh] max-w-[100vw] object-contain"
       />
-      {hasMany ? (
-        <p className="absolute bottom-5 text-xs text-white/70">
-          {toFa(index + 1)} / {toFa(images.length)}
-        </p>
-      ) : null}
     </motion.div>
   );
 }
@@ -504,7 +505,7 @@ function ListingBody({ property }: { property: LandingFeaturedProperty }) {
       <section className="relative z-10 -mt-16 pb-24 sm:pb-32">
         <div className="pointer-events-none absolute inset-0 -z-10">
           <div
-            className="absolute right-1/4 top-10 h-64 w-64 rounded-full opacity-15 blur-[110px]"
+            className="absolute right-1/4 top-10 h-36 w-36 rounded-full opacity-15 blur-3xl"
             style={{ background: property.accent }}
           />
         </div>
@@ -731,7 +732,6 @@ export function PropertyDetailView({
 
   return (
     <SmoothScroll>
-      <ScrollProgress />
       <SiteNav solid />
       <main className="relative min-h-[70vh]">
         {showSkeleton ? (

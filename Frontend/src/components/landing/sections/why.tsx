@@ -2,7 +2,7 @@
 
 import { Check } from "lucide-react";
 import { SectionHeading } from "@/components/landing/ui/blocks";
-import { Reveal, StaggerGroup, StaggerItem, TiltCard } from "@/components/landing/motion/primitives";
+import { Reveal, StaggerGroup, StaggerItem } from "@/components/landing/motion/primitives";
 import { useLandingContent } from "@/components/landing-content-provider";
 import { HERO_STATS, toFa } from "@/components/landing/data/content";
 import { HighlightTitle, resolveLandingIcon } from "@/lib/landing-icons";
@@ -70,9 +70,7 @@ export function WhySection() {
               <StaggerItem
                 key={title}
                 className={cn("group h-full min-h-0", bento.span)}
-                style={{ transformStyle: "preserve-3d" }}
               >
-                <TiltCard className="h-full" max={6}>
                   <div
                     className={cn(
                       "landing-gradient-border relative flex h-full rounded-2xl border border-border/60 bg-card transition-shadow duration-300 group-hover:shadow-xl group-hover:shadow-black/5",
@@ -85,13 +83,12 @@ export function WhySection() {
                   >
                     <div
                       className={cn(
-                        "flex shrink-0 items-center justify-center rounded-2xl transition-transform duration-300 group-hover:scale-110",
+                        "flex shrink-0 items-center justify-center rounded-2xl",
                         isHero ? "mb-6 size-14" : isWide ? "size-12 sm:mt-0.5" : "mb-5 size-12",
                       )}
                       style={{
                         background: `color-mix(in oklab, ${accent} 14%, transparent)`,
                         color: accent,
-                        transform: "translateZ(40px)",
                       }}
                     >
                       <Icon className={isHero ? "size-7" : "size-6"} />
@@ -103,7 +100,6 @@ export function WhySection() {
                           "mb-2 font-heading font-bold tracking-tight text-foreground",
                           isHero ? "text-xl lg:text-2xl" : "text-lg",
                         )}
-                        style={{ transform: "translateZ(28px)" }}
                       >
                         {title}
                       </h3>
@@ -112,7 +108,6 @@ export function WhySection() {
                           "leading-7 text-muted-foreground",
                           isHero ? "text-sm lg:text-base" : "text-sm",
                         )}
-                        style={{ transform: "translateZ(18px)" }}
                       >
                         {desc}
                       </p>
@@ -120,7 +115,6 @@ export function WhySection() {
                       {isHero ? (
                         <div
                           className="mt-5 flex flex-1 flex-col justify-end gap-4 lg:mt-8 lg:gap-5"
-                          style={{ transform: "translateZ(14px)" }}
                         >
                           <div>
                             <p
@@ -165,7 +159,6 @@ export function WhySection() {
                       />
                     </div>
                   </div>
-                </TiltCard>
               </StaggerItem>
             );
           })}

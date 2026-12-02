@@ -208,7 +208,7 @@ export function DashboardMockup({ className }: { className?: string }) {
 export function FloatingWidget({
   children,
   className,
-  float = "animate-landing-float",
+  float = "",
   delay = 0,
 }: {
   children: React.ReactNode;
@@ -223,7 +223,7 @@ export function FloatingWidget({
       transition={{ duration: 0.8, delay, ease: [0.16, 1, 0.3, 1] }}
       className={cn("absolute z-20", className)}
     >
-      <div className={float}>{children}</div>
+      <div className={float || undefined}>{children}</div>
     </motion.div>
   );
 }

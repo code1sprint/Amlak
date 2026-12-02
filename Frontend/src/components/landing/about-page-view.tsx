@@ -17,11 +17,7 @@ import {
 import { useAgency } from "@/components/agency-provider";
 import { buildAgencyContactRows } from "@/components/landing/agency-contact";
 import { SmoothScroll } from "@/components/landing/effects/smooth-scroll";
-import {
-  AuroraBackground,
-  NoiseOverlay,
-  ScrollProgress,
-} from "@/components/landing/effects/ambient";
+import { AuroraBackground } from "@/components/landing/effects/ambient";
 import {
   Counter,
   Reveal,
@@ -79,11 +75,9 @@ function AboutHero() {
         <div className="absolute inset-0 bg-gradient-to-l from-background/80 via-transparent to-background/40" />
       </div>
       <AuroraBackground variant="soft" className="opacity-40" />
-      <NoiseOverlay />
 
       <div className="mx-auto flex min-h-[88vh] max-w-6xl flex-col justify-end px-4 pb-16 pt-36 sm:pb-24 sm:pt-40">
-        <Eyebrow accent="var(--brand-secondary)">درباره ما</Eyebrow>
-        <p className="mt-5 font-heading text-sm font-semibold tracking-[0.2em] text-primary sm:text-base">
+        <p className="font-heading text-sm font-semibold tracking-[0.2em] text-[var(--brand-secondary)] sm:text-base dark:text-[color-mix(in_oklab,var(--brand-secondary)_55%,white)]">
           {agency.englishName || agency.shortName}
         </p>
         {/* H1 stays visible in SSR HTML — do not wrap in opacity:0 motion. */}
@@ -91,9 +85,21 @@ function AboutHero() {
           {agency.name}
         </h1>
         <Reveal y={20}>
-          <p className="mt-5 max-w-xl text-pretty text-base leading-8 text-muted-foreground sm:text-lg">
+          <p className="mt-5 max-w-xl text-pretty text-base leading-8 text-foreground/80 sm:text-lg">
             {agency.tagline ||
               "خرید، فروش و اجارهٔ املاک با استانداردی لوکس و حرفه‌ای"}
+          </p>
+          <p className="mt-3 max-w-xl text-pretty text-sm leading-7 text-foreground/65">
+            خدمات خرید خانه، فروش ملک، رهن و اجاره با مشاوره تخصصی
+            {agency.address ? ` — ${agency.address}` : ""}.
+            فایل‌های ویژه را در{" "}
+            <Link
+              href="/listings"
+              className="font-medium text-foreground underline-offset-4 hover:underline"
+            >
+              صفحه املاک ویژه
+            </Link>{" "}
+            ببینید.
           </p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:items-center">
             <CTAButton href="/listings" size="lg">
@@ -115,8 +121,8 @@ function StorySection() {
   return (
     <section className="relative overflow-hidden py-24 sm:py-32">
       <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute left-1/4 top-10 h-72 w-72 rounded-full bg-[var(--brand-primary)] opacity-[0.07] blur-[120px]" />
-        <div className="absolute bottom-0 right-1/5 h-64 w-64 rounded-full bg-[var(--chart-amber)] opacity-10 blur-[100px]" />
+        <div className="absolute left-1/4 top-10 h-40 w-40 rounded-full bg-[var(--brand-primary)] opacity-[0.08] blur-3xl" />
+        <div className="absolute bottom-0 right-1/5 h-36 w-36 rounded-full bg-[var(--chart-amber)] opacity-10 blur-3xl" />
       </div>
 
       <div className="mx-auto grid max-w-6xl gap-12 px-4 lg:grid-cols-12 lg:items-center lg:gap-16">
@@ -128,10 +134,10 @@ function StorySection() {
             title={
               <>
                 خانه‌ای که پیدا می‌کنید،{" "}
-                <span className="text-primary">نتیجهٔ یک استاندارد</span> است
+                <span className="text-[var(--brand-secondary)]">نتیجهٔ یک استاندارد</span> است
               </>
             }
-            description={`در ${agency.shortName || agency.name} باور داریم معاملهٔ ملک نباید مبهم، پراکنده یا پرریسک باشد. ما جستجو، مشاوره، بازدید و انتقال سند را در یک مسیر منسجم جمع کرده‌ایم.`}
+            description={`در ${agency.shortName || agency.name} باور داریم معاملهٔ ملک نباید مبهم، پراکنده یا پرریسک باشد. ما جستجو، مشاوره، بازدید و انتقال سند را در یک مسیر منسجم جمع کرده‌ایم${agency.address ? ` و از دفتر ${agency.address} کنار شما هستیم` : ""}.`}
           />
         </Reveal>
 
@@ -385,7 +391,6 @@ function ContactSection() {
         <Reveal>
           <div className="relative overflow-hidden rounded-[2rem] border border-border/60 bg-card px-6 py-14 shadow-2xl shadow-black/5 sm:px-12 sm:py-16">
             <AuroraBackground variant="soft" />
-            <NoiseOverlay />
             <div className="relative z-10 grid gap-10 lg:grid-cols-12 lg:items-center">
               <div className="lg:col-span-7">
                 <Eyebrow accent="var(--brand-secondary)">همراهی نزدیک</Eyebrow>
@@ -448,7 +453,6 @@ function ContactSection() {
 export function AboutPageView() {
   return (
     <SmoothScroll>
-      <ScrollProgress />
       <SiteNav />
       <main className="relative">
         <AboutHero />

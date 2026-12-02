@@ -1,41 +1,21 @@
 "use client";
 
-import * as React from "react";
-import { motion, useScroll, useSpring, useReducedMotion } from "framer-motion";
-
 import { cn } from "@/lib/utils";
 
 /* ============================================================================
- * ScrollProgress — thin gradient bar tracking page scroll (fixed, top).
+ * ScrollProgress — removed (was continuous Framer scroll/spring work).
+ * Kept as a no-op export so older imports stay type-safe without cost.
  * ========================================================================== */
-export function ScrollProgress({ className }: { className?: string }) {
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, {
-    stiffness: 160,
-    damping: 28,
-    restDelta: 0.001,
-  });
-  return (
-    <motion.div
-      aria-hidden
-      style={{ scaleX }}
-      className={cn(
-        "fixed inset-x-0 top-0 z-[60] h-[2px] origin-right",
-        "bg-gradient-to-l from-[var(--brand-primary)] via-[var(--brand-secondary)] to-[var(--chart-rose)]",
-        className,
-      )}
-    />
-  );
+export function ScrollProgress(_props: { className?: string }) {
+  return null;
 }
 
 /* ============================================================================
- * GlowOrb — a single blurred, drifting accent blob.
+ * GlowOrb — static soft accent blob (no drift animation).
  * ========================================================================== */
 export function GlowOrb({
   className,
   color = "var(--chart-blue)",
-  delay = 0,
-  duration = 18,
 }: {
   className?: string;
   color?: string;
@@ -45,15 +25,14 @@ export function GlowOrb({
   return (
     <div
       aria-hidden
-      className={cn("pointer-events-none absolute rounded-full blur-[80px]", className)}
-      style={{ background: color, animation: `landing-drift ${duration}s ease-in-out ${delay}s infinite` }}
+      className={cn("pointer-events-none absolute rounded-full blur-3xl opacity-40", className)}
+      style={{ background: color }}
     />
   );
 }
 
 /* ============================================================================
- * AuroraBackground — premium ambient mesh of very-subtle colored light.
- * Sits behind a section; pointer-events disabled; respects reduced-motion.
+ * AuroraBackground — static soft radial washes (no infinite blur drift).
  * ========================================================================== */
 export function AuroraBackground({
   className,
@@ -62,41 +41,70 @@ export function AuroraBackground({
   className?: string;
   variant?: "hero" | "soft" | "emerald" | "violet" | "amber" | "rose";
 }) {
-  const reduce = useReducedMotion();
-  const presets: Record<string, { color: string; pos: string; size: string; delay?: number; dur?: number }[]> = {
+  const presets: Record<
+    string,
+    { color: string; pos: string; size: string }[]
+  > = {
     hero: [
-      { color: "color-mix(in oklab, var(--brand-primary) 40%, transparent)", pos: "-top-32 -right-24", size: "h-[42rem] w-[42rem]", dur: 20 },
-      { color: "color-mix(in oklab, var(--brand-secondary) 36%, transparent)", pos: "top-40 -left-32", size: "h-[40rem] w-[40rem]", dur: 24, delay: 2 },
-      { color: "color-mix(in oklab, var(--chart-rose) 22%, transparent)", pos: "-bottom-40 left-1/3", size: "h-[34rem] w-[34rem]", dur: 28, delay: 4 },
+      {
+        color: "color-mix(in oklab, var(--brand-primary) 28%, transparent)",
+        pos: "-top-24 -right-16",
+        size: "h-[22rem] w-[22rem]",
+      },
+      {
+        color: "color-mix(in oklab, var(--brand-secondary) 22%, transparent)",
+        pos: "top-32 -left-20",
+        size: "h-[20rem] w-[20rem]",
+      },
     ],
     soft: [
-      { color: "color-mix(in oklab, var(--brand-secondary) 22%, transparent)", pos: "-top-24 right-1/4", size: "h-[30rem] w-[30rem]", dur: 26 },
+      {
+        color: "color-mix(in oklab, var(--brand-secondary) 18%, transparent)",
+        pos: "-top-16 right-1/4",
+        size: "h-[16rem] w-[16rem]",
+      },
     ],
     emerald: [
-      { color: "color-mix(in oklab, var(--chart-emerald) 26%, transparent)", pos: "top-10 -right-20", size: "h-[32rem] w-[32rem]", dur: 22 },
+      {
+        color: "color-mix(in oklab, var(--chart-emerald) 18%, transparent)",
+        pos: "top-8 -right-12",
+        size: "h-[16rem] w-[16rem]",
+      },
     ],
     violet: [
-      { color: "color-mix(in oklab, var(--chart-violet) 26%, transparent)", pos: "-top-20 left-10", size: "h-[32rem] w-[32rem]", dur: 24 },
+      {
+        color: "color-mix(in oklab, var(--chart-violet) 18%, transparent)",
+        pos: "-top-12 left-8",
+        size: "h-[16rem] w-[16rem]",
+      },
     ],
     amber: [
-      { color: "color-mix(in oklab, var(--chart-amber) 26%, transparent)", pos: "-bottom-24 right-1/4", size: "h-[30rem] w-[30rem]", dur: 26 },
+      {
+        color: "color-mix(in oklab, var(--chart-amber) 18%, transparent)",
+        pos: "-bottom-16 right-1/4",
+        size: "h-[16rem] w-[16rem]",
+      },
     ],
     rose: [
-      { color: "color-mix(in oklab, var(--chart-rose) 26%, transparent)", pos: "top-1/4 -left-24", size: "h-[32rem] w-[32rem]", dur: 23 },
+      {
+        color: "color-mix(in oklab, var(--chart-rose) 18%, transparent)",
+        pos: "top-1/4 -left-12",
+        size: "h-[16rem] w-[16rem]",
+      },
     ],
   };
   const orbs = presets[variant] ?? presets.hero;
 
   return (
-    <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}>
+    <div
+      aria-hidden
+      className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}
+    >
       {orbs.map((o, i) => (
         <div
           key={i}
-          className={cn("absolute rounded-full blur-[90px] will-change-transform", o.pos, o.size)}
-          style={{
-            background: o.color,
-            animation: reduce ? undefined : `landing-drift ${o.dur ?? 22}s ease-in-out ${o.delay ?? 0}s infinite`,
-          }}
+          className={cn("absolute rounded-full blur-3xl", o.pos, o.size)}
+          style={{ background: o.color }}
         />
       ))}
     </div>
@@ -106,7 +114,13 @@ export function AuroraBackground({
 /* ============================================================================
  * GridBackdrop — subtle grid pattern masked toward the center + top fade.
  * ========================================================================== */
-export function GridBackdrop({ className, dots = false }: { className?: string; dots?: boolean }) {
+export function GridBackdrop({
+  className,
+  dots = false,
+}: {
+  className?: string;
+  dots?: boolean;
+}) {
   return (
     <div
       aria-hidden
@@ -121,16 +135,8 @@ export function GridBackdrop({ className, dots = false }: { className?: string; 
 }
 
 /* ============================================================================
- * NoiseOverlay — filmic grain that lifts flat backgrounds.
+ * NoiseOverlay — removed (SVG feTurbulence was expensive). No-op export.
  * ========================================================================== */
-export function NoiseOverlay({ className }: { className?: string }) {
-  return (
-    <div
-      aria-hidden
-      className={cn(
-        "pointer-events-none absolute inset-0 opacity-[0.035] mix-blend-soft-light landing-noise",
-        className,
-      )}
-    />
-  );
+export function NoiseOverlay(_props: { className?: string }) {
+  return null;
 }
