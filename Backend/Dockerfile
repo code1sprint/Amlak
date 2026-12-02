@@ -10,7 +10,7 @@ ENV GOSUMDB=off
 
 WORKDIR /src
 
-RUN sed -i 's|https://dl-cdn.alpinelinux.org|https://mirror.arvancloud.ir/alpine|g' /etc/apk/repositories \
+RUN sed -i 's|https://dl-cdn.alpinelinux.org|https://mirror.arvancloud.ir|g' /etc/apk/repositories \
     && apk add --no-cache git ca-certificates tzdata
 
 COPY go.mod go.sum ./
@@ -28,7 +28,7 @@ FROM alpine:3.21 AS runtime
 
 WORKDIR /app
 
-RUN sed -i 's|https://dl-cdn.alpinelinux.org|https://mirror.arvancloud.ir/alpine|g' /etc/apk/repositories \
+RUN sed -i 's|https://dl-cdn.alpinelinux.org|https://mirror.arvancloud.ir|g' /etc/apk/repositories \
     && apk add --no-cache ca-certificates tzdata wget \
     && addgroup -S amlak \
     && adduser -S amlak -G amlak \

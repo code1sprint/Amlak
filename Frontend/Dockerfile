@@ -6,7 +6,7 @@
 FROM node:22-alpine3.21 AS deps
 WORKDIR /app
 
-RUN sed -i 's|https://dl-cdn.alpinelinux.org|https://mirror.arvancloud.ir/alpine|g' /etc/apk/repositories \
+RUN sed -i 's|https://dl-cdn.alpinelinux.org|https://mirror.arvancloud.ir|g' /etc/apk/repositories \
     && apk add --no-cache libc6-compat
 
 RUN npm config set registry https://package-mirror.liara.ir/repository/npm/
@@ -50,7 +50,7 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 
-RUN sed -i 's|https://dl-cdn.alpinelinux.org|https://mirror.arvancloud.ir/alpine|g' /etc/apk/repositories \
+RUN sed -i 's|https://dl-cdn.alpinelinux.org|https://mirror.arvancloud.ir|g' /etc/apk/repositories \
     && apk add --no-cache wget \
     && addgroup -S amlak \
     && adduser -S amlak -G amlak

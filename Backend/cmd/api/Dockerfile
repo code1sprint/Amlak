@@ -5,7 +5,7 @@ FROM golang:1.26-alpine AS builder
 
 WORKDIR /app
 
-RUN sed -i 's|https://dl-cdn.alpinelinux.org|https://mirror.arvancloud.ir/alpine|g' /etc/apk/repositories \
+RUN sed -i 's|https://dl-cdn.alpinelinux.org|https://mirror.arvancloud.ir|g' /etc/apk/repositories \
     && apk add --no-cache git ca-certificates tzdata
 
 COPY go.mod go.sum ./
@@ -19,7 +19,7 @@ FROM alpine:3.21
 
 WORKDIR /app
 
-RUN sed -i 's|https://dl-cdn.alpinelinux.org|https://mirror.arvancloud.ir/alpine|g' /etc/apk/repositories \
+RUN sed -i 's|https://dl-cdn.alpinelinux.org|https://mirror.arvancloud.ir|g' /etc/apk/repositories \
     && apk add --no-cache ca-certificates tzdata wget \
     && addgroup -S amlak \
     && adduser -S amlak -G amlak \
