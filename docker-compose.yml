@@ -64,6 +64,8 @@ services:
       NODE_ENV: production
       PORT: 3000
       HOSTNAME: 0.0.0.0
+      # Runtime (route /{KEY}.txt) — same value as Backend INDEXNOW_KEY in root .env
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
       KARAPARDAZ_API_URL: ${KARAPARDAZ_API_URL:-https://karapardazavand.ir}
       KARAPARDAZ_PROJECT_ID: ${KARAPARDAZ_PROJECT_ID:-amlak-paliz}
       KARAPARDAZ_PROJECT_KEY: ${KARAPARDAZ_PROJECT_KEY:-}
@@ -119,6 +121,8 @@ services:
       KPI_BRIEF_AFTER_MINUTE: ${KPI_BRIEF_AFTER_MINUTE:-0}
       ASSISTANT_ENABLED: ${ASSISTANT_ENABLED:-true}
       ASSISTANT_TIMEOUT: ${ASSISTANT_TIMEOUT:-30s}
+      INDEXNOW_KEY: ${INDEXNOW_KEY:-}
+      PUBLIC_SITE_ORIGIN: ${PUBLIC_SITE_ORIGIN:-https://amlakepaliz.ir}
     depends_on:
       mongo:
         condition: service_healthy
