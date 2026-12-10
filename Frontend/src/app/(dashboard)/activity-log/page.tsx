@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { AlertTriangleIcon, DownloadIcon, RefreshCcwIcon } from "lucide-react";
+import {
+  AlertTriangleIcon,
+  DownloadIcon,
+  EyeIcon,
+  RefreshCcwIcon,
+  SlidersHorizontalIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -396,6 +402,8 @@ export default function ActivityLogPage() {
     [],
   );
 
+  const [filtersOpen, setFiltersOpen] = React.useState(false);
+
   const stats = meta?.stats;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
@@ -479,7 +487,24 @@ export default function ActivityLogPage() {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3 rounded-lg border p-3 sm:p-4 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
+      <div className="flex items-center justify-between md:hidden">
+        <Button
+          type="button"
+          variant={filtersOpen ? "default" : "outline"}
+          size="sm"
+          onClick={() => setFiltersOpen((v) => !v)}
+          className="w-full"
+        >
+          <SlidersHorizontalIcon className="size-4" />
+          {filtersOpen ? "بستن فیلترها" : "فیلتر لاگ فعالیت‌ها"}
+        </Button>
+      </div>
+
+      <div
+        className={`grid-cols-2 gap-3 rounded-lg border p-3 sm:p-4 md:grid md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6 ${
+          filtersOpen ? "grid" : "hidden"
+        }`}
+      >
         <div className="col-span-2 space-y-1.5 md:col-span-3 xl:col-span-2 2xl:col-span-2">
           <Label>جستجو</Label>
           <Input
@@ -643,12 +668,62 @@ export default function ActivityLogPage() {
           }
         />
       ) : (
-        <div className="min-w-0 overflow-x-auto">
+        <div className="min-w-0">
           <DataTable
             columns={columns}
             data={items}
             loading={loading}
             onRowClick={(row) => setSelected(row)}
+            renderMobileCard={(item) => {
+              const avatarUrl = resolveMediaUrl(item.userAvatar);
+              return (
+                <div className="space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <Avatar className="size-9 shrink-0">
+                        {avatarUrl ? (
+                          <AvatarImage src={avatarUrl} alt={item.userName || "کاربر"} />
+                        ) : null}
+                        <AvatarFallback className="text-[11px]">
+                          {getInitials(item.userName || "?")}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {item.userName || "—"}
+                        </p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {roleLabel(item.userRole)} · {moduleLabel(item.module)}
+                        </p>
+                      </div>
+                    </div>
+                    <Badge variant="secondary" className="shrink-0">
+                      {actionLabel(item.action)}
+                    </Badge>
+                  </div>
+                  <p className="line-clamp-2 text-xs leading-relaxed text-foreground/85">
+                    {descriptionLabel(item.description)}
+                  </p>
+                  <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2 text-xs text-muted-foreground">
+                    <span>
+                      {formatJalali(item.timestamp, "yyyy/MM/dd · HH:mm")}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelected(item);
+                      }}
+                    >
+                      <EyeIcon className="size-3.5" />
+                      جزئیات
+                    </Button>
+                  </div>
+                </div>
+              );
+            }}
             pagination={{
               pageIndex: page,
               pageSize,
@@ -663,7 +738,7 @@ export default function ActivityLogPage() {
               title: "لاگی یافت نشد",
               description: "با فیلترهای فعلی هیچ فعالیتی در بازه نگهداری وجود ندارد.",
             }}
-            className="min-w-[36rem]"
+            className="md:min-w-[36rem]"
           />
         </div>
       )}

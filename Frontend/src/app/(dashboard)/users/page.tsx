@@ -467,7 +467,7 @@ function UserCard({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8"
+                  className="size-10 md:size-8"
                   onClick={onEdit}
                 >
                   <PencilIcon className="h-4 w-4" />
@@ -475,7 +475,7 @@ function UserCard({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={`h-8 w-8 ${
+                  className={`size-10 md:size-8 ${
                     user.isActive
                       ? "text-destructive hover:text-destructive/80"
                       : "text-emerald-600 hover:text-emerald-500"

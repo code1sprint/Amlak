@@ -217,7 +217,7 @@ export default function NotificationsInboxPage() {
                     ? "باز کردن"
                     : null;
               const rowClass = cn(
-                "flex w-full items-start gap-3 p-4 text-start transition-colors",
+                "flex w-full flex-col gap-2.5 p-4 text-start transition-colors sm:flex-row sm:items-start sm:gap-3",
                 unreadRow && "bg-accent/40",
               );
 
@@ -246,7 +246,7 @@ export default function NotificationsInboxPage() {
                       {formatDateTime(n.createdAt)}
                     </span>
                   </button>
-                  <span className="flex shrink-0 flex-col items-end gap-2 pt-0.5">
+                  <span className="flex shrink-0 items-center justify-between gap-2 border-t border-border/50 pt-2 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0.5">
                     {unreadRow ? (
                       <span className="size-2 rounded-full bg-primary" aria-label="خوانده‌نشده" />
                     ) : (
@@ -255,7 +255,7 @@ export default function NotificationsInboxPage() {
                     {n.href && hrefLabel ? (
                       <Link
                         href={n.href}
-                        className="inline-flex items-center gap-0.5 text-xs font-medium text-primary hover:underline"
+                        className="inline-flex min-h-9 items-center gap-0.5 rounded-md px-2 text-xs font-medium text-primary hover:underline sm:min-h-0 sm:px-0"
                         onClick={() => void markRead(n)}
                       >
                         {hrefLabel}
