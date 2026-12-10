@@ -206,7 +206,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main
           ref={mainRef}
           className={cn(
-            "min-w-0 flex-1 overflow-y-auto overflow-x-hidden",
+            "min-w-0 flex-1 overflow-x-clip lg:overflow-y-auto lg:overflow-x-hidden",
             isFullBleedPage && "flex flex-col overflow-hidden h-full min-h-0",
             "lg:rounded-[var(--shell-radius)] lg:border lg:border-border lg:bg-card",
           )}

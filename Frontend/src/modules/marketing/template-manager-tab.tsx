@@ -245,7 +245,7 @@ export function TemplateManagerTab() {
                         navigator.clipboard.writeText(t.text);
                         toast.success("متن قالب در کلیپ‌بورد کپی شد");
                       }}
-                      className="size-7"
+                      className="size-10 md:size-7"
                       title="کپی متن"
                     >
                       <Copy className="size-3.5" />
@@ -254,7 +254,7 @@ export function TemplateManagerTab() {
                       variant="ghost"
                       size="icon"
                       onClick={() => handleOpenEdit(t)}
-                      className="size-7"
+                      className="size-10 md:size-7"
                       title="ویرایش"
                     >
                       <Edit2 className="size-3.5" />
@@ -264,7 +264,7 @@ export function TemplateManagerTab() {
                         variant="ghost"
                         size="icon"
                         onClick={() => handleDelete(t)}
-                        className="size-7 text-destructive hover:bg-destructive/10"
+                        className="size-10 md:size-7 text-destructive hover:bg-destructive/10"
                         title="حذف"
                       >
                         <Trash2 className="size-3.5" />

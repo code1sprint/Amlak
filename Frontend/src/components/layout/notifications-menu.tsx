@@ -132,7 +132,7 @@ export function NotificationsMenu() {
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 gap-1 px-2 text-xs"
+            className="md:h-7 gap-1 px-2 text-xs"
             disabled={unread === 0}
             onClick={() => void onMarkAll()}
           >

@@ -382,7 +382,7 @@ export default function ReportsPage() {
               <SelectField
                 value={dateRange}
                 onValueChange={setDateRange}
-                triggerClassName="h-9 w-[170px]"
+                triggerClassName="w-full sm:w-[170px] md:h-9"
                 options={REPORT_DATE_RANGES.map((r) => ({ value: r.value, label: r.label }))}
               />
             ),
@@ -396,7 +396,7 @@ export default function ReportsPage() {
                     <SelectField
                       value={consultantId}
                       onValueChange={setConsultantId}
-                      triggerClassName="h-9 w-[180px]"
+                      triggerClassName="w-full sm:w-[180px] md:h-9"
                       options={consultantOptions}
                     />
                   ),

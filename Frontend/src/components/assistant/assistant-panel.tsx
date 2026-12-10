@@ -473,7 +473,7 @@ export function AssistantPanel({
               variant="ghost"
               size="sm"
               onClick={() => setMobileHistoryOpen(true)}
-              className="flex lg:hidden items-center gap-1.5 h-8 px-2 rounded-lg text-foreground/80 hover:text-foreground hover:bg-muted/80 active:scale-95 transition"
+              className="flex lg:hidden items-center gap-1.5 h-10 px-2.5 rounded-lg text-foreground/80 hover:text-foreground hover:bg-muted/80 active:scale-95 transition"
               aria-label="تاریخچه گفتگوها"
             >
               <MenuIcon className="size-4.5" />
@@ -511,7 +511,7 @@ export function AssistantPanel({
               variant="ghost"
               size="sm"
               onClick={handleNewThread}
-              className="h-8 gap-1 px-2 sm:px-2.5 text-xs text-primary hover:text-primary hover:bg-primary/10"
+              className="md:h-8 gap-1 px-2 sm:px-2.5 text-xs text-primary hover:text-primary hover:bg-primary/10"
               title="گفتگوی جدید"
             >
               <PlusIcon className="size-3.5" />
@@ -694,13 +694,13 @@ export function AssistantPanel({
             onChange={(e) => setInput(e.target.value)}
             placeholder="سوالی درباره لیدها، املاک یا قراردادها بپرسید…"
             disabled={sending}
-            className="h-9 min-w-0 flex-1 bg-transparent px-2.5 text-xs sm:text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            className="h-11 md:h-9 min-w-0 flex-1 bg-transparent px-2.5 text-xs sm:text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
           <Button
             type="submit"
             disabled={sending || !input.trim()}
             size="icon-sm"
-            className="rounded-xl shrink-0 h-8 w-8"
+            className="rounded-xl shrink-0 size-10 md:size-8"
           >
             {sending ? (
               <Loader2Icon className="size-4 animate-spin" />
@@ -755,7 +755,7 @@ export function AssistantPanel({
           type="button"
           size="sm"
           variant="outline"
-          className="h-7 shrink-0 gap-1 px-2.5 text-xs rounded-lg border-dashed"
+          className="md:h-7 shrink-0 gap-1 px-2.5 text-xs rounded-lg border-dashed"
           onClick={handleNewThread}
         >
           <PlusIcon className="size-3.5" />

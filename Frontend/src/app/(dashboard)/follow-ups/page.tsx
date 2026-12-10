@@ -826,7 +826,7 @@ export default function FollowUpsPage() {
                   setFilterFrom(date.toISOString().slice(0, 10));
                   setAllPage(0);
                 }}
-                className="h-9"
+                className="md:h-9"
               />
             </div>
             <div className="space-y-1.5">
@@ -837,7 +837,7 @@ export default function FollowUpsPage() {
                   setFilterTo(date.toISOString().slice(0, 10));
                   setAllPage(0);
                 }}
-                className="h-9"
+                className="md:h-9"
               />
             </div>
           </div>

@@ -307,10 +307,11 @@ export function PropertyCard({
         {actions ? (
           <div
             className={cn(
-              "absolute inset-x-0 bottom-0 z-20 bg-card/95 p-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur-sm",
-              "opacity-0 pointer-events-none transition-opacity duration-200",
-              "group-hover:pointer-events-auto group-hover:opacity-100",
-              "group-focus-within:pointer-events-auto group-focus-within:opacity-100",
+              "mt-2 border-t border-border/60 pt-2.5",
+              "[@media(hover:hover)]:absolute [@media(hover:hover)]:inset-x-0 [@media(hover:hover)]:bottom-0 [@media(hover:hover)]:z-20 [@media(hover:hover)]:mt-0 [@media(hover:hover)]:border-t-0 [@media(hover:hover)]:bg-card/95 [@media(hover:hover)]:p-3 [@media(hover:hover)]:shadow-[0_-8px_24px_rgba(0,0,0,0.08)] [@media(hover:hover)]:backdrop-blur-sm",
+              "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:transition-opacity [@media(hover:hover)]:duration-200",
+              "[@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100",
+              "[@media(hover:hover)]:group-focus-within:pointer-events-auto [@media(hover:hover)]:group-focus-within:opacity-100",
             )}
             onClick={(event) => {
               event.preventDefault();

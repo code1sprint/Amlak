@@ -449,7 +449,7 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
               onValueChange={(val) => setSelectedLine(val || "")}
               options={lineOptions}
               placeholder="انتخاب خط"
-              triggerClassName="text-xs font-mono h-9"
+              triggerClassName="text-xs font-mono md:h-9"
             />
           </div>
 
@@ -462,7 +462,7 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
               onValueChange={(val) => handleApplyTemplateToRecipients(val || "")}
               options={templateOptions}
               placeholder="انتخاب قالب شخصی‌سازی..."
-              triggerClassName="text-xs h-9"
+              triggerClassName="text-xs md:h-9"
             />
           </div>
 
@@ -499,7 +499,7 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
                   value={scheduledAt}
                   onChange={setScheduledAt}
                   placeholder="انتخاب تاریخ و ساعت ارسال..."
-                  className="h-9 text-xs"
+                  className="md:h-9 text-xs"
                 />
               </div>
               <p className="text-[10px] text-amber-600">
@@ -533,7 +533,7 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
                 setRowSearch(e.target.value);
                 setPage(1);
               }}
-              className="text-xs h-8"
+              className="text-xs md:h-8"
             />
           </div>
         </div>
@@ -552,7 +552,72 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="overflow-x-auto rounded-lg border">
+            <div className="space-y-2.5 md:hidden">
+              {pageRows.map((r) => {
+                const isChecked = selectedIds.has(r.customerId);
+                const stats = calculateSMSStats(r.messageText);
+                return (
+                  <div
+                    key={r.customerId}
+                    className={cn(
+                      "space-y-2.5 rounded-lg border p-3 text-xs",
+                      isChecked ? "border-primary/40 bg-primary/5" : "bg-card",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <label className="flex min-w-0 flex-1 items-start gap-2.5">
+                        <Checkbox
+                          checked={isChecked}
+                          onCheckedChange={() => handleToggleRow(r.customerId)}
+                          className="mt-0.5"
+                        />
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5 font-medium">
+                            <span className="truncate">{r.customerName}</span>
+                            {r.marketingOptOut && (
+                              <Badge
+                                variant="outline"
+                                className="border-rose-300 text-[9px] text-rose-600"
+                              >
+                                انصراف
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
+                            <span dir="ltr">{r.mobile}</span>
+                            {!r.isValid && (
+                              <span className="text-[10px] text-destructive">(نامعتبر)</span>
+                            )}
+                            {r.role ? <span>• {r.role}</span> : null}
+                          </div>
+                        </div>
+                      </label>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleRemove(r.customerId)}
+                        aria-label={`حذف ${r.customerName}`}
+                        className="size-10 shrink-0 text-muted-foreground hover:text-destructive"
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                    <Textarea
+                      value={r.messageText}
+                      onChange={(e) => handleTextChange(r.customerId, e.target.value)}
+                      placeholder="متن پیامک این مشتری..."
+                      rows={3}
+                      className="resize-none leading-relaxed"
+                    />
+                    <div className="text-end font-mono text-[11px] text-muted-foreground">
+                      {stats.charsCount} کاراکتر / {stats.partsCount} پیام
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="hidden overflow-x-auto rounded-lg border md:block">
               <table className="w-full text-right text-xs">
                 <thead className="bg-muted/40 text-muted-foreground border-b">
                   <tr>
@@ -627,7 +692,7 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleRemove(r.customerId)}
-                            className="size-7 text-muted-foreground hover:text-destructive"
+                            className="size-10 md:size-7 text-muted-foreground hover:text-destructive"
                           >
                             <Trash2 className="size-3.5" />
                           </Button>
@@ -652,7 +717,7 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
                     size="sm"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page === 1}
-                    className="h-7 text-xs"
+                    className="md:h-7 text-xs"
                   >
                     قبلی
                   </Button>
@@ -664,7 +729,7 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
                     size="sm"
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={page === totalPages}
-                    className="h-7 text-xs"
+                    className="md:h-7 text-xs"
                   >
                     بعدی
                   </Button>

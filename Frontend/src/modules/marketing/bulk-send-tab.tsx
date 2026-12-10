@@ -423,7 +423,7 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
                 onValueChange={(val) => setRoleFilter(val || "ALL")}
                 options={roleOptions}
                 placeholder="فیلتر بر اساس نقش"
-                triggerClassName="text-xs h-9"
+                triggerClassName="text-xs md:h-9"
               />
             </div>
 
@@ -543,7 +543,7 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
                 onValueChange={(val) => setSelectedLine(val || "")}
                 options={lineOptions}
                 placeholder="انتخاب خط ارسال"
-                triggerClassName="text-xs font-mono h-9"
+                triggerClassName="text-xs font-mono md:h-9"
               />
             </div>
 
@@ -557,7 +557,7 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
                 onValueChange={(val) => handleSelectTemplate(val || "")}
                 options={templateOptions}
                 placeholder="انتخاب قالب آماده یا متن دلخواه..."
-                triggerClassName="text-xs h-9"
+                triggerClassName="text-xs md:h-9"
               />
             </div>
 
@@ -608,7 +608,7 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
                       value={scheduledAt}
                       onChange={setScheduledAt}
                       placeholder="انتخاب تاریخ و ساعت ارسال..."
-                      className="h-9 text-xs"
+                      className="md:h-9 text-xs"
                     />
                   </div>
                   <p className="text-[10px] text-amber-600">

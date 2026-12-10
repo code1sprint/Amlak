@@ -63,14 +63,14 @@ export function SearchBar({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-9 w-full pl-8 pr-8"
+        className="md:h-9 w-full pl-9 pr-10 md:pl-8 md:pr-8"
         aria-label={placeholder}
       />
       {value ? (
         <button
           type="button"
           onClick={handleClear}
-          className="absolute top-1/2 right-2 flex size-5 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          className="absolute top-1/2 right-1 md:right-2 flex size-9 md:size-5 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           aria-label="پاک کردن جستجو"
         >
           <XIcon className="size-3.5" />

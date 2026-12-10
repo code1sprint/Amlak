@@ -581,7 +581,7 @@ export default function DealsPage() {
               خودکار اضافه می‌شود.
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
+          <div className="max-h-[calc(86dvh-9.5rem)] sm:max-h-[min(64vh,calc(100dvh-12rem))] overflow-y-auto pe-1">
             {formLoading ? (
               <ListSkeleton items={3} />
             ) : (

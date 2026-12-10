@@ -115,7 +115,7 @@ export function TicketConversationDialog({
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
       <ResponsiveDialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 text-start sm:max-w-2xl" dir="rtl">
         {/* Header */}
-        <ResponsiveDialogHeader className="m-0 mb-0 shrink-0 border-b border-border bg-muted/20 p-4">
+        <ResponsiveDialogHeader className="m-0 mb-0 shrink-0 border-b border-border bg-muted/20 px-4 py-3.5 pe-12">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="font-mono text-xs font-bold text-muted-foreground">

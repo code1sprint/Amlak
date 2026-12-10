@@ -650,24 +650,24 @@ export default function CustomerDetailPage() {
 
       {/* Edit dialog */}
       <ResponsiveDialog open={editOpen} onOpenChange={setEditOpen}>
-        <ResponsiveDialogContent className="sm:max-w-2xl">
-          <ResponsiveDialogHeader>
+        <ResponsiveDialogContent className="flex h-[90dvh] max-h-[90dvh] w-full flex-col gap-0 overflow-hidden p-0 sm:h-[min(90vh,calc(100dvh-2.5rem))] sm:max-h-[min(90vh,calc(100dvh-2.5rem))] sm:max-w-2xl">
+          <ResponsiveDialogHeader className="m-0 mb-0 shrink-0 border-b border-border/60 px-4 py-3 sm:px-6 sm:py-4">
             <ResponsiveDialogTitle>ویرایش مشتری</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
               جزئیات مشتری را در زیر به‌روزرسانی کنید.
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
-            <CustomerForm
-              customer={customer}
-              consultants={users}
-              onSuccess={async (updated) => {
-                setEditOpen(false);
-                setCustomer(updated);
-                await loadCustomer();
-              }}
-            />
-          </div>
+          <CustomerForm
+            isDialogLayout
+            customer={customer}
+            consultants={users}
+            onCancel={() => setEditOpen(false)}
+            onSuccess={async (updated) => {
+              setEditOpen(false);
+              setCustomer(updated);
+              await loadCustomer();
+            }}
+          />
         </ResponsiveDialogContent>
       </ResponsiveDialog>
 

@@ -731,13 +731,13 @@ export function CustomerForm({
                           }
                         }}
                         placeholder="سایر محله‌ها…"
-                        className="h-8 text-xs sm:w-36"
+                        className="md:h-8 text-xs sm:w-36"
                       />
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-8 shrink-0 text-xs"
+                        className="md:h-8 shrink-0 text-xs"
                         onClick={() => {
                           if (areaDraft.trim()) {
                             handleAddArea(areaDraft.trim());

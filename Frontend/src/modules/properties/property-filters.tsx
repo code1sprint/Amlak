@@ -785,7 +785,7 @@ export function PropertyActiveFilterChips({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-7 text-xs"
+          className="md:h-7 text-xs"
           onClick={() => onUpdateFilters({})}
         >
           پاک کردن همه فیلترها

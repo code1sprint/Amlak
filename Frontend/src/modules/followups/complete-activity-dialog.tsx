@@ -471,7 +471,7 @@ function CompleteActivityForm({
 
   return (
     <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
-      <ResponsiveDialogContent className="flex max-h-[min(76vh,calc(100dvh-7.5rem))] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+      <ResponsiveDialogContent className="flex max-h-[min(76vh,calc(100dvh-7.5rem))] w-full sm:w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
         <ResponsiveDialogHeader className="shrink-0 gap-1.5 px-4 pt-4 pe-12 sm:gap-2 sm:px-5 sm:pt-5">
           <ResponsiveDialogTitle className="flex items-center gap-2 text-sm sm:text-base">
             <CheckCircle2Icon className="size-4 shrink-0 text-success sm:size-5" />
@@ -514,7 +514,7 @@ function CompleteActivityForm({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-7 text-xs text-primary hover:text-primary hover:bg-primary/10"
+                className="md:h-7 text-xs text-primary hover:text-primary hover:bg-primary/10"
                 onClick={() => setShowAiAssistant((prev) => !prev)}
               >
                 {showAiAssistant ? "مخفی کردن" : "نوشتن یادداشت آزاد / ویس"}
@@ -536,7 +536,7 @@ function CompleteActivityForm({
                     size="sm"
                     disabled={aiLoading || !aiPrompt.trim()}
                     onClick={handleAnalyzeWithAI}
-                    className="h-8 gap-1.5 text-xs bg-primary text-primary-foreground hover:bg-primary/90"
+                    className="md:h-8 gap-1.5 text-xs bg-primary text-primary-foreground hover:bg-primary/90"
                   >
                     {aiLoading ? (
                       <Loader2Icon className="size-3.5 animate-spin" />
@@ -713,7 +713,7 @@ function CompleteActivityForm({
                       type="button"
                       size="sm"
                       variant={activeChip === chip.key ? "default" : "outline"}
-                      className={cn("h-7 px-2.5 text-xs")}
+                      className={cn("md:h-7 px-3 md:px-2.5 text-xs")}
                       onClick={() => applyChip(chip)}
                     >
                       {chip.label}
@@ -782,7 +782,7 @@ function CompleteActivityForm({
           </div>
         </div>
 
-        <ResponsiveDialogFooter className="mx-0 mb-0 shrink-0 gap-2 rounded-b-xl px-4 py-3 sm:mx-0 sm:mb-0 sm:px-5 sm:py-4">
+        <ResponsiveDialogFooter className="mx-0 mb-0 shrink-0 gap-2 rounded-b-xl px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:mx-0 sm:mb-0 sm:px-5 sm:py-4">
           <Button
             type="button"
             variant="outline"
