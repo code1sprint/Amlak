@@ -59,7 +59,7 @@ export function DataTablePagination({
         <span className="font-medium text-foreground">{toPersianDigits(total)}</span>
       </p>
 
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
         <div className="flex items-center gap-2">
           <span className="hidden text-xs text-muted-foreground sm:inline">ردیف</span>
           <Select
@@ -70,7 +70,7 @@ export function DataTablePagination({
               label: toPersianDigits(opt),
             }))}
           >
-            <SelectTrigger size="sm" className="w-[72px]">
+            <SelectTrigger size="sm" className="w-[76px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -83,9 +83,9 @@ export function DataTablePagination({
           </Select>
         </div>
 
-        <div className="flex items-center gap-1">
-          <p className="hidden text-xs text-muted-foreground sm:inline">
-            Page {pageIndex + 1} of {Math.max(pageCount, 1)}
+        <div className="flex items-center gap-1.5">
+          <p className="text-xs text-muted-foreground">
+            صفحه {toPersianDigits(pageIndex + 1)} از {toPersianDigits(Math.max(pageCount, 1))}
           </p>
           <div className="flex items-center gap-0.5">
             <Button

@@ -162,7 +162,7 @@ function ResponsiveDialogFooter({
     return (
       <DrawerFooter
         className={cn(
-          "mt-auto shrink-0 flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+          "mt-auto shrink-0 flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] [&>button]:w-full sm:flex-row sm:justify-end sm:[&>button]:w-auto",
           className,
         )}
         {...props}

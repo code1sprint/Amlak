@@ -92,7 +92,7 @@ export function SearchableSelect({
             disabled={disabled}
             aria-label={ariaLabel}
             className={cn(
-              "h-8 w-full justify-between gap-2 px-2.5 font-normal",
+              "h-11 md:h-8 w-full justify-between gap-2 px-2.5 text-base md:text-sm font-normal",
               !selected && "text-muted-foreground",
               className,
             )}
@@ -138,7 +138,7 @@ export function SearchableSelect({
               }
             }}
             placeholder={searchPlaceholder}
-            className="h-8 ps-8"
+            className="h-10 md:h-8 ps-8"
             autoFocus
           />
         </div>
@@ -156,7 +156,7 @@ export function SearchableSelect({
                     type="button"
                     disabled={o.disabled}
                     className={cn(
-                      "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm hover:bg-muted disabled:opacity-50",
+                      "flex min-h-10 md:min-h-8 w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm hover:bg-muted disabled:opacity-50",
                       isSelected && "bg-muted",
                     )}
                     onClick={() => {
@@ -178,7 +178,7 @@ export function SearchableSelect({
             <li className="border-t border-border/60 pt-1 mt-1">
               <button
                 type="button"
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
+                className="flex min-h-10 md:min-h-8 w-full items-center gap-2 rounded-md px-2 py-1.5 text-start text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
                 onClick={() => {
                   const trimmed = query.trim();
                   onCreateOption(trimmed);
