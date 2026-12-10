@@ -2,6 +2,10 @@
 
 import * as React from "react";
 import { useUserStore } from "@/store/user-store";
+import {
+  canTriggerManualInstall,
+  shouldShowAutoInstallBanner,
+} from "@/lib/pwa-install-state";
 
 export interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -21,6 +25,7 @@ export interface PwaInstallStorageData {
 
 export const INSTALL_PROMPT_VISIT_THRESHOLD = 3;
 export const PWA_STORAGE_KEY = "amlak_pwa_install_v1";
+export const PWA_OPEN_GUIDE_EVENT = "pwa-open-guide";
 
 function readStorage(): PwaInstallStorageData {
   if (typeof window === "undefined") {
@@ -93,24 +98,31 @@ function getPromptSnapshot(): BeforeInstallPromptEvent | null {
   return (window as unknown as { __PWA_DEFERRED_PROMPT__?: BeforeInstallPromptEvent }).__PWA_DEFERRED_PROMPT__ || null;
 }
 
-export function usePwaInstall() {
+export function usePwaInstall(options?: { trackBanner?: boolean }) {
+  const trackBanner = options?.trackBanner ?? true;
   const currentUser = useUserStore((s) => s.currentUser);
   const isAuthenticated = useUserStore((s) => s.isAuthenticated);
   const [canShow, setCanShow] = React.useState(false);
   const [showIosGuide, setShowIosGuide] = React.useState(false);
   const [showDesktopGuide, setShowDesktopGuide] = React.useState(false);
+  const trackedVisitRef = React.useRef(false);
 
   const isIOS = React.useSyncExternalStore(subscribeToNoop, getIsIOSSnapshot, () => false);
   const isStandalone = React.useSyncExternalStore(subscribeToStandalone, getStandaloneSnapshot, () => false);
   const deferredPrompt = React.useSyncExternalStore(subscribeToPrompt, getPromptSnapshot, () => null);
 
   React.useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !trackBanner) return;
 
     // Listen for Chrome/Android beforeinstallprompt to update global store
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
       (window as unknown as { __PWA_DEFERRED_PROMPT__?: BeforeInstallPromptEvent }).__PWA_DEFERRED_PROMPT__ = e as BeforeInstallPromptEvent;
+      const data = readStorage();
+      if (data.installed) {
+        data.installed = false;
+        writeStorage(data);
+      }
       window.dispatchEvent(new CustomEvent("pwa-prompt-available"));
     };
 
@@ -123,8 +135,18 @@ export function usePwaInstall() {
       setCanShow(false);
     };
 
+    const handleOpenGuide = (event: Event) => {
+      const target = (event as CustomEvent<"ios" | "desktop">).detail;
+      if (target === "ios") {
+        setShowIosGuide(true);
+      } else {
+        setShowDesktopGuide(true);
+      }
+    };
+
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
     window.addEventListener("appinstalled", handleAppInstalled);
+    window.addEventListener(PWA_OPEN_GUIDE_EVENT, handleOpenGuide);
 
     // Expose developer/tester triggers in window for easy testing
     (window as unknown as { showAmlakPwaInstall?: () => void }).showAmlakPwaInstall = () => setCanShow(true);
@@ -151,21 +173,35 @@ export function usePwaInstall() {
         const storage = readStorage();
         const today = new Date().toISOString().split("T")[0]!;
 
-        // Count max 1 visit per day (unless force URL)
-        if (storage.lastVisitDate !== today || isForcedByUrl) {
-          storage.visitCount += 1;
-          storage.lastVisitDate = today;
+        // Clear stale installed flag if browser explicitly offered a fresh install prompt
+        if (deferredPrompt && storage.installed) {
+          storage.installed = false;
           writeStorage(storage);
         }
 
-        const isDismissed = isForcedByUrl ? false : storage.dismissed;
-        const isAlreadyInstalled = storage.installed || isStandalone;
-
-        if (!isAlreadyInstalled && !isDismissed && storage.visitCount >= threshold) {
-          setCanShow(true);
-        } else {
-          setCanShow(false);
+        // Count max 1 visit per day (unless force URL, once per mount)
+        if (
+          storage.lastVisitDate !== today ||
+          (isForcedByUrl && !trackedVisitRef.current)
+        ) {
+          storage.visitCount += 1;
+          storage.lastVisitDate = today;
+          trackedVisitRef.current = true;
+          writeStorage(storage);
         }
+
+        setCanShow(
+          shouldShowAutoInstallBanner({
+            isUserEligible: userEligible,
+            isStandalone,
+            isDismissed: storage.dismissed,
+            isMarkedInstalled: storage.installed,
+            hasNativePrompt: Boolean(deferredPrompt),
+            isForcedByUrl,
+            visitCount: storage.visitCount,
+            threshold,
+          }),
+        );
       } else {
         setCanShow(false);
       }
@@ -174,8 +210,9 @@ export function usePwaInstall() {
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
       window.removeEventListener("appinstalled", handleAppInstalled);
+      window.removeEventListener(PWA_OPEN_GUIDE_EVENT, handleOpenGuide);
     };
-  }, [currentUser, isAuthenticated, isStandalone]);
+  }, [trackBanner, currentUser, isAuthenticated, isStandalone, deferredPrompt]);
 
   const dismiss = React.useCallback(() => {
     const data = readStorage();
@@ -198,15 +235,19 @@ export function usePwaInstall() {
       }
       (window as unknown as { __PWA_DEFERRED_PROMPT__?: BeforeInstallPromptEvent | null }).__PWA_DEFERRED_PROMPT__ = null;
       window.dispatchEvent(new CustomEvent("pwa-prompt-available"));
-    } else if (isIOS) {
-      setShowIosGuide(true);
-    } else {
-      setShowDesktopGuide(true);
+    } else if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent(PWA_OPEN_GUIDE_EVENT, {
+          detail: isIOS ? "ios" : "desktop",
+        }),
+      );
     }
   }, [deferredPrompt, isIOS]);
 
   return {
     canShow,
+    canInstallManually: canTriggerManualInstall(isStandalone),
+    isStandalone,
     isIOS,
     showIosGuide,
     setShowIosGuide,
