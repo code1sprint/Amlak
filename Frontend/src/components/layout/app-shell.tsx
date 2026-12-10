@@ -8,6 +8,8 @@ import dynamic from "next/dynamic";
 
 import { assistantDrawerWidthCss } from "@/components/assistant/assistant-drawer";
 import { FloatingActionHub } from "@/components/layout/floating-action-hub";
+import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { needsMobileBottomNavPadding } from "@/lib/mobile-nav-state";
 import { useChatSocket } from "@/hooks/use-chat-socket";
 import { useChatStore } from "@/store/chat-store";
 
@@ -214,7 +216,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               "mx-auto w-full min-w-0 max-w-7xl",
               isFullBleedPage
                 ? "flex-1 flex flex-col p-0 md:p-6 lg:p-8 space-y-0 h-full min-h-0"
-                : "space-y-6 p-4 md:p-6 lg:p-8",
+                : cn(
+                    "space-y-6 p-4 md:p-6 lg:p-8",
+                    currentUser &&
+                      needsMobileBottomNavPadding(pathname ?? "") &&
+                      "pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-8",
+                  ),
             )}
           >
             <PermissionGuard>{children}</PermissionGuard>
@@ -224,6 +231,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <AssistantDrawer />
       {canAccessChat ? <ChatDrawer /> : null}
       {currentUser ? <FloatingActionHub /> : null}
+      {currentUser ? <MobileBottomNav /> : null}
       <ShortcutsModal />
     </div>
   );
