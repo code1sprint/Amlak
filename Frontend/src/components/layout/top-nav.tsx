@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import {
   Building2Icon,
   ChevronRightIcon,
+  DownloadIcon,
   LifeBuoyIcon,
   LogOutIcon,
   MailIcon,
@@ -45,6 +46,7 @@ import { getPropertyById } from "@/services/property-service";
 import { NotificationsMenu } from "@/components/layout/notifications-menu";
 import { WhatsNewModal } from "@/components/changelog";
 import { useChangelog } from "@/hooks/use-changelog";
+import { usePwaInstall } from "@/hooks/use-pwa-install";
 
 const PATH_SEGMENT_LABELS: Record<string, string> = {
   new: "جدید",
@@ -145,6 +147,7 @@ function UserMenu() {
   const loggingOut = useUserStore((s) => s.loggingOut);
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const { isStandalone, install } = usePwaInstall({ trackBanner: false });
   const {
     isOpen: whatsNewOpen,
     setIsOpen: setWhatsNewOpen,
@@ -261,6 +264,21 @@ function UserMenu() {
             <LiveLocationMenuItem />
             <DropdownMenuSeparator />
 
+            {!isStandalone ? (
+              <DropdownMenuItem
+                onClick={() => void install()}
+                className="flex items-center justify-between cursor-pointer"
+              >
+                <div className="flex items-center gap-2">
+                  <DownloadIcon className="size-4 text-primary" />
+                  <span>نصب اپلیکیشن</span>
+                </div>
+                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                  وب‌اپ
+                </span>
+              </DropdownMenuItem>
+            ) : null}
+
             <DropdownMenuItem
               onClick={() => setWhatsNewOpen(true)}
               className="flex items-center justify-between cursor-pointer"
@@ -327,37 +345,13 @@ function UserMenu() {
   );
 }
 
-function subscribeToStandalone(callback: () => void) {
-  if (typeof window === "undefined") return () => {};
-  const media = window.matchMedia("(display-mode: standalone)");
-  media.addEventListener?.("change", callback);
-  return () => media.removeEventListener?.("change", callback);
-}
-
-function getStandaloneSnapshot(): boolean {
-  if (typeof window === "undefined") return false;
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    (window.navigator as unknown as { standalone?: boolean }).standalone === true ||
-    document.referrer.includes("android-app://")
-  );
-}
-
-function useIsStandalone(): boolean {
-  return React.useSyncExternalStore(
-    subscribeToStandalone,
-    getStandaloneSnapshot,
-    () => false,
-  );
-}
-
 /** Application top navigation bar. */
 export function TopNav() {
   const setMobileOpen = useUIStore((s) => s.setMobileOpen);
   const breadcrumbs = useBreadcrumbs();
   const pathname = usePathname();
   const router = useRouter();
-  const isStandalone = useIsStandalone();
+  const { isStandalone } = usePwaInstall({ trackBanner: false });
   const isDeepRoute = pathname !== "/dashboard" && pathname !== "/";
 
   const handleBack = () => {

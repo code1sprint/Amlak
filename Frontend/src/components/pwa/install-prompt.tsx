@@ -27,16 +27,17 @@ export function InstallPrompt() {
     setShowDesktopGuide,
     install,
     dismiss,
-  } = usePwaInstall();
+  } = usePwaInstall({ trackBanner: true });
 
-  if (!mounted || !canShow) {
+  if (!mounted) {
     return null;
   }
 
   return (
     <>
       {/* Floating Bottom Card Banner */}
-      <aside
+      {canShow ? (
+        <aside
         aria-label="پیشنهاد نصب وب‌اپلیکیشن"
         className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 mx-auto max-w-md animate-in fade-in slide-in-from-bottom-5 duration-300 sm:left-auto sm:right-6 sm:w-96"
       >
@@ -70,8 +71,8 @@ export function InstallPrompt() {
                 </span>
               </div>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                برای تجربه روان‌تر، دسترسی سریع از صفحه اصلی و کارکرد آفلاین،
-                اپلیکیشن را نصب کنید.
+                برای دسترسی سریع از دسکتاپ یا صفحه اصلی گوشی و استفاده در
+                پنجره مستقل، اپلیکیشن را نصب کنید.
               </p>
             </div>
 
@@ -119,6 +120,7 @@ export function InstallPrompt() {
           </div>
         </div>
       </aside>
+      ) : null}
 
       {/* iOS Safari Instruction Modal */}
       {showIosGuide ? (
