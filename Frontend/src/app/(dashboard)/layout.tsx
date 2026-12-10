@@ -1,14 +1,9 @@
 import type { Metadata } from "next";
 
-import dynamic from "next/dynamic";
-
 import { Providers } from "@/components/providers";
 import { AppShell } from "@/components/layout/app-shell";
 import { AuthGuard } from "@/components/auth/auth-guard";
-
-const InstallPrompt = dynamic(
-  () => import("@/components/pwa/install-prompt").then((m) => m.InstallPrompt),
-);
+import { InstallPrompt } from "@/components/pwa/install-prompt";
 
 export const metadata: Metadata = {
   title: {

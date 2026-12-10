@@ -31,9 +31,18 @@ const SHARED_ICONS: NonNullable<MetadataRoute.Manifest["icons"]> = [
 
 /** Extract lowercase hostname without port from Host / X-Forwarded-Host headers. */
 export function extractHostname(hostHeader: string | null | undefined): string {
-  const trimmed = (hostHeader ?? "").trim();
-  if (!trimmed) return "";
-  return trimmed.split(":")[0]?.toLowerCase() ?? "";
+  const firstHop = (hostHeader ?? "").split(",")[0]?.trim() ?? "";
+  if (!firstHop) return "";
+  return firstHop.split(":")[0]?.toLowerCase() ?? "";
+}
+
+/** Resolve hostname preferring non-empty X-Forwarded-Host over Host. */
+export function resolveRequestHostname(
+  forwardedHost: string | null | undefined,
+  host: string | null | undefined,
+): string {
+  const candidate = forwardedHost?.trim() || host?.trim() || "";
+  return extractHostname(candidate);
 }
 
 /**

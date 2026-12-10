@@ -1,12 +1,24 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildPwaManifest, extractHostname } from "./pwa-manifest.ts";
+import {
+  buildPwaManifest,
+  extractHostname,
+  resolveRequestHostname,
+} from "./pwa-manifest.ts";
 
 test("extractHostname strips port and normalizes case", () => {
   assert.equal(extractHostname("CRM.AmlakEPaliz.ir:443"), "crm.amlakepaliz.ir");
   assert.equal(extractHostname("localhost:3000"), "localhost");
+  assert.equal(extractHostname("amlakepaliz.ir, proxy.internal:80"), "amlakepaliz.ir");
   assert.equal(extractHostname(""), "");
+});
+
+test("resolveRequestHostname falls back to host when x-forwarded-host is empty", () => {
+  assert.equal(resolveRequestHostname("", "amlakepaliz.ir:443"), "amlakepaliz.ir");
+  assert.equal(resolveRequestHostname("   ", "www.amlakepaliz.ir"), "www.amlakepaliz.ir");
+  assert.equal(resolveRequestHostname("crm.amlakepaliz.ir, proxy:80", "localhost"), "crm.amlakepaliz.ir");
+  assert.equal(resolveRequestHostname(null, "localhost:3000"), "localhost");
 });
 
 test("returns CRM manifest on crm host with dashboard start_url and shortcuts", () => {

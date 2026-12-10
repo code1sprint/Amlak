@@ -4,7 +4,10 @@ import * as React from "react";
 import { useUserStore } from "@/store/user-store";
 import {
   canTriggerManualInstall,
+  createPwaUiStore,
+  executeNativeInstallPrompt,
   shouldShowAutoInstallBanner,
+  type PwaUiSnapshot,
 } from "@/lib/pwa-install-state";
 
 export interface BeforeInstallPromptEvent extends Event {
@@ -25,7 +28,9 @@ export interface PwaInstallStorageData {
 
 export const INSTALL_PROMPT_VISIT_THRESHOLD = 3;
 export const PWA_STORAGE_KEY = "amlak_pwa_install_v1";
-export const PWA_OPEN_GUIDE_EVENT = "pwa-open-guide";
+
+const pwaUiStore = createPwaUiStore();
+const SERVER_UI_SNAPSHOT: PwaUiSnapshot = { canShow: false, activeGuide: null };
 
 function readStorage(): PwaInstallStorageData {
   if (typeof window === "undefined") {
@@ -102,11 +107,13 @@ export function usePwaInstall(options?: { trackBanner?: boolean }) {
   const trackBanner = options?.trackBanner ?? true;
   const currentUser = useUserStore((s) => s.currentUser);
   const isAuthenticated = useUserStore((s) => s.isAuthenticated);
-  const [canShow, setCanShow] = React.useState(false);
-  const [showIosGuide, setShowIosGuide] = React.useState(false);
-  const [showDesktopGuide, setShowDesktopGuide] = React.useState(false);
   const trackedVisitRef = React.useRef(false);
 
+  const uiState = React.useSyncExternalStore(
+    pwaUiStore.subscribe,
+    pwaUiStore.getSnapshot,
+    () => SERVER_UI_SNAPSHOT,
+  );
   const isIOS = React.useSyncExternalStore(subscribeToNoop, getIsIOSSnapshot, () => false);
   const isStandalone = React.useSyncExternalStore(subscribeToStandalone, getStandaloneSnapshot, () => false);
   const deferredPrompt = React.useSyncExternalStore(subscribeToPrompt, getPromptSnapshot, () => null);
@@ -132,27 +139,17 @@ export function usePwaInstall(options?: { trackBanner?: boolean }) {
       writeStorage(data);
       (window as unknown as { __PWA_DEFERRED_PROMPT__?: BeforeInstallPromptEvent | null }).__PWA_DEFERRED_PROMPT__ = null;
       window.dispatchEvent(new CustomEvent("pwa-prompt-available"));
-      setCanShow(false);
-    };
-
-    const handleOpenGuide = (event: Event) => {
-      const target = (event as CustomEvent<"ios" | "desktop">).detail;
-      if (target === "ios") {
-        setShowIosGuide(true);
-      } else {
-        setShowDesktopGuide(true);
-      }
+      pwaUiStore.setCanShow(false);
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
     window.addEventListener("appinstalled", handleAppInstalled);
-    window.addEventListener(PWA_OPEN_GUIDE_EVENT, handleOpenGuide);
 
     // Expose developer/tester triggers in window for easy testing
-    (window as unknown as { showAmlakPwaInstall?: () => void }).showAmlakPwaInstall = () => setCanShow(true);
+    (window as unknown as { showAmlakPwaInstall?: () => void }).showAmlakPwaInstall = () => pwaUiStore.setCanShow(true);
     (window as unknown as { resetAmlakPwaInstall?: () => void }).resetAmlakPwaInstall = () => {
       localStorage.removeItem(PWA_STORAGE_KEY);
-      setCanShow(true);
+      pwaUiStore.setCanShow(true);
     };
 
     // Evaluate display conditions asynchronously
@@ -190,7 +187,7 @@ export function usePwaInstall(options?: { trackBanner?: boolean }) {
           writeStorage(storage);
         }
 
-        setCanShow(
+        pwaUiStore.setCanShow(
           shouldShowAutoInstallBanner({
             isUserEligible: userEligible,
             isStandalone,
@@ -203,14 +200,13 @@ export function usePwaInstall(options?: { trackBanner?: boolean }) {
           }),
         );
       } else {
-        setCanShow(false);
+        pwaUiStore.setCanShow(false);
       }
     });
 
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
       window.removeEventListener("appinstalled", handleAppInstalled);
-      window.removeEventListener(PWA_OPEN_GUIDE_EVENT, handleOpenGuide);
     };
   }, [trackBanner, currentUser, isAuthenticated, isStandalone, deferredPrompt]);
 
@@ -218,40 +214,57 @@ export function usePwaInstall(options?: { trackBanner?: boolean }) {
     const data = readStorage();
     data.dismissed = true;
     writeStorage(data);
-    setCanShow(false);
-    setShowIosGuide(false);
-    setShowDesktopGuide(false);
+    pwaUiStore.setCanShow(false);
+    pwaUiStore.closeGuides();
+  }, []);
+
+  const setShowIosGuide = React.useCallback((open: boolean) => {
+    if (open) {
+      pwaUiStore.openGuide("ios");
+    } else {
+      pwaUiStore.closeGuides();
+    }
+  }, []);
+
+  const setShowDesktopGuide = React.useCallback((open: boolean) => {
+    if (open) {
+      pwaUiStore.openGuide("desktop");
+    } else {
+      pwaUiStore.closeGuides();
+    }
   }, []);
 
   const install = React.useCallback(async () => {
+    const guideKind = isIOS ? "ios" : "desktop";
     if (deferredPrompt) {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
-      if (choice.outcome === "accepted") {
-        const data = readStorage();
-        data.installed = true;
-        writeStorage(data);
-        setCanShow(false);
-      }
-      (window as unknown as { __PWA_DEFERRED_PROMPT__?: BeforeInstallPromptEvent | null }).__PWA_DEFERRED_PROMPT__ = null;
-      window.dispatchEvent(new CustomEvent("pwa-prompt-available"));
-    } else if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent(PWA_OPEN_GUIDE_EVENT, {
-          detail: isIOS ? "ios" : "desktop",
-        }),
-      );
+      await executeNativeInstallPrompt(deferredPrompt, {
+        onConsume: () => {
+          (window as unknown as { __PWA_DEFERRED_PROMPT__?: BeforeInstallPromptEvent | null }).__PWA_DEFERRED_PROMPT__ = null;
+          window.dispatchEvent(new CustomEvent("pwa-prompt-available"));
+        },
+        onAccepted: () => {
+          const data = readStorage();
+          data.installed = true;
+          writeStorage(data);
+          pwaUiStore.setCanShow(false);
+        },
+        onFallbackToGuide: () => {
+          pwaUiStore.openGuide(guideKind);
+        },
+      });
+    } else {
+      pwaUiStore.openGuide(guideKind);
     }
   }, [deferredPrompt, isIOS]);
 
   return {
-    canShow,
+    canShow: uiState.canShow,
     canInstallManually: canTriggerManualInstall(isStandalone),
     isStandalone,
     isIOS,
-    showIosGuide,
+    showIosGuide: uiState.activeGuide === "ios",
     setShowIosGuide,
-    showDesktopGuide,
+    showDesktopGuide: uiState.activeGuide === "desktop",
     setShowDesktopGuide,
     install,
     dismiss,
