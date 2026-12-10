@@ -84,7 +84,7 @@ export function PanelDateTime({ className }: { className?: string }) {
   if (!mounted) {
     return (
       <div
-        className={cn("flex h-8 shrink-0 items-center gap-2.5", className)}
+        className={cn("hidden h-8 shrink-0 items-center gap-2.5 sm:flex", className)}
         aria-hidden
       >
         <div className="h-3.5 w-14 animate-pulse rounded-full bg-muted/60" />
@@ -109,7 +109,7 @@ export function PanelDateTime({ className }: { className?: string }) {
       aria-atomic="true"
       aria-label={`ساعت ${time}، شمسی ${jalaliLong}، میلادی ${gregorian}`}
       className={cn(
-        "flex shrink-0 items-center gap-2 sm:gap-2.5",
+        "hidden shrink-0 items-center gap-2 sm:flex sm:gap-2.5",
         className,
       )}
     >
