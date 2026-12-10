@@ -1404,7 +1404,7 @@ export function ActivityForm({
           </div>
         ) : null}
 
-        <div className="sticky -bottom-px z-10 -mx-1 flex items-center justify-end gap-2 border-t border-border/60 bg-popover/95 px-1 pt-3 pb-1 backdrop-blur-xs">
+        <div className="sticky -bottom-px z-10 -mx-1 flex items-center justify-end gap-2 border-t border-border/60 bg-popover/95 px-1 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs [&>button]:w-full sm:[&>button]:w-auto">
           <Button
             type="submit"
             disabled={isSubmitting || smsSending || saConflictLoading}

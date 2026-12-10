@@ -650,7 +650,7 @@ export default function FollowUpsPage() {
       <MySmsReport compact />
 
       <Tabs defaultValue="upcoming" className="w-full">
-        <TabsList className="h-auto w-full flex-wrap justify-start">
+        <TabsList className="h-auto w-full flex-nowrap justify-start overflow-x-auto sm:w-fit">
           <TabsTrigger value="upcoming">
             <CalendarCheckIcon className="size-4" />
             پیش‌رو
@@ -858,6 +858,7 @@ export default function FollowUpsPage() {
               title: "فعالیتی یافت نشد",
               description: "فیلترها را تغییر دهید تا نتایج بیشتری ببینید.",
             }}
+            renderMobileCard={(activity) => renderActivityCard(activity, 0, false)}
           />
         </TabsContent>
       </Tabs>
@@ -884,7 +885,7 @@ export default function FollowUpsPage() {
                 : "فعالیت پیگیری جدید زمان‌بندی کنید. برای تماس، جلسه و بازدید پس از تأیید پیامک، تأیید فوری و یادآوری یک‌ساعته ارسال می‌شود."}
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto pe-1">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pe-1">
             <ActivityForm
               activity={formState.activity ?? undefined}
               customers={customers}
