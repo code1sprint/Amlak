@@ -349,7 +349,7 @@ export default function CustomerDetailPage() {
 
       {/* Tabs */}
       <Tabs defaultValue="overview">
-        <TabsList>
+        <TabsList className="w-full max-w-full flex-nowrap justify-start overflow-x-auto sm:w-fit">
           <TabsTrigger value="overview">اطلاعات کلی</TabsTrigger>
           {!restricted ? (
             <TabsTrigger value="leads">لیدها / قیف</TabsTrigger>
@@ -672,15 +672,51 @@ export default function CustomerDetailPage() {
       </ResponsiveDialog>
 
       <ResponsiveDialog open={leadOpen} onOpenChange={setLeadOpen}>
-        <ResponsiveDialogContent className="sm:max-w-2xl">
-          <ResponsiveDialogHeader>
+        <ResponsiveDialogContent className="flex h-[90dvh] max-h-[90dvh] w-full flex-col gap-0 overflow-hidden p-0 sm:h-[min(90vh,calc(100dvh-2.5rem))] sm:max-h-[min(90vh,calc(100dvh-2.5rem))] sm:max-w-2xl">
+          <ResponsiveDialogHeader className="m-0 mb-0 shrink-0 border-b border-border/60 px-4 py-3 sm:px-6 sm:py-4">
             <ResponsiveDialogTitle>لید جدید برای {customer.name}</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
               قصد خرید یا اجاره را به همین مشتری وصل کنید.
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
+          <LeadForm
+            isDialogLayout
+            customers={[customer]}
+            consultants={users}
+            defaultCustomerId={customer.id}
+            defaultConsultantId={
+              canReassignLead
+                ? customer.assignedConsultantId || currentUser?.id
+                : currentUser?.id
+            }
+            canReassign={canReassignLead}
+            onSuccess={async () => {
+              setLeadOpen(false);
+              await loadCustomer();
+            }}
+            onCancel={() => setLeadOpen(false)}
+          />
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
+
+      <ResponsiveDialog
+        open={Boolean(editingLead)}
+        onOpenChange={(open) => {
+          if (!open) setEditingLead(null);
+        }}
+      >
+        <ResponsiveDialogContent className="flex h-[90dvh] max-h-[90dvh] w-full flex-col gap-0 overflow-hidden p-0 sm:h-[min(90vh,calc(100dvh-2.5rem))] sm:max-h-[min(90vh,calc(100dvh-2.5rem))] sm:max-w-2xl">
+          <ResponsiveDialogHeader className="m-0 mb-0 shrink-0 border-b border-border/60 px-4 py-3 sm:px-6 sm:py-4">
+            <ResponsiveDialogTitle>ویرایش لید برای {customer.name}</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>
+              ویرایش جزئیات تقاضای خرید یا اجاره مشتری.
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          {editingLead ? (
             <LeadForm
+              key={editingLead.id}
+              isDialogLayout
+              lead={editingLead}
               customers={[customer]}
               consultants={users}
               defaultCustomerId={customer.id}
@@ -691,50 +727,12 @@ export default function CustomerDetailPage() {
               }
               canReassign={canReassignLead}
               onSuccess={async () => {
-                setLeadOpen(false);
+                setEditingLead(null);
                 await loadCustomer();
               }}
-              onCancel={() => setLeadOpen(false)}
+              onCancel={() => setEditingLead(null)}
             />
-          </div>
-        </ResponsiveDialogContent>
-      </ResponsiveDialog>
-
-      <ResponsiveDialog
-        open={Boolean(editingLead)}
-        onOpenChange={(open) => {
-          if (!open) setEditingLead(null);
-        }}
-      >
-        <ResponsiveDialogContent className="sm:max-w-2xl">
-          <ResponsiveDialogHeader>
-            <ResponsiveDialogTitle>ویرایش لید برای {customer.name}</ResponsiveDialogTitle>
-            <ResponsiveDialogDescription>
-              ویرایش جزئیات تقاضای خرید یا اجاره مشتری.
-            </ResponsiveDialogDescription>
-          </ResponsiveDialogHeader>
-          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
-            {editingLead ? (
-              <LeadForm
-                key={editingLead.id}
-                lead={editingLead}
-                customers={[customer]}
-                consultants={users}
-                defaultCustomerId={customer.id}
-                defaultConsultantId={
-                  canReassignLead
-                    ? customer.assignedConsultantId || currentUser?.id
-                    : currentUser?.id
-                }
-                canReassign={canReassignLead}
-                onSuccess={async () => {
-                  setEditingLead(null);
-                  await loadCustomer();
-                }}
-                onCancel={() => setEditingLead(null)}
-              />
-            ) : null}
-          </div>
+          ) : null}
         </ResponsiveDialogContent>
       </ResponsiveDialog>
 

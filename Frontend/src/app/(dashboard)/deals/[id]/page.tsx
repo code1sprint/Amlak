@@ -500,7 +500,7 @@ export default function DealDetailPage() {
             disabled={busy}
             items={users.map((u) => ({ value: u.id, label: u.name }))}
           >
-            <SelectTrigger className="h-8 w-44">
+            <SelectTrigger className="w-full sm:w-44">
               <SelectValue placeholder="انتقال مالکیت" />
             </SelectTrigger>
             <SelectContent>

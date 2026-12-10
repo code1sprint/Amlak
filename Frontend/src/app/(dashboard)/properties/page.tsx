@@ -57,10 +57,16 @@ import {
   DataTable,
   EmptyState,
   PageHeader,
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
   SearchBar,
   StatusBadge,
   type DataTablePaginationConfig,
 } from "@/components/shared";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { DataTablePagination } from "@/components/shared/data-table-pagination";
 import { Skeleton } from "@/components/shared/loading-skeleton";
 import { Button } from "@/components/ui/button";
@@ -112,6 +118,7 @@ export default function PropertiesPage() {
   const setSort = usePropertyStore((s) => s.setSort);
 
   const users = useUserStore((s) => s.assignees);
+  const isMobile = useIsMobile();
   const fetchUsers = useUserStore((s) => s.fetchAssignees);
   const currentUser = useUserStore((s) => s.currentUser);
   const fetchPermissions = usePermissionStore((s) => s.fetchPermissions);
@@ -708,7 +715,7 @@ export default function PropertiesPage() {
             ) : null}
 
             {/* گزینه‌های فیلتر/مرتب‌سازی سریع بر اساس بیشترین/کمترین قیمت */}
-            <div className="inline-flex items-center rounded-lg border border-border/60 bg-muted/30 p-0.5">
+            <div className="inline-flex max-w-full items-center overflow-x-auto rounded-lg border border-border/60 bg-muted/30 p-0.5">
               <Button
                 variant={currentSortValue === "newest" ? "secondary" : "ghost"}
                 size="sm"
@@ -762,7 +769,7 @@ export default function PropertiesPage() {
                     </Button>
                   }
                 />
-                <DropdownMenuContent align="end" className="min-w-72">
+                <DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-1.5rem))]">
                   {isManager && (canExport || canPrint) ? (
                     <DropdownMenuGroup>
                       <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
@@ -840,12 +847,37 @@ export default function PropertiesPage() {
           </div>
         ) : null}
 
-        <PropertyFilters
-          consultants={users}
-          open={filtersOpen}
-          onClose={() => setFiltersOpen(false)}
-        />
+        {!isMobile ? (
+          <PropertyFilters
+            consultants={users}
+            open={filtersOpen}
+            onClose={() => setFiltersOpen(false)}
+          />
+        ) : null}
       </section>
+
+      {isMobile ? (
+        <ResponsiveDialog
+          open={filtersOpen}
+          onOpenChange={(next) => setFiltersOpen(next)}
+        >
+          <ResponsiveDialogContent className="flex h-[88dvh] max-h-[88dvh] w-full flex-col gap-0 overflow-hidden p-0">
+            <ResponsiveDialogHeader className="m-0 mb-0 shrink-0 border-b border-border/60 px-4 py-3">
+              <ResponsiveDialogTitle>فیلتر پیشرفته املاک</ResponsiveDialogTitle>
+              <ResponsiveDialogDescription>
+                فیلترها را انتخاب و روی «اعمال فیلترها» بزنید.
+              </ResponsiveDialogDescription>
+            </ResponsiveDialogHeader>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <PropertyFilters
+                consultants={users}
+                open={filtersOpen}
+                onClose={() => setFiltersOpen(false)}
+              />
+            </div>
+          </ResponsiveDialogContent>
+        </ResponsiveDialog>
+      ) : null}
 
       {canSelect && selectedCount > 0 ? (
         <div className="flex flex-col gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1066,6 +1098,77 @@ export default function PropertiesPage() {
               title: "ملکی یافت نشد",
               description: "جستجو یا فیلترها را تغییر دهید، یا ملک جدیدی افزوده کنید.",
             }}
+            renderMobileCard={(p) => (
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <Link href={`/properties/${p.id}`} className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="secondary" className="text-[11px]">
+                        {p.code}
+                      </Badge>
+                      <StatusBadge
+                        status={p.status}
+                        label={PROPERTY_STATUS_LABELS[p.status]}
+                        colorClassName={PROPERTY_STATUS_COLORS[p.status]}
+                      />
+                    </div>
+                    <p className="mt-1 truncate font-semibold text-foreground">
+                      {p.title}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {[PROPERTY_TYPE_LABELS[p.propertyType], p.city, p.district]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </Link>
+                  <div className="shrink-0 text-end">
+                    <p className="text-sm font-semibold text-foreground tabular-nums">
+                      {p.price ? formatCompact(p.price) : p.mortgage ? formatCompact(p.mortgage) : "—"}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground tabular-nums">
+                      {formatCompact(p.area)} متر
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2">
+                  <span className="text-xs text-muted-foreground">
+                    مشاور: {userById.get(p.consultantId) ?? "—"}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      nativeButton={false}
+                      render={<Link href={`/properties/${p.id}`} />}
+                    >
+                      <EyeIcon />
+                      مشاهده
+                    </Button>
+                    {canUpdate && p.canManage ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="ویرایش"
+                        nativeButton={false}
+                        render={<Link href={`/properties/${p.id}/edit`} />}
+                      >
+                        <PencilIcon />
+                      </Button>
+                    ) : null}
+                    {canDelete && p.canFullManage ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="حذف"
+                        onClick={() => setDeleteTarget(p)}
+                      >
+                        <Trash2Icon className="text-destructive" />
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            )}
           />
         </motion.div>
       )}
