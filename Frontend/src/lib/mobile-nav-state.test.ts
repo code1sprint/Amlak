@@ -18,7 +18,7 @@ const {
   shouldShowMobileBottomNav,
 } = jiti("./mobile-nav-state.ts") as typeof import("./mobile-nav-state.ts");
 
-test("hides MobileBottomNav on full-bleed, wizard, and modal/drawer states", () => {
+test("keeps MobileBottomNav mounted behind drawers/modals and hides only on full-bleed or wizard routes", () => {
   assert.equal(
     shouldShowMobileBottomNav({
       pathname: "/properties",
@@ -71,7 +71,7 @@ test("hides MobileBottomNav on full-bleed, wizard, and modal/drawer states", () 
       assistantOpen: false,
       chatDrawerOpen: false,
     }),
-    false,
+    true,
   );
   assert.equal(
     shouldShowMobileBottomNav({
@@ -80,7 +80,7 @@ test("hides MobileBottomNav on full-bleed, wizard, and modal/drawer states", () 
       assistantOpen: true,
       chatDrawerOpen: false,
     }),
-    false,
+    true,
   );
   assert.equal(
     shouldShowMobileBottomNav({
@@ -89,7 +89,7 @@ test("hides MobileBottomNav on full-bleed, wizard, and modal/drawer states", () 
       assistantOpen: false,
       chatDrawerOpen: true,
     }),
-    false,
+    true,
   );
 });
 

@@ -113,20 +113,19 @@ const QUICK_CREATE_CANDIDATES: ReadonlyArray<
   },
 ];
 
-/** Whether the bottom navigation bar should render on mobile viewports. */
+/**
+ * Whether the bottom navigation bar should render on mobile viewports.
+ * Modal drawers/sheets (`z-[70]`) layer over the bar (`z-30`), so we keep
+ * the bar mounted across transient overlay open/close transitions and only
+ * suppress it on full-bleed / wizard routes.
+ */
 export function shouldShowMobileBottomNav(params: {
   pathname: string;
-  hasOpenModal: boolean;
-  assistantOpen: boolean;
-  chatDrawerOpen: boolean;
+  hasOpenModal?: boolean;
+  assistantOpen?: boolean;
+  chatDrawerOpen?: boolean;
 }): boolean {
-  const { pathname, hasOpenModal, assistantOpen, chatDrawerOpen } = params;
-  if (hasOpenModal || assistantOpen || chatDrawerOpen) return false;
-  if (pathname === "/chat" || pathname.startsWith("/chat/")) return false;
-  if (pathname === "/assistant" || pathname.startsWith("/assistant/")) return false;
-  if (pathname === "/properties/new" || pathname.startsWith("/properties/new/")) return false;
-  if (/^\/properties\/[^/]+\/edit(?:\/|$)/.test(pathname)) return false;
-  return true;
+  return needsMobileBottomNavPadding(params.pathname);
 }
 
 /** Whether `<main>` needs extra bottom clearance so content isn't occluded by MobileBottomNav. */

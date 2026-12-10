@@ -8,8 +8,6 @@ import { PlusIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PermissionAction, PermissionModule } from "@/constants";
 import { usePermissionStore } from "@/store/permission-store";
-import { useUIStore } from "@/store/ui-store";
-import { useChatStore } from "@/store/chat-store";
 import { resolveNavIcon } from "@/components/layout/nav-icons";
 import {
   resolveMobileNavSlots,
@@ -61,32 +59,8 @@ export function MobileBottomNav() {
   const hasPermission = usePermissionStore((s) => s.hasPermission);
   usePermissionStore((s) => s.activeRole);
   usePermissionStore((s) => s.permissions);
-  const assistantOpen = useUIStore((s) => s.assistantOpen);
-  const chatDrawerOpen = useChatStore((s) => s.isChatDrawerOpen);
 
   const [quickCreateOpen, setQuickCreateOpen] = React.useState(false);
-  const [hasOpenModal, setHasOpenModal] = React.useState(false);
-
-  React.useEffect(() => {
-    const checkModal = () => {
-      const activeModal = Boolean(
-        document.querySelector(
-          '[data-slot="drawer-portal"], [data-slot="dialog-portal"], [data-slot="sheet-portal"], [data-slot="drawer-popup"], [data-slot="dialog-popup"]',
-        ) ||
-          document.documentElement.hasAttribute("data-base-ui-scroll-locked"),
-      );
-      setHasOpenModal(activeModal);
-    };
-
-    checkModal();
-    const observer = new MutationObserver(checkModal);
-    observer.observe(document.body, { childList: true, subtree: true });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["data-base-ui-scroll-locked"],
-    });
-    return () => observer.disconnect();
-  }, []);
 
   const { beforeFab, afterFab } = resolveMobileNavSlots((mod: PermissionModule) =>
     hasPermission(mod, PermissionAction.VIEW),
@@ -97,14 +71,7 @@ export function MobileBottomNav() {
       hasPermission(mod, PermissionAction.CREATE),
     ).length > 0;
 
-  const visible =
-    !quickCreateOpen &&
-    shouldShowMobileBottomNav({
-      pathname,
-      hasOpenModal,
-      assistantOpen,
-      chatDrawerOpen,
-    });
+  const visible = shouldShowMobileBottomNav({ pathname });
 
   const isSlotActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
