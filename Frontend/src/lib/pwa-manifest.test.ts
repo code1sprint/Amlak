@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { buildPwaManifest, extractHostname } from "./pwa-manifest.ts";
+
+test("extractHostname strips port and normalizes case", () => {
+  assert.equal(extractHostname("CRM.AmlakEPaliz.ir:443"), "crm.amlakepaliz.ir");
+  assert.equal(extractHostname("localhost:3000"), "localhost");
+  assert.equal(extractHostname(""), "");
+});
+
+test("returns CRM manifest on crm host with dashboard start_url and shortcuts", () => {
+  const m = buildPwaManifest({
+    hostname: "crm.amlakepaliz.ir",
+    hasSeparateCrmOrigin: true,
+  });
+  assert.equal(m.start_url, "/dashboard");
+  assert.equal(m.id, "/dashboard");
+  assert.equal(m.orientation, "any");
+  assert.equal(m.display, "standalone");
+  assert.ok(Array.isArray(m.shortcuts) && m.shortcuts.length >= 3);
+  assert.equal(m.shortcuts[0]?.url, "/properties/new");
+});
+
+test("returns CRM manifest on localhost when single-host dev", () => {
+  const m = buildPwaManifest({
+    hostname: "localhost",
+    hasSeparateCrmOrigin: false,
+  });
+  assert.equal(m.start_url, "/dashboard");
+  assert.equal(m.id, "/dashboard");
+});
+
+test("avoids cross-origin /dashboard start_url on public marketing host when CRM origin is separate", () => {
+  const m = buildPwaManifest({
+    hostname: "amlakepaliz.ir",
+    hasSeparateCrmOrigin: true,
+  });
+  assert.equal(m.start_url, "/");
+  assert.equal(m.id, "/");
+  assert.equal(m.orientation, "any");
+  assert.ok(Array.isArray(m.shortcuts) && m.shortcuts.some((s) => s.url === "/listings"));
+});
