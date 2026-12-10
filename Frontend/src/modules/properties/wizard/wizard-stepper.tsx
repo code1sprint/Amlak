@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon } from "lucide-react";
+import { toPersianDigits } from "@/lib/jalali";
 import { cn } from "@/lib/utils";
 
 export interface WizardStepperProps {
@@ -18,6 +19,8 @@ export function WizardStepper({
   className,
 }: WizardStepperProps) {
   const clickable = typeof onStepSelect === "function";
+  const progressPercent =
+    steps.length > 0 ? Math.round(((current + 1) / steps.length) * 100) : 0;
 
   return (
     <nav aria-label="مراحل فرم" className={cn("w-full", className)}>
@@ -29,7 +32,7 @@ export function WizardStepper({
             <>
               <span
                 className={cn(
-                  "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors",
+                  "flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors sm:size-8",
                   done && "bg-primary text-primary-foreground",
                   active &&
                     "bg-primary text-primary-foreground ring-2 ring-primary/50 ring-offset-2 ring-offset-background",
@@ -38,7 +41,7 @@ export function WizardStepper({
                     "border border-border bg-muted text-foreground",
                 )}
               >
-                {done ? <CheckIcon className="size-4" /> : index + 1}
+                {done ? <CheckIcon className="size-4" /> : toPersianDigits(index + 1)}
               </span>
               <span
                 className={cn(
@@ -81,14 +84,34 @@ export function WizardStepper({
           );
         })}
       </ol>
-      <p className="mt-3 text-sm font-medium text-foreground sm:hidden">
-        مرحله {current + 1}: {steps[current]}
-        {clickable ? (
-          <span className="mt-1 block text-xs font-normal text-muted-foreground">
-            برای پرش مستقیم، روی مراحل بالا بزنید
+      <div className="mt-3 space-y-2 sm:hidden">
+        <div className="flex items-center justify-between gap-2 text-sm font-medium text-foreground">
+          <span className="truncate">
+            مرحله {toPersianDigits(current + 1)} از{" "}
+            {toPersianDigits(steps.length)}: {steps[current]}
           </span>
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {toPersianDigits(progressPercent)}٪
+          </span>
+        </div>
+        <div
+          className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+          role="progressbar"
+          aria-valuenow={progressPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div
+            className="h-full rounded-full bg-primary transition-all duration-300"
+            style={{ width: `${progressPercent}%` }}
+          />
+        </div>
+        {clickable ? (
+          <p className="text-xs font-normal text-muted-foreground">
+            برای پرش مستقیم، روی مراحل بالا بزنید
+          </p>
         ) : null}
-      </p>
+      </div>
     </nav>
   );
 }

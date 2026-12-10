@@ -108,7 +108,7 @@ export function ChoiceButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
+        "min-h-11 rounded-lg border px-3 py-2 text-sm font-medium transition-colors md:min-h-0",
         selected
           ? "border-primary bg-primary text-primary-foreground"
           : "border-border/60 bg-card text-foreground hover:bg-muted/50",
@@ -134,7 +134,7 @@ export function TagToggle({
       type="button"
       onClick={onToggle}
       className={cn(
-        "rounded-md border px-2.5 py-1.5 text-xs transition-colors",
+        "min-h-9 rounded-md border px-3 py-2 text-xs transition-colors md:min-h-0 md:px-2.5 md:py-1.5",
         selected
           ? "border-primary bg-primary text-primary-foreground"
           : "border-border/60 bg-card text-foreground hover:bg-muted/40",
