@@ -884,7 +884,7 @@ export function CustomerForm({
 
         <div
           className={cn(
-            "shrink-0 flex items-center justify-end gap-2 border-t border-border/60 bg-popover px-4 py-3 sm:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+            "shrink-0 flex items-center justify-end gap-2 border-t border-border/60 bg-popover px-4 py-3 sm:px-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] [&>button]:flex-1 sm:[&>button]:flex-initial",
             footerClassName,
           )}
         >
@@ -904,7 +904,7 @@ export function CustomerForm({
 
       <div
         className={cn(
-          "flex items-center justify-end gap-2 border-t border-border/60 pt-3",
+          "flex items-center justify-end gap-2 border-t border-border/60 pt-3 [&>button]:flex-1 sm:[&>button]:flex-initial",
           footerClassName,
         )}
       >

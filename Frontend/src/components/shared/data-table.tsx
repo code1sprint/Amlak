@@ -63,6 +63,8 @@ export interface DataTableProps<TData, TValue = unknown> {
   skeletonRows?: number;
   /** Called when a row is clicked. */
   onRowClick?: (row: TData) => void;
+  /** Optional mobile card renderer (`< md`). Desktop keeps the HTML table. */
+  renderMobileCard?: (row: TData) => React.ReactNode;
   className?: string;
 }
 
@@ -90,6 +92,7 @@ export function DataTable<TData, TValue = unknown>({
   emptyStateProps,
   skeletonRows = 5,
   onRowClick,
+  renderMobileCard,
   className,
 }: DataTableProps<TData, TValue>) {
   const table = useReactTable<TData>({
@@ -121,67 +124,107 @@ export function DataTable<TData, TValue = unknown>({
     >
       {toolbar ? <div className="border-b border-border/60 p-3">{toolbar}</div> : null}
 
-      <Table>
-        <TableHeader>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id} className="hover:bg-transparent">
-              {headerGroup.headers.map((header) => {
-                const size = header.getSize();
-                // Apply a sizing hint only when the column declares a non-default
-                // size, so header and body cells share the exact same geometry.
-                const sizeStyle =
-                  size !== 150 ? { width: size, minWidth: size } : undefined;
-                return (
-                  <TableHead
-                    key={header.id}
-                    className="h-10 text-xs font-medium uppercase tracking-wide"
-                    style={sizeStyle}
-                  >
-                    {header.isPlaceholder ? null : (
-                      <SortableHeader header={header} />
-                    )}
-                  </TableHead>
-                );
-              })}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
+      {renderMobileCard ? (
+        <div className="divide-y divide-border/60 md:hidden">
           {loading ? (
-            <DataTableSkeletonRow colSpan={columns.length} rows={skeletonRows} />
+            <div className="space-y-3 p-3.5">
+              {Array.from({ length: skeletonRows }).map((_, idx) => (
+                <div
+                  key={`mobile-skeleton-${idx}`}
+                  className="space-y-2 rounded-lg border border-border/50 p-3"
+                >
+                  <div className="h-4 w-2/3 animate-pulse rounded bg-muted" />
+                  <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />
+                  <div className="h-8 w-full animate-pulse rounded bg-muted" />
+                </div>
+              ))}
+            </div>
           ) : table.getRowModel().rows.length ? (
             table.getRowModel().rows.map((row) => (
-              <TableRow
+              <div
                 key={row.id}
-                data-state={row.getIsSelected() ? "selected" : undefined}
                 onClick={() => onRowClick?.(row.original)}
-                className={cn(onRowClick && "cursor-pointer")}
+                className={cn(
+                  "p-3.5 transition-colors",
+                  onRowClick && "cursor-pointer active:bg-muted/50",
+                )}
               >
-                {row.getVisibleCells().map((cell) => {
-                  const size = cell.column.getSize();
+                {renderMobileCard(row.original)}
+              </div>
+            ))
+          ) : (
+            <EmptyState
+              title="نتیجه‌ای یافت نشد"
+              description="جستجو یا فیلترها را تغییر دهید تا مورد موردنظر را پیدا کنید."
+              {...emptyStateProps}
+            />
+          )}
+        </div>
+      ) : null}
+
+      <div className={cn(renderMobileCard && "hidden md:block")}>
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id} className="hover:bg-transparent">
+                {headerGroup.headers.map((header) => {
+                  const size = header.getSize();
+                  // Apply a sizing hint only when the column declares a non-default
+                  // size, so header and body cells share the exact same geometry.
                   const sizeStyle =
                     size !== 150 ? { width: size, minWidth: size } : undefined;
                   return (
-                    <TableCell key={cell.id} style={sizeStyle}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
+                    <TableHead
+                      key={header.id}
+                      className="h-10 text-xs font-medium uppercase tracking-wide"
+                      style={sizeStyle}
+                    >
+                      {header.isPlaceholder ? null : (
+                        <SortableHeader header={header} />
+                      )}
+                    </TableHead>
                   );
                 })}
               </TableRow>
-            ))
-          ) : (
-            <TableRow className="hover:bg-transparent">
-              <TableCell colSpan={columns.length} className="p-0">
-                <EmptyState
-                  title="نتیجه‌ای یافت نشد"
-                  description="جستجو یا فیلترها را تغییر دهید تا مورد موردنظر را پیدا کنید."
-                  {...emptyStateProps}
-                />
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <DataTableSkeletonRow colSpan={columns.length} rows={skeletonRows} />
+            ) : table.getRowModel().rows.length ? (
+              table.getRowModel().rows.map((row) => (
+                <TableRow
+                  key={row.id}
+                  data-state={row.getIsSelected() ? "selected" : undefined}
+                  onClick={() => onRowClick?.(row.original)}
+                  className={cn(onRowClick && "cursor-pointer")}
+                >
+                  {row.getVisibleCells().map((cell) => {
+                    const size = cell.column.getSize();
+                    const sizeStyle =
+                      size !== 150 ? { width: size, minWidth: size } : undefined;
+                    return (
+                      <TableCell key={cell.id} style={sizeStyle}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+              ))
+            ) : (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={columns.length} className="p-0">
+                  <EmptyState
+                    title="نتیجه‌ای یافت نشد"
+                    description="جستجو یا فیلترها را تغییر دهید تا مورد موردنظر را پیدا کنید."
+                    {...emptyStateProps}
+                  />
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
 
       {pagination && onPaginationChange ? (
         <DataTablePagination

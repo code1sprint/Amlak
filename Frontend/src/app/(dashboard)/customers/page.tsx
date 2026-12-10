@@ -17,6 +17,7 @@ import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   EyeIcon,
   PencilIcon,
+  PhoneIcon,
   PlusIcon,
   SlidersHorizontalIcon,
   Trash2Icon,
@@ -437,13 +438,111 @@ export default function CustomersPage() {
             title: "مشتری‌ای یافت نشد",
             description: "جستجو یا فیلترها را تغییر دهید، یا مشتری جدیدی افزوده کنید.",
           }}
+          renderMobileCard={(c) => {
+            const restricted = Boolean(c.contactRestricted);
+            const rawPhone = c.mobile || c.phone || "";
+            const telHref =
+              !restricted && rawPhone
+                ? `tel:${rawPhone.replace(/[^\d+]/g, "")}`
+                : null;
+            const tone = AVATAR_TONES[Math.abs(hashCode(c.id)) % AVATAR_TONES.length];
+
+            return (
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <Link
+                    href={`/customers/${c.id}`}
+                    className="flex min-w-0 flex-1 items-center gap-2.5"
+                  >
+                    <span
+                      className={cn(
+                        "flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+                        tone,
+                      )}
+                    >
+                      {getInitials(c.name) || "?"}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-foreground">
+                        {c.name}
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        مشاور: {userById.get(c.assignedConsultantId) ?? "—"}
+                      </p>
+                    </div>
+                  </Link>
+                  <span className="shrink-0 text-[11px] text-muted-foreground">
+                    {new Date(c.createdAt).toLocaleDateString("fa-IR")}
+                  </span>
+                </div>
+
+                {c.roles.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {c.roles.map((role) => (
+                      <Badge key={role} variant="outline">
+                        {CUSTOMER_ROLE_LABELS[role]}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+                  {restricted ? (
+                    <span className="text-xs text-muted-foreground">شماره محفوظ</span>
+                  ) : telHref ? (
+                    <a
+                      href={telHref}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border/70 bg-muted/40 px-3 text-xs font-medium text-foreground tabular-nums transition-colors hover:bg-muted"
+                    >
+                      <PhoneIcon className="size-3.5 text-primary" />
+                      <span dir="ltr">{rawPhone}</span>
+                    </a>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">بدون شماره</span>
+                  )}
+
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      nativeButton={false}
+                      render={<Link href={`/customers/${c.id}`} />}
+                    >
+                      <EyeIcon />
+                      مشاهده
+                    </Button>
+                    {canUpdate && !restricted ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="ویرایش"
+                        onClick={() => openEdit(c)}
+                      >
+                        <PencilIcon />
+                      </Button>
+                    ) : null}
+                    {canDelete && !restricted ? (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="حذف"
+                        onClick={() => setDeleteTarget(c)}
+                      >
+                        <Trash2Icon className="text-destructive" />
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            );
+          }}
         />
       </motion.div>
 
       {/* Create / Edit dialog */}
       <ResponsiveDialog open={formOpen} onOpenChange={setFormOpen}>
-        <ResponsiveDialogContent className="sm:max-w-2xl">
-          <ResponsiveDialogHeader>
+        <ResponsiveDialogContent className="flex h-[90dvh] max-h-[90dvh] w-full flex-col gap-0 overflow-hidden p-0 sm:h-[min(90vh,calc(100dvh-2.5rem))] sm:max-h-[min(90vh,calc(100dvh-2.5rem))] sm:max-w-2xl">
+          <ResponsiveDialogHeader className="m-0 mb-0 shrink-0 border-b border-border/60 px-4 py-3 sm:px-6 sm:py-4">
             <ResponsiveDialogTitle>
               {editing ? "ویرایش مشتری" : "افزودن مشتری"}
             </ResponsiveDialogTitle>
@@ -453,13 +552,13 @@ export default function CustomersPage() {
                 : "برای افزودن مشتری جدید، اطلاعات را تکمیل کنید."}
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
-            <CustomerForm
-              customer={editing ?? undefined}
-              consultants={users}
-              onSuccess={() => setFormOpen(false)}
-            />
-          </div>
+          <CustomerForm
+            isDialogLayout
+            customer={editing ?? undefined}
+            consultants={users}
+            onCancel={() => setFormOpen(false)}
+            onSuccess={() => setFormOpen(false)}
+          />
         </ResponsiveDialogContent>
       </ResponsiveDialog>
 

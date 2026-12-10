@@ -176,15 +176,14 @@ export function QuickCreateSheet({ open, onOpenChange }: QuickCreateSheetProps) 
                 <span>در حال آماده‌سازی فرم…</span>
               </div>
             ) : activeKind === "lead" ? (
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
-                <LeadForm
-                  customers={customers}
-                  consultants={assignees}
-                  defaultConsultantId={currentUser?.id}
-                  onCancel={() => handleOpenChange(false)}
-                  onSuccess={handleSuccess}
-                />
-              </div>
+              <LeadForm
+                isDialogLayout
+                customers={customers}
+                consultants={assignees}
+                defaultConsultantId={currentUser?.id}
+                onCancel={() => handleOpenChange(false)}
+                onSuccess={handleSuccess}
+              />
             ) : (
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
                 <ActivityForm
