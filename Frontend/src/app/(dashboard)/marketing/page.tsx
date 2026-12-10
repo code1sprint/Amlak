@@ -134,32 +134,32 @@ export default function MarketingPage() {
 
       {/* Navigation Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <div className="overflow-x-auto pb-1">
+        <div className="snap-x overflow-x-auto pb-1">
           <TabsList className="inline-flex h-auto w-max min-w-full justify-start gap-1 rounded-xl bg-muted/60 p-1 lg:w-full">
             <TabsTrigger
               value="bulk"
-              className="flex-none gap-2 px-4 py-2 text-xs sm:text-sm font-medium lg:min-w-0 lg:flex-1 rounded-lg"
+              className="min-h-10 flex-none snap-start gap-2 rounded-lg px-4 py-2 text-xs font-medium sm:text-sm md:min-h-0 lg:min-w-0 lg:flex-1"
             >
               <Megaphone className="size-4 shrink-0 text-primary" />
               <span className="whitespace-nowrap lg:truncate">ارسال گروهی</span>
             </TabsTrigger>
             <TabsTrigger
               value="like-to-like"
-              className="flex-none gap-2 px-4 py-2 text-xs sm:text-sm font-medium lg:min-w-0 lg:flex-1 rounded-lg"
+              className="min-h-10 flex-none snap-start gap-2 rounded-lg px-4 py-2 text-xs font-medium sm:text-sm md:min-h-0 lg:min-w-0 lg:flex-1"
             >
               <Radio className="size-4 shrink-0 text-primary" />
               <span className="whitespace-nowrap lg:truncate">ارسال نظیر به نظیر</span>
             </TabsTrigger>
             <TabsTrigger
               value="history"
-              className="flex-none gap-2 px-4 py-2 text-xs sm:text-sm font-medium lg:min-w-0 lg:flex-1 rounded-lg"
+              className="min-h-10 flex-none snap-start gap-2 rounded-lg px-4 py-2 text-xs font-medium sm:text-sm md:min-h-0 lg:min-w-0 lg:flex-1"
             >
               <Layers className="size-4 shrink-0" />
               <span className="whitespace-nowrap lg:truncate">تاریخچه کمپین‌ها</span>
             </TabsTrigger>
             <TabsTrigger
               value="templates"
-              className="flex-none gap-2 px-4 py-2 text-xs sm:text-sm font-medium lg:min-w-0 lg:flex-1 rounded-lg"
+              className="min-h-10 flex-none snap-start gap-2 rounded-lg px-4 py-2 text-xs font-medium sm:text-sm md:min-h-0 lg:min-w-0 lg:flex-1"
             >
               <Sparkles className="size-4 shrink-0 text-amber-500" />
               <span className="whitespace-nowrap lg:truncate">قالب‌های پیامک</span>
@@ -167,7 +167,7 @@ export default function MarketingPage() {
             {isSuperAdmin && (
               <TabsTrigger
                 value="settings"
-                className="flex-none gap-2 px-4 py-2 text-xs sm:text-sm font-medium lg:min-w-0 lg:flex-1 rounded-lg"
+                className="min-h-10 flex-none snap-start gap-2 rounded-lg px-4 py-2 text-xs font-medium sm:text-sm md:min-h-0 lg:min-w-0 lg:flex-1"
               >
                 <Smartphone className="size-4 shrink-0 text-muted-foreground" />
                 <span className="whitespace-nowrap lg:truncate">وضعیت و خط ارسال</span>

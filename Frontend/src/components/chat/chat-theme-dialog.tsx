@@ -279,7 +279,7 @@ export function ChatThemeDialog({ open, onOpenChange }: ChatThemeDialogProps) {
               variant="ghost"
               size="sm"
               onClick={handleReset}
-              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground shrink-0"
+              className="px-2 text-xs text-muted-foreground hover:text-foreground shrink-0 md:h-7"
               title="بازنشانی به حالت پیش‌فرض"
             >
               <RotateCcw className="h-3 w-3 mr-1" />
@@ -298,11 +298,11 @@ export function ChatThemeDialog({ open, onOpenChange }: ChatThemeDialogProps) {
             />
           </div>
 
-          <DrawerFooter className="shrink-0 p-3 border-t bg-muted/20">
+          <DrawerFooter className="shrink-0 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t bg-muted/20">
             <Button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="w-full h-9 text-xs rounded-xl"
+              className="w-full rounded-xl text-sm md:h-9 md:text-xs"
             >
               تایید و بستن
             </Button>

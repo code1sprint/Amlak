@@ -39,13 +39,13 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SelectField, type SelectOption } from "@/components/ui/select-field";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import { cn } from "@/lib/utils";
 import { DateTimePicker } from "@/components/ui/date-picker";
 import { formatJalali } from "@/lib/jalali";
@@ -676,26 +676,26 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
       </Card>
 
       {/* CRM Customer Picker Modal */}
-      <Dialog open={showPickerModal} onOpenChange={setShowPickerModal}>
-        <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+      <ResponsiveDialog open={showPickerModal} onOpenChange={setShowPickerModal}>
+        <ResponsiveDialogContent className="flex max-h-[85dvh] flex-col sm:max-w-2xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle className="flex items-center gap-2 text-base font-semibold">
               <Users className="size-5 text-primary" />
               انتخاب مشتریان از CRM
-            </DialogTitle>
-            <DialogDescription className="text-xs">
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription className="text-xs">
               مشتریان موردنظر خود را جهت ارسال پیام اختصاصی انتخاب کنید.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
 
-          <div className="my-2 flex gap-2">
+          <div className="my-2 flex flex-col gap-2 sm:flex-row">
             <div className="relative flex-1">
-              <Search className="absolute right-3 top-2.5 size-4 text-muted-foreground" />
+              <Search className="absolute right-3 top-3.5 size-4 text-muted-foreground md:top-2.5" />
               <Input
                 placeholder="جستجو با نام، شماره، یا یادداشت..."
                 value={crmSearch}
                 onChange={(e) => setCrmSearch(e.target.value)}
-                className="pr-9 text-xs"
+                className="pr-9"
               />
             </div>
             <SelectField
@@ -703,11 +703,11 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
               onValueChange={(val) => setCrmRoleFilter(val || "ALL")}
               options={crmRoleOptions}
               placeholder="نقش"
-              triggerClassName="w-40 text-xs h-9"
+              triggerClassName="w-full sm:w-40"
             />
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-1.5 border rounded-lg p-2 max-h-[400px]">
+          <div className="min-h-0 flex-1 overflow-y-auto space-y-1.5 border rounded-lg p-2 max-h-[400px]">
             {loadingCrm ? (
               <div className="py-8 text-center text-xs text-muted-foreground">در حال دریافت مشتریان...</div>
             ) : crmCustomers.length === 0 ? (
@@ -727,7 +727,7 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
                       });
                     }}
                     className={cn(
-                      "flex cursor-pointer items-center justify-between rounded p-2 text-xs transition-colors",
+                      "flex min-h-11 cursor-pointer items-center justify-between rounded p-2 text-xs transition-colors",
                       isSelected ? "bg-primary/10 border-primary" : "hover:bg-muted/40 border border-transparent",
                     )}
                   >
@@ -759,11 +759,11 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
             )}
           </div>
 
-          <DialogFooter className="gap-2 sm:justify-between pt-3">
+          <ResponsiveDialogFooter className="gap-2 sm:justify-between pt-3">
             <span className="text-xs text-muted-foreground self-center">
               {pickerSelectedIds.size} نفر انتخاب شده
             </span>
-            <div className="flex gap-2">
+            <div className="flex w-full gap-2 sm:w-auto [&>button]:flex-1 sm:[&>button]:flex-initial">
               <Button
                 type="button"
                 variant="outline"
@@ -781,22 +781,22 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
                 افزودن به لیست ({pickerSelectedIds.size} نفر)
               </Button>
             </div>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Copy Text Dialog */}
-      <Dialog open={showCopyModal} onOpenChange={setShowCopyModal}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+      <ResponsiveDialog open={showCopyModal} onOpenChange={setShowCopyModal}>
+        <ResponsiveDialogContent className="sm:max-w-md">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle className="flex items-center gap-2 text-base font-semibold">
               <Copy className="size-5 text-primary" />
               کپی متن یکسان برای انتخاب‌شده‌ها
-            </DialogTitle>
-            <DialogDescription className="text-xs">
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription className="text-xs">
               متن زیر برای {selectedIds.size} مشتری انتخاب‌شده اعمال خواهد شد.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
 
           <Textarea
             value={copySourceText}
@@ -806,7 +806,7 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
             className="text-xs leading-relaxed"
           />
 
-          <DialogFooter className="gap-2 sm:justify-start">
+          <ResponsiveDialogFooter className="gap-2 sm:justify-start">
             <Button type="button" onClick={handleApplyCopyText} className="text-xs">
               اعمال متن
             </Button>
@@ -818,22 +818,22 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
             >
               انصراف
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Final Confirm Send Modal */}
-      <Dialog open={showConfirmModal} onOpenChange={setShowConfirmModal}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+      <ResponsiveDialog open={showConfirmModal} onOpenChange={setShowConfirmModal}>
+        <ResponsiveDialogContent className="sm:max-w-md">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle className="flex items-center gap-2 text-base font-semibold">
               <AlertCircle className="size-5 text-primary" />
               تأیید نهایی ارسال نظیر به نظیر
-            </DialogTitle>
-            <DialogDescription className="text-xs">
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription className="text-xs">
               مشخصات بسته و پیام‌های اختصاصی را بررسی فرمایید.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
 
           <div className="space-y-3 py-2 text-xs">
             <div className="flex justify-between border-b pb-2">
@@ -865,7 +865,7 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
             </p>
           </div>
 
-          <DialogFooter className="gap-2 sm:justify-start">
+          <ResponsiveDialogFooter className="gap-2 sm:justify-start">
             <Button
               type="button"
               onClick={handleConfirmSend}
@@ -883,9 +883,9 @@ export function LikeToLikeTab({ onSuccess }: { onSuccess?: () => void }) {
             >
               انصراف
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }

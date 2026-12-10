@@ -30,13 +30,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 
 export function TemplateManagerTab() {
   const [templates, setTemplates] = React.useState<MessageTemplate[]>([]);
@@ -279,17 +279,17 @@ export function TemplateManagerTab() {
       </div>
 
       {/* Create / Edit Dialog */}
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+      <ResponsiveDialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <ResponsiveDialogContent className="sm:max-w-xl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle className="flex items-center gap-2 text-base font-semibold">
               <Sparkles className="size-5 text-primary" />
               {editingTemplate ? "ویرایش قالب پیامک" : "ساخت قالب پیامک جدید"}
-            </DialogTitle>
-            <DialogDescription className="text-xs">
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription className="text-xs">
               می‌توانید از متغیرهای پویا برای جایگزینی خودکار نام مشتری، اطلاعات ملک یا زمان قرار استفاده کنید.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
 
           <div className="space-y-3 py-2">
             <div className="space-y-1">
@@ -324,7 +324,7 @@ export function TemplateManagerTab() {
                     key={v.placeholder}
                     type="button"
                     onClick={() => handleInsertVariable(v.placeholder)}
-                    className="rounded bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/20 transition-colors"
+                    className="min-h-8 rounded bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/20 md:min-h-0 md:px-2 md:py-0.5"
                   >
                     {v.label}
                   </button>
@@ -349,7 +349,7 @@ export function TemplateManagerTab() {
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:justify-start">
+          <ResponsiveDialogFooter className="gap-2 sm:justify-start">
             <Button
               type="button"
               onClick={handleSaveTemplate}
@@ -367,9 +367,9 @@ export function TemplateManagerTab() {
             >
               انصراف
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }
