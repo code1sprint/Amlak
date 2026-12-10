@@ -97,9 +97,31 @@ export function MobileBottomNav() {
                 type="button"
                 onClick={() => setQuickCreateOpen(true)}
                 aria-label="ثبت سریع"
-                className="flex size-12 shrink-0 -translate-y-1.5 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-md shadow-primary/25 transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-expanded={quickCreateOpen}
+                aria-haspopup="dialog"
+                className={cn(
+                  "group relative flex size-[52px] shrink-0 -translate-y-3 items-center justify-center rounded-[18px]",
+                  "bg-[linear-gradient(135deg,var(--brand-secondary)_0%,var(--brand-primary)_55%,var(--brand-primary-hover)_100%)] text-[var(--brand-primary-foreground)]",
+                  "border border-white/25 ring-[5px] ring-background",
+                  "shadow-[0_10px_24px_-6px_color-mix(in_oklab,var(--brand-primary)_65%,transparent),inset_0_1px_1px_rgba(255,255,255,0.35)]",
+                  "transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                  "hover:brightness-110 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                )}
               >
-                <PlusIcon className="size-6 stroke-[2.4]" />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -inset-1 -z-10 rounded-[22px] bg-[radial-gradient(circle,color-mix(in_oklab,var(--brand-secondary)_45%,transparent)_0%,transparent_70%)] opacity-80 blur-sm transition-opacity duration-300 group-hover:opacity-100"
+                />
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-[2px] rounded-[15px] border border-white/15"
+                />
+                <PlusIcon
+                  className={cn(
+                    "size-6 stroke-[2.5] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                    quickCreateOpen ? "rotate-45 scale-95" : "group-active:rotate-90",
+                  )}
+                />
               </button>
             ) : null}
 
