@@ -477,7 +477,7 @@ func TestApprovedTemplates_PaginationAndDynamicExclusion(t *testing.T) {
 	page2 := []SMSIrTemplate{
 		{ID: 233799, Title: "Staff", Text: "متن", Status: 2},          // excluded dynamically
 		{ID: 7777, Title: "Pending", Text: "متن", Status: 1},          // not approved (status != 2)
-		{ID: 8888, Title: "کمپین بهاره", Text: "سلام #NAME#", Status: 2}, // approved
+		{ID: 8888, Title: "کمپین پاییزه", Text: "سلام #NAME#", Status: 2}, // approved
 	}
 	mock := &mockSMSClient{
 		templatePages: map[int][]SMSIrTemplate{
@@ -668,6 +668,91 @@ func TestSendLikeToLike_Rejected(t *testing.T) {
 	})
 	if err == nil {
 		t.Fatalf("expected SendLikeToLike to be rejected")
+	}
+}
+
+func TestScheduledSend_ServerSideAndCancellation(t *testing.T) {
+	mock := &mockSMSClient{}
+	svc, repo := setupTestService(mock)
+	ctx := context.Background()
+
+	// Too soon (< 1 hour) must be rejected
+	tooSoon := time.Now().UTC().Add(10 * time.Minute).Unix()
+	_, err := svc.SendBulk(ctx, SendBulkRequest{
+		Title:        "زمان‌بندی نامعتبر",
+		TemplateID:   5001,
+		Parameters:   map[string]string{"NAME": "علی", "CODE": "101"},
+		Recipients:   generateRecipients(2),
+		SendDateTime: &tooSoon,
+	})
+	if err == nil {
+		t.Fatalf("expected error for schedule < 1 hour in future")
+	}
+
+	// Valid schedule: 2 hours in future -> stored as SCHEDULED, not sent yet
+	validAt := time.Now().UTC().Add(2 * time.Hour).Unix()
+	res, err := svc.SendBulk(ctx, SendBulkRequest{
+		Title:        "کمپین زمان‌بندی سرور",
+		TemplateID:   5001,
+		Parameters:   map[string]string{"NAME": "علی", "CODE": "101"},
+		Recipients:   generateRecipients(2),
+		SendDateTime: &validAt,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if res.Campaign.Status != CampaignStatusScheduled {
+		t.Errorf("expected SCHEDULED status, got %s", res.Campaign.Status)
+	}
+	if len(mock.verifyCalls) != 0 {
+		t.Fatalf("expected 0 Verify calls while scheduled in future, got %d", len(mock.verifyCalls))
+	}
+
+	// Cancel scheduled campaign directly on server
+	if err := svc.CancelScheduledCampaign(ctx, res.Campaign.ID); err != nil {
+		t.Fatalf("cancel scheduled failed: %v", err)
+	}
+	updated, _ := repo.FindCampaignByID(ctx, res.Campaign.ID)
+	if updated.Status != CampaignStatusCancelled {
+		t.Errorf("expected CANCELLED status, got %s", updated.Status)
+	}
+}
+
+func TestScheduledSend_ExecutesWhenDue(t *testing.T) {
+	mock := &mockSMSClient{}
+	svc, _ := setupTestService(mock)
+	ctx := context.Background()
+
+	validAt := time.Now().UTC().Add(2 * time.Hour).Unix()
+	res, err := svc.SendBulk(ctx, SendBulkRequest{
+		Title:        "کمپین سررسید شده",
+		TemplateID:   5001,
+		Parameters:   map[string]string{"NAME": "علی", "CODE": "101"},
+		Recipients:   generateRecipients(2),
+		SendDateTime: &validAt,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// Simulate time passing so SendDateTime is in the past
+	impl := svc.(*service)
+	c, _ := impl.repo.FindCampaignByID(ctx, res.Campaign.ID)
+	past := time.Now().UTC().Add(-1 * time.Minute)
+	c.SendDateTime = &past
+	_ = impl.repo.UpdateCampaign(ctx, c)
+
+	impl.processDueScheduledCampaigns(ctx)
+
+	after, err := svc.GetCampaign(ctx, res.Campaign.ID)
+	if err != nil {
+		t.Fatalf("get campaign failed: %v", err)
+	}
+	if after.Campaign.Status != CampaignStatusCompleted || after.Campaign.AcceptedCount != 2 {
+		t.Errorf("expected COMPLETED with 2 accepted, got %s (%d)", after.Campaign.Status, after.Campaign.AcceptedCount)
+	}
+	if len(mock.verifyCalls) != 2 {
+		t.Errorf("expected 2 Verify calls after due execution, got %d", len(mock.verifyCalls))
 	}
 }
 

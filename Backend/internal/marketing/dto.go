@@ -14,6 +14,7 @@ type SendBulkRequest struct {
 	Parameters     map[string]string `json:"parameters"`
 	AutoFillFields map[string]string `json:"autoFillFields,omitempty"`
 	Recipients     []RecipientInput  `json:"recipients"`
+	SendDateTime   *int64            `json:"sendDateTime"` // Unix timestamp in seconds (server-side schedule)
 	IdempotencyKey string            `json:"-"`
 }
 

@@ -53,6 +53,7 @@ type Service interface {
 	ListApprovedTemplates(ctx context.Context, refresh bool) ([]ApprovedTemplateDTO, error)
 
 	// Sending
+	StartScheduler(ctx context.Context)
 	SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignDetailResponse, error)
 	SendLikeToLike(ctx context.Context, req SendLikeToLikeRequest) (*CampaignDetailResponse, error)
 	RetryCampaign(ctx context.Context, campaignID string, req RetryCampaignRequest) (*CampaignDetailResponse, error)
@@ -552,6 +553,10 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		return nil, errormap.New(400, fmt.Sprintf("حداکثر تعداد مخاطبان در هر کمپین %d نفر است", MaxCampaignRecipients), errormap.ErrValidation)
 	}
 
+	if err := validateScheduledTime(req.SendDateTime); err != nil {
+		return nil, err
+	}
+
 	apiKey, _, _ := s.resolveCredentials(ctx)
 	if apiKey == "" {
 		return nil, errormap.New(400, "کلید API سامانه پیامک تنظیم نشده است", errormap.ErrValidation)
@@ -730,6 +735,12 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		return s.GetCampaign(ctx, campaignID)
 	}
 
+	var scheduledTime *time.Time
+	if req.SendDateTime != nil {
+		t := time.Unix(*req.SendDateTime, 0).UTC()
+		scheduledTime = &t
+	}
+
 	campaign := &Campaign{
 		ID:              campaignID,
 		Title:           title,
@@ -744,6 +755,7 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		DeliveredCount:  0,
 		FailedCount:     len(failedRecipients),
 		RemainingCount:  len(allRecipients),
+		SendDateTime:    scheduledTime,
 		Status:          CampaignStatusSending,
 		CreatedBy:       callerID,
 		CreatedByName:   callerName,
@@ -751,11 +763,20 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		UpdatedAt:       now,
 	}
 
+	if scheduledTime != nil {
+		campaign.Status = CampaignStatusScheduled
+	}
+
 	if err := s.repo.CreateCampaign(ctx, campaign); err != nil {
 		return nil, err
 	}
 	if err := s.repo.CreateRecipientsBulk(ctx, allRecipients); err != nil {
 		return nil, err
+	}
+
+	// If scheduled on Amlak server, do not send now; the background scheduler will execute it at SendDateTime.
+	if scheduledTime != nil {
+		return s.GetCampaign(ctx, campaignID)
 	}
 
 	s.activeLocks.Store(campaignID, true)
@@ -1066,14 +1087,16 @@ func (s *service) CancelScheduledCampaign(ctx context.Context, campaignID string
 		}
 	}
 
-	apiKey, _, _ := s.resolveCredentials(ctx)
-	if apiKey == "" {
-		return errormap.New(400, "کلید API سامانه پیامک تنظیم نشده است", errormap.ErrValidation)
-	}
-
 	batches, _ := s.repo.ListBatchesByCampaign(ctx, campaignID)
+	var apiKey string
 	for _, b := range batches {
 		if b.PackID != "" && b.Status == "ACCEPTED" {
+			if apiKey == "" {
+				apiKey, _, _ = s.resolveCredentials(ctx)
+				if apiKey == "" {
+					return errormap.New(400, "کلید API سامانه پیامک تنظیم نشده است", errormap.ErrValidation)
+				}
+			}
 			if err := s.smsClient.CancelScheduledPack(ctx, apiKey, b.PackID); err != nil {
 				return errormap.New(502, fmt.Sprintf("خطا در لغو بسته زمان‌بندی: %v", err), err)
 			}
@@ -1090,6 +1113,202 @@ func (s *service) CancelScheduledCampaign(ctx context.Context, campaignID string
 
 	campaign.Status = CampaignStatusCancelled
 	return s.repo.UpdateCampaign(ctx, campaign)
+}
+
+func (s *service) StartScheduler(ctx context.Context) {
+	s.processDueScheduledCampaigns(ctx)
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			s.processDueScheduledCampaigns(ctx)
+		}
+	}
+}
+
+func (s *service) processDueScheduledCampaigns(ctx context.Context) {
+	campaigns, _, err := s.repo.ListCampaigns(ctx, ListCampaignsQuery{
+		Status: CampaignStatusScheduled,
+		Page:   1,
+		Limit:  50,
+	})
+	if err != nil {
+		return
+	}
+	now := time.Now().UTC()
+	for _, c := range campaigns {
+		if c.SendDateTime == nil || c.SendDateTime.After(now) {
+			continue
+		}
+		s.executeScheduledCampaign(ctx, c)
+	}
+}
+
+func (s *service) executeScheduledCampaign(ctx context.Context, campaign *Campaign) {
+	if _, loaded := s.activeLocks.LoadOrStore(campaign.ID, true); loaded {
+		return
+	}
+	defer s.activeLocks.Delete(campaign.ID)
+
+	templateID, convErr := strconv.Atoi(strings.TrimSpace(campaign.TemplateID))
+	if convErr != nil || templateID <= 0 {
+		campaign.Status = CampaignStatusFailed
+		_ = s.repo.UpdateCampaign(ctx, campaign)
+		return
+	}
+
+	apiKey, _, _ := s.resolveCredentials(ctx)
+	if apiKey == "" {
+		return
+	}
+
+	excluded := s.getExcludedTemplateIDs(ctx)
+	if excluded[templateID] {
+		campaign.Status = CampaignStatusFailed
+		_ = s.repo.UpdateCampaign(ctx, campaign)
+		return
+	}
+
+	approvedTemplates, err := s.ListApprovedTemplates(ctx, false)
+	if err != nil {
+		return
+	}
+	var selectedTpl *ApprovedTemplateDTO
+	for i := range approvedTemplates {
+		if approvedTemplates[i].ID == templateID {
+			selectedTpl = &approvedTemplates[i]
+			break
+		}
+	}
+	if selectedTpl == nil {
+		return
+	}
+
+	campaign.Status = CampaignStatusSending
+	_ = s.repo.UpdateCampaign(ctx, campaign)
+
+	allRecipients, err := s.repo.FindAllRecipientsByCampaign(ctx, campaign.ID)
+	if err != nil {
+		return
+	}
+
+	var pending []*CampaignRecipient
+	for _, rec := range allRecipients {
+		if rec.Status == RecipientStatusPending {
+			pending = append(pending, rec)
+		}
+	}
+
+	var totalCost float64
+	var acceptedCount int
+	var fatalError error
+
+	for idx, rec := range pending {
+		apiMobile, ok := phone.ExtractLocalMobile(rec.Mobile)
+		if !ok {
+			attemptAt := time.Now().UTC()
+			rec.Status = RecipientStatusFailed
+			rec.LastError = "شماره موبایل نامعتبر است"
+			rec.Attempts++
+			rec.LastAttemptAt = &attemptAt
+			_ = s.repo.UpdateRecipient(ctx, rec)
+			continue
+		}
+
+		if idx > 0 {
+			timer := time.NewTimer(verifySendDelay)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				fatalError = ctx.Err()
+			case <-timer.C:
+			}
+			if fatalError != nil {
+				break
+			}
+		}
+
+		params := resolveRecipientVerifyParams(*selectedTpl, campaign.Parameters, campaign.AutoFillFields, rec.CustomerName, rec.Mobile)
+		res, sendErr := s.sendVerifyWithRetry(ctx, apiKey, VerifySendPayload{
+			Mobile:     apiMobile,
+			TemplateID: templateID,
+			Parameters: params,
+		})
+
+		attemptAt := time.Now().UTC()
+		if sendErr != nil {
+			rec.Status = RecipientStatusFailed
+			rec.LastError = sendErr.Error()
+			rec.Attempts++
+			rec.LastAttemptAt = &attemptAt
+			_ = s.repo.UpdateRecipient(ctx, rec)
+
+			if isFatalAccountOrTemplateError(sendErr) {
+				fatalError = sendErr
+				for j := idx + 1; j < len(pending); j++ {
+					pending[j].Status = RecipientStatusFailed
+					pending[j].LastError = sendErr.Error()
+					pending[j].LastAttemptAt = &attemptAt
+					_ = s.repo.UpdateRecipient(ctx, pending[j])
+				}
+				break
+			}
+			continue
+		}
+
+		rec.Status = RecipientStatusAccepted
+		rec.MessageID = res.MessageID
+		rec.Cost = res.Cost
+		rec.SentAt = &attemptAt
+		rec.Attempts++
+		rec.LastAttemptAt = &attemptAt
+		_ = s.repo.UpdateRecipient(ctx, rec)
+
+		acceptedCount++
+		totalCost += res.Cost
+	}
+
+	now := time.Now().UTC()
+	batchStatus := "FAILED"
+	if acceptedCount == len(pending) && len(pending) > 0 {
+		batchStatus = "ACCEPTED"
+	} else if acceptedCount > 0 {
+		batchStatus = "PARTIAL"
+	}
+	batch := &SendBatch{
+		ID:             uuid.NewString(),
+		CampaignID:     campaign.ID,
+		BatchIndex:     0,
+		RecipientCount: len(pending),
+		AcceptedCount:  acceptedCount,
+		FailedCount:    len(pending) - acceptedCount,
+		Cost:           totalCost,
+		SentAt:         &now,
+		Status:         batchStatus,
+	}
+	if fatalError != nil {
+		batch.Error = fatalError.Error()
+	}
+	_ = s.repo.CreateBatch(ctx, batch)
+
+	campaign.AcceptedCount = acceptedCount
+	campaign.FailedCount = len(allRecipients) - acceptedCount
+	campaign.RemainingCount = campaign.FailedCount
+	campaign.TotalCost = totalCost
+	campaign.SentAt = &now
+
+	if acceptedCount == len(allRecipients) {
+		campaign.Status = CampaignStatusCompleted
+	} else if acceptedCount > 0 {
+		campaign.Status = CampaignStatusPartialFailed
+	} else {
+		campaign.Status = CampaignStatusFailed
+	}
+	_ = s.repo.UpdateCampaign(ctx, campaign)
 }
 
 func (s *service) SyncDeliveryReport(ctx context.Context, campaignID string) (*CampaignDetailResponse, error) {

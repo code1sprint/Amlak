@@ -98,6 +98,7 @@ type App struct {
 
 	purgeCancel               context.CancelFunc
 	smsWorkerCancel           context.CancelFunc
+	marketingSchedulerCancel  context.CancelFunc
 	notifyCueCancel           context.CancelFunc
 	notifySLACancel           context.CancelFunc
 	notifyDigestCancel        context.CancelFunc
@@ -564,6 +565,7 @@ func NewApp(ctx context.Context) (*App, error) {
 	app.registerRoutes()
 	app.startTrashPurgeJob()
 	app.startSMSReminderWorker()
+	app.startMarketingScheduler()
 	app.startNotificationWorkers()
 	app.startLiveLocationCleanupJob()
 
@@ -575,6 +577,15 @@ func (a *App) startSMSReminderWorker() {
 		return
 	}
 	a.smsWorkerCancel = sms.StartReminderWorker(context.Background(), a.SMSService, a.Log, 30*time.Second)
+}
+
+func (a *App) startMarketingScheduler() {
+	if a.MarketingService == nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.marketingSchedulerCancel = cancel
+	go a.MarketingService.StartScheduler(ctx)
 }
 
 func (a *App) startNotificationWorkers() {
@@ -638,6 +649,9 @@ func (a *App) Close(ctx context.Context) error {
 	}
 	if a.smsWorkerCancel != nil {
 		a.smsWorkerCancel()
+	}
+	if a.marketingSchedulerCancel != nil {
+		a.marketingSchedulerCancel()
 	}
 	if a.notifyCueCancel != nil {
 		a.notifyCueCancel()

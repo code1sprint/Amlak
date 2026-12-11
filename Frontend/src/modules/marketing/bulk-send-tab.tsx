@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
+  Clock,
   Megaphone,
   RefreshCw,
   Search,
@@ -37,6 +38,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { DateTimePicker } from "@/components/ui/date-picker";
+import { formatJalali } from "@/lib/jalali";
 
 const MAX_CAMPAIGN_TITLE_LEN = 100;
 const MAX_PARAM_VALUE_LEN = 25;
@@ -53,19 +56,36 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
   const [loadingCustomers, setLoadingCustomers] = React.useState(true);
   const [searchTerm, setSearchTerm] = React.useState("");
   const [roleFilter, setRoleFilter] = React.useState<string>("ALL");
-  const [selectedCustomerIds, setSelectedCustomerIds] = React.useState<Set<string>>(new Set());
+  const [selectedCustomerIds, setSelectedCustomerIds] = React.useState<
+    Set<string>
+  >(new Set());
 
   // State: Approved sms.ir Templates & Parameters
   const [templates, setTemplates] = React.useState<ApprovedSMSTemplate[]>([]);
   const [loadingTemplates, setLoadingTemplates] = React.useState(true);
-  const [templatesError, setTemplatesError] = React.useState<string | null>(null);
-  const [selectedTemplateId, setSelectedTemplateId] = React.useState<string>("");
-  const [paramValues, setParamValues] = React.useState<Record<string, string>>({});
-  const [autoFillCustomerName, setAutoFillCustomerName] = React.useState<Record<string, boolean>>({});
+  const [templatesError, setTemplatesError] = React.useState<string | null>(
+    null,
+  );
+  const [selectedTemplateId, setSelectedTemplateId] =
+    React.useState<string>("");
+  const [paramValues, setParamValues] = React.useState<Record<string, string>>(
+    {},
+  );
+  const [autoFillCustomerName, setAutoFillCustomerName] = React.useState<
+    Record<string, boolean>
+  >({});
 
   // State: Campaign metadata
   const [campaignTitle, setCampaignTitle] = React.useState("");
   const [titleError, setTitleError] = React.useState<string | null>(null);
+
+  // State: Scheduling (server-side)
+  const [isScheduled, setIsScheduled] = React.useState(false);
+  const [scheduledAt, setScheduledAt] = React.useState<Date | undefined>(() => {
+    const d = new Date();
+    d.setHours(d.getHours() + 2, 0, 0, 0);
+    return d;
+  });
 
   // State: Confirmation Modal & Progress
   const [showConfirmModal, setShowConfirmModal] = React.useState(false);
@@ -162,7 +182,8 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
     () =>
       templates.map((tpl) => {
         const preview = tpl.text.replace(/\s+/g, " ").trim();
-        const shortPreview = preview.length > 48 ? `${preview.slice(0, 48)}...` : preview;
+        const shortPreview =
+          preview.length > 48 ? `${preview.slice(0, 48)}...` : preview;
         return {
           value: String(tpl.id),
           label: `${tpl.title} — ${shortPreview}`,
@@ -192,39 +213,42 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
     return customers.filter((c) => selectedCustomerIds.has(c.id));
   }, [customers, selectedCustomerIds]);
 
-  const { validCount, invalidCount, duplicateCount, optOutCount } = React.useMemo(() => {
-    let valid = 0;
-    let invalid = 0;
-    let optOut = 0;
-    const seen = new Set<string>();
-    let duplicate = 0;
+  const { validCount, invalidCount, duplicateCount, optOutCount } =
+    React.useMemo(() => {
+      let valid = 0;
+      let invalid = 0;
+      let optOut = 0;
+      const seen = new Set<string>();
+      let duplicate = 0;
 
-    for (const c of selectedCustomers) {
-      if (c.marketingOptOut) {
-        optOut++;
-      }
-      const raw = (c.mobile || "").trim();
-      const isFormatValid = /^(09|9)[0-9]{9}$/.test(raw.replace(/[^\d]/g, ""));
-      if (!isFormatValid) {
-        invalid++;
-      } else {
-        const norm = raw.startsWith("0") ? raw : "0" + raw;
-        if (seen.has(norm)) {
-          duplicate++;
+      for (const c of selectedCustomers) {
+        if (c.marketingOptOut) {
+          optOut++;
+        }
+        const raw = (c.mobile || "").trim();
+        const isFormatValid = /^(09|9)[0-9]{9}$/.test(
+          raw.replace(/[^\d]/g, ""),
+        );
+        if (!isFormatValid) {
+          invalid++;
         } else {
-          seen.add(norm);
-          valid++;
+          const norm = raw.startsWith("0") ? raw : "0" + raw;
+          if (seen.has(norm)) {
+            duplicate++;
+          } else {
+            seen.add(norm);
+            valid++;
+          }
         }
       }
-    }
 
-    return {
-      validCount: valid,
-      invalidCount: invalid,
-      duplicateCount: duplicate,
-      optOutCount: optOut,
-    };
-  }, [selectedCustomers]);
+      return {
+        validCount: valid,
+        invalidCount: invalid,
+        duplicateCount: duplicate,
+        optOutCount: optOut,
+      };
+    }, [selectedCustomers]);
 
   // Handle template selection
   function handleSelectTemplate(tplId: string) {
@@ -253,7 +277,9 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
   // Toggle select all filtered
   function handleToggleSelectAllFiltered() {
     const next = new Set(selectedCustomerIds);
-    const allSelected = filteredCustomers.length > 0 && filteredCustomers.every((c) => next.has(c.id));
+    const allSelected =
+      filteredCustomers.length > 0 &&
+      filteredCustomers.every((c) => next.has(c.id));
 
     if (allSelected) {
       filteredCustomers.forEach((c) => next.delete(c.id));
@@ -317,7 +343,9 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
         return;
       }
       if (val.length > MAX_PARAM_VALUE_LEN) {
-        toast.error(`مقدار پارامتر «${p.description || p.name}» نباید بیشتر از ۲۵ کاراکتر باشد`);
+        toast.error(
+          `مقدار پارامتر «${p.description || p.name}» نباید بیشتر از ۲۵ کاراکتر باشد`,
+        );
         return;
       }
     }
@@ -327,8 +355,22 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
       return;
     }
     if (validCount === 0) {
-      toast.error("هیچ شماره موبایل معتبری در میان موارد انتخاب‌شده وجود ندارد");
+      toast.error(
+        "هیچ شماره موبایل معتبری در میان موارد انتخاب‌شده وجود ندارد",
+      );
       return;
+    }
+
+    if (isScheduled) {
+      if (!scheduledAt) {
+        toast.error("لطفاً تاریخ و زمان زمان‌بندی را مشخص کنید");
+        return;
+      }
+      const diffHours = (scheduledAt.getTime() - Date.now()) / (1000 * 60 * 60);
+      if (diffHours < 1) {
+        toast.error("زمان ارسال زمان‌بندی‌شده باید حداقل ۱ ساعت در آینده باشد");
+        return;
+      }
     }
 
     setShowConfirmModal(true);
@@ -360,19 +402,28 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
+      const sendDateTimeUnix =
+        isScheduled && scheduledAt
+          ? Math.floor(scheduledAt.getTime() / 1000)
+          : null;
+
       const res = await sendBulkCampaign(
         {
           title: campaignTitle.trim(),
           templateId: selectedTemplate.id,
           parameters,
-          autoFillFields: Object.keys(autoFillFields).length > 0 ? autoFillFields : undefined,
+          autoFillFields:
+            Object.keys(autoFillFields).length > 0 ? autoFillFields : undefined,
           recipients: recipientsPayload,
+          sendDateTime: sendDateTimeUnix,
         },
         idempotencyKey,
       );
 
       toast.success(
-        `ارسال پیامک با موفقیت انجام شد (${res.campaign.acceptedCount} از ${res.campaign.totalRecipients} پذیرفته شد)`,
+        isScheduled
+          ? "کمپین با موفقیت در سرور زمان‌بندی شد"
+          : `ارسال پیامک با موفقیت انجام شد (${res.campaign.acceptedCount} از ${res.campaign.totalRecipients} پذیرفته شد)`,
       );
       setShowConfirmModal(false);
       onSuccess?.();
@@ -402,7 +453,8 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
                 ارسال کمپین پیامکی
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                ارسال پیامک به مشتریان CRM تنها از طریق قالب‌های تاییدشده در پنل sms.ir.
+                ارسال پیامک به مشتریان CRM تنها از طریق قالب‌های تاییدشده در پنل
+                sms.ir.
               </p>
             </div>
           </div>
@@ -542,7 +594,11 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
 
                       <div className="flex items-center gap-1">
                         {c.roles?.slice(0, 1).map((r) => (
-                          <Badge key={r} variant="secondary" className="text-[10px]">
+                          <Badge
+                            key={r}
+                            variant="secondary"
+                            className="text-[10px]"
+                          >
                             {CUSTOMER_ROLE_LABELS[r]}
                           </Badge>
                         ))}
@@ -572,7 +628,7 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
                 </span>
               </div>
               <Input
-                placeholder="مثال: اطلاع‌رسانی فایل‌های بهاره"
+                placeholder="مثال: اطلاع‌رسانی فایل‌های پاییزه"
                 value={campaignTitle}
                 maxLength={MAX_CAMPAIGN_TITLE_LEN}
                 onChange={(e) => {
@@ -628,7 +684,8 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
                 </div>
               ) : templates.length === 0 ? (
                 <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-400">
-                  هنوز قالبی برای کمپین ثبت نشده است. قالب‌ها را در پنل sms.ir ثبت و تایید کنید.
+                  هنوز قالبی برای کمپین ثبت نشده است. قالب‌ها را در پنل sms.ir
+                  ثبت و تایید کنید.
                 </div>
               ) : (
                 <SelectField
@@ -647,7 +704,9 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>پیش‌نمایش متن قالب</span>
-                    <span className="font-mono">کد قالب: {selectedTemplate.id}</span>
+                    <span className="font-mono">
+                      کد قالب: {selectedTemplate.id}
+                    </span>
                   </div>
                   <div className="rounded border bg-background p-2.5 text-xs leading-relaxed whitespace-pre-wrap">
                     {templatePreviewText}
@@ -714,10 +773,43 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
               </div>
             )}
 
+            {/* Scheduling Toggle */}
+            <div className="rounded-lg border p-3 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-medium">
+                  <Checkbox
+                    checked={isScheduled}
+                    onCheckedChange={(checked) => setIsScheduled(Boolean(checked))}
+                  />
+                  <span>ارسال زمان‌بندی‌شده در آینده</span>
+                </label>
+                <Clock className="size-4 text-muted-foreground" />
+              </div>
+
+              {isScheduled && (
+                <div className="space-y-2 pt-2 border-t">
+                  <div className="space-y-1">
+                    <label className="text-[11px] text-muted-foreground">تاریخ و ساعت ارسال</label>
+                    <DateTimePicker
+                      value={scheduledAt}
+                      onChange={setScheduledAt}
+                      placeholder="انتخاب تاریخ و ساعت ارسال..."
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                  <p className="text-[10px] text-amber-600">
+                    * حداقل زمان مجاز ۱ ساعت بعد و حداکثر ۳۶۵ روز در آینده می‌باشد.
+                  </p>
+                </div>
+              )}
+            </div>
+
             {/* Summary Box */}
             <div className="rounded-lg bg-muted/40 p-3 space-y-1.5 text-xs">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">تعداد مخاطبان معتبر:</span>
+                <span className="text-muted-foreground">
+                  تعداد مخاطبان معتبر:
+                </span>
                 <span className="font-semibold">{validCount} نفر</span>
               </div>
               <div className="flex justify-between">
@@ -754,7 +846,8 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
               تأیید نهایی و ارسال کمپین پیامکی
             </DialogTitle>
             <DialogDescription className="text-xs">
-              لطفاً مشخصات کمپین و قالب انتخاب‌شده را قبل از ارسال نهایی بررسی فرمایید.
+              لطفاً مشخصات کمپین و قالب انتخاب‌شده را قبل از ارسال نهایی بررسی
+              فرمایید.
             </DialogDescription>
           </DialogHeader>
 
@@ -770,8 +863,20 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
               </span>
             </div>
             <div className="flex justify-between border-b pb-2">
-              <span className="text-muted-foreground">تعداد مخاطبان معتبر:</span>
-              <span className="font-semibold text-emerald-600">{validCount} شماره</span>
+              <span className="text-muted-foreground">
+                تعداد مخاطبان معتبر:
+              </span>
+              <span className="font-semibold text-emerald-600">
+                {validCount} شماره
+              </span>
+            </div>
+            <div className="flex justify-between border-b pb-2">
+              <span className="text-muted-foreground">زمان ارسال:</span>
+              <span>
+                {isScheduled && scheduledAt
+                  ? `زمان‌بندی: ${formatJalali(scheduledAt, "yyyy/MM/dd - HH:mm")}`
+                  : "ارسال فوری"}
+              </span>
             </div>
             <div className="space-y-1 pt-1">
               <span className="text-muted-foreground">پیش‌نمایش پیام:</span>

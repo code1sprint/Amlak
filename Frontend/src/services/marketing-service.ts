@@ -35,6 +35,7 @@ export interface SendBulkInput {
     customerName?: string;
     mobile: string;
   }[];
+  sendDateTime?: number | null;
 }
 
 export interface CampaignQueryParams {
