@@ -13,30 +13,28 @@ import type {
 } from "@/types";
 import { apiRequest } from "@/services/http-client";
 
-export interface SendBulkInput {
-  title: string;
-  lineNumber: string;
-  messageText: string;
-  templateId?: string;
-  recipients: {
-    customerId?: string;
-    customerName?: string;
-    mobile: string;
-  }[];
-  sendDateTime?: number | null; // Unix timestamp in seconds
+export interface ApprovedSMSTemplateParam {
+  name: string;
+  description: string;
 }
 
-export interface SendLikeToLikeInput {
+export interface ApprovedSMSTemplate {
+  id: number;
   title: string;
-  lineNumber: string;
-  templateId?: string;
+  text: string;
+  parameters: ApprovedSMSTemplateParam[];
+}
+
+export interface SendBulkInput {
+  title: string;
+  templateId: number;
+  parameters: Record<string, string>;
+  autoFillFields?: Record<string, string>;
   recipients: {
     customerId?: string;
     customerName?: string;
     mobile: string;
-    messageText: string;
   }[];
-  sendDateTime?: number | null;
 }
 
 export interface CampaignQueryParams {
@@ -85,25 +83,28 @@ export async function updateMarketingSettings(data: {
   });
 }
 
+export async function getApprovedSMSTemplates(
+  refresh = false,
+): Promise<ApprovedSMSTemplate[]> {
+  return apiRequest<ApprovedSMSTemplate[]>(
+    "/api/v1/marketing/approved-templates",
+    {
+      query: refresh ? { refresh: "true" } : undefined,
+    },
+  );
+}
+
 export async function sendBulkCampaign(
   data: SendBulkInput,
+  idempotencyKey?: string,
 ): Promise<CampaignDetail> {
   return apiRequest<CampaignDetail>("/api/v1/marketing/campaigns/send-bulk", {
     method: "POST",
     body: data,
+    headers: idempotencyKey
+      ? { "Idempotency-Key": idempotencyKey }
+      : undefined,
   });
-}
-
-export async function sendLikeToLikeCampaign(
-  data: SendLikeToLikeInput,
-): Promise<CampaignDetail> {
-  return apiRequest<CampaignDetail>(
-    "/api/v1/marketing/campaigns/send-like-to-like",
-    {
-      method: "POST",
-      body: data,
-    },
-  );
 }
 
 export async function getCampaigns(

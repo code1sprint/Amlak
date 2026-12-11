@@ -365,6 +365,35 @@ func NewApp(ctx context.Context) (*App, error) {
 			return st.APIKey, line, nil
 		})
 	}
+	marketingService.SetExcludedTemplateIDsProvider(func(ctx context.Context) ([]int, error) {
+		var tplID, staffID int
+		if smsRepo != nil {
+			if st, err := smsRepo.GetSettings(ctx); err == nil && st != nil {
+				tplID = st.TemplateID
+				staffID = st.StaffTemplateID
+			}
+		}
+		if tplID <= 0 {
+			tplID = cfg.SMS.TemplateID
+		}
+		if tplID <= 0 {
+			tplID = sms.DefaultTemplateID
+		}
+		if staffID <= 0 {
+			staffID = cfg.SMS.StaffTemplateID
+		}
+		if staffID <= 0 {
+			staffID = sms.DefaultStaffTemplateID
+		}
+		ids := make([]int, 0, 2)
+		if tplID > 0 {
+			ids = append(ids, tplID)
+		}
+		if staffID > 0 {
+			ids = append(ids, staffID)
+		}
+		return ids, nil
+	})
 	marketingHandler := marketing.NewHandler(marketingService)
 
 	if mongoDB != nil {

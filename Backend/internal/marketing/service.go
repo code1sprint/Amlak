@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"errors"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/soheil/amlak/backend/internal/user"
@@ -19,13 +22,25 @@ import (
 )
 
 const (
-	MaxBatchSize = 100
+	MaxBatchSize          = 100
+	MaxCampaignTitleLen   = 100
+	MaxCampaignRecipients = 500
+	MaxParamValueLen      = 25
+	templateCacheTTL      = 60 * time.Second
+	sendCooldown          = 3 * time.Second
+	verifySendDelay       = 80 * time.Millisecond
+	maxRateLimitRetries   = 3
 )
+
+var templateParamRegex = regexp.MustCompile(`#([A-Za-z0-9_]+)#`)
+
+type ExcludedTemplateIDsProviderFunc func(ctx context.Context) ([]int, error)
 
 type Service interface {
 	EnsureIndexes(ctx context.Context) error
 	SeedDefaultTemplates(ctx context.Context) error
 	SetGlobalSMSProvider(provider GlobalSMSProviderFunc)
+	SetExcludedTemplateIDsProvider(provider ExcludedTemplateIDsProviderFunc)
 
 	// Overall Stats & Settings
 	GetStats(ctx context.Context) (*StatsResponse, error)
@@ -33,6 +48,9 @@ type Service interface {
 	GetLines(ctx context.Context) ([]string, error)
 	GetSettings(ctx context.Context) (*SettingsResponse, error)
 	UpdateSettings(ctx context.Context, req UpdateSettingsRequest) (*SettingsResponse, error)
+
+	// Approved sms.ir Templates
+	ListApprovedTemplates(ctx context.Context, refresh bool) ([]ApprovedTemplateDTO, error)
 
 	// Sending
 	SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignDetailResponse, error)
@@ -58,16 +76,28 @@ type Service interface {
 type GlobalSMSProviderFunc func(ctx context.Context) (apiKey string, defaultLine string, err error)
 
 type service struct {
-	repo              Repository
-	smsClient         SMSClient
-	cfg               config.MarketingConfig
-	userLookup        user.Service
-	globalSMSProvider GlobalSMSProviderFunc
-	activeLocks       sync.Map // campaignID -> bool (guards against concurrent send/retry)
+	repo                        Repository
+	smsClient                   SMSClient
+	cfg                         config.MarketingConfig
+	userLookup                  user.Service
+	globalSMSProvider           GlobalSMSProviderFunc
+	excludedTemplateIDsProvider ExcludedTemplateIDsProviderFunc
+	activeLocks                 sync.Map // campaignID -> bool (guards against concurrent send/retry)
+	userLastSend                sync.Map // userID -> time.Time
+	idempotencyKeys             sync.Map // userID:key -> time.Time
+
+	tplCacheMu      sync.Mutex
+	tplCacheAPIKey  string
+	tplCacheItems   []ApprovedTemplateDTO
+	tplCacheExpires time.Time
 }
 
 func (s *service) SetGlobalSMSProvider(provider GlobalSMSProviderFunc) {
 	s.globalSMSProvider = provider
+}
+
+func (s *service) SetExcludedTemplateIDsProvider(provider ExcludedTemplateIDsProviderFunc) {
+	s.excludedTemplateIDsProvider = provider
 }
 
 func NewService(repo Repository, smsClient SMSClient, cfg config.MarketingConfig, userLookup user.Service) Service {
@@ -252,34 +282,350 @@ func validateScheduledTime(scheduledUnix *int64) error {
 	return nil
 }
 
-func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignDetailResponse, error) {
-	apiKey, _, defaultLine := s.resolveCredentials(ctx)
+func (s *service) getExcludedTemplateIDs(ctx context.Context) map[int]bool {
+	excluded := make(map[int]bool)
+	if s.excludedTemplateIDsProvider == nil {
+		return excluded
+	}
+	ids, err := s.excludedTemplateIDsProvider(ctx)
+	if err != nil {
+		return excluded
+	}
+	for _, id := range ids {
+		if id > 0 {
+			excluded[id] = true
+		}
+	}
+	return excluded
+}
+
+func extractTemplateParams(tpl SMSIrTemplate) []ApprovedTemplateParamDTO {
+	if len(tpl.Parameters) > 0 {
+		out := make([]ApprovedTemplateParamDTO, 0, len(tpl.Parameters))
+		seen := make(map[string]bool, len(tpl.Parameters))
+		for _, p := range tpl.Parameters {
+			name := strings.TrimSpace(p.Name)
+			if name == "" || seen[name] {
+				continue
+			}
+			seen[name] = true
+			desc := strings.TrimSpace(p.Description)
+			if desc == "" {
+				desc = name
+			}
+			out = append(out, ApprovedTemplateParamDTO{
+				Name:        name,
+				Description: desc,
+			})
+		}
+		return out
+	}
+
+	matches := templateParamRegex.FindAllStringSubmatch(tpl.Text, -1)
+	if len(matches) == 0 {
+		return []ApprovedTemplateParamDTO{}
+	}
+	out := make([]ApprovedTemplateParamDTO, 0, len(matches))
+	seen := make(map[string]bool, len(matches))
+	for _, m := range matches {
+		if len(m) < 2 {
+			continue
+		}
+		name := strings.TrimSpace(m[1])
+		if name == "" || seen[name] {
+			continue
+		}
+		seen[name] = true
+		out = append(out, ApprovedTemplateParamDTO{
+			Name:        name,
+			Description: name,
+		})
+	}
+	return out
+}
+
+func (s *service) ListApprovedTemplates(ctx context.Context, refresh bool) ([]ApprovedTemplateDTO, error) {
+	apiKey, _, _ := s.resolveCredentials(ctx)
 	if apiKey == "" {
 		return nil, errormap.New(400, "کلید API سامانه پیامک تنظیم نشده است", errormap.ErrValidation)
 	}
 
-	lineNumber := strings.TrimSpace(req.LineNumber)
-	if lineNumber == "" {
-		lineNumber = defaultLine
-	}
-	if lineNumber == "" {
-		return nil, errormap.New(400, "شماره خط ارسال الزامی است", errormap.ErrValidation)
+	excluded := s.getExcludedTemplateIDs(ctx)
+	now := time.Now()
+
+	if !refresh {
+		s.tplCacheMu.Lock()
+		if s.tplCacheAPIKey == apiKey && now.Before(s.tplCacheExpires) && s.tplCacheItems != nil {
+			cached := make([]ApprovedTemplateDTO, 0, len(s.tplCacheItems))
+			for _, item := range s.tplCacheItems {
+				if !excluded[item.ID] {
+					cached = append(cached, item)
+				}
+			}
+			s.tplCacheMu.Unlock()
+			return cached, nil
+		}
+		s.tplCacheMu.Unlock()
 	}
 
-	msgText := strings.TrimSpace(req.MessageText)
-	if msgText == "" {
-		return nil, errormap.New(400, "متن پیامک الزامی است", errormap.ErrValidation)
+	const pageSize = 100
+	const maxPages = 50
+	seenIDs := make(map[int]bool)
+	allApproved := make([]ApprovedTemplateDTO, 0)
+
+	for page := 1; page <= maxPages; page++ {
+		items, err := s.smsClient.GetTemplates(ctx, apiKey, page, pageSize, 2)
+		if err != nil {
+			return nil, errormap.New(502, fmt.Sprintf("خطا در دریافت قالب‌های sms.ir: %v", err), err)
+		}
+		for _, tpl := range items {
+			if tpl.ID <= 0 || seenIDs[tpl.ID] {
+				continue
+			}
+			// status=2 means approved; if sms.ir omits status (0) when filtered by status=2, allow it, otherwise require 2.
+			if tpl.Status != 0 && tpl.Status != 2 {
+				continue
+			}
+			seenIDs[tpl.ID] = true
+			allApproved = append(allApproved, ApprovedTemplateDTO{
+				ID:         tpl.ID,
+				Title:      strings.TrimSpace(tpl.Title),
+				Text:       tpl.Text,
+				Parameters: extractTemplateParams(tpl),
+			})
+		}
+		if len(items) < pageSize {
+			break
+		}
+	}
+
+	s.tplCacheMu.Lock()
+	s.tplCacheAPIKey = apiKey
+	s.tplCacheItems = allApproved
+	s.tplCacheExpires = now.Add(templateCacheTTL)
+	s.tplCacheMu.Unlock()
+
+	filtered := make([]ApprovedTemplateDTO, 0, len(allApproved))
+	for _, item := range allApproved {
+		if !excluded[item.ID] {
+			filtered = append(filtered, item)
+		}
+	}
+	return filtered, nil
+}
+
+func truncateRunes(s string, max int) string {
+	r := []rune(strings.TrimSpace(s))
+	if len(r) <= max {
+		return string(r)
+	}
+	return string(r[:max])
+}
+
+func resolveRecipientVerifyParams(
+	tpl ApprovedTemplateDTO,
+	baseParams map[string]string,
+	autoFill map[string]string,
+	customerName string,
+	mobile string,
+) []VerifyParam {
+	params := make([]VerifyParam, 0, len(tpl.Parameters))
+	for _, p := range tpl.Parameters {
+		val := strings.TrimSpace(baseParams[p.Name])
+		if field, ok := autoFill[p.Name]; ok {
+			switch field {
+			case "customerName":
+				if strings.TrimSpace(customerName) != "" {
+					val = strings.TrimSpace(customerName)
+				}
+			case "mobile":
+				if strings.TrimSpace(mobile) != "" {
+					val = strings.TrimSpace(mobile)
+				}
+			}
+		}
+		params = append(params, VerifyParam{
+			Name:  p.Name,
+			Value: truncateRunes(val, MaxParamValueLen),
+		})
+	}
+	return params
+}
+
+func renderTemplatePreview(text string, baseParams map[string]string, autoFill map[string]string) string {
+	out := text
+	for k, field := range autoFill {
+		label := "[نام مشتری]"
+		if field == "mobile" {
+			label = "[شماره موبایل]"
+		}
+		out = strings.ReplaceAll(out, "#"+k+"#", label)
+	}
+	for k, v := range baseParams {
+		if _, isAuto := autoFill[k]; isAuto {
+			continue
+		}
+		out = strings.ReplaceAll(out, "#"+k+"#", strings.TrimSpace(v))
+	}
+	return out
+}
+
+func (s *service) sendVerifyWithRetry(ctx context.Context, apiKey string, payload VerifySendPayload) (*VerifySendResult, error) {
+	var lastErr error
+	for attempt := 0; attempt <= maxRateLimitRetries; attempt++ {
+		res, err := s.smsClient.SendVerify(ctx, apiKey, payload)
+		if err == nil {
+			return res, nil
+		}
+		lastErr = err
+		var provErr *SMSProviderError
+		if !errors.As(err, &provErr) || !provErr.IsRateLimit() {
+			return nil, err
+		}
+		if attempt == maxRateLimitRetries {
+			break
+		}
+		backoff := time.Duration(1<<attempt) * time.Second
+		timer := time.NewTimer(backoff)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		case <-timer.C:
+		}
+	}
+	return nil, lastErr
+}
+
+func isFatalAccountOrTemplateError(err error) bool {
+	var provErr *SMSProviderError
+	if errors.As(err, &provErr) {
+		return provErr.IsAccountFailure() || provErr.StatusCode == 124 || provErr.StatusCode == 113
+	}
+	return strings.Contains(err.Error(), "401") || strings.Contains(err.Error(), "102")
+}
+
+func (s *service) checkAndRecordSendGuards(callerID, idempotencyKey string) error {
+	now := time.Now()
+	if idempotencyKey != "" {
+		k := callerID + ":" + idempotencyKey
+		if expRaw, exists := s.idempotencyKeys.Load(k); exists {
+			if exp, ok := expRaw.(time.Time); ok && now.Before(exp) {
+				return errormap.New(409, "این درخواست ارسال قبلاً ثبت شده است", errormap.ErrConflict)
+			}
+		}
+		s.idempotencyKeys.Store(k, now.Add(60*time.Second))
+	}
+	if callerID != "" {
+		if lastRaw, exists := s.userLastSend.Load(callerID); exists {
+			if last, ok := lastRaw.(time.Time); ok && now.Sub(last) < sendCooldown {
+				return errormap.New(429, "لطفاً چند ثانیه صبر کنید و سپس دوباره ارسال کنید", errormap.ErrValidation)
+			}
+		}
+		s.userLastSend.Store(callerID, now)
+	}
+	return nil
+}
+
+func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignDetailResponse, error) {
+	callerID := requestctx.UserID(ctx)
+	if err := s.checkAndRecordSendGuards(callerID, strings.TrimSpace(req.IdempotencyKey)); err != nil {
+		return nil, err
+	}
+
+	title := strings.TrimSpace(req.Title)
+	if title == "" || utf8.RuneCountInString(title) < 2 {
+		return nil, errormap.New(400, "لطفاً عنوان کمپین را وارد کنید (حداقل ۲ کاراکتر)", errormap.ErrValidation)
+	}
+	if utf8.RuneCountInString(title) > MaxCampaignTitleLen {
+		return nil, errormap.New(400, "عنوان کمپین نباید بیشتر از ۱۰۰ کاراکتر باشد", errormap.ErrValidation)
+	}
+
+	if req.TemplateID <= 0 {
+		return nil, errormap.New(400, "انتخاب قالب تاییدشده sms.ir الزامی است", errormap.ErrValidation)
 	}
 
 	if len(req.Recipients) == 0 {
 		return nil, errormap.New(400, "حداقل یک مخاطب برای ارسال انتخاب کنید", errormap.ErrValidation)
 	}
-
-	if err := validateScheduledTime(req.SendDateTime); err != nil {
-		return nil, err
+	if len(req.Recipients) > MaxCampaignRecipients {
+		return nil, errormap.New(400, fmt.Sprintf("حداکثر تعداد مخاطبان در هر کمپین %d نفر است", MaxCampaignRecipients), errormap.ErrValidation)
 	}
 
-	callerID := requestctx.UserID(ctx)
+	apiKey, _, _ := s.resolveCredentials(ctx)
+	if apiKey == "" {
+		return nil, errormap.New(400, "کلید API سامانه پیامک تنظیم نشده است", errormap.ErrValidation)
+	}
+
+	excluded := s.getExcludedTemplateIDs(ctx)
+	if excluded[req.TemplateID] {
+		return nil, errormap.New(403, "استفاده از قالب‌های تنظیمات پیامک در کمپین‌های مارکتینگ مجاز نیست", errormap.ErrForbidden)
+	}
+
+	approvedTemplates, err := s.ListApprovedTemplates(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	var selectedTpl *ApprovedTemplateDTO
+	for i := range approvedTemplates {
+		if approvedTemplates[i].ID == req.TemplateID {
+			selectedTpl = &approvedTemplates[i]
+			break
+		}
+	}
+	if selectedTpl == nil {
+		// Refresh once in case template was just approved in sms.ir panel
+		refreshed, rErr := s.ListApprovedTemplates(ctx, true)
+		if rErr == nil {
+			for i := range refreshed {
+				if refreshed[i].ID == req.TemplateID {
+					selectedTpl = &refreshed[i]
+					break
+				}
+			}
+		}
+	}
+	if selectedTpl == nil {
+		return nil, errormap.New(400, "قالب انتخاب‌شده در لیست قالب‌های تاییدشده sms.ir یافت نشد", errormap.ErrValidation)
+	}
+
+	// Validate template parameters & auto-fill fields
+	cleanAutoFill := make(map[string]string)
+	paramSet := make(map[string]ApprovedTemplateParamDTO, len(selectedTpl.Parameters))
+	for _, p := range selectedTpl.Parameters {
+		paramSet[p.Name] = p
+	}
+	for paramName, sourceField := range req.AutoFillFields {
+		if _, ok := paramSet[paramName]; !ok {
+			return nil, errormap.New(400, fmt.Sprintf("پارامتر «%s» متعلق به قالب انتخاب‌شده نیست", paramName), errormap.ErrValidation)
+		}
+		if sourceField != "customerName" && sourceField != "mobile" {
+			return nil, errormap.New(400, "فیلد مقداردهی خودکار نامعتبر است", errormap.ErrValidation)
+		}
+		cleanAutoFill[paramName] = sourceField
+	}
+
+	cleanParams := make(map[string]string, len(selectedTpl.Parameters))
+	for _, p := range selectedTpl.Parameters {
+		if _, isAuto := cleanAutoFill[p.Name]; isAuto {
+			if fb := strings.TrimSpace(req.Parameters[p.Name]); fb != "" {
+				if utf8.RuneCountInString(fb) > MaxParamValueLen {
+					return nil, errormap.New(400, fmt.Sprintf("مقدار پارامتر «%s» نباید بیشتر از ۲۵ کاراکتر باشد", p.Description), errormap.ErrValidation)
+				}
+				cleanParams[p.Name] = fb
+			}
+			continue
+		}
+		val := strings.TrimSpace(req.Parameters[p.Name])
+		if val == "" {
+			return nil, errormap.New(400, fmt.Sprintf("مقدار پارامتر «%s» الزامی است", p.Description), errormap.ErrValidation)
+		}
+		if utf8.RuneCountInString(val) > MaxParamValueLen {
+			return nil, errormap.New(400, fmt.Sprintf("مقدار پارامتر «%s» نباید بیشتر از ۲۵ کاراکتر باشد", p.Description), errormap.ErrValidation)
+		}
+		cleanParams[p.Name] = val
+	}
+
 	callerName := ""
 	if s.userLookup != nil && callerID != "" {
 		if u, err := s.userLookup.GetByID(ctx, callerID); err == nil && u != nil {
@@ -288,27 +634,32 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 	}
 
 	campaignID := uuid.NewString()
+	previewText := renderTemplatePreview(selectedTpl.Text, cleanParams, cleanAutoFill)
 
-	// Parse and normalize recipients
-	var validRecipients []*CampaignRecipient
+	type pendingTarget struct {
+		rec       *CampaignRecipient
+		apiMobile string
+	}
+	var validTargets []pendingTarget
 	var failedRecipients []*CampaignRecipient
 	seenMobiles := make(map[string]bool)
 
 	for _, r := range req.Recipients {
+		apiMobile, ok := phone.ExtractLocalMobile(r.Mobile)
 		normMobile := phone.NormalizeIranMobile(r.Mobile)
 		name := strings.TrimSpace(r.CustomerName)
 		if name == "" {
 			name = "مشتری"
 		}
 
-		if normMobile == "" {
+		if !ok || normMobile == "" {
 			failedRecipients = append(failedRecipients, &CampaignRecipient{
 				ID:           uuid.NewString(),
 				CampaignID:   campaignID,
 				CustomerID:   r.CustomerID,
 				CustomerName: name,
-				Mobile:       r.Mobile,
-				MessageText:  msgText,
+				Mobile:       strings.TrimSpace(r.Mobile),
+				MessageText:  previewText,
 				Status:       RecipientStatusFailed,
 				Attempts:     1,
 				LastError:    "شماره موبایل نامعتبر است",
@@ -323,7 +674,7 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 				CustomerID:   r.CustomerID,
 				CustomerName: name,
 				Mobile:       normMobile,
-				MessageText:  msgText,
+				MessageText:  previewText,
 				Status:       RecipientStatusFailed,
 				Attempts:     1,
 				LastError:    "شماره موبایل تکراری در این کمپین",
@@ -332,28 +683,36 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		}
 		seenMobiles[normMobile] = true
 
-		validRecipients = append(validRecipients, &CampaignRecipient{
-			ID:           uuid.NewString(),
-			CampaignID:   campaignID,
-			CustomerID:   r.CustomerID,
-			CustomerName: name,
-			Mobile:       normMobile,
-			MessageText:  msgText,
-			Status:       RecipientStatusPending,
+		validTargets = append(validTargets, pendingTarget{
+			rec: &CampaignRecipient{
+				ID:           uuid.NewString(),
+				CampaignID:   campaignID,
+				CustomerID:   r.CustomerID,
+				CustomerName: name,
+				Mobile:       normMobile,
+				MessageText:  previewText,
+				Status:       RecipientStatusPending,
+			},
+			apiMobile: apiMobile,
 		})
 	}
 
-	allRecipients := append(validRecipients, failedRecipients...)
-	if len(validRecipients) == 0 {
-		// Save failed campaign directly
-		now := time.Now().UTC()
+	allRecipients := make([]*CampaignRecipient, 0, len(validTargets)+len(failedRecipients))
+	for _, t := range validTargets {
+		allRecipients = append(allRecipients, t.rec)
+	}
+	allRecipients = append(allRecipients, failedRecipients...)
+
+	now := time.Now().UTC()
+	if len(validTargets) == 0 {
 		c := &Campaign{
 			ID:              campaignID,
-			Title:           strings.TrimSpace(req.Title),
+			Title:           title,
 			Type:            CampaignTypeBulk,
-			LineNumber:      lineNumber,
-			MessageText:     msgText,
-			TemplateID:      req.TemplateID,
+			MessageText:     previewText,
+			TemplateID:      strconv.Itoa(selectedTpl.ID),
+			Parameters:      cleanParams,
+			AutoFillFields:  cleanAutoFill,
 			TotalRecipients: len(allRecipients),
 			BatchCount:      0,
 			AcceptedCount:   0,
@@ -371,38 +730,25 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		return s.GetCampaign(ctx, campaignID)
 	}
 
-	totalBatches := (len(validRecipients) + MaxBatchSize - 1) / MaxBatchSize
-	now := time.Now().UTC()
-
-	var scheduledTime *time.Time
-	if req.SendDateTime != nil {
-		t := time.Unix(*req.SendDateTime, 0).UTC()
-		scheduledTime = &t
-	}
-
 	campaign := &Campaign{
 		ID:              campaignID,
-		Title:           strings.TrimSpace(req.Title),
+		Title:           title,
 		Type:            CampaignTypeBulk,
-		LineNumber:      lineNumber,
-		MessageText:     msgText,
-		TemplateID:      req.TemplateID,
+		MessageText:     previewText,
+		TemplateID:      strconv.Itoa(selectedTpl.ID),
+		Parameters:      cleanParams,
+		AutoFillFields:  cleanAutoFill,
 		TotalRecipients: len(allRecipients),
-		BatchCount:      totalBatches,
+		BatchCount:      1,
 		AcceptedCount:   0,
 		DeliveredCount:  0,
 		FailedCount:     len(failedRecipients),
-		RemainingCount:  len(validRecipients) + len(failedRecipients),
-		SendDateTime:    scheduledTime,
+		RemainingCount:  len(allRecipients),
 		Status:          CampaignStatusSending,
 		CreatedBy:       callerID,
 		CreatedByName:   callerName,
 		CreatedAt:       now,
 		UpdatedAt:       now,
-	}
-
-	if scheduledTime != nil {
-		campaign.Status = CampaignStatusScheduled
 	}
 
 	if err := s.repo.CreateCampaign(ctx, campaign); err != nil {
@@ -412,7 +758,6 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		return nil, err
 	}
 
-	// Concurrency lock
 	s.activeLocks.Store(campaignID, true)
 	defer s.activeLocks.Delete(campaignID)
 
@@ -420,107 +765,105 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 	var acceptedCount int
 	var fatalError error
 
-	// Send batches of up to 100
-	for batchIdx := 0; batchIdx < totalBatches; batchIdx++ {
-		start := batchIdx * MaxBatchSize
-		end := start + MaxBatchSize
-		if end > len(validRecipients) {
-			end = len(validRecipients)
-		}
-		batchRecipients := validRecipients[start:end]
-
-		mobiles := make([]string, len(batchRecipients))
-		for i, rec := range batchRecipients {
-			mobiles[i] = rec.Mobile
-			rec.BatchIndex = batchIdx
-		}
-
-		batch := &SendBatch{
-			ID:                uuid.NewString(),
-			CampaignID:        campaignID,
-			BatchIndex:        batchIdx,
-			RecipientCount:    len(batchRecipients),
-			Status:            "PENDING",
-			ScheduledDateTime: req.SendDateTime,
+	for idx, target := range validTargets {
+		if idx > 0 {
+			timer := time.NewTimer(verifySendDelay)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				fatalError = ctx.Err()
+			case <-timer.C:
+			}
+			if fatalError != nil {
+				for j := idx; j < len(validTargets); j++ {
+					validTargets[j].rec.Status = RecipientStatusFailed
+					validTargets[j].rec.LastError = "ارسال لغو شد"
+					_ = s.repo.UpdateRecipient(ctx, validTargets[j].rec)
+				}
+				break
+			}
 		}
 
-		sendRes, err := s.smsClient.SendBulk(ctx, apiKey, BulkSendPayload{
-			LineNumber:   lineNumber,
-			MessageText:  msgText,
-			Mobiles:      mobiles,
-			SendDateTime: req.SendDateTime,
+		params := resolveRecipientVerifyParams(*selectedTpl, cleanParams, cleanAutoFill, target.rec.CustomerName, target.rec.Mobile)
+		res, sendErr := s.sendVerifyWithRetry(ctx, apiKey, VerifySendPayload{
+			Mobile:     target.apiMobile,
+			TemplateID: selectedTpl.ID,
+			Parameters: params,
 		})
 
-		batchSentAt := time.Now().UTC()
-		if err != nil {
-			batch.Status = "FAILED"
-			batch.Error = err.Error()
-			batch.FailedCount = len(batchRecipients)
-			_ = s.repo.CreateBatch(ctx, batch)
+		attemptAt := time.Now().UTC()
+		if sendErr != nil {
+			var provErr *SMSProviderError
+			isTemp := strings.Contains(sendErr.Error(), "زمان انتظار") ||
+				strings.Contains(sendErr.Error(), "HTTP 500") ||
+				strings.Contains(sendErr.Error(), "HTTP 502") ||
+				(errors.As(sendErr, &provErr) && provErr.IsRateLimit())
 
-			// Mark recipients of this batch as failed or temporary error
-			isTemp := strings.Contains(err.Error(), "زمان انتظار") || strings.Contains(err.Error(), "HTTP 500") || strings.Contains(err.Error(), "HTTP 502") || strings.Contains(err.Error(), "HTTP 429")
-			for _, rec := range batchRecipients {
-				if isTemp {
-					rec.Status = RecipientStatusTemporaryError
-				} else {
-					rec.Status = RecipientStatusFailed
-				}
-				rec.LastError = err.Error()
-				rec.Attempts++
-				rec.LastAttemptAt = &batchSentAt
-				_ = s.repo.UpdateRecipient(ctx, rec)
+			if isTemp {
+				target.rec.Status = RecipientStatusTemporaryError
+			} else {
+				target.rec.Status = RecipientStatusFailed
 			}
+			target.rec.LastError = sendErr.Error()
+			target.rec.Attempts++
+			target.rec.LastAttemptAt = &attemptAt
+			_ = s.repo.UpdateRecipient(ctx, target.rec)
 
-			// If credit insufficient or auth failed, stop remaining batches
-			if strings.Contains(err.Error(), "102") || strings.Contains(err.Error(), "401") {
-				fatalError = err
+			if isFatalAccountOrTemplateError(sendErr) {
+				fatalError = sendErr
+				for j := idx + 1; j < len(validTargets); j++ {
+					validTargets[j].rec.Status = RecipientStatusFailed
+					validTargets[j].rec.LastError = sendErr.Error()
+					validTargets[j].rec.LastAttemptAt = &attemptAt
+					_ = s.repo.UpdateRecipient(ctx, validTargets[j].rec)
+				}
 				break
 			}
 			continue
 		}
 
-		// Batch success
-		batch.Status = "ACCEPTED"
-		batch.PackID = sendRes.PackID
-		batch.AcceptedCount = len(batchRecipients)
-		batch.Cost = sendRes.Cost
-		batch.SentAt = &batchSentAt
-		totalCost += sendRes.Cost
-		acceptedCount += len(batchRecipients)
-		_ = s.repo.CreateBatch(ctx, batch)
+		target.rec.Status = RecipientStatusAccepted
+		target.rec.MessageID = res.MessageID
+		target.rec.Cost = res.Cost
+		target.rec.SentAt = &attemptAt
+		target.rec.Attempts++
+		target.rec.LastAttemptAt = &attemptAt
+		_ = s.repo.UpdateRecipient(ctx, target.rec)
 
-		perItemCost := 0.0
-		if len(batchRecipients) > 0 && sendRes.Cost > 0 {
-			perItemCost = sendRes.Cost / float64(len(batchRecipients))
-		}
-
-		for i, rec := range batchRecipients {
-			rec.Status = RecipientStatusAccepted
-			rec.PackID = sendRes.PackID
-			if i < len(sendRes.MessageIDs) {
-				rec.MessageID = sendRes.MessageIDs[i]
-			}
-			rec.Cost = perItemCost
-			rec.SentAt = &batchSentAt
-			rec.Attempts++
-			rec.LastAttemptAt = &batchSentAt
-			_ = s.repo.UpdateRecipient(ctx, rec)
-		}
+		acceptedCount++
+		totalCost += res.Cost
 	}
 
-	// Update campaign final status
+	batchStatus := "FAILED"
+	if acceptedCount == len(validTargets) {
+		batchStatus = "ACCEPTED"
+	} else if acceptedCount > 0 {
+		batchStatus = "PARTIAL"
+	}
+	batch := &SendBatch{
+		ID:             uuid.NewString(),
+		CampaignID:     campaignID,
+		BatchIndex:     0,
+		RecipientCount: len(validTargets),
+		AcceptedCount:  acceptedCount,
+		FailedCount:    len(validTargets) - acceptedCount,
+		Cost:           totalCost,
+		SentAt:         &now,
+		Status:         batchStatus,
+	}
+	if fatalError != nil {
+		batch.Error = fatalError.Error()
+	}
+	_ = s.repo.CreateBatch(ctx, batch)
+
 	campaign.AcceptedCount = acceptedCount
 	campaign.FailedCount = len(allRecipients) - acceptedCount
 	campaign.RemainingCount = campaign.FailedCount
 	campaign.TotalCost = totalCost
-
 	sentTime := time.Now().UTC()
 	campaign.SentAt = &sentTime
 
-	if scheduledTime != nil {
-		campaign.Status = CampaignStatusScheduled
-	} else if acceptedCount == len(allRecipients) {
+	if acceptedCount == len(allRecipients) {
 		campaign.Status = CampaignStatusCompleted
 	} else if acceptedCount > 0 {
 		campaign.Status = CampaignStatusPartialFailed
@@ -538,291 +881,7 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 }
 
 func (s *service) SendLikeToLike(ctx context.Context, req SendLikeToLikeRequest) (*CampaignDetailResponse, error) {
-	apiKey, _, defaultLine := s.resolveCredentials(ctx)
-	if apiKey == "" {
-		return nil, errormap.New(400, "کلید API سامانه پیامک تنظیم نشده است", errormap.ErrValidation)
-	}
-
-	lineNumber := strings.TrimSpace(req.LineNumber)
-	if lineNumber == "" {
-		lineNumber = defaultLine
-	}
-	if lineNumber == "" {
-		return nil, errormap.New(400, "شماره خط ارسال الزامی است", errormap.ErrValidation)
-	}
-
-	if len(req.Recipients) == 0 {
-		return nil, errormap.New(400, "حداقل یک مخاطب برای ارسال انتخاب کنید", errormap.ErrValidation)
-	}
-
-	if err := validateScheduledTime(req.SendDateTime); err != nil {
-		return nil, err
-	}
-
-	callerID := requestctx.UserID(ctx)
-	callerName := ""
-	if s.userLookup != nil && callerID != "" {
-		if u, err := s.userLookup.GetByID(ctx, callerID); err == nil && u != nil {
-			callerName = u.Name
-		}
-	}
-
-	campaignID := uuid.NewString()
-
-	var validRecipients []*CampaignRecipient
-	var failedRecipients []*CampaignRecipient
-	seenMobiles := make(map[string]bool)
-
-	for _, r := range req.Recipients {
-		normMobile := phone.NormalizeIranMobile(r.Mobile)
-		name := strings.TrimSpace(r.CustomerName)
-		if name == "" {
-			name = "مشتری"
-		}
-		text := strings.TrimSpace(r.MessageText)
-
-		if text == "" {
-			failedRecipients = append(failedRecipients, &CampaignRecipient{
-				ID:           uuid.NewString(),
-				CampaignID:   campaignID,
-				CustomerID:   r.CustomerID,
-				CustomerName: name,
-				Mobile:       r.Mobile,
-				MessageText:  "",
-				Status:       RecipientStatusFailed,
-				Attempts:     1,
-				LastError:    "متن پیامک برای این مشتری خالی است",
-			})
-			continue
-		}
-
-		if normMobile == "" {
-			failedRecipients = append(failedRecipients, &CampaignRecipient{
-				ID:           uuid.NewString(),
-				CampaignID:   campaignID,
-				CustomerID:   r.CustomerID,
-				CustomerName: name,
-				Mobile:       r.Mobile,
-				MessageText:  text,
-				Status:       RecipientStatusFailed,
-				Attempts:     1,
-				LastError:    "شماره موبایل نامعتبر است",
-			})
-			continue
-		}
-
-		if seenMobiles[normMobile] {
-			failedRecipients = append(failedRecipients, &CampaignRecipient{
-				ID:           uuid.NewString(),
-				CampaignID:   campaignID,
-				CustomerID:   r.CustomerID,
-				CustomerName: name,
-				Mobile:       normMobile,
-				MessageText:  text,
-				Status:       RecipientStatusFailed,
-				Attempts:     1,
-				LastError:    "شماره موبایل تکراری در این کمپین",
-			})
-			continue
-		}
-		seenMobiles[normMobile] = true
-
-		validRecipients = append(validRecipients, &CampaignRecipient{
-			ID:           uuid.NewString(),
-			CampaignID:   campaignID,
-			CustomerID:   r.CustomerID,
-			CustomerName: name,
-			Mobile:       normMobile,
-			MessageText:  text,
-			Status:       RecipientStatusPending,
-		})
-	}
-
-	allRecipients := append(validRecipients, failedRecipients...)
-	if len(validRecipients) == 0 {
-		now := time.Now().UTC()
-		c := &Campaign{
-			ID:              campaignID,
-			Title:           strings.TrimSpace(req.Title),
-			Type:            CampaignTypeLikeToLike,
-			LineNumber:      lineNumber,
-			TemplateID:      req.TemplateID,
-			TotalRecipients: len(allRecipients),
-			BatchCount:      0,
-			AcceptedCount:   0,
-			DeliveredCount:  0,
-			FailedCount:     len(failedRecipients),
-			RemainingCount:  len(failedRecipients),
-			Status:          CampaignStatusFailed,
-			CreatedBy:       callerID,
-			CreatedByName:   callerName,
-			CreatedAt:       now,
-			UpdatedAt:       now,
-		}
-		_ = s.repo.CreateCampaign(ctx, c)
-		_ = s.repo.CreateRecipientsBulk(ctx, allRecipients)
-		return s.GetCampaign(ctx, campaignID)
-	}
-
-	totalBatches := (len(validRecipients) + MaxBatchSize - 1) / MaxBatchSize
-	now := time.Now().UTC()
-
-	var scheduledTime *time.Time
-	if req.SendDateTime != nil {
-		t := time.Unix(*req.SendDateTime, 0).UTC()
-		scheduledTime = &t
-	}
-
-	campaign := &Campaign{
-		ID:              campaignID,
-		Title:           strings.TrimSpace(req.Title),
-		Type:            CampaignTypeLikeToLike,
-		LineNumber:      lineNumber,
-		TemplateID:      req.TemplateID,
-		TotalRecipients: len(allRecipients),
-		BatchCount:      totalBatches,
-		AcceptedCount:   0,
-		DeliveredCount:  0,
-		FailedCount:     len(failedRecipients),
-		RemainingCount:  len(validRecipients) + len(failedRecipients),
-		SendDateTime:    scheduledTime,
-		Status:          CampaignStatusSending,
-		CreatedBy:       callerID,
-		CreatedByName:   callerName,
-		CreatedAt:       now,
-		UpdatedAt:       now,
-	}
-
-	if scheduledTime != nil {
-		campaign.Status = CampaignStatusScheduled
-	}
-
-	if err := s.repo.CreateCampaign(ctx, campaign); err != nil {
-		return nil, err
-	}
-	if err := s.repo.CreateRecipientsBulk(ctx, allRecipients); err != nil {
-		return nil, err
-	}
-
-	s.activeLocks.Store(campaignID, true)
-	defer s.activeLocks.Delete(campaignID)
-
-	var totalCost float64
-	var acceptedCount int
-	var fatalError error
-
-	for batchIdx := 0; batchIdx < totalBatches; batchIdx++ {
-		start := batchIdx * MaxBatchSize
-		end := start + MaxBatchSize
-		if end > len(validRecipients) {
-			end = len(validRecipients)
-		}
-		batchRecipients := validRecipients[start:end]
-
-		mobiles := make([]string, len(batchRecipients))
-		texts := make([]string, len(batchRecipients))
-		for i, rec := range batchRecipients {
-			mobiles[i] = rec.Mobile
-			texts[i] = rec.MessageText
-			rec.BatchIndex = batchIdx
-		}
-
-		batch := &SendBatch{
-			ID:                uuid.NewString(),
-			CampaignID:        campaignID,
-			BatchIndex:        batchIdx,
-			RecipientCount:    len(batchRecipients),
-			Status:            "PENDING",
-			ScheduledDateTime: req.SendDateTime,
-		}
-
-		sendRes, err := s.smsClient.SendLikeToLike(ctx, apiKey, LikeToLikePayload{
-			LineNumber:   lineNumber,
-			MessageTexts: texts,
-			Mobiles:      mobiles,
-			SendDateTime: req.SendDateTime,
-		})
-
-		batchSentAt := time.Now().UTC()
-		if err != nil {
-			batch.Status = "FAILED"
-			batch.Error = err.Error()
-			batch.FailedCount = len(batchRecipients)
-			_ = s.repo.CreateBatch(ctx, batch)
-
-			isTemp := strings.Contains(err.Error(), "زمان انتظار") || strings.Contains(err.Error(), "HTTP 500") || strings.Contains(err.Error(), "HTTP 502") || strings.Contains(err.Error(), "HTTP 429")
-			for _, rec := range batchRecipients {
-				if isTemp {
-					rec.Status = RecipientStatusTemporaryError
-				} else {
-					rec.Status = RecipientStatusFailed
-				}
-				rec.LastError = err.Error()
-				rec.Attempts++
-				rec.LastAttemptAt = &batchSentAt
-				_ = s.repo.UpdateRecipient(ctx, rec)
-			}
-
-			if strings.Contains(err.Error(), "102") || strings.Contains(err.Error(), "401") {
-				fatalError = err
-				break
-			}
-			continue
-		}
-
-		batch.Status = "ACCEPTED"
-		batch.PackID = sendRes.PackID
-		batch.AcceptedCount = len(batchRecipients)
-		batch.Cost = sendRes.Cost
-		batch.SentAt = &batchSentAt
-		totalCost += sendRes.Cost
-		acceptedCount += len(batchRecipients)
-		_ = s.repo.CreateBatch(ctx, batch)
-
-		perItemCost := 0.0
-		if len(batchRecipients) > 0 && sendRes.Cost > 0 {
-			perItemCost = sendRes.Cost / float64(len(batchRecipients))
-		}
-
-		for i, rec := range batchRecipients {
-			rec.Status = RecipientStatusAccepted
-			rec.PackID = sendRes.PackID
-			if i < len(sendRes.MessageIDs) {
-				rec.MessageID = sendRes.MessageIDs[i]
-			}
-			rec.Cost = perItemCost
-			rec.SentAt = &batchSentAt
-			rec.Attempts++
-			rec.LastAttemptAt = &batchSentAt
-			_ = s.repo.UpdateRecipient(ctx, rec)
-		}
-	}
-
-	campaign.AcceptedCount = acceptedCount
-	campaign.FailedCount = len(allRecipients) - acceptedCount
-	campaign.RemainingCount = campaign.FailedCount
-	campaign.TotalCost = totalCost
-
-	sentTime := time.Now().UTC()
-	campaign.SentAt = &sentTime
-
-	if scheduledTime != nil {
-		campaign.Status = CampaignStatusScheduled
-	} else if acceptedCount == len(allRecipients) {
-		campaign.Status = CampaignStatusCompleted
-	} else if acceptedCount > 0 {
-		campaign.Status = CampaignStatusPartialFailed
-	} else {
-		campaign.Status = CampaignStatusFailed
-	}
-
-	_ = s.repo.UpdateCampaign(ctx, campaign)
-
-	if fatalError != nil && acceptedCount == 0 {
-		return nil, errormap.New(400, fatalError.Error(), fatalError)
-	}
-
-	return s.GetCampaign(ctx, campaignID)
+	return nil, errormap.New(400, "ارسال پیامک با متن دلخواه غیرفعال شده است. لطفاً از ارسال کمپین با قالب‌های تاییدشده sms.ir استفاده کنید", errormap.ErrValidation)
 }
 
 func (s *service) RetryCampaign(ctx context.Context, campaignID string, req RetryCampaignRequest) (*CampaignDetailResponse, error) {
@@ -833,6 +892,16 @@ func (s *service) RetryCampaign(ctx context.Context, campaignID string, req Retr
 	campaign, err := s.repo.FindCampaignByID(ctx, campaignID)
 	if err != nil {
 		return nil, err
+	}
+
+	templateID, convErr := strconv.Atoi(strings.TrimSpace(campaign.TemplateID))
+	if convErr != nil || templateID <= 0 || campaign.Type == CampaignTypeLikeToLike {
+		return nil, errormap.New(400, "ارسال مجدد فقط برای کمپین‌های مبتنی بر قالب‌های تاییدشده sms.ir امکان‌پذیر است", errormap.ErrValidation)
+	}
+
+	excluded := s.getExcludedTemplateIDs(ctx)
+	if excluded[templateID] {
+		return nil, errormap.New(403, "استفاده از قالب‌های تنظیمات پیامک در کمپین‌های مارکتینگ مجاز نیست", errormap.ErrForbidden)
 	}
 
 	eligibleRecipients, err := s.repo.FindEligibleRetryRecipients(ctx, campaignID, req.RecipientIDs)
@@ -849,122 +918,117 @@ func (s *service) RetryCampaign(ctx context.Context, campaignID string, req Retr
 		return nil, errormap.New(400, "کلید API سامانه پیامک تنظیم نشده است", errormap.ErrValidation)
 	}
 
+	approvedTemplates, err := s.ListApprovedTemplates(ctx, false)
+	if err != nil {
+		return nil, err
+	}
+	var selectedTpl *ApprovedTemplateDTO
+	for i := range approvedTemplates {
+		if approvedTemplates[i].ID == templateID {
+			selectedTpl = &approvedTemplates[i]
+			break
+		}
+	}
+	if selectedTpl == nil {
+		return nil, errormap.New(400, "قالب این کمپین در لیست قالب‌های تاییدشده sms.ir یافت نشد", errormap.ErrValidation)
+	}
+
 	s.activeLocks.Store(campaignID, true)
 	defer s.activeLocks.Delete(campaignID)
 
-	// Fetch existing batch count to continue batch indexing
 	existingBatches, _ := s.repo.ListBatchesByCampaign(ctx, campaignID)
 	nextBatchIdx := len(existingBatches)
 
-	retryBatches := (len(eligibleRecipients) + MaxBatchSize - 1) / MaxBatchSize
 	var newlyAccepted int
 	var additionalCost float64
+	var fatalError error
+	var attempted int
 
-	for b := 0; b < retryBatches; b++ {
-		start := b * MaxBatchSize
-		end := start + MaxBatchSize
-		if end > len(eligibleRecipients) {
-			end = len(eligibleRecipients)
-		}
-		chunk := eligibleRecipients[start:end]
-		currentBatchIdx := nextBatchIdx + b
-
-		mobiles := make([]string, len(chunk))
-		texts := make([]string, len(chunk))
-		for i, rec := range chunk {
-			mobiles[i] = rec.Mobile
-			texts[i] = rec.MessageText
+	for idx, rec := range eligibleRecipients {
+		apiMobile, ok := phone.ExtractLocalMobile(rec.Mobile)
+		if !ok {
+			attemptAt := time.Now().UTC()
+			rec.Status = RecipientStatusFailed
+			rec.LastError = "شماره موبایل نامعتبر است"
+			rec.Attempts++
+			rec.LastAttemptAt = &attemptAt
+			_ = s.repo.UpdateRecipient(ctx, rec)
+			continue
 		}
 
-		batch := &SendBatch{
-			ID:             uuid.NewString(),
-			CampaignID:     campaignID,
-			BatchIndex:     currentBatchIdx,
-			RecipientCount: len(chunk),
-			Status:         "PENDING",
-		}
-
-		var packID string
-		var messageIDs []int64
-		var batchCost float64
-		var sendErr error
-
-		if campaign.Type == CampaignTypeLikeToLike {
-			res, err := s.smsClient.SendLikeToLike(ctx, apiKey, LikeToLikePayload{
-				LineNumber:   campaign.LineNumber,
-				MessageTexts: texts,
-				Mobiles:      mobiles,
-			})
-			if err != nil {
-				sendErr = err
-			} else {
-				packID = res.PackID
-				messageIDs = res.MessageIDs
-				batchCost = res.Cost
+		if idx > 0 {
+			timer := time.NewTimer(verifySendDelay)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				fatalError = ctx.Err()
+			case <-timer.C:
 			}
-		} else {
-			res, err := s.smsClient.SendBulk(ctx, apiKey, BulkSendPayload{
-				LineNumber:  campaign.LineNumber,
-				MessageText: campaign.MessageText,
-				Mobiles:     mobiles,
-			})
-			if err != nil {
-				sendErr = err
-			} else {
-				packID = res.PackID
-				messageIDs = res.MessageIDs
-				batchCost = res.Cost
+			if fatalError != nil {
+				break
 			}
 		}
 
-		batchSentAt := time.Now().UTC()
+		attempted++
+		params := resolveRecipientVerifyParams(*selectedTpl, campaign.Parameters, campaign.AutoFillFields, rec.CustomerName, rec.Mobile)
+		res, sendErr := s.sendVerifyWithRetry(ctx, apiKey, VerifySendPayload{
+			Mobile:     apiMobile,
+			TemplateID: templateID,
+			Parameters: params,
+		})
+
+		attemptAt := time.Now().UTC()
 		if sendErr != nil {
-			batch.Status = "FAILED"
-			batch.Error = sendErr.Error()
-			batch.FailedCount = len(chunk)
-			_ = s.repo.CreateBatch(ctx, batch)
+			rec.Status = RecipientStatusFailed
+			rec.LastError = sendErr.Error()
+			rec.Attempts++
+			rec.LastAttemptAt = &attemptAt
+			_ = s.repo.UpdateRecipient(ctx, rec)
 
-			for _, rec := range chunk {
-				rec.Status = RecipientStatusFailed
-				rec.LastError = sendErr.Error()
-				rec.Attempts++
-				rec.LastAttemptAt = &batchSentAt
-				_ = s.repo.UpdateRecipient(ctx, rec)
+			if isFatalAccountOrTemplateError(sendErr) {
+				fatalError = sendErr
+				break
 			}
 			continue
 		}
 
-		batch.Status = "ACCEPTED"
-		batch.PackID = packID
-		batch.AcceptedCount = len(chunk)
-		batch.Cost = batchCost
-		batch.SentAt = &batchSentAt
-		_ = s.repo.CreateBatch(ctx, batch)
+		rec.Status = RecipientStatusAccepted
+		rec.MessageID = res.MessageID
+		rec.Cost = res.Cost
+		rec.SentAt = &attemptAt
+		rec.Attempts++
+		rec.LastError = ""
+		rec.LastAttemptAt = &attemptAt
+		_ = s.repo.UpdateRecipient(ctx, rec)
 
-		additionalCost += batchCost
-		newlyAccepted += len(chunk)
-
-		perItemCost := 0.0
-		if len(chunk) > 0 && batchCost > 0 {
-			perItemCost = batchCost / float64(len(chunk))
-		}
-
-		for i, rec := range chunk {
-			rec.Status = RecipientStatusAccepted
-			rec.PackID = packID
-			if i < len(messageIDs) {
-				rec.MessageID = messageIDs[i]
-			}
-			rec.Cost = perItemCost
-			rec.SentAt = &batchSentAt
-			rec.Attempts++
-			rec.LastError = ""
-			rec.LastAttemptAt = &batchSentAt
-			_ = s.repo.UpdateRecipient(ctx, rec)
-		}
+		newlyAccepted++
+		additionalCost += res.Cost
 	}
 
-	campaign.BatchCount += retryBatches
+	now := time.Now().UTC()
+	batchStatus := "FAILED"
+	if newlyAccepted == attempted && attempted > 0 {
+		batchStatus = "ACCEPTED"
+	} else if newlyAccepted > 0 {
+		batchStatus = "PARTIAL"
+	}
+	batch := &SendBatch{
+		ID:             uuid.NewString(),
+		CampaignID:     campaignID,
+		BatchIndex:     nextBatchIdx,
+		RecipientCount: len(eligibleRecipients),
+		AcceptedCount:  newlyAccepted,
+		FailedCount:    len(eligibleRecipients) - newlyAccepted,
+		Cost:           additionalCost,
+		SentAt:         &now,
+		Status:         batchStatus,
+	}
+	if fatalError != nil {
+		batch.Error = fatalError.Error()
+	}
+	_ = s.repo.CreateBatch(ctx, batch)
+
+	campaign.BatchCount++
 	campaign.AcceptedCount += newlyAccepted
 	campaign.RemainingCount -= newlyAccepted
 	if campaign.RemainingCount < 0 {

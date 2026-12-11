@@ -269,6 +269,7 @@ func (a *App) registerRoutes() {
 	marketingGroup.GET("/settings", a.MarketingHandler.GetSettings)
 	marketingGroup.PUT("/settings", a.MarketingHandler.UpdateSettings)
 
+	marketingGroup.GET("/approved-templates", a.MarketingHandler.ListApprovedTemplates, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionView))
 	marketingGroup.GET("/templates", a.MarketingHandler.ListTemplates, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionView))
 	marketingGroup.POST("/templates", a.MarketingHandler.CreateTemplate, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionCreate))
 	marketingGroup.GET("/templates/:id", a.MarketingHandler.GetTemplate, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionView))

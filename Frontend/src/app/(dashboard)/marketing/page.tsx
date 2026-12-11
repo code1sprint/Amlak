@@ -5,7 +5,6 @@ import {
   CreditCard,
   Layers,
   Megaphone,
-  Radio,
   RefreshCw,
   Send,
   Settings,
@@ -28,7 +27,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 
 import { BulkSendTab } from "@/modules/marketing/bulk-send-tab";
-import { LikeToLikeTab } from "@/modules/marketing/like-to-like-tab";
 import { CampaignHistoryTab } from "@/modules/marketing/campaign-history-tab";
 import { TemplateManagerTab } from "@/modules/marketing/template-manager-tab";
 import { SMSSettingsTab } from "@/modules/marketing/sms-settings-tab";
@@ -141,14 +139,7 @@ export default function MarketingPage() {
               className="flex-none gap-2 px-4 py-2 text-xs sm:text-sm font-medium lg:min-w-0 lg:flex-1 rounded-lg"
             >
               <Megaphone className="size-4 shrink-0 text-primary" />
-              <span className="whitespace-nowrap lg:truncate">ارسال گروهی</span>
-            </TabsTrigger>
-            <TabsTrigger
-              value="like-to-like"
-              className="flex-none gap-2 px-4 py-2 text-xs sm:text-sm font-medium lg:min-w-0 lg:flex-1 rounded-lg"
-            >
-              <Radio className="size-4 shrink-0 text-primary" />
-              <span className="whitespace-nowrap lg:truncate">ارسال نظیر به نظیر</span>
+              <span className="whitespace-nowrap lg:truncate">ارسال کمپین پیامکی</span>
             </TabsTrigger>
             <TabsTrigger
               value="history"
@@ -177,14 +168,7 @@ export default function MarketingPage() {
         </div>
 
         <TabsContent value="bulk" className="space-y-4 focus-visible:outline-none">
-          <BulkSendTab
-            onSuccess={() => void fetchStats()}
-            onSwitchToLikeToLike={() => setActiveTab("like-to-like")}
-          />
-        </TabsContent>
-
-        <TabsContent value="like-to-like" className="space-y-4 focus-visible:outline-none">
-          <LikeToLikeTab onSuccess={() => void fetchStats()} />
+          <BulkSendTab onSuccess={() => void fetchStats()} />
         </TabsContent>
 
         <TabsContent value="history" className="space-y-4 focus-visible:outline-none">

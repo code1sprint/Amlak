@@ -21,6 +21,9 @@ const (
 type SMSClient interface {
 	SendBulk(ctx context.Context, apiKey string, req BulkSendPayload) (*BulkSendResult, error)
 	SendLikeToLike(ctx context.Context, apiKey string, req LikeToLikePayload) (*LikeToLikeResult, error)
+	SendVerify(ctx context.Context, apiKey string, req VerifySendPayload) (*VerifySendResult, error)
+	GetTemplates(ctx context.Context, apiKey string, pageNumber, pageSize, status int) ([]SMSIrTemplate, error)
+	GetTemplateByID(ctx context.Context, apiKey string, templateID int) (*SMSIrTemplate, error)
 	GetCredit(ctx context.Context, apiKey string) (float64, error)
 	GetLines(ctx context.Context, apiKey string) ([]string, error)
 	GetMessageReport(ctx context.Context, apiKey string, messageID int64) (*MessageReportItem, error)
@@ -75,6 +78,67 @@ type LikeToLikeResult struct {
 	Cost       float64  `json:"cost"`
 }
 
+// VerifyParam represents a single template parameter for POST /send/verify.
+type VerifyParam struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// VerifySendPayload represents request body for POST /send/verify.
+type VerifySendPayload struct {
+	Mobile     string        `json:"mobile"`
+	TemplateID int           `json:"templateId"`
+	Parameters []VerifyParam `json:"parameters"`
+}
+
+// VerifySendResult wraps the successful result of POST /send/verify.
+type VerifySendResult struct {
+	MessageID int64   `json:"messageId"`
+	Cost      float64 `json:"cost"`
+}
+
+// SMSIrTemplateParam represents a dynamic parameter in an sms.ir template.
+type SMSIrTemplateParam struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// SMSIrTemplate represents a template returned by GET /templates or GET /templates/{id}.
+type SMSIrTemplate struct {
+	ID         int                  `json:"id"`
+	Title      string               `json:"title"`
+	Text       string               `json:"text"`
+	Status     int                  `json:"status"`
+	Parameters []SMSIrTemplateParam `json:"parameters"`
+}
+
+// SMSProviderError represents a structured error from sms.ir API.
+type SMSProviderError struct {
+	HTTPStatus int
+	StatusCode int
+	Message    string
+}
+
+func (e *SMSProviderError) Error() string {
+	return e.Message
+}
+
+func (e *SMSProviderError) IsRateLimit() bool {
+	return e.HTTPStatus == http.StatusTooManyRequests || e.StatusCode == 20
+}
+
+func (e *SMSProviderError) IsAccountFailure() bool {
+	if e.HTTPStatus == http.StatusUnauthorized || e.HTTPStatus == http.StatusForbidden {
+		return true
+	}
+	switch e.StatusCode {
+	case 10, 11, 12, 13, 14, 15, 102:
+		return true
+	default:
+		return false
+	}
+}
+
 // MessageReportItem represents status item returned by /send/pack/{packId} or /send/{messageId}.
 type MessageReportItem struct {
 	MessageID        int64    `json:"messageId"`
@@ -102,6 +166,20 @@ type sendResponseData struct {
 // MapSMSError translates SMS.ir status code / message into Persian user-facing error.
 func MapSMSError(statusCode int, msg string) string {
 	switch statusCode {
+	case 10:
+		return "کلید API سامانه پیامک نامعتبر است"
+	case 11:
+		return "کلید API سامانه پیامک غیرفعال است"
+	case 12:
+		return "کلید API سامانه پیامک منقضی شده است"
+	case 13:
+		return "آی‌پی سرور در لیست مجاز سامانه پیامک ثبت نشده است"
+	case 14:
+		return "حساب کاربری سامانه پیامک مسدود یا غیرفعال است"
+	case 15:
+		return "سرویس ارسال پیامک غیرفعال است"
+	case 20:
+		return "تعداد درخواست‌ها بیش از حد مجاز است. لطفاً کمی بعد تلاش کنید"
 	case 101:
 		return "شماره خط نامعتبر است"
 	case 102:
@@ -122,11 +200,19 @@ func MapSMSError(statusCode int, msg string) string {
 		return "زمان ارسال نامعتبر است (حداقل یک ساعت و حداکثر ۳۶۵ روز در آینده)"
 	case 110:
 		return "تعداد شماره‌ها و متن‌های پیامک برابر نیست"
+	case 113:
+		return "قالب پیامک در سامانه پیامک یافت نشد"
+	case 114:
+		return "مقدار یکی از پارامترهای قالب بیش از ۲۵ کاراکتر است"
 	case 115:
 		return "شماره در لیست سیاه سامانه قرار دارد"
+	case 116:
+		return "یکی از پارامترهای اجباری قالب ارسال نشده است"
+	case 124:
+		return "در حال حاضر فقط امکان ارسال قالب‌های کد تایید (OTP) از طریق وب‌سرویس وجود دارد"
 	default:
 		if strings.TrimSpace(msg) != "" {
-			return fmt.Sprintf("خطای سامانه پیامک: %s", msg)
+			return fmt.Sprintf("خطای سامانه پیامک (کد %d): %s", statusCode, msg)
 		}
 		return fmt.Sprintf("خطای سامانه پیامک با کد %d", statusCode)
 	}
@@ -171,10 +257,18 @@ func (c *httpClient) doRequest(ctx context.Context, apiKey, method, path string,
 	}
 
 	switch resp.StatusCode {
-	case http.StatusUnauthorized:
-		return body, resp.StatusCode, fmt.Errorf("کلید API سامانه پیامک نامعتبر یا منقضی شده است (HTTP 401)")
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return body, resp.StatusCode, &SMSProviderError{
+			HTTPStatus: resp.StatusCode,
+			StatusCode: 10,
+			Message:    fmt.Sprintf("کلید API سامانه پیامک نامعتبر یا غیرمجاز است (HTTP %d)", resp.StatusCode),
+		}
 	case http.StatusTooManyRequests:
-		return body, resp.StatusCode, fmt.Errorf("تعداد درخواست‌ها بیش از حد مجاز است. لطفاً کمی بعد تلاش کنید (HTTP 429)")
+		return body, resp.StatusCode, &SMSProviderError{
+			HTTPStatus: resp.StatusCode,
+			StatusCode: 20,
+			Message:    "تعداد درخواست‌ها بیش از حد مجاز است. لطفاً کمی بعد تلاش کنید (HTTP 429)",
+		}
 	case http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable:
 		return body, resp.StatusCode, fmt.Errorf("سامانه پیامک موقتاً با اختلال روبرو است (HTTP %d)", resp.StatusCode)
 	}
@@ -385,4 +479,108 @@ func (c *httpClient) CancelScheduledPack(ctx context.Context, apiKey string, pac
 	}
 
 	return nil
+}
+
+func (c *httpClient) SendVerify(ctx context.Context, apiKey string, req VerifySendPayload) (*VerifySendResult, error) {
+	raw, httpStatus, err := c.doRequest(ctx, apiKey, http.MethodPost, "/send/verify", req)
+	if err != nil {
+		return nil, err
+	}
+
+	var env apiResponseEnvelope
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return nil, fmt.Errorf("خطا در پردازش پاسخ ارسال پیامک: %w", err)
+	}
+
+	if env.Status != 1 {
+		return nil, &SMSProviderError{
+			HTTPStatus: httpStatus,
+			StatusCode: env.Status,
+			Message:    MapSMSError(env.Status, env.Message),
+		}
+	}
+
+	var data VerifySendResult
+	if len(env.Data) > 0 {
+		_ = json.Unmarshal(env.Data, &data)
+	}
+	return &data, nil
+}
+
+func (c *httpClient) GetTemplates(ctx context.Context, apiKey string, pageNumber, pageSize, status int) ([]SMSIrTemplate, error) {
+	if pageNumber < 1 {
+		pageNumber = 1
+	}
+	if pageSize < 1 || pageSize > 100 {
+		pageSize = 100
+	}
+	path := fmt.Sprintf("/templates?pageNumber=%d&pageSize=%d&status=%d", pageNumber, pageSize, status)
+	raw, httpStatus, err := c.doRequest(ctx, apiKey, http.MethodGet, path, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var env apiResponseEnvelope
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return nil, fmt.Errorf("خطا در پردازش لیست قالب‌های sms.ir: %w", err)
+	}
+
+	if env.Status != 1 {
+		return nil, &SMSProviderError{
+			HTTPStatus: httpStatus,
+			StatusCode: env.Status,
+			Message:    MapSMSError(env.Status, env.Message),
+		}
+	}
+
+	if len(env.Data) == 0 || string(bytes.TrimSpace(env.Data)) == "null" {
+		return []SMSIrTemplate{}, nil
+	}
+
+	var list []SMSIrTemplate
+	if err := json.Unmarshal(env.Data, &list); err == nil {
+		return list, nil
+	}
+
+	var wrapped struct {
+		Items     []SMSIrTemplate `json:"items"`
+		Templates []SMSIrTemplate `json:"templates"`
+	}
+	if err := json.Unmarshal(env.Data, &wrapped); err == nil {
+		if wrapped.Items != nil {
+			return wrapped.Items, nil
+		}
+		if wrapped.Templates != nil {
+			return wrapped.Templates, nil
+		}
+	}
+
+	return []SMSIrTemplate{}, nil
+}
+
+func (c *httpClient) GetTemplateByID(ctx context.Context, apiKey string, templateID int) (*SMSIrTemplate, error) {
+	path := fmt.Sprintf("/templates/%d", templateID)
+	raw, httpStatus, err := c.doRequest(ctx, apiKey, http.MethodGet, path, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	var env apiResponseEnvelope
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return nil, fmt.Errorf("خطا در پردازش جزئیات قالب sms.ir: %w", err)
+	}
+
+	if env.Status != 1 {
+		return nil, &SMSProviderError{
+			HTTPStatus: httpStatus,
+			StatusCode: env.Status,
+			Message:    MapSMSError(env.Status, env.Message),
+		}
+	}
+
+	var tpl SMSIrTemplate
+	if err := json.Unmarshal(env.Data, &tpl); err != nil {
+		return nil, fmt.Errorf("خطا در خواندن اطلاعات قالب sms.ir: %w", err)
+	}
+	return &tpl, nil
 }

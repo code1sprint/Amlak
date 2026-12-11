@@ -1,37 +1,41 @@
 package marketing
 
-// RecipientInput is input for a recipient in bulk sending.
+// RecipientInput is input for a recipient in template campaign sending.
 type RecipientInput struct {
 	CustomerID   string `json:"customerId"`
 	CustomerName string `json:"customerName"`
 	Mobile       string `json:"mobile"`
 }
 
-// LikeToLikeRecipientInput is input for a recipient in like-to-like sending.
-type LikeToLikeRecipientInput struct {
-	CustomerID   string `json:"customerId"`
-	CustomerName string `json:"customerName"`
-	Mobile       string `json:"mobile"`
-	MessageText  string `json:"messageText"`
-}
-
-// SendBulkRequest represents a request to initiate bulk SMS sending.
+// SendBulkRequest represents a request to send an SMS campaign via an approved sms.ir template.
 type SendBulkRequest struct {
-	Title        string           `json:"title" validate:"required,min=2"`
-	LineNumber   string           `json:"lineNumber" validate:"required"`
-	MessageText  string           `json:"messageText" validate:"required,min=1"`
-	TemplateID   string           `json:"templateId"`
-	Recipients   []RecipientInput `json:"recipients" validate:"required,min=1"`
-	SendDateTime *int64           `json:"sendDateTime"` // Unix timestamp in seconds
+	Title          string            `json:"title"`
+	TemplateID     int               `json:"templateId"`
+	Parameters     map[string]string `json:"parameters"`
+	AutoFillFields map[string]string `json:"autoFillFields,omitempty"`
+	Recipients     []RecipientInput  `json:"recipients"`
+	IdempotencyKey string            `json:"-"`
 }
 
-// SendLikeToLikeRequest represents a request to initiate like-to-like SMS sending.
+// SendLikeToLikeRequest is retained only to reject legacy custom-text requests cleanly.
 type SendLikeToLikeRequest struct {
-	Title        string                     `json:"title" validate:"required,min=2"`
-	LineNumber   string                     `json:"lineNumber" validate:"required"`
-	TemplateID   string                     `json:"templateId"`
-	Recipients   []LikeToLikeRecipientInput `json:"recipients" validate:"required,min=1"`
-	SendDateTime *int64                     `json:"sendDateTime"` // Unix timestamp in seconds
+	Title      string           `json:"title"`
+	TemplateID int              `json:"templateId"`
+	Recipients []RecipientInput `json:"recipients"`
+}
+
+// ApprovedTemplateParamDTO describes a dynamic parameter in an approved sms.ir template.
+type ApprovedTemplateParamDTO struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// ApprovedTemplateDTO represents an approved sms.ir template available for marketing campaigns.
+type ApprovedTemplateDTO struct {
+	ID         int                        `json:"id"`
+	Title      string                     `json:"title"`
+	Text       string                     `json:"text"`
+	Parameters []ApprovedTemplateParamDTO `json:"parameters"`
 }
 
 // RetryCampaignRequest represents a request to retry sending to failed/remaining recipients.
