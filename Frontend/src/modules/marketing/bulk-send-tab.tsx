@@ -264,7 +264,10 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
     for (const p of found.parameters) {
       nextParams[p.name] = "";
       const upper = p.name.toUpperCase();
-      nextAuto[p.name] = upper === "NAME" || upper === "CUSTOMER_NAME";
+      nextAuto[p.name] =
+        upper === "NAME" ||
+        upper === "CUSTOMER_NAME" ||
+        upper === "CUSTOMERNAME";
     }
     setParamValues(nextParams);
     setAutoFillCustomerName(nextAuto);

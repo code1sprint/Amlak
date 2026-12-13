@@ -119,10 +119,6 @@ func (s *service) EnsureIndexes(ctx context.Context) error {
 
 // resolveCredentials returns the active API key, base URL, and default line (checking DB settings first, falling back to global SMS panel settings, then config).
 func (s *service) resolveCredentials(ctx context.Context) (apiKey, baseURL, defaultLine string) {
-	apiKey = s.cfg.APIKey
-	baseURL = s.cfg.BaseURL
-	defaultLine = s.cfg.DefaultLine
-
 	// 1. Check marketing settings in DB
 	if dbSettings, err := s.repo.GetSettings(ctx); err == nil && dbSettings != nil {
 		if strings.TrimSpace(dbSettings.APIKey) != "" {
@@ -136,7 +132,7 @@ func (s *service) resolveCredentials(ctx context.Context) (apiKey, baseURL, defa
 		}
 	}
 
-	// 2. If API key or default line is still empty, fall back to global SMS panel settings
+	// 2. If API key or default line is still empty, fall back to global SMS panel settings (/settings?tab=sms)
 	if s.globalSMSProvider != nil && (apiKey == "" || defaultLine == "") {
 		if gKey, gLine, err := s.globalSMSProvider(ctx); err == nil {
 			if apiKey == "" && strings.TrimSpace(gKey) != "" {
@@ -148,6 +144,16 @@ func (s *service) resolveCredentials(ctx context.Context) (apiKey, baseURL, defa
 		}
 	}
 
+	// 3. Fall back to env/config defaults
+	if apiKey == "" {
+		apiKey = s.cfg.APIKey
+	}
+	if baseURL == "" {
+		baseURL = s.cfg.BaseURL
+	}
+	if defaultLine == "" {
+		defaultLine = s.cfg.DefaultLine
+	}
 	if baseURL == "" {
 		baseURL = DefaultBaseURL
 	}

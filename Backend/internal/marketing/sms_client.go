@@ -105,11 +105,12 @@ type SMSIrTemplateParam struct {
 
 // SMSIrTemplate represents a template returned by GET /templates or GET /templates/{id}.
 type SMSIrTemplate struct {
-	ID         int                  `json:"id"`
-	Title      string               `json:"title"`
-	Text       string               `json:"text"`
-	Status     int                  `json:"status"`
-	Parameters []SMSIrTemplateParam `json:"parameters"`
+	ID           int                  `json:"id"`
+	Title        string               `json:"title"`
+	Text         string               `json:"text"`
+	TemplateText string               `json:"templateText"`
+	Status       int                  `json:"status"`
+	Parameters   []SMSIrTemplateParam `json:"parameters"`
 }
 
 // SMSProviderError represents a structured error from sms.ir API.
@@ -539,6 +540,11 @@ func (c *httpClient) GetTemplates(ctx context.Context, apiKey string, pageNumber
 
 	var list []SMSIrTemplate
 	if err := json.Unmarshal(env.Data, &list); err == nil {
+		for i := range list {
+			if list[i].Text == "" && list[i].TemplateText != "" {
+				list[i].Text = list[i].TemplateText
+			}
+		}
 		return list, nil
 	}
 
@@ -548,9 +554,19 @@ func (c *httpClient) GetTemplates(ctx context.Context, apiKey string, pageNumber
 	}
 	if err := json.Unmarshal(env.Data, &wrapped); err == nil {
 		if wrapped.Items != nil {
+			for i := range wrapped.Items {
+				if wrapped.Items[i].Text == "" && wrapped.Items[i].TemplateText != "" {
+					wrapped.Items[i].Text = wrapped.Items[i].TemplateText
+				}
+			}
 			return wrapped.Items, nil
 		}
 		if wrapped.Templates != nil {
+			for i := range wrapped.Templates {
+				if wrapped.Templates[i].Text == "" && wrapped.Templates[i].TemplateText != "" {
+					wrapped.Templates[i].Text = wrapped.Templates[i].TemplateText
+				}
+			}
 			return wrapped.Templates, nil
 		}
 	}
@@ -581,6 +597,9 @@ func (c *httpClient) GetTemplateByID(ctx context.Context, apiKey string, templat
 	var tpl SMSIrTemplate
 	if err := json.Unmarshal(env.Data, &tpl); err != nil {
 		return nil, fmt.Errorf("خطا در خواندن اطلاعات قالب sms.ir: %w", err)
+	}
+	if tpl.Text == "" && tpl.TemplateText != "" {
+		tpl.Text = tpl.TemplateText
 	}
 	return &tpl, nil
 }
