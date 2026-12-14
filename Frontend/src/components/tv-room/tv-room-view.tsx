@@ -334,7 +334,7 @@ export function TvRoomView() {
         )}
       </AnimatePresence>
 
-      <div className="pointer-events-none relative z-20 mx-auto flex min-h-dvh max-w-[1920px] flex-col justify-between gap-4 p-4 sm:p-6 lg:p-8">
+      <div className="pointer-events-none relative z-20 mx-auto flex min-h-dvh max-w-[1920px] flex-col justify-between gap-3 p-4 sm:p-5 lg:h-dvh lg:gap-3 lg:p-6 xl:gap-4 xl:p-8">
         <TvRoomHeader
           propertyIndex={safeIndex}
           propertyCount={count}
@@ -346,10 +346,10 @@ export function TvRoomView() {
 
         {current ? (
           <>
-            <div className="my-auto flex w-full justify-start py-2">
+            <div className="my-auto flex min-h-0 w-full justify-start py-1">
               <TvRoomPropertyCard
                 property={current}
-                className="w-full lg:max-w-[440px] xl:max-w-[490px]"
+                className="w-full lg:max-w-[430px] xl:max-w-[490px]"
               />
             </div>
 

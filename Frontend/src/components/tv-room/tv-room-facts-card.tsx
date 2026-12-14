@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 import { listingFacts } from "@/lib/landing-listing";
-import { selectTvBottomFacts } from "@/lib/tv-room";
+import { dedupeTvAmenities, selectTvBottomFacts } from "@/lib/tv-room";
 import type { LandingFeaturedProperty } from "@/types";
 import { cn } from "@/lib/utils";
 
@@ -45,10 +45,7 @@ export function TvRoomFactsCard({
   className,
 }: TvRoomFactsCardProps) {
   const facts = selectTvBottomFacts(listingFacts(property), MAX_BOTTOM_FACTS);
-  const amenities = (property.amenities ?? [])
-    .map((item) => item.trim())
-    .filter(Boolean)
-    .slice(0, MAX_AMENITIES);
+  const amenities = dedupeTvAmenities(property.amenities ?? [], MAX_AMENITIES);
 
   const hasFacts = facts.length > 0;
   const hasAmenities = amenities.length > 0;
@@ -92,19 +89,10 @@ export function TvRoomFactsCard({
         ) : null}
 
         {hasAmenities ? (
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm">
-            <span className="font-semibold text-amber-300">امکانات:</span>
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-white/85">
-              {amenities.map((amenity, idx) => (
-                <React.Fragment key={amenity}>
-                  {idx > 0 ? (
-                    <span className="text-white/35" aria-hidden>
-                      •
-                    </span>
-                  ) : null}
-                  <span>{amenity}</span>
-                </React.Fragment>
-              ))}
+          <div className="flex min-w-0 items-baseline gap-x-2.5 text-xs sm:text-sm">
+            <span className="shrink-0 font-semibold text-amber-300">امکانات:</span>
+            <p className="line-clamp-2 min-w-0 text-white/85">
+              {amenities.join(" • ")}
             </p>
           </div>
         ) : null}

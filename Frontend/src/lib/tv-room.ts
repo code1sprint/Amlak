@@ -1,15 +1,15 @@
 import type { LandingFeaturedProperty } from "../types/index.ts";
 
-const PRIORITY_FACT_LABELS = [
-  "سال ساخت",
-  "جهت واحد",
-  "تعداد طبقات",
-  "نمای ساختمان",
-  "سبک معماری",
-  "وضعیت ملک",
-  "کاربری",
-  "کف‌پوش",
-  "کابینت",
+const PRIORITY_FACT_GROUPS: readonly (readonly string[])[] = [
+  ["سال ساخت"],
+  ["جهت واحد", "موقعیت ملک"],
+  ["تعداد طبقات"],
+  ["نمای ساختمان", "نما"],
+  ["سبک معماری"],
+  ["وضعیت ملک"],
+  ["کاربری"],
+  ["کف‌پوش"],
+  ["کابینت"],
 ] as const;
 
 function toFaNumber(value: number): string {
@@ -32,15 +32,14 @@ function formatTomanCompact(value: number): string {
 export function resolveTvCity(
   property: Pick<LandingFeaturedProperty, "city" | "place">,
 ): string {
-  const city = property.city?.trim() ?? "";
-  return city;
+  return property.city?.trim() ?? "";
 }
 
 /** Resolve primary and optional secondary price lines for the TV highlight box. */
 export function resolveTvPriceDisplay(
   property: Pick<LandingFeaturedProperty, "price" | "subPrice" | "priceValue">,
 ): { primary: string; secondary?: string } {
-  const primary = property.price.trim();
+  const primary = (property.price ?? "").trim();
   const explicitSub = property.subPrice?.trim();
   if (explicitSub) {
     return { primary, secondary: explicitSub };
@@ -57,10 +56,18 @@ export function resolveTvPriceDisplay(
 }
 
 function normalizeBaseUrl(raw: string | undefined): string {
-  const trimmed = (raw ?? "").trim().replace(/\/+$/, "");
-  if (!trimmed) return "";
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed || /^https?:\/?\/?$/i.test(trimmed)) return "";
+  const candidate = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (!parsed.hostname) return "";
+    return `${parsed.protocol}//${parsed.host}`;
+  } catch {
+    return "";
+  }
 }
 
 function extractHost(url: string): string {
@@ -68,7 +75,7 @@ function extractHost(url: string): string {
   try {
     return new URL(url).host.replace(/^www\./i, "");
   } catch {
-    return url.replace(/^https?:\/\//i, "").split("/")[0] ?? "";
+    return "";
   }
 }
 
@@ -81,11 +88,11 @@ export function resolveTvListingUrl(options: {
   const id = options.propertyId?.trim() ?? "";
   const href = id ? `/listings/${encodeURIComponent(id)}` : "";
 
-  const originBase = normalizeBaseUrl(options.origin);
   const websiteBase = normalizeBaseUrl(options.website);
-  const base = originBase || websiteBase;
-  const qrValue = href ? (base ? `${base}${href}` : href) : base;
-  const displayHost = extractHost(websiteBase || originBase);
+  const originBase = normalizeBaseUrl(options.origin);
+  const base = websiteBase || originBase;
+  const qrValue = href ? (base ? `${base}${href}` : "") : base;
+  const displayHost = extractHost(base);
 
   return { href, qrValue, displayHost };
 }
@@ -97,22 +104,37 @@ export function selectTvBottomFacts(
 ): { label: string; value: string }[] {
   if (facts.length === 0 || maxCount <= 0) return [];
 
-  const priorityIndex = new Map<string, number>(
-    PRIORITY_FACT_LABELS.map((label, idx) => [label, idx]),
-  );
-
-  const prioritized: { fact: { label: string; value: string }; rank: number; order: number }[] = [];
-  facts.forEach((fact, order) => {
-    const rank = priorityIndex.get(fact.label);
-    prioritized.push({
-      fact,
-      rank: rank ?? PRIORITY_FACT_LABELS.length,
-      order,
-    });
+  const priorityIndex = new Map<string, number>();
+  PRIORITY_FACT_GROUPS.forEach((group, rank) => {
+    group.forEach((label) => priorityIndex.set(label, rank));
   });
+
+  const prioritized = facts.map((fact, order) => ({
+    fact,
+    rank: priorityIndex.get(fact.label) ?? PRIORITY_FACT_GROUPS.length,
+    order,
+  }));
 
   prioritized.sort((a, b) => a.rank - b.rank || a.order - b.order);
   return prioritized.slice(0, maxCount).map((entry) => entry.fact);
+}
+
+/** Trim, deduplicate, and cap amenity labels for the bottom TV row. */
+export function dedupeTvAmenities(
+  amenities: readonly string[],
+  maxCount = 6,
+): string[] {
+  if (maxCount <= 0) return [];
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of amenities) {
+    const clean = raw.trim();
+    if (!clean || seen.has(clean)) continue;
+    seen.add(clean);
+    result.push(clean);
+    if (result.length >= maxCount) break;
+  }
+  return result;
 }
 
 /** Format wall-clock time as HH:mm with Persian digits. */

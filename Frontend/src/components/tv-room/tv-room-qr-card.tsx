@@ -28,6 +28,8 @@ export function TvRoomQrCard({
     () => "",
   );
 
+  if (!propertyId?.trim() && !website?.trim()) return null;
+
   const { href, qrValue, displayHost } = resolveTvListingUrl({
     origin,
     website,

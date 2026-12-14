@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  dedupeTvAmenities,
   formatTvClock,
   resolveTvCity,
   resolveTvListingUrl,
@@ -74,6 +75,42 @@ test("resolveTvListingUrl builds listing QR target and clean host", () => {
   );
   assert.deepEqual(
     resolveTvListingUrl({
+      origin: "http://localhost:3000",
+      website: "https://palizrealestate.ir/",
+      propertyId: "pub-12",
+    }),
+    {
+      href: "/listings/pub-12",
+      qrValue: "https://palizrealestate.ir/listings/pub-12",
+      displayHost: "palizrealestate.ir",
+    },
+  );
+  assert.deepEqual(
+    resolveTvListingUrl({
+      origin: "",
+      website: "",
+      propertyId: "pub-12",
+    }),
+    {
+      href: "/listings/pub-12",
+      qrValue: "",
+      displayHost: "",
+    },
+  );
+  assert.deepEqual(
+    resolveTvListingUrl({
+      origin: "",
+      website: "https://",
+      propertyId: "",
+    }),
+    {
+      href: "",
+      qrValue: "",
+      displayHost: "",
+    },
+  );
+  assert.deepEqual(
+    resolveTvListingUrl({
       origin: "",
       website: "palizrealestate.ir",
       propertyId: "",
@@ -115,6 +152,32 @@ test("selectTvBottomFacts prioritizes key technical labels up to maxCount", () =
     ["سال ساخت", "جهت واحد", "تعداد طبقات", "نمای ساختمان", "سبک معماری", "وضعیت ملک"],
   );
   assert.deepEqual(selectTvBottomFacts([], 6), []);
+});
+
+test("selectTvBottomFacts prioritizes real listingFacts labels including نما and موقعیت ملک", () => {
+  const input = [
+    { label: "کاربری", value: "مسکونی" },
+    { label: "کابینت", value: "هایگلاس" },
+    { label: "کف‌پوش", value: "سرامیک" },
+    { label: "سال ساخت", value: "۱۴۰۲" },
+    { label: "موقعیت ملک", value: "شمالی" },
+    { label: "نما", value: "سنگ رومی" },
+    { label: "تعداد طبقات", value: "۲" },
+    { label: "سبک معماری", value: "مدرن" },
+    { label: "وضعیت ملک", value: "فول امکانات" },
+  ];
+  const selected = selectTvBottomFacts(input, 6);
+  assert.deepEqual(
+    selected.map((f) => f.label),
+    ["سال ساخت", "موقعیت ملک", "تعداد طبقات", "نما", "سبک معماری", "وضعیت ملک"],
+  );
+});
+
+test("dedupeTvAmenities trims, removes duplicates, and caps count", () => {
+  assert.deepEqual(
+    dedupeTvAmenities(["  جکوزی ", "پکیج", "جکوزی", "", "   ", "هود", "سرویس فرنگی", "داکت اسپلیت", "گاز رومیزی", "آلاچیق"], 6),
+    ["جکوزی", "پکیج", "هود", "سرویس فرنگی", "داکت اسپلیت", "گاز رومیزی"],
+  );
 });
 
 test("formatTvClock formats HH:mm in Persian digits", () => {

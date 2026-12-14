@@ -88,7 +88,7 @@ export function TvRoomPropertyCard({
     <section
       aria-label="مشخصات اصلی ملک"
       className={cn(
-        "rounded-3xl border border-white/15 bg-neutral-950/55 p-5 shadow-2xl backdrop-blur-xl sm:p-6",
+        "rounded-3xl border border-white/15 bg-neutral-950/55 p-4 shadow-2xl backdrop-blur-xl sm:p-5 xl:p-6",
         className,
       )}
     >
