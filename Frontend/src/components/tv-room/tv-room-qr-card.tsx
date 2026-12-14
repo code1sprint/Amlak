@@ -14,17 +14,19 @@ type TvRoomQrCardProps = {
   className?: string;
 };
 
+const emptySubscribe = () => () => {};
+
 /** Bottom-right frosted glass card with scannable listing QR code and details CTA. */
 export function TvRoomQrCard({
   propertyId,
   website,
   className,
 }: TvRoomQrCardProps) {
-  const [origin, setOrigin] = React.useState("");
-
-  React.useEffect(() => {
-    setOrigin(window.location.origin);
-  }, []);
+  const origin = React.useSyncExternalStore(
+    emptySubscribe,
+    () => window.location.origin,
+    () => "",
+  );
 
   const { href, qrValue, displayHost } = resolveTvListingUrl({
     origin,

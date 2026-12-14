@@ -19,12 +19,9 @@ type TvRoomHeaderProps = {
 };
 
 function CounterThumbnail({ src }: { src?: string }) {
-  const [failed, setFailed] = React.useState(false);
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
   const resolved = src ? resolveMediaUrl(src) : undefined;
-
-  React.useEffect(() => {
-    setFailed(false);
-  }, [src]);
+  const failed = Boolean(src && failedSrc === src);
 
   if (!resolved || failed) {
     return (
@@ -41,7 +38,7 @@ function CounterThumbnail({ src }: { src?: string }) {
       src={resolved}
       alt=""
       draggable={false}
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src ?? null)}
       className="size-7 shrink-0 rounded-lg border border-white/20 object-cover"
     />
   );
