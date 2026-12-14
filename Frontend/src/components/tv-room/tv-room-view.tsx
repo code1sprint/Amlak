@@ -315,13 +315,9 @@ export function TvRoomView() {
               imageIndex={safeImageIndex}
               priority={safeIndex === 0}
             />
-            {/* Directional dark-teal/charcoal gradient scrim for right & bottom glass cards */}
+            {/* Subtle right-edge backdrop only behind the right column; keep the photo clear */}
             <div
-              className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/25"
-              aria-hidden
-            />
-            <div
-              className="absolute inset-0 hidden bg-gradient-to-l from-[#041820]/95 via-[#041820]/65 via-35% to-transparent lg:block"
+              className="pointer-events-none absolute inset-y-0 right-0 hidden w-[34%] bg-gradient-to-l from-[#041820]/90 via-[#041820]/45 to-transparent lg:block"
               aria-hidden
             />
           </motion.div>
@@ -345,33 +341,26 @@ export function TvRoomView() {
         />
 
         {current ? (
-          <>
-            <div className="my-auto flex min-h-0 w-full justify-start py-1">
-              <TvRoomPropertyCard
-                property={current}
-                className="w-full lg:max-w-[430px] xl:max-w-[490px]"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-12 lg:gap-4">
+          <div className="mt-auto flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-4">
+            {/* Right column (RTL start): Property card directly above QR card with matching width */}
+            <div className="flex w-full shrink-0 flex-col gap-3 lg:w-[370px] xl:w-[430px] lg:gap-4">
+              <TvRoomPropertyCard property={current} className="w-full" />
               {hasQrCard ? (
                 <TvRoomQrCard
                   propertyId={current.id}
                   website={agency.website}
-                  className="lg:col-span-4 xl:col-span-3"
+                  className="w-full"
                 />
               ) : null}
-              <TvRoomFactsCard
-                property={current}
-                progress={count === 0 ? 0 : progress}
-                className={
-                  hasQrCard
-                    ? "lg:col-span-8 xl:col-span-9"
-                    : "lg:col-span-12"
-                }
-              />
             </div>
-          </>
+
+            {/* Bottom-left (RTL end): Technical facts & amenities aligned to bottom */}
+            <TvRoomFactsCard
+              property={current}
+              progress={count === 0 ? 0 : progress}
+              className="min-w-0 flex-1"
+            />
+          </div>
         ) : null}
       </div>
     </div>
