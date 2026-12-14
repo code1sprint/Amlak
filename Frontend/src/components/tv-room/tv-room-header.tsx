@@ -74,7 +74,8 @@ export function TvRoomHeader({
           size={46}
           variant="light"
           inverted
-          className="drop-shadow-[0_2px_12px_rgba(245,158,11,0.3)] [&_span:first-child]:ring-amber-300/45"
+          className="[&_span:first-child]:ring-white/35"
+          nameClassName="text-white"
         />
         <div className="flex flex-col gap-0.5">
           <div className="flex items-center gap-2">
@@ -83,7 +84,15 @@ export function TvRoomHeader({
             </span>
             <span
               dir="ltr"
-              className="rounded-md border border-amber-300/50 bg-gradient-to-l from-amber-400/30 to-amber-500/15 px-2 py-0.5 text-[11px] font-bold tracking-wider text-amber-100 shadow-[0_0_18px_rgba(251,191,36,0.3)] backdrop-blur-sm"
+              className="rounded-md border px-2 py-0.5 text-[11px] font-bold tracking-wider text-white backdrop-blur-sm"
+              style={{
+                borderColor:
+                  "color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 55%, rgba(255,255,255,0.45))",
+                background:
+                  "linear-gradient(to left, color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 82%, transparent), color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 48%, transparent))",
+                boxShadow:
+                  "0 0 18px color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 55%, transparent)",
+              }}
             >
               TV ROOM
             </span>

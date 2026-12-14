@@ -88,15 +88,25 @@ export function TvRoomPropertyCard({
     <section
       aria-label="مشخصات اصلی ملک"
       className={cn(
-        "rounded-3xl border border-white/15 bg-neutral-950/55 p-4 shadow-2xl backdrop-blur-xl sm:p-5 xl:p-6",
+        "rounded-3xl border border-white/15 p-4 shadow-2xl backdrop-blur-xl sm:p-5 xl:p-6",
         className,
       )}
+      style={{
+        backgroundColor:
+          "color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 22%, rgba(10, 6, 8, 0.72))",
+      }}
     >
       {/* Status & metadata tags */}
       {property.status || secondaryTags.length > 0 ? (
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {property.status ? (
-            <span className="inline-flex items-center rounded-lg bg-gradient-to-l from-amber-300 to-amber-500 px-3 py-1 text-xs font-bold text-neutral-950 shadow-sm sm:text-sm">
+            <span
+              className="inline-flex items-center rounded-lg border border-white/20 px-3 py-1 text-xs font-bold text-white shadow-sm sm:text-sm"
+              style={{
+                background:
+                  "linear-gradient(to left, var(--agency-primary, var(--brand-primary)), color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 70%, white))",
+              }}
+            >
               {property.status}
             </span>
           ) : null}
@@ -117,15 +127,30 @@ export function TvRoomPropertyCard({
       </h1>
       {property.place ? (
         <p className="mt-1.5 flex items-center gap-1.5 text-sm text-white/75 sm:text-base">
-          <MapPin className="size-4 shrink-0 text-amber-300/80" aria-hidden />
+          <MapPin
+            className="size-4 shrink-0"
+            style={{
+              color:
+                "color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 35%, white)",
+            }}
+            aria-hidden
+          />
           <span className="line-clamp-1">{property.place}</span>
         </p>
       ) : null}
 
-      {/* Gold-accented price box */}
-      <div className="mt-4 rounded-2xl border border-amber-300/35 bg-gradient-to-br from-amber-400/25 via-amber-500/15 to-amber-900/20 px-4 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]">
+      {/* Brand-accented price box */}
+      <div
+        className="mt-4 rounded-2xl border px-4 py-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
+        style={{
+          borderColor:
+            "color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 60%, rgba(255,255,255,0.28))",
+          background:
+            "linear-gradient(135deg, color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 65%, rgba(255,255,255,0.08)), color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 34%, rgba(10,5,7,0.65)))",
+        }}
+      >
         {secondaryPrice ? (
-          <p className="mb-1 text-xs font-medium text-amber-100/90 sm:text-sm">
+          <p className="mb-1 text-xs font-medium text-white/80 sm:text-sm">
             {secondaryPrice}
           </p>
         ) : null}

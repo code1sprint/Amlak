@@ -293,9 +293,13 @@ export function TvRoomView() {
     <div
       dir="rtl"
       className={cn(
-        "relative min-h-dvh overflow-x-hidden overflow-y-auto bg-neutral-950 text-white select-none lg:overflow-hidden",
+        "relative min-h-dvh overflow-x-hidden overflow-y-auto text-white select-none lg:overflow-hidden",
         cursorHidden && "cursor-none",
       )}
+      style={{
+        backgroundColor:
+          "color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 20%, #070405)",
+      }}
       role="region"
       aria-label="نمایش املاک ویژه — TV Room"
       aria-live="polite"
@@ -315,9 +319,13 @@ export function TvRoomView() {
               imageIndex={safeImageIndex}
               priority={safeIndex === 0}
             />
-            {/* Subtle right-edge backdrop only behind the right column; keep the photo clear */}
+            {/* Subtle right-edge theme backdrop only behind the right column; keep the photo clear */}
             <div
-              className="pointer-events-none absolute inset-y-0 right-0 hidden w-[34%] bg-gradient-to-l from-[#041820]/90 via-[#041820]/45 to-transparent lg:block"
+              className="pointer-events-none absolute inset-y-0 right-0 hidden w-[32%] lg:block"
+              style={{
+                background:
+                  "linear-gradient(to left, color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 58%, #070405) 0%, color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 24%, transparent) 55%, transparent 100%)",
+              }}
               aria-hidden
             />
           </motion.div>

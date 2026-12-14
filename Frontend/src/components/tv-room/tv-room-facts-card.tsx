@@ -55,9 +55,13 @@ export function TvRoomFactsCard({
     <section
       aria-label="جزئیات فنی و امکانات ملک"
       className={cn(
-        "flex flex-col justify-between rounded-2xl border border-white/15 bg-[#071318]/75 px-5 pt-4 pb-3 shadow-2xl backdrop-blur-xl",
+        "flex flex-col justify-between rounded-2xl border border-white/15 px-5 pt-4 pb-3 shadow-2xl backdrop-blur-xl",
         className,
       )}
+      style={{
+        backgroundColor:
+          "color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 22%, rgba(10, 6, 8, 0.74))",
+      }}
     >
       <div>
         {hasFacts ? (
@@ -90,7 +94,15 @@ export function TvRoomFactsCard({
 
         {hasAmenities ? (
           <div className="flex min-w-0 items-baseline gap-x-2.5 text-xs sm:text-sm">
-            <span className="shrink-0 font-semibold text-amber-300">امکانات:</span>
+            <span
+              className="shrink-0 font-semibold"
+              style={{
+                color:
+                  "color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 32%, white)",
+              }}
+            >
+              امکانات:
+            </span>
             <p className="line-clamp-2 min-w-0 text-white/85">
               {amenities.join(" • ")}
             </p>
@@ -106,8 +118,14 @@ export function TvRoomFactsCard({
         aria-hidden
       >
         <div
-          className="h-full rounded-full bg-gradient-to-l from-amber-200 via-amber-400 to-amber-500 shadow-[0_0_12px_rgba(251,191,36,0.8)] transition-none"
-          style={{ width: `${clampedProgress}%` }}
+          className="h-full rounded-full transition-none"
+          style={{
+            width: `${clampedProgress}%`,
+            background:
+              "linear-gradient(to left, color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 35%, white), var(--agency-primary, var(--brand-primary)))",
+            boxShadow:
+              "0 0 12px color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 80%, white)",
+          }}
         />
       </div>
     </section>

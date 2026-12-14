@@ -41,15 +41,23 @@ export function TvRoomQrCard({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-4 rounded-2xl border border-white/15 bg-[#071318]/75 p-4 shadow-2xl backdrop-blur-xl",
+        "flex items-center justify-between gap-4 rounded-2xl border border-white/15 p-4 shadow-2xl backdrop-blur-xl",
         className,
       )}
+      style={{
+        backgroundColor:
+          "color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 22%, rgba(10, 6, 8, 0.74))",
+      }}
     >
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5">
         <div className="space-y-1">
           <div className="flex items-start gap-2 text-white">
             <Smartphone
-              className="mt-0.5 size-4 shrink-0 text-amber-300/90"
+              className="mt-0.5 size-4 shrink-0"
+              style={{
+                color:
+                  "color-mix(in oklab, var(--agency-primary, var(--brand-primary)) 35%, white)",
+              }}
               aria-hidden
             />
             <p className="text-sm font-bold leading-snug sm:text-base">
@@ -69,7 +77,7 @@ export function TvRoomQrCard({
         {href ? (
           <Link
             href={href}
-            className="pointer-events-auto inline-flex w-full items-center justify-between gap-2 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-white/20 sm:text-sm"
+            className="pointer-events-auto inline-flex w-full items-center justify-between gap-2 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary/60 sm:text-sm"
           >
             <span>جزئیات بیشتر</span>
             <ArrowLeft className="size-4 shrink-0" aria-hidden />
