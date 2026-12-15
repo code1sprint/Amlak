@@ -154,7 +154,14 @@ function mergeDraftValues(raw: unknown): PropertyFormValues | null {
       ? partial.additionalUsageTypes
       : [],
     usageSections: Array.isArray(partial.usageSections)
-      ? partial.usageSections
+      ? partial.usageSections.map((section) => ({
+          name: typeof section?.name === "string" ? section.name : "",
+          usage: typeof section?.usage === "string" ? section.usage : "",
+          area:
+            typeof section?.area === "number" && Number.isFinite(section.area) && section.area > 0
+              ? section.area
+              : undefined,
+        }))
       : [],
   };
 }

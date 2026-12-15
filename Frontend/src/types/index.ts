@@ -199,10 +199,11 @@ export enum UsageType {
   WAREHOUSE = "WAREHOUSE",
 }
 
-/** Named part of a listing (floor, garden, shop, …) with its own usage. */
+/** Named part of a listing (floor, garden, shop, …) with its own usage and optional area. */
 export interface PropertyUsageSection {
   name: string;
   usage: UsageType | "";
+  area?: number;
 }
 
 /** Building construction year stored as Jalali year string, e.g. `"1404"`. */

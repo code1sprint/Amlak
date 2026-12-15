@@ -17,6 +17,7 @@ const jiti = createJiti(import.meta.url, {
 const {
   propertyWizardSchema,
   propertyDefaultValues,
+  formValuesToCreateInput,
   standardStep0Fields,
   standardStep3Fields,
   standardStep4Fields,
@@ -1479,4 +1480,96 @@ function minimalErrorPaths(errors: Record<string, unknown>, prefix = ""): string
   }
   return paths;
 }
+
+test("Whole building validates with multi-usage sections with areas and clears unitNumber and floor in payload", () => {
+  const input = {
+    ...propertyDefaultValues,
+    dealType: DealType.SALE,
+    title: "ساختمان یکجا ولیعصر",
+    code: "P-WB-AREA-1",
+    propertyType: PropertyType.WHOLE_BUILDING,
+    area: 445,
+    landArea: 220,
+    usageType: UsageType.COMMERCIAL,
+    usageSections: [
+      { name: "طبقه اول", usage: UsageType.COMMERCIAL, area: 120 },
+      { name: "طبقات ۲ و ۳", usage: UsageType.SERVICE, area: 240 },
+      { name: "بهارخواب", usage: UsageType.RESIDENTIAL, area: 85 },
+    ],
+    rooms: 6,
+    buildingFloors: 4,
+    unitNumber: "9",
+    floor: 2,
+    unitsPerFloor: "۲",
+    city: "تهران",
+    district: "ولیعصر",
+    price: 50_000_000_000,
+    paymentCash: true,
+    ownerName: "رضا محمدی",
+    ownerMobile: "09121112233",
+  };
+
+  const parsed = propertyWizardSchema.safeParse(input);
+  assert.equal(parsed.success, true, parsed.success ? "" : JSON.stringify(parsed.error.issues));
+  if (parsed.success) {
+    const payload = formValuesToCreateInput(parsed.data);
+    assert.deepEqual(payload.usageSections, [
+      { name: "طبقه اول", usage: UsageType.COMMERCIAL, area: 120 },
+      { name: "طبقات ۲ و ۳", usage: UsageType.SERVICE, area: 240 },
+      { name: "بهارخواب", usage: UsageType.RESIDENTIAL, area: 85 },
+    ]);
+    assert.equal(payload.landArea, 220);
+    assert.equal(payload.unitNumber, "");
+    assert.equal(payload.unitsPerFloor, "");
+    assert.equal(payload.floor, 0);
+  }
+});
+
+test("Usage section validation rejects negative area and partial area-only row", () => {
+  const base = {
+    ...propertyDefaultValues,
+    dealType: DealType.SALE,
+    title: "ساختمان تست",
+    code: "P-WB-ERR",
+    propertyType: PropertyType.WHOLE_BUILDING,
+    area: 300,
+    usageType: UsageType.COMMERCIAL,
+    rooms: 2,
+    city: "تهران",
+    district: "ولیعصر",
+    price: 10_000_000_000,
+    paymentCash: true,
+    ownerName: "تست",
+    ownerMobile: "09121112233",
+  };
+
+  const negResult = propertyWizardSchema.safeParse({
+    ...base,
+    usageSections: [{ name: "همکف", usage: UsageType.COMMERCIAL, area: -5 }],
+  });
+  assert.equal(negResult.success, false);
+  if (!negResult.success) {
+    assert.equal(
+      negResult.error.issues.some((i: { path: unknown[] }) => i.path.join(".") === "usageSections.0.area"),
+      true,
+    );
+  }
+
+  const areaOnlyResult = propertyWizardSchema.safeParse({
+    ...base,
+    usageSections: [{ name: "", usage: "", area: 50 }],
+  });
+  assert.equal(areaOnlyResult.success, false);
+  if (!areaOnlyResult.success) {
+    const paths = areaOnlyResult.error.issues.map((i: { path: unknown[] }) => i.path.join("."));
+    assert.equal(paths.includes("usageSections.0.name"), true);
+    assert.equal(paths.includes("usageSections.0.usage"), true);
+  }
+
+  const noAreaResult = propertyWizardSchema.safeParse({
+    ...base,
+    usageSections: [{ name: "همکف", usage: UsageType.COMMERCIAL, area: undefined }],
+  });
+  assert.equal(noAreaResult.success, true);
+});
 

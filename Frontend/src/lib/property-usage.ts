@@ -4,6 +4,7 @@ import {
   USAGE_TYPE_LABELS,
   isLand,
 } from "@/constants";
+import { toPersianDigits } from "@/lib/jalali";
 import {
   UsageType,
   type LandUseType,
@@ -79,5 +80,21 @@ export function usageSectionsFromProperty(
   return (property.usageSections ?? []).map((section) => ({
     name: section.name ?? "",
     usage: section.usage ?? "",
+    area:
+      typeof section.area === "number" && Number.isFinite(section.area) && section.area > 0
+        ? section.area
+        : undefined,
   }));
+}
+
+export function formatUsageSectionDetail(section: PropertyUsageSection): string {
+  const usageLabel = section.usage
+    ? USAGE_TYPE_LABELS[section.usage] ?? section.usage
+    : "";
+  const area =
+    typeof section.area === "number" && Number.isFinite(section.area) && section.area > 0
+      ? `${toPersianDigits(section.area)} متر`
+      : "";
+  if (usageLabel && area) return `${usageLabel} — ${area}`;
+  return usageLabel || area || "—";
 }

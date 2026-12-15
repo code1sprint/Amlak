@@ -695,6 +695,12 @@ export function isShop(propertyType: PropertyType | "" | undefined): boolean {
   return propertyType === PropertyType.SHOP;
 }
 
+export function isWholeBuilding(
+  propertyType: PropertyType | "" | undefined,
+): boolean {
+  return propertyType === PropertyType.WHOLE_BUILDING;
+}
+
 /**
  * Property types that may use dealType PRE_SALE
  * (Phase 3: apartment, villa/house legacy, office). Land and shop are rejected.

@@ -70,6 +70,7 @@ import {
   isPreSaleListing,
   isShop,
   isUsageAllowedForPropertyType,
+  isWholeBuilding,
   preSaleUsesUnitStack,
   rentContractHasMonthlyRent,
   requiresCommercialRentSubject,
@@ -280,6 +281,7 @@ export const propertyWizardSchema = z
         z.object({
           name: z.string().trim().default(""),
           usage: emptyableEnum(Object.values(UsageType)),
+          area: optionalNumber((n) => n >= 0, "متراژ بخش نمی‌تواند منفی باشد"),
         }),
       )
       .default([]),
@@ -569,7 +571,11 @@ export const propertyWizardSchema = z
       (data.usageSections ?? []).forEach((section, index) => {
         const name = section.name?.trim() ?? "";
         const usage = section.usage ?? "";
-        if (!name && !usage) return;
+        const hasArea =
+          section.area !== undefined &&
+          !Number.isNaN(section.area) &&
+          section.area > 0;
+        if (!name && !usage && !hasArea) return;
         if (!name) {
           ctx.addIssue({
             code: "custom",
@@ -759,7 +765,7 @@ export const propertyWizardSchema = z
       requireTrimmed(data.street, ctx, ["street"], "خیابان الزامی است");
       requireTrimmed(data.alley, ctx, ["alley"], "کوچه الزامی است");
       requireTrimmed(data.plaque, ctx, ["plaque"], "پلاک الزامی است");
-      if (!shop && !houseOrVilla && !land) {
+      if (!shop && !houseOrVilla && !land && !isWholeBuilding(data.propertyType)) {
         if (!(preSale && data.unitUnassigned)) {
           requireTrimmed(data.unitNumber, ctx, ["unitNumber"], "شماره واحد الزامی است");
         }
@@ -773,6 +779,13 @@ export const propertyWizardSchema = z
         if (data.floor === undefined || data.floor === null || Number.isNaN(data.floor)) {
           ctx.addIssue({ code: "custom", message: "طبقه الزامی است", path: ["floor"] });
         }
+      } else if (isWholeBuilding(data.propertyType)) {
+        requireDefinedNumber(
+          data.buildingFloors,
+          ctx,
+          ["buildingFloors"],
+          "تعداد طبقات ساختمان الزامی است",
+        );
       }
     }
     if (!land && !shop && !preSale) {
@@ -1295,6 +1308,22 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
   ],
 ];
 
+/** Location step fields; whole-building omits single-unit fields. */
+export function standardStep1Fields(
+  propertyType: PropertyType | "",
+): (keyof PropertyFormValues)[] {
+  const fields = [...STANDARD_STEP_FIELDS[1]];
+  if (isWholeBuilding(propertyType)) {
+    return fields.filter(
+      (field) =>
+        field !== "unitNumber" &&
+        field !== "unitsPerFloor" &&
+        field !== "floor",
+    );
+  }
+  return fields;
+}
+
 /** Details step fields; shop validates deedStatuses here (not on amenities). */
 export function standardStep3Fields(
   propertyType: PropertyType | "",
@@ -1396,8 +1425,10 @@ export function standardStep0Fields(
     return fields;
   }
   fields.push("rooms", "masterRooms");
-  if (isHouseOrVilla(propertyType)) {
+  if (isHouseOrVilla(propertyType) || isWholeBuilding(propertyType)) {
     fields.push("landArea");
+  }
+  if (isHouseOrVilla(propertyType)) {
     if (dealType !== DealType.PRE_SALE) {
       fields.push("buildingAge");
     }
@@ -1825,7 +1856,9 @@ function buildAddress(values: PropertyFormValues): string {
     values.street,
     values.alley,
     values.plaque,
-    values.unitNumber ? `واحد ${values.unitNumber}` : "",
+    values.unitNumber && !isWholeBuilding(values.propertyType)
+      ? `واحد ${values.unitNumber}`
+      : "",
   ].filter(Boolean);
   return parts.join("، ");
 }
@@ -1906,6 +1939,7 @@ export function formValuesToCreateInput(
   const landListing = !isParticipation && isLand(values.propertyType);
   const shopListing = !isParticipation && isShop(values.propertyType);
   const houseOrVilla = isHouseOrVilla(values.propertyType);
+  const wholeBuilding = isWholeBuilding(values.propertyType);
   const shopInMall = shopListing && values.shopPlacement === ShopPlacement.MALL;
   const preSale = isPreSaleListing(values.propertyType, values.dealType);
 
@@ -1916,7 +1950,7 @@ export function formValuesToCreateInput(
     city: values.city,
     district: values.district,
     area,
-    landArea: isHouseOrVilla(values.propertyType) ? (values.landArea ?? 0) : 0,
+    landArea: houseOrVilla || wholeBuilding ? (values.landArea ?? 0) : 0,
     villaStructureType: isHouseOrVilla(values.propertyType)
       ? values.villaStructureType
       : "",
@@ -2008,7 +2042,7 @@ export function formValuesToCreateInput(
       : (values.propertyType as PropertyType),
     rooms: landListing || shopListing ? 0 : (values.rooms ?? 0),
     masterRooms: landListing || shopListing || !values.rooms ? 0 : (values.masterRooms ?? 0),
-    floor: landListing || shopListing ? 0 : (values.floor ?? 0),
+    floor: landListing || shopListing || wholeBuilding ? 0 : (values.floor ?? 0),
     parking: landListing || shopListing ? false : hasParking,
     elevator: landListing || shopListing
       ? false
@@ -2044,15 +2078,22 @@ export function formValuesToCreateInput(
           .map((section) => ({
             name: section.name.trim(),
             usage: section.usage,
+            ...(section.area && section.area > 0 ? { area: section.area } : {}),
           }))
           .filter((section) => section.name && section.usage),
     province: values.province,
     street: values.street,
     alley: values.alley,
     plaque: values.plaque,
-    unitNumber: landListing || houseOrVilla || (shopListing && !shopInMall) ? "" : values.unitNumber,
+    unitNumber:
+      landListing || houseOrVilla || wholeBuilding || (shopListing && !shopInMall)
+        ? ""
+        : values.unitNumber,
     buildingFloors: landListing || shopListing ? 0 : values.buildingFloors,
-    unitsPerFloor: landListing || houseOrVilla || shopListing ? "" : values.unitsPerFloor,
+    unitsPerFloor:
+      landListing || houseOrVilla || shopListing || wholeBuilding
+        ? ""
+        : values.unitsPerFloor,
     buildingAge: landListing || shopListing || preSale ? "" : values.buildingAge,
     fullAddress: values.fullAddress,
     projectName: preSale ? values.projectName : "",
