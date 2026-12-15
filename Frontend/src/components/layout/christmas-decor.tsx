@@ -10,8 +10,10 @@ import { cn } from "@/lib/utils";
 import {
   GARLAND_BULBS,
   GARLAND_WIRE_PATH,
+  SNOWDRIFT_LAYERS,
   getChristmasToggleA11y,
   type GarlandBulbTone,
+  type SnowdriftDepth,
 } from "./christmas-decor-utils";
 
 const BULB_COLOR_VARS: Record<GarlandBulbTone, string> = {
@@ -143,5 +145,60 @@ export function ChristmasLogoAccent() {
         />
       </svg>
     </span>
+  );
+}
+
+const SNOWDRIFT_LAYER_CLASSES: Record<SnowdriftDepth, string> = {
+  back: "fill-sky-200/45 dark:fill-slate-200/20",
+  mid: "fill-slate-100/80 dark:fill-slate-100/45",
+  front: "fill-white/95 dark:fill-slate-100/90",
+};
+
+/**
+ * Soft multi-layered snowbank settled along the bottom edge of the panel.
+ * Remains non-interactive and stays beneath floating action controls and modals.
+ */
+export function ChristmasBottomSnow() {
+  const gradId = React.useId();
+  const frontLayer = SNOWDRIFT_LAYERS.find((l) => l.depth === "front");
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-9 sm:h-11 select-none overflow-hidden print:hidden"
+    >
+      <svg
+        viewBox="0 0 1440 64"
+        preserveAspectRatio="none"
+        className="h-full w-full"
+      >
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.98" />
+            <stop offset="100%" stopColor="#dbeafe" stopOpacity="0.92" />
+          </linearGradient>
+        </defs>
+        {SNOWDRIFT_LAYERS.map((layer) => (
+          <path
+            key={layer.depth}
+            d={layer.path}
+            fill={layer.depth === "front" ? `url(#${gradId})` : undefined}
+            className={
+              layer.depth === "front"
+                ? "opacity-95 dark:opacity-90"
+                : SNOWDRIFT_LAYER_CLASSES[layer.depth]
+            }
+          />
+        ))}
+        {frontLayer?.crestPath ? (
+          <path
+            d={frontLayer.crestPath}
+            fill="none"
+            strokeWidth="1.5"
+            className="stroke-slate-300/65 dark:stroke-white/80"
+          />
+        ) : null}
+      </svg>
+    </div>
   );
 }

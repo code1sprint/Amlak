@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   GARLAND_BULBS,
   GARLAND_WIRE_PATH,
+  SNOWDRIFT_LAYERS,
   getChristmasToggleA11y,
 } from "./christmas-decor-utils.ts";
 
@@ -30,5 +31,17 @@ test("GARLAND_WIRE_PATH uses explicit Q curves without upward T reflection clipp
   for (const bulb of GARLAND_BULBS) {
     assert.ok(bulb.xPercent > 0 && bulb.xPercent < 100);
     assert.ok(bulb.yOffset > 0 && bulb.yOffset < 16);
+  }
+});
+
+test("SNOWDRIFT_LAYERS defines closed back-to-front snow waves for the bottom edge", () => {
+  assert.equal(SNOWDRIFT_LAYERS.length, 3);
+  assert.deepEqual(
+    SNOWDRIFT_LAYERS.map((layer) => layer.depth),
+    ["back", "mid", "front"],
+  );
+  for (const layer of SNOWDRIFT_LAYERS) {
+    assert.ok(layer.path.startsWith("M 0 "));
+    assert.ok(layer.path.endsWith("L 1440 64 L 0 64 Z"));
   }
 });

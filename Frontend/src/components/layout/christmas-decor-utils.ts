@@ -47,3 +47,31 @@ export function getChristmasToggleA11y(isFestive: boolean): {
     ariaPressed: isFestive,
   };
 }
+
+export type SnowdriftDepth = "back" | "mid" | "front";
+
+export interface SnowdriftLayerSpec {
+  depth: SnowdriftDepth;
+  path: string;
+  crestPath?: string;
+}
+
+/**
+ * Multi-layered snowbank silhouettes for the bottom edge of AppShell (viewBox 1440×64).
+ */
+export const SNOWDRIFT_LAYERS: readonly SnowdriftLayerSpec[] = [
+  {
+    depth: "back",
+    path: "M 0 38 C 180 20, 340 44, 540 30 C 740 16, 920 42, 1140 26 C 1280 16, 1370 32, 1440 24 L 1440 64 L 0 64 Z",
+  },
+  {
+    depth: "mid",
+    path: "M 0 44 C 160 34, 300 50, 490 38 C 690 26, 860 50, 1080 36 C 1240 26, 1360 42, 1440 34 L 1440 64 L 0 64 Z",
+  },
+  {
+    depth: "front",
+    path: "M 0 50 C 140 42, 280 56, 460 46 C 650 36, 830 54, 1030 44 C 1210 36, 1350 50, 1440 42 L 1440 64 L 0 64 Z",
+    crestPath:
+      "M 0 50 C 140 42, 280 56, 460 46 C 650 36, 830 54, 1030 44 C 1210 36, 1350 50, 1440 42",
+  },
+];

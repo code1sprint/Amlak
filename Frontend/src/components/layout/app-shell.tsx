@@ -34,6 +34,7 @@ import { useUIStore, resolveEffectiveFestiveMode } from "@/store/ui-store";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useMounted } from "@/hooks/use-mounted";
 import { ChristmasSnow } from "@/components/layout/christmas-snow";
+import { ChristmasBottomSnow } from "@/components/layout/christmas-decor";
 import { useLiveLocationTracker } from "@/hooks/use-live-location-tracker";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import {
@@ -184,6 +185,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
     >
       {isFestive ? <ChristmasSnow /> : null}
+      {isFestive ? <ChristmasBottomSnow /> : null}
       <NavigationProgress />
       <Sidebar />
       <div
