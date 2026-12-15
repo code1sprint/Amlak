@@ -310,7 +310,7 @@ func (c *httpClient) SendBulk(ctx context.Context, apiKey string, req BulkSendPa
 }
 
 func (c *httpClient) SendLikeToLike(ctx context.Context, apiKey string, req LikeToLikePayload) (*LikeToLikeResult, error) {
-	raw, _, err := c.doRequest(ctx, apiKey, http.MethodPost, "/send/likeToLike", req)
+	raw, httpStatus, err := c.doRequest(ctx, apiKey, http.MethodPost, "/send/likeToLike", req)
 	if err != nil {
 		return nil, err
 	}
@@ -321,7 +321,11 @@ func (c *httpClient) SendLikeToLike(ctx context.Context, apiKey string, req Like
 	}
 
 	if env.Status != 1 {
-		return nil, errors.New(MapSMSError(env.Status, env.Message))
+		return nil, &SMSProviderError{
+			HTTPStatus: httpStatus,
+			StatusCode: env.Status,
+			Message:    MapSMSError(env.Status, env.Message),
+		}
 	}
 
 	var data sendResponseData

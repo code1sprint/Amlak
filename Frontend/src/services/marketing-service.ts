@@ -240,6 +240,128 @@ export async function updateMessageTemplate(
   });
 }
 
+export interface LocalSMSTemplate {
+  id: string;
+  title: string;
+  body: string;
+  category: "promo" | "seasonal";
+  isActive: boolean;
+  createdBy: string;
+  createdByName: string;
+  updatedBy: string;
+  updatedByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SendLikeToLikeInput {
+  title: string;
+  localTemplateId: string;
+  recipients: {
+    customerId?: string;
+    customerName?: string;
+    mobile: string;
+  }[];
+}
+
+export interface DailyStatusItem {
+  sentToday: boolean;
+  status?: string;
+  mode?: string;
+  campaignTitle?: string;
+}
+
+export interface DailyStatusResponse {
+  date: string;
+  statuses: Record<string, DailyStatusItem>;
+}
+
+export async function getLocalSMSTemplates(
+  search?: string,
+  category?: string,
+): Promise<LocalSMSTemplate[]> {
+  return apiRequest<LocalSMSTemplate[]>("/api/v1/marketing/local-templates", {
+    query: { search, category },
+  });
+}
+
+export async function createLocalSMSTemplate(data: {
+  title: string;
+  body: string;
+  category: "promo" | "seasonal";
+  isActive?: boolean;
+}): Promise<LocalSMSTemplate> {
+  return apiRequest<LocalSMSTemplate>("/api/v1/marketing/local-templates", {
+    method: "POST",
+    body: data,
+  });
+}
+
+export async function updateLocalSMSTemplate(
+  id: string,
+  data: {
+    title: string;
+    body: string;
+    category: "promo" | "seasonal";
+    isActive?: boolean;
+  },
+): Promise<LocalSMSTemplate> {
+  return apiRequest<LocalSMSTemplate>(
+    `/api/v1/marketing/local-templates/${id}`,
+    {
+      method: "PUT",
+      body: data,
+    },
+  );
+}
+
+export async function toggleLocalSMSTemplate(
+  id: string,
+  isActive: boolean,
+): Promise<LocalSMSTemplate> {
+  return apiRequest<LocalSMSTemplate>(
+    `/api/v1/marketing/local-templates/${id}/toggle`,
+    {
+      method: "PATCH",
+      body: { isActive },
+    },
+  );
+}
+
+export async function deleteLocalSMSTemplate(id: string): Promise<void> {
+  return apiRequest<void>(`/api/v1/marketing/local-templates/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function getDailyRecipientStatus(
+  mobiles: string[],
+): Promise<DailyStatusResponse> {
+  return apiRequest<DailyStatusResponse>(
+    "/api/v1/marketing/recipients/daily-status",
+    {
+      method: "POST",
+      body: { mobiles },
+    },
+  );
+}
+
+export async function sendLikeToLikeCampaign(
+  data: SendLikeToLikeInput,
+  idempotencyKey?: string,
+): Promise<CampaignDetail> {
+  return apiRequest<CampaignDetail>(
+    "/api/v1/marketing/campaigns/send-like-to-like",
+    {
+      method: "POST",
+      body: data,
+      headers: idempotencyKey
+        ? { "Idempotency-Key": idempotencyKey }
+        : undefined,
+    },
+  );
+}
+
 export async function deleteMessageTemplate(id: string): Promise<void> {
   return apiRequest<void>(`/api/v1/marketing/templates/${id}`, {
     method: "DELETE",

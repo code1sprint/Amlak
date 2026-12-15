@@ -97,11 +97,95 @@ func (h *Handler) SendLikeToLike(c echo.Context) error {
 	if err := c.Bind(&req); err != nil {
 		return errormap.Map(errormap.ErrBadRequest)
 	}
+	req.IdempotencyKey = strings.TrimSpace(c.Request().Header.Get("Idempotency-Key"))
 	res, err := h.service.SendLikeToLike(c.Request().Context(), req)
 	if err != nil {
 		return errormap.Map(err)
 	}
 	return c.JSON(http.StatusCreated, res)
+}
+
+func (h *Handler) ListLocalTemplates(c echo.Context) error {
+	search := strings.TrimSpace(c.QueryParam("search"))
+	category := strings.TrimSpace(c.QueryParam("category"))
+	res, err := h.service.ListLocalTemplates(c.Request().Context(), search, category)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) CreateLocalTemplate(c echo.Context) error {
+	if requestctx.UserRole(c.Request().Context()) != user.RoleSuperAdmin {
+		return errormap.Map(errormap.ErrForbidden)
+	}
+	var req CreateLocalTemplateRequest
+	if err := c.Bind(&req); err != nil {
+		return errormap.Map(errormap.ErrBadRequest)
+	}
+	res, err := h.service.CreateLocalTemplate(c.Request().Context(), req)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusCreated, res)
+}
+
+func (h *Handler) UpdateLocalTemplate(c echo.Context) error {
+	if requestctx.UserRole(c.Request().Context()) != user.RoleSuperAdmin {
+		return errormap.Map(errormap.ErrForbidden)
+	}
+	id := c.Param("id")
+	var req UpdateLocalTemplateRequest
+	if err := c.Bind(&req); err != nil {
+		return errormap.Map(errormap.ErrBadRequest)
+	}
+	res, err := h.service.UpdateLocalTemplate(c.Request().Context(), id, req)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) ToggleLocalTemplate(c echo.Context) error {
+	if requestctx.UserRole(c.Request().Context()) != user.RoleSuperAdmin {
+		return errormap.Map(errormap.ErrForbidden)
+	}
+	id := c.Param("id")
+	var req ToggleLocalTemplateRequest
+	if err := c.Bind(&req); err != nil {
+		return errormap.Map(errormap.ErrBadRequest)
+	}
+	res, err := h.service.ToggleLocalTemplate(c.Request().Context(), id, req.IsActive)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) DeleteLocalTemplate(c echo.Context) error {
+	if requestctx.UserRole(c.Request().Context()) != user.RoleSuperAdmin {
+		return errormap.Map(errormap.ErrForbidden)
+	}
+	id := c.Param("id")
+	if err := h.service.DeleteLocalTemplate(c.Request().Context(), id); err != nil {
+		return errormap.Map(err)
+	}
+	return c.NoContent(http.StatusNoContent)
+}
+
+func (h *Handler) GetDailyRecipientStatus(c echo.Context) error {
+	var req DailyStatusRequest
+	if err := c.Bind(&req); err != nil {
+		return errormap.Map(errormap.ErrBadRequest)
+	}
+	if len(req.Mobiles) > 1000 {
+		return errormap.Map(errormap.New(400, "تعداد شماره‌های درخواستی بیش از حد مجاز است", errormap.ErrValidation))
+	}
+	res, err := h.service.GetDailyRecipientStatus(c.Request().Context(), req.Mobiles)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
 }
 
 func (h *Handler) ListCampaigns(c echo.Context) error {

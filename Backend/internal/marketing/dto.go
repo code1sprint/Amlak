@@ -18,11 +18,75 @@ type SendBulkRequest struct {
 	IdempotencyKey string            `json:"-"`
 }
 
-// SendLikeToLikeRequest is retained only to reject legacy custom-text requests cleanly.
+// SendLikeToLikeRequest represents a request to send a local promotional SMS template via like-to-like.
 type SendLikeToLikeRequest struct {
-	Title      string           `json:"title"`
-	TemplateID int              `json:"templateId"`
-	Recipients []RecipientInput `json:"recipients"`
+	Title           string           `json:"title"`
+	LocalTemplateID string           `json:"localTemplateId"`
+	Recipients      []RecipientInput `json:"recipients"`
+	IdempotencyKey  string           `json:"-"`
+}
+
+// LocalTemplateResponse represents a local promotional SMS template.
+type LocalTemplateResponse struct {
+	ID            string `json:"id"`
+	Title         string `json:"title"`
+	Body          string `json:"body"`
+	Category      string `json:"category"`
+	IsActive      bool   `json:"isActive"`
+	CreatedBy     string `json:"createdBy"`
+	CreatedByName string `json:"createdByName"`
+	UpdatedBy     string `json:"updatedBy"`
+	UpdatedByName string `json:"updatedByName"`
+	CreatedAt     string `json:"createdAt"`
+	UpdatedAt     string `json:"updatedAt"`
+}
+
+// CreateLocalTemplateRequest represents a request to create a local SMS template (Super Admin only).
+type CreateLocalTemplateRequest struct {
+	Title    string `json:"title"`
+	Body     string `json:"body"`
+	Category string `json:"category"`
+	IsActive *bool  `json:"isActive,omitempty"`
+}
+
+// UpdateLocalTemplateRequest represents a request to update a local SMS template (Super Admin only).
+type UpdateLocalTemplateRequest struct {
+	Title    string `json:"title"`
+	Body     string `json:"body"`
+	Category string `json:"category"`
+	IsActive *bool  `json:"isActive,omitempty"`
+}
+
+// ToggleLocalTemplateRequest represents a request to activate/deactivate a local SMS template.
+type ToggleLocalTemplateRequest struct {
+	IsActive bool `json:"isActive"`
+}
+
+// DailyStatusRequest requests today's marketing SMS status for a list of mobiles.
+type DailyStatusRequest struct {
+	Mobiles []string `json:"mobiles"`
+}
+
+// DailyStatusItem describes today's send status for a normalized mobile number.
+type DailyStatusItem struct {
+	SentToday     bool   `json:"sentToday"`
+	Status        string `json:"status,omitempty"`
+	Mode          string `json:"mode,omitempty"`
+	CampaignTitle string `json:"campaignTitle,omitempty"`
+}
+
+// DailyStatusResponse maps normalized mobile numbers to today's send status in Asia/Tehran.
+type DailyStatusResponse struct {
+	Date     string                     `json:"date"`
+	Statuses map[string]DailyStatusItem `json:"statuses"`
+}
+
+// CampaignSendSummary summarizes the outcome of a campaign send operation.
+type CampaignSendSummary struct {
+	Sent             int `json:"sent"`
+	SkippedDuplicate int `json:"skippedDuplicate"`
+	Invalid          int `json:"invalid"`
+	Failed           int `json:"failed"`
 }
 
 // ApprovedTemplateParamDTO describes a dynamic parameter in an approved sms.ir template.
@@ -127,8 +191,9 @@ type BatchResponse struct {
 
 // CampaignDetailResponse includes full campaign metadata and its batches.
 type CampaignDetailResponse struct {
-	Campaign CampaignResponse `json:"campaign"`
-	Batches  []BatchResponse  `json:"batches"`
+	Campaign CampaignResponse     `json:"campaign"`
+	Batches  []BatchResponse      `json:"batches"`
+	Summary  *CampaignSendSummary `json:"summary,omitempty"`
 }
 
 // RecipientResponse represents an individual recipient in a campaign.

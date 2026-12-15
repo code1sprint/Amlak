@@ -353,6 +353,7 @@ func NewApp(ctx context.Context) (*App, error) {
 	marketingRepo := marketing.NewRepository(mongoDB)
 	marketingClient := marketing.NewSMSClient(cfg.Marketing.BaseURL)
 	marketingService := marketing.NewService(marketingRepo, marketingClient, cfg.Marketing, userService)
+	marketingService.SetActivityRecorder(activityLogService)
 	if smsRepo != nil {
 		marketingService.SetGlobalSMSProvider(func(ctx context.Context) (string, string, error) {
 			st, err := smsRepo.GetSettings(ctx)
@@ -474,6 +475,9 @@ func NewApp(ctx context.Context) (*App, error) {
 		}
 		if err := marketingService.SeedDefaultTemplates(ctx); err != nil {
 			log.Warn("marketing default templates seed", zap.Error(err))
+		}
+		if err := marketingService.SeedLocalTemplates(ctx); err != nil {
+			log.Warn("marketing local templates seed", zap.Error(err))
 		}
 		// Always backfill any newly introduced permission modules (e.g. MARKETING)
 		if err := permService.EnsureMissing(ctx, seed.DefaultPermissions()); err != nil {

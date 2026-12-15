@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -17,11 +18,13 @@ import (
 )
 
 const (
-	CampaignsCollection  = "marketing_campaigns"
-	RecipientsCollection = "marketing_recipients"
-	BatchesCollection    = "marketing_batches"
-	TemplatesCollection  = "marketing_templates"
-	SettingsCollection   = "marketing_settings"
+	CampaignsCollection      = "marketing_campaigns"
+	RecipientsCollection     = "marketing_recipients"
+	BatchesCollection        = "marketing_batches"
+	TemplatesCollection      = "marketing_templates"
+	LocalTemplatesCollection = "marketing_local_templates"
+	DailySendLogsCollection  = "marketing_daily_send_logs"
+	SettingsCollection       = "marketing_settings"
 )
 
 type Repository interface {
@@ -55,6 +58,21 @@ type Repository interface {
 	ListTemplates(ctx context.Context, search, usageType string) ([]*MessageTemplate, error)
 	CountTemplates(ctx context.Context) (int64, error)
 
+	// Local Templates (Mode B)
+	CreateLocalTemplate(ctx context.Context, t *LocalTemplate) error
+	UpdateLocalTemplate(ctx context.Context, t *LocalTemplate) error
+	SoftDeleteLocalTemplate(ctx context.Context, id string) error
+	FindLocalTemplateByID(ctx context.Context, id string) (*LocalTemplate, error)
+	FindLocalTemplateBySeedKey(ctx context.Context, seedKey string) (*LocalTemplate, error)
+	ListLocalTemplates(ctx context.Context, search, category string, includeInactive bool) ([]*LocalTemplate, error)
+
+	// Daily Send Logs (Duplicate Protection)
+	ReserveDailySend(ctx context.Context, entry *DailySendLog) (bool, error)
+	MarkDailySendSent(ctx context.Context, id string, messageID int64) error
+	MarkDailySendFailed(ctx context.Context, id string, errorCode int, errorMsg string) error
+	CleanupStaleDailyPending(ctx context.Context, before time.Time) error
+	FindDailySendStatusByMobiles(ctx context.Context, sendDate string, mobiles []string) (map[string]*DailySendLog, error)
+
 	// Settings
 	GetSettings(ctx context.Context) (*MarketingSettings, error)
 	UpsertSettings(ctx context.Context, s *MarketingSettings) error
@@ -64,11 +82,13 @@ type Repository interface {
 }
 
 type mongoRepository struct {
-	campaignsCol  *mongo.Collection
-	recipientsCol *mongo.Collection
-	batchesCol    *mongo.Collection
-	templatesCol  *mongo.Collection
-	settingsCol   *mongo.Collection
+	campaignsCol      *mongo.Collection
+	recipientsCol     *mongo.Collection
+	batchesCol        *mongo.Collection
+	templatesCol      *mongo.Collection
+	localTemplatesCol *mongo.Collection
+	dailySendLogsCol  *mongo.Collection
+	settingsCol       *mongo.Collection
 }
 
 func NewRepository(db *database.Mongo) Repository {
@@ -76,11 +96,13 @@ func NewRepository(db *database.Mongo) Repository {
 		return &mongoRepository{}
 	}
 	return &mongoRepository{
-		campaignsCol:  db.Collection(CampaignsCollection),
-		recipientsCol: db.Collection(RecipientsCollection),
-		batchesCol:    db.Collection(BatchesCollection),
-		templatesCol:  db.Collection(TemplatesCollection),
-		settingsCol:   db.Collection(SettingsCollection),
+		campaignsCol:      db.Collection(CampaignsCollection),
+		recipientsCol:     db.Collection(RecipientsCollection),
+		batchesCol:        db.Collection(BatchesCollection),
+		templatesCol:      db.Collection(TemplatesCollection),
+		localTemplatesCol: db.Collection(LocalTemplatesCollection),
+		dailySendLogsCol:  db.Collection(DailySendLogsCollection),
+		settingsCol:       db.Collection(SettingsCollection),
 	}
 }
 
@@ -158,6 +180,44 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 	})
 	if err != nil {
 		return fmt.Errorf("template indexes: %w", err)
+	}
+
+	// Local Templates indexes
+	_, err = r.localTemplatesCol.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{
+			Keys:    bson.D{{Key: "publicId", Value: 1}},
+			Options: options.Index().SetUnique(true),
+		},
+		{
+			Keys:    bson.D{{Key: "seedKey", Value: 1}},
+			Options: options.Index().SetUnique(true).SetSparse(true),
+		},
+		{
+			Keys: bson.D{{Key: "deletedAt", Value: 1}, {Key: "isActive", Value: 1}, {Key: "category", Value: 1}},
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("local template indexes: %w", err)
+	}
+
+	// Daily Send Logs indexes (race-safe DB-level unique lock for pending/sent per mobile per Tehran day)
+	_, err = r.dailySendLogsCol.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{
+			Keys:    bson.D{{Key: "publicId", Value: 1}},
+			Options: options.Index().SetUnique(true),
+		},
+		{
+			Keys: bson.D{{Key: "mobile", Value: 1}, {Key: "sendDate", Value: 1}},
+			Options: options.Index().SetUnique(true).SetPartialFilterExpression(bson.M{
+				"status": bson.M{"$in": []string{DailySendStatusPending, DailySendStatusSent}},
+			}),
+		},
+		{
+			Keys: bson.D{{Key: "status", Value: 1}, {Key: "createdAt", Value: 1}},
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("daily send log indexes: %w", err)
 	}
 
 	return nil
@@ -685,4 +745,236 @@ func (r *mongoRepository) GetAggregatedStats(ctx context.Context) (sent int64, d
 	}
 
 	return sent, delivered, failed, nil
+}
+
+
+// --- Local Templates (Mode B) ---
+
+func (r *mongoRepository) CreateLocalTemplate(ctx context.Context, t *LocalTemplate) error {
+	if r.localTemplatesCol == nil {
+		return errormap.ErrInternal
+	}
+	if strings.TrimSpace(t.ID) == "" {
+		t.ID = uuid.NewString()
+	}
+	now := time.Now().UTC()
+	if t.CreatedAt.IsZero() {
+		t.CreatedAt = now
+	}
+	t.UpdatedAt = now
+	_, err := r.localTemplatesCol.InsertOne(ctx, t)
+	return err
+}
+
+func (r *mongoRepository) UpdateLocalTemplate(ctx context.Context, t *LocalTemplate) error {
+	if r.localTemplatesCol == nil {
+		return errormap.ErrInternal
+	}
+	t.UpdatedAt = time.Now().UTC()
+	res, err := r.localTemplatesCol.ReplaceOne(ctx, bson.M{
+		"publicId":  t.ID,
+		"deletedAt": bson.M{"$exists": false},
+	}, t)
+	if err != nil {
+		return err
+	}
+	if res.MatchedCount == 0 {
+		return errormap.ErrNotFound
+	}
+	return nil
+}
+
+func (r *mongoRepository) SoftDeleteLocalTemplate(ctx context.Context, id string) error {
+	if r.localTemplatesCol == nil {
+		return errormap.ErrInternal
+	}
+	now := time.Now().UTC()
+	res, err := r.localTemplatesCol.UpdateOne(ctx, bson.M{
+		"publicId":  id,
+		"deletedAt": bson.M{"$exists": false},
+	}, bson.M{
+		"$set": bson.M{
+			"deletedAt": now,
+			"isActive":  false,
+			"updatedAt": now,
+		},
+	})
+	if err != nil {
+		return err
+	}
+	if res.MatchedCount == 0 {
+		return errormap.ErrNotFound
+	}
+	return nil
+}
+
+func (r *mongoRepository) FindLocalTemplateByID(ctx context.Context, id string) (*LocalTemplate, error) {
+	if r.localTemplatesCol == nil {
+		return nil, errormap.ErrInternal
+	}
+	var t LocalTemplate
+	err := r.localTemplatesCol.FindOne(ctx, bson.M{
+		"publicId":  id,
+		"deletedAt": bson.M{"$exists": false},
+	}).Decode(&t)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, errormap.ErrNotFound
+		}
+		return nil, err
+	}
+	return &t, nil
+}
+
+func (r *mongoRepository) FindLocalTemplateBySeedKey(ctx context.Context, seedKey string) (*LocalTemplate, error) {
+	if r.localTemplatesCol == nil {
+		return nil, errormap.ErrInternal
+	}
+	var t LocalTemplate
+	err := r.localTemplatesCol.FindOne(ctx, bson.M{"seedKey": seedKey}).Decode(&t)
+	if err != nil {
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			return nil, errormap.ErrNotFound
+		}
+		return nil, err
+	}
+	return &t, nil
+}
+
+func (r *mongoRepository) ListLocalTemplates(ctx context.Context, search, category string, includeInactive bool) ([]*LocalTemplate, error) {
+	if r.localTemplatesCol == nil {
+		return nil, errormap.ErrInternal
+	}
+	filter := bson.M{
+		"deletedAt": bson.M{"$exists": false},
+	}
+	if !includeInactive {
+		filter["isActive"] = true
+	}
+	if category != "" {
+		filter["category"] = category
+	}
+	if search != "" {
+		escaped := regexp.QuoteMeta(search)
+		filter["$or"] = []bson.M{
+			{"title": primitive.Regex{Pattern: escaped, Options: "i"}},
+			{"body": primitive.Regex{Pattern: escaped, Options: "i"}},
+		}
+	}
+
+	cur, err := r.localTemplatesCol.Find(ctx, filter, options.Find().SetSort(bson.D{
+		{Key: "category", Value: 1},
+		{Key: "createdAt", Value: -1},
+	}))
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+
+	items := make([]*LocalTemplate, 0)
+	for cur.Next(ctx) {
+		var t LocalTemplate
+		if err := cur.Decode(&t); err != nil {
+			return nil, err
+		}
+		items = append(items, &t)
+	}
+	return items, nil
+}
+
+// --- Daily Send Logs (Duplicate Protection) ---
+
+func (r *mongoRepository) ReserveDailySend(ctx context.Context, entry *DailySendLog) (bool, error) {
+	if r.dailySendLogsCol == nil {
+		return false, errormap.ErrInternal
+	}
+	if strings.TrimSpace(entry.ID) == "" {
+		entry.ID = uuid.NewString()
+	}
+	now := time.Now().UTC()
+	entry.Status = DailySendStatusPending
+	entry.CreatedAt = now
+	entry.UpdatedAt = now
+
+	_, err := r.dailySendLogsCol.InsertOne(ctx, entry)
+	if err != nil {
+		if mongo.IsDuplicateKeyError(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+func (r *mongoRepository) MarkDailySendSent(ctx context.Context, id string, messageID int64) error {
+	if r.dailySendLogsCol == nil {
+		return errormap.ErrInternal
+	}
+	_, err := r.dailySendLogsCol.UpdateOne(ctx, bson.M{"publicId": id}, bson.M{
+		"$set": bson.M{
+			"status":    DailySendStatusSent,
+			"messageId": messageID,
+			"updatedAt": time.Now().UTC(),
+		},
+	})
+	return err
+}
+
+func (r *mongoRepository) MarkDailySendFailed(ctx context.Context, id string, errorCode int, errorMsg string) error {
+	if r.dailySendLogsCol == nil {
+		return errormap.ErrInternal
+	}
+	_, err := r.dailySendLogsCol.UpdateOne(ctx, bson.M{"publicId": id}, bson.M{
+		"$set": bson.M{
+			"status":       DailySendStatusFailed,
+			"errorCode":    errorCode,
+			"errorMessage": errorMsg,
+			"updatedAt":    time.Now().UTC(),
+		},
+	})
+	return err
+}
+
+func (r *mongoRepository) CleanupStaleDailyPending(ctx context.Context, before time.Time) error {
+	if r.dailySendLogsCol == nil {
+		return nil
+	}
+	_, err := r.dailySendLogsCol.UpdateMany(ctx, bson.M{
+		"status":    DailySendStatusPending,
+		"createdAt": bson.M{"$lt": before},
+	}, bson.M{
+		"$set": bson.M{
+			"status":       DailySendStatusFailed,
+			"errorMessage": "زمان انتظار ارسال منقضی شد",
+			"updatedAt":    time.Now().UTC(),
+		},
+	})
+	return err
+}
+
+func (r *mongoRepository) FindDailySendStatusByMobiles(ctx context.Context, sendDate string, mobiles []string) (map[string]*DailySendLog, error) {
+	result := make(map[string]*DailySendLog)
+	if r.dailySendLogsCol == nil || len(mobiles) == 0 {
+		return result, nil
+	}
+
+	cur, err := r.dailySendLogsCol.Find(ctx, bson.M{
+		"sendDate": sendDate,
+		"mobile":   bson.M{"$in": mobiles},
+		"status":   bson.M{"$in": []string{DailySendStatusPending, DailySendStatusSent}},
+	})
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+
+	for cur.Next(ctx) {
+		var entry DailySendLog
+		if err := cur.Decode(&entry); err != nil {
+			return nil, err
+		}
+		copyEntry := entry
+		result[entry.Mobile] = &copyEntry
+	}
+	return result, nil
 }

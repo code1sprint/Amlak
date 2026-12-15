@@ -2253,9 +2253,17 @@ export interface CampaignRecipient {
   createdAt: ISODateString;
 }
 
+export interface CampaignSendSummary {
+  sent: number;
+  skippedDuplicate: number;
+  invalid: number;
+  failed: number;
+}
+
 export interface CampaignDetail {
   campaign: MarketingCampaign;
   batches: SendBatch[];
+  summary?: CampaignSendSummary;
 }
 
 export interface MessageTemplate {
