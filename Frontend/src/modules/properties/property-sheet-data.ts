@@ -17,6 +17,7 @@ import {
   FACADE_MATERIAL_LABELS,
   FLOORING_TYPE_LABELS,
   FURNISHING_LABELS,
+  INDUSTRIAL_STRUCTURE_TYPE_LABELS,
   LAND_PLACEMENT_LABELS,
   LAND_SUITABILITY_LABELS,
   LAND_USE_TYPE_LABELS,
@@ -41,6 +42,7 @@ import {
   commercialRentInvolvesGoodwill,
   deedStatusesDisplayLabel,
   isHouseOrVilla,
+  isIndustrial,
   isLand,
   isPreSaleListing,
   isShop,
@@ -74,6 +76,7 @@ import {
   VacancyStatus,
   type AgencyProfile,
   type ConstructionPermitType,
+  type IndustrialStructureType,
   type LandPlacement,
   type LandSuitability,
   type LandUseType,
@@ -228,7 +231,8 @@ export function buildPropertySheetModel(property: Property): PropertySheetModel 
   }
   if (
     (isHouseOrVilla(property.propertyType) ||
-      isWholeBuilding(property.propertyType)) &&
+      isWholeBuilding(property.propertyType) ||
+      isIndustrial(property.propertyType)) &&
     (property.landArea ?? 0) > 0
   ) {
     specs.push({
@@ -239,6 +243,7 @@ export function buildPropertySheetModel(property: Property): PropertySheetModel 
   if (
     deal !== DealType.PARTICIPATION &&
     !isShop(property.propertyType) &&
+    !isIndustrial(property.propertyType) &&
     (property.rooms ?? 0) > 0
   ) {
     specs.push({
@@ -251,6 +256,7 @@ export function buildPropertySheetModel(property: Property): PropertySheetModel 
     !isLand(property.propertyType) &&
     !isShop(property.propertyType) &&
     !isWholeBuilding(property.propertyType) &&
+    !isIndustrial(property.propertyType) &&
     (property.floor ?? 0) > 0
   ) {
     specs.push({ label: "طبقه", value: toPersianDigits(property.floor) });
@@ -398,6 +404,27 @@ export function buildPropertySheetModel(property: Property): PropertySheetModel 
       "موقعیت ملک",
       labeled(VILLA_POSITION_LABELS, property.villaPosition as VillaPosition),
     );
+  } else if (isIndustrial(property.propertyType)) {
+    pushSpec(
+      details,
+      "نوع سازه صنعتی",
+      labeled(
+        INDUSTRIAL_STRUCTURE_TYPE_LABELS,
+        property.industrialStructureType as IndustrialStructureType,
+      ),
+    );
+    if ((property.ceilingHeight ?? 0) > 0) {
+      pushSpec(details, "ارتفاع سقف", `${toPersianDigits(property.ceilingHeight ?? 0)} متر`);
+    }
+    if (property.hasThreePhasePower) {
+      pushSpec(
+        details,
+        "برق سه‌فاز",
+        (property.powerAmperage ?? 0) > 0
+          ? `دارد (${toPersianDigits(property.powerAmperage ?? 0)} آمپر)`
+          : "دارد",
+      );
+    }
   } else {
     const buildingFloors = property.buildingFloors ?? 0;
     if (buildingFloors > 0) {
@@ -422,25 +449,29 @@ export function buildPropertySheetModel(property: Property): PropertySheetModel 
       labeled(PARKING_TYPE_LABELS, property.parkingType as ParkingType) ??
         (property.parking ? "دارد" : null),
     );
+    if (!isIndustrial(property.propertyType)) {
+      pushSpec(
+        details,
+        "آسانسور",
+        labeled(ELEVATOR_TYPE_LABELS, property.elevatorType as ElevatorType) ??
+          (property.elevator ? "دارد" : null),
+      );
+      if (property.warehouse) pushSpec(details, "انباری", "دارد");
+    }
+  }
+  if (!isIndustrial(property.propertyType)) {
     pushSpec(
       details,
-      "آسانسور",
-      labeled(ELEVATOR_TYPE_LABELS, property.elevatorType as ElevatorType) ??
-        (property.elevator ? "دارد" : null),
+      "نما",
+      labeled(FACADE_MATERIAL_LABELS, property.facadeMaterial as FacadeMaterial),
     );
-    if (property.warehouse) pushSpec(details, "انباری", "دارد");
+    pushSpec(
+      details,
+      "کف‌پوش",
+      labeled(FLOORING_TYPE_LABELS, property.flooringType as FlooringType),
+    );
   }
-  pushSpec(
-    details,
-    "نما",
-    labeled(FACADE_MATERIAL_LABELS, property.facadeMaterial as FacadeMaterial),
-  );
-  pushSpec(
-    details,
-    "کف‌پوش",
-    labeled(FLOORING_TYPE_LABELS, property.flooringType as FlooringType),
-  );
-  if (!isShop(property.propertyType)) {
+  if (!isShop(property.propertyType) && !isIndustrial(property.propertyType)) {
     pushSpec(
       details,
       "کابینت",

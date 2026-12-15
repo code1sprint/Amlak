@@ -120,3 +120,27 @@ test("whole building includes type label, land area, and usage sections with are
   assert.match(ad.body, /طبقات دوم و سوم: خدماتی — ۲۴۰ متر/);
   assert.match(ad.body, /بهارخواب: مسکونی — ۸۵ متر/);
 });
+
+test("industrial listing includes structure type, land area, ceiling height, and three-phase power", () => {
+  const ad = buildDivarAdText(
+    sample({
+      propertyType: "INDUSTRIAL",
+      industrialStructureType: "SHED",
+      area: 600,
+      landArea: 1200,
+      ceilingHeight: 8.5,
+      hasThreePhasePower: true,
+      powerAmperage: 100,
+      rooms: 0,
+      floor: 0,
+    }),
+  );
+  assert.match(ad.title, /^فروش صنعتی ۶۰۰ متری/);
+  assert.match(ad.body, /نوع ملک: صنعتی/);
+  assert.match(ad.body, /نوع سازه: سوله/);
+  assert.match(ad.body, /متراژ زمین: ۱٬۲۰۰ متر|متراژ زمین: ۱۲۰۰ متر/);
+  assert.match(ad.body, /ارتفاع سقف: 8\.5 متر|ارتفاع سقف: ۸\.۵ متر/);
+  assert.match(ad.body, /برق سه‌فاز \(۱۰۰ آمپر\)/);
+  assert.doesNotMatch(ad.body, /خواب:/);
+  assert.doesNotMatch(ad.body, /طبقه:/);
+});

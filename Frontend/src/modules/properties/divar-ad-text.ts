@@ -37,6 +37,9 @@ export type DivarAdProperty = {
   hasThreePhasePower?: boolean;
   commercialGroundFloor?: boolean;
   requiredParkingCount?: number;
+  industrialStructureType?: string;
+  ceilingHeight?: number;
+  powerAmperage?: number;
   shopFrontage?: number;
   shopFloor?: string;
   shopPlacement?: string;
@@ -133,6 +136,15 @@ const TYPE_LABELS: Record<string, string> = {
   OLD_BUILDING: "کلنگی",
   COMMERCIAL_RESIDENTIAL: "تجاری مسکونی",
   WHOLE_BUILDING: "یکجا",
+  INDUSTRIAL: "صنعتی",
+};
+
+const INDUSTRIAL_STRUCTURE_LABELS: Record<string, string> = {
+  SHED: "سوله",
+  WORKSHOP: "کارگاه",
+  FACTORY: "کارخانه",
+  WAREHOUSE: "انبار",
+  COLD_STORAGE: "سردخانه",
 };
 
 const USAGE_LABELS: Record<string, string> = {
@@ -404,10 +416,27 @@ export function buildDivarAdBody(property: DivarAdProperty): string {
   if (
     (property.propertyType === "VILLA" ||
       property.propertyType === "HOUSE" ||
-      property.propertyType === "WHOLE_BUILDING") &&
+      property.propertyType === "WHOLE_BUILDING" ||
+      property.propertyType === "INDUSTRIAL") &&
     (property.landArea ?? 0) > 0
   ) {
     lines.push(`متراژ زمین: ${toPersianDigits(Math.round(property.landArea!))} متر`);
+  }
+  if (property.propertyType === "INDUSTRIAL") {
+    const structure = property.industrialStructureType
+      ? INDUSTRIAL_STRUCTURE_LABELS[property.industrialStructureType]
+      : "";
+    if (structure) lines.push(`نوع سازه: ${structure}`);
+    if ((property.ceilingHeight ?? 0) > 0) {
+      lines.push(`ارتفاع سقف: ${toPersianDigits(property.ceilingHeight!)} متر`);
+    }
+    if (property.hasThreePhasePower) {
+      lines.push(
+        (property.powerAmperage ?? 0) > 0
+          ? `برق سه‌فاز (${toPersianDigits(property.powerAmperage!)} آمپر)`
+          : "برق سه‌فاز",
+      );
+    }
   }
   if (property.propertyType !== "LAND") {
     for (const section of property.usageSections ?? []) {
@@ -464,6 +493,7 @@ export function buildDivarAdBody(property: DivarAdProperty): string {
   if (
     property.propertyType !== "LAND" &&
     property.propertyType !== "SHOP" &&
+    property.propertyType !== "INDUSTRIAL" &&
     (property.rooms ?? 0) > 0
   ) {
     const roomLabel =
@@ -477,6 +507,8 @@ export function buildDivarAdBody(property: DivarAdProperty): string {
     property.propertyType !== "VILLA" &&
     property.propertyType !== "HOUSE" &&
     property.propertyType !== "SHOP" &&
+    property.propertyType !== "WHOLE_BUILDING" &&
+    property.propertyType !== "INDUSTRIAL" &&
     (property.floor ?? 0) > 0
   ) {
     lines.push(`طبقه: ${toPersianDigits(property.floor ?? 0)}`);

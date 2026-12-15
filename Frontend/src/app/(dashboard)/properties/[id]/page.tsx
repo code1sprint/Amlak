@@ -48,6 +48,7 @@ import {
   FACADE_MATERIAL_LABELS,
   FLOORING_TYPE_LABELS,
   FURNISHING_LABELS,
+  INDUSTRIAL_STRUCTURE_TYPE_LABELS,
   LAND_PLACEMENT_LABELS,
   LAND_SUITABILITY_LABELS,
   LAND_USE_TYPE_LABELS,
@@ -75,6 +76,7 @@ import {
   commercialRentInvolvesGoodwill,
   deedStatusesDisplayLabel,
   isHouseOrVilla,
+  isIndustrial,
   isLand,
   isPreSaleListing,
   isShop,
@@ -104,6 +106,7 @@ import {
   type LandUseType,
   type FlooringType,
   type Furnishing,
+  type IndustrialStructureType,
   type LeaseDuration,
   type ListingMode,
   type ParkingType,
@@ -717,11 +720,22 @@ export default function PropertyDetailPage() {
                   }
                 />
               ) : (isHouseOrVilla(property.propertyType) ||
-                  isWholeBuilding(property.propertyType)) &&
+                  isWholeBuilding(property.propertyType) ||
+                  isIndustrial(property.propertyType)) &&
                 (property.landArea ?? 0) > 0 ? (
                 <StatTile
                   label="متراژ زمین"
                   value={`${toPersianDigits(property.landArea ?? 0)} متر`}
+                />
+              ) : isIndustrial(property.propertyType) ? (
+                <StatTile
+                  label="نوع سازه"
+                  value={
+                    labeledEnum(
+                      property.industrialStructureType as IndustrialStructureType,
+                      INDUSTRIAL_STRUCTURE_TYPE_LABELS,
+                    ) ?? "—"
+                  }
                 />
               ) : (
                 <StatTile
@@ -750,6 +764,24 @@ export default function PropertyDetailPage() {
                   label="اتاق"
                   value={formatRoomsBreakdown(property.rooms, property.masterRooms)}
                 />
+              ) : isIndustrial(property.propertyType) ? (
+                (property.ceilingHeight ?? 0) > 0 ? (
+                  <StatTile
+                    label="ارتفاع سقف"
+                    value={`${toPersianDigits(property.ceilingHeight ?? 0)} متر`}
+                  />
+                ) : (
+                  <StatTile
+                    label="برق سه‌فاز"
+                    value={
+                      property.hasThreePhasePower
+                        ? (property.powerAmperage ?? 0) > 0
+                          ? `${toPersianDigits(property.powerAmperage ?? 0)} آمپر`
+                          : "دارد"
+                        : "ندارد"
+                    }
+                  />
+                )
               ) : isWholeBuilding(property.propertyType) ? (
                 <StatTile
                   label="طبقات"
@@ -796,6 +828,40 @@ export default function PropertyDetailPage() {
                     />
                   ))
                 : null}
+              {isIndustrial(property.propertyType) ? (
+                <>
+                  {property.industrialStructureType ? (
+                    <SpecRow
+                      icon={Building2Icon}
+                      label="نوع سازه صنعتی"
+                      value={
+                        labeledEnum(
+                          property.industrialStructureType as IndustrialStructureType,
+                          INDUSTRIAL_STRUCTURE_TYPE_LABELS,
+                        ) ?? "—"
+                      }
+                    />
+                  ) : null}
+                  {(property.ceilingHeight ?? 0) > 0 ? (
+                    <SpecRow
+                      icon={LayersIcon}
+                      label="ارتفاع سقف"
+                      value={`${toPersianDigits(property.ceilingHeight ?? 0)} متر`}
+                    />
+                  ) : null}
+                  <SpecRow
+                    icon={ZapIcon}
+                    label="برق سه‌فاز"
+                    value={
+                      property.hasThreePhasePower
+                        ? (property.powerAmperage ?? 0) > 0
+                          ? `دارد (${toPersianDigits(property.powerAmperage ?? 0)} آمپر)`
+                          : "دارد"
+                        : "ندارد"
+                    }
+                  />
+                </>
+              ) : null}
               {!isLand(property.propertyType) && !isShop(property.propertyType) ? (
               <>
               <SpecRow
@@ -810,8 +876,9 @@ export default function PropertyDetailPage() {
                       : "ندارد"
                 }
               />
-              {!isHouseOrVilla(property.propertyType) ||
-              villaShowsElevator(property.villaStructureType) ? (
+              {!isIndustrial(property.propertyType) &&
+              (!isHouseOrVilla(property.propertyType) ||
+                villaShowsElevator(property.villaStructureType)) ? (
                 <SpecRow
                   icon={ZapIcon}
                   label="آسانسور"
@@ -825,11 +892,13 @@ export default function PropertyDetailPage() {
                   }
                 />
               ) : null}
-              <SpecRow
-                icon={WarehouseIcon}
-                label="انباری"
-                value={property.warehouse ? "دارد" : "ندارد"}
-              />
+              {!isIndustrial(property.propertyType) ? (
+                <SpecRow
+                  icon={WarehouseIcon}
+                  label="انباری"
+                  value={property.warehouse ? "دارد" : "ندارد"}
+                />
+              ) : null}
               </>
               ) : null}
             </dl>
@@ -1326,6 +1395,25 @@ function collectExtraDetails(property: Property): {
         CONSTRUCTION_PERMIT_LABELS,
       ),
     );
+  } else if (isIndustrial(property.propertyType)) {
+    push(
+      "نوع سازه صنعتی",
+      labeledEnum(
+        property.industrialStructureType as IndustrialStructureType,
+        INDUSTRIAL_STRUCTURE_TYPE_LABELS,
+      ),
+    );
+    if ((property.ceilingHeight ?? 0) > 0) {
+      push("ارتفاع سقف", `${toPersianDigits(property.ceilingHeight ?? 0)} متر`);
+    }
+    if (property.hasThreePhasePower) {
+      push(
+        "برق سه‌فاز",
+        (property.powerAmperage ?? 0) > 0
+          ? `دارد (${toPersianDigits(property.powerAmperage ?? 0)} آمپر)`
+          : "دارد",
+      );
+    }
   } else {
     push(
       "طبقات ساختمان",
@@ -1335,25 +1423,29 @@ function collectExtraDetails(property: Property): {
     );
     push("واحد در طبقه", property.unitsPerFloor);
   }
-  if (!isShop(property.propertyType)) {
+  if (!isShop(property.propertyType) && !isIndustrial(property.propertyType)) {
     push(
       "سبک معماری",
       labeledEnum(property.architectureStyle as ArchitectureStyle, ARCHITECTURE_STYLE_LABELS),
     );
   }
-  push(
-    "نما",
-    labeledEnum(property.facadeMaterial as FacadeMaterial, FACADE_MATERIAL_LABELS),
-  );
-  push(
-    "کف",
-    labeledEnum(property.flooringType as FlooringType, FLOORING_TYPE_LABELS),
-  );
-  if (!isShop(property.propertyType)) {
+  if (!isIndustrial(property.propertyType)) {
     push(
-      "کابینت",
-      labeledEnum(property.cabinetType as CabinetType, CABINET_TYPE_LABELS),
+      "نما",
+      labeledEnum(property.facadeMaterial as FacadeMaterial, FACADE_MATERIAL_LABELS),
     );
+    push(
+      "کف",
+      labeledEnum(property.flooringType as FlooringType, FLOORING_TYPE_LABELS),
+    );
+  }
+  if (!isShop(property.propertyType)) {
+    if (!isIndustrial(property.propertyType)) {
+      push(
+        "کابینت",
+        labeledEnum(property.cabinetType as CabinetType, CABINET_TYPE_LABELS),
+      );
+    }
     push(
       "وضعیت",
       labeledEnum(property.propertyCondition as PropertyCondition, PROPERTY_CONDITION_LABELS),
@@ -1362,7 +1454,8 @@ function collectExtraDetails(property: Property): {
   if (
     !isHouseOrVilla(property.propertyType) &&
     !isLand(property.propertyType) &&
-    !isShop(property.propertyType)
+    !isShop(property.propertyType) &&
+    !isIndustrial(property.propertyType)
   ) {
     push(
       "جهت واحد",

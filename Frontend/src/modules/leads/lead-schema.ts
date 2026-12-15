@@ -48,11 +48,12 @@ export const PROPERTY_TYPE_GROUPS: readonly PropertyTypeGroup[] = [
     ],
   },
   {
-    group: "تجاری و اداری",
+    group: "تجاری، اداری و صنعتی",
     options: [
       { value: PropertyType.SHOP, label: "مغازه / تجاری" },
       { value: PropertyType.OFFICE, label: "دفتر کار / اداری" },
       { value: PropertyType.COMMERCIAL_RESIDENTIAL, label: "تجاری مسکونی" },
+      { value: PropertyType.INDUSTRIAL, label: "صنعتی / سوله و انبار" },
     ],
   },
   {
@@ -71,7 +72,8 @@ export function isPropertyTypeWithoutRooms(type?: PropertyType | string): boolea
   return (
     type === PropertyType.LAND ||
     type === PropertyType.SHOP ||
-    type === PropertyType.OLD_BUILDING
+    type === PropertyType.OLD_BUILDING ||
+    type === PropertyType.INDUSTRIAL
   );
 }
 
