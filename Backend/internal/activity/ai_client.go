@@ -38,6 +38,33 @@ func NewHTTPAIClient(baseURL string, timeout time.Duration) *HTTPAIClient {
 	}
 }
 
+func (c *HTTPAIClient) SetAPIKeyResolver(fn func(context.Context) string) {
+	if c == nil || c.httpClient == nil || fn == nil {
+		return
+	}
+	base := c.httpClient.Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	c.httpClient.Transport = &apiKeyRoundTripper{base: base, resolve: fn}
+}
+
+type apiKeyRoundTripper struct {
+	base    http.RoundTripper
+	resolve func(context.Context) string
+}
+
+func (rt *apiKeyRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if rt.resolve != nil {
+		if key := strings.TrimSpace(rt.resolve(req.Context())); key != "" {
+			cloned := req.Clone(req.Context())
+			cloned.Header.Set("X-Avalai-Api-Key", key)
+			return rt.base.RoundTrip(cloned)
+		}
+	}
+	return rt.base.RoundTrip(req)
+}
+
 func (c *HTTPAIClient) AnalyzeNote(ctx context.Context, req AIAnalyzeNoteRequest) (*AIAnalyzeNoteResponse, error) {
 	if c == nil || c.baseURL == "" {
 		return nil, fmt.Errorf("ai client not configured")

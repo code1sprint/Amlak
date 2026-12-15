@@ -169,3 +169,26 @@ func TestService_ResolveAPIKey(t *testing.T) {
 		t.Fatalf("expected panel key, got %q", got)
 	}
 }
+
+func TestClient_SendsAPIKeyHeaderWhenResolverSet(t *testing.T) {
+	var gotHeader string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotHeader = r.Header.Get("X-Avalai-Api-Key")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"remaining_irt": 100}`))
+	}))
+	defer server.Close()
+
+	client := NewClient(server.URL, 0)
+	client.SetAPIKeyResolver(func(ctx context.Context) string {
+		return "sk-panel-test"
+	})
+
+	if _, err := client.GetCredit(context.Background(), false); err != nil {
+		t.Fatalf("GetCredit failed: %v", err)
+	}
+	if gotHeader != "sk-panel-test" {
+		t.Fatalf("expected X-Avalai-Api-Key header %q, got %q", "sk-panel-test", gotHeader)
+	}
+}

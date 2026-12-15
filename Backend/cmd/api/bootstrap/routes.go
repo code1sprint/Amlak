@@ -153,6 +153,8 @@ func (a *App) registerRoutes() {
 		adminAIUsage.GET("/credit", a.AIUsageHandler.GetCredit)
 		adminAIUsage.GET("/summary", a.AIUsageHandler.GetSummary)
 		adminAIUsage.GET("/transactions", a.AIUsageHandler.GetTransactions)
+		adminAIUsage.GET("/settings", a.AIUsageHandler.GetSettings)
+		adminAIUsage.PUT("/settings", a.AIUsageHandler.UpdateSettings)
 	}
 
 	locations := protected.Group("/locations")

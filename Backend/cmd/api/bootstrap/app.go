@@ -185,8 +185,10 @@ func NewApp(ctx context.Context) (*App, error) {
 	activityService.SetCustomerLookup(customerService)
 	activityService.SetMatchLookup(matchService)
 	activityService.SetPropertyLookup(propertyService)
+	var activityAIClient *activity.HTTPAIClient
 	if aiURL := strings.TrimSpace(cfg.AI.ServiceURL); aiURL != "" {
-		activityService.SetAIClient(activity.NewHTTPAIClient(aiURL, 5*time.Second))
+		activityAIClient = activity.NewHTTPAIClient(aiURL, 5*time.Second)
+		activityService.SetAIClient(activityAIClient)
 	}
 	activityHandler := activity.NewHandler(activityService)
 
@@ -241,12 +243,13 @@ func NewApp(ctx context.Context) (*App, error) {
 
 	var assistantHandler *assistant.Handler
 	var assistantService assistant.Service
+	var asstAI *assistant.HTTPClient
 	if cfg.AI.AssistantEnabled && strings.TrimSpace(cfg.AI.ServiceURL) != "" && mongoDB != nil {
 		asstTimeout := cfg.AI.AssistantTimeout
 		if asstTimeout <= 0 {
 			asstTimeout = assistant.DefaultAITimeout
 		}
-		asstAI := assistant.NewHTTPAIClient(cfg.AI.ServiceURL, asstTimeout)
+		asstAI = assistant.NewHTTPAIClient(cfg.AI.ServiceURL, asstTimeout)
 		asstRepo := assistant.NewRepository(mongoDB)
 		asstCatalog := &assistant.CRMCatalog{
 			Leads:      leadService,
@@ -346,7 +349,23 @@ func NewApp(ctx context.Context) (*App, error) {
 	if aiURL := strings.TrimSpace(cfg.AI.ServiceURL); aiURL != "" {
 		aiUsageClient = aiusage.NewClient(aiURL, 20*time.Second)
 	}
-	aiUsageService := aiusage.NewService(aiUsageClient)
+	var aiSettingsRepo aiusage.SettingsRepository
+	if mongoDB != nil {
+		aiSettingsRepo = aiusage.NewMongoSettingsRepository(mongoDB.Database)
+	}
+	aiUsageService := aiusage.NewServiceWithSettings(aiUsageClient, aiSettingsRepo, cfg.AI.AvalaiAPIKey)
+	if aiUsageClient != nil {
+		aiUsageClient.SetAPIKeyResolver(aiUsageService.ResolveAPIKey)
+	}
+	if aiClient != nil {
+		aiClient.SetAPIKeyResolver(aiUsageService.ResolveAPIKey)
+	}
+	if activityAIClient != nil {
+		activityAIClient.SetAPIKeyResolver(aiUsageService.ResolveAPIKey)
+	}
+	if asstAI != nil {
+		asstAI.SetAPIKeyResolver(aiUsageService.ResolveAPIKey)
+	}
 	aiUsageHandler := aiusage.NewHandler(aiUsageService)
 
 	marketingRepo := marketing.NewRepository(mongoDB)

@@ -43,6 +43,7 @@ type MarketingConfig struct {
 // AIConfig points at the optional Match AI sidecar (no OpenRouter key on Go).
 type AIConfig struct {
 	ServiceURL      string
+	AvalaiAPIKey    string
 	MatchAIEnabled  bool
 	MatchAITimeout  time.Duration
 	KPIBriefEnabled     bool
@@ -317,6 +318,7 @@ func Load(envFiles ...string) (*Config, error) {
 		},
 		AI: AIConfig{
 			ServiceURL:          strings.TrimSpace(os.Getenv("AI_SERVICE_URL")),
+			AvalaiAPIKey:        strings.TrimSpace(os.Getenv("AVALAI_API_KEY")),
 			MatchAIEnabled:      strings.EqualFold(getEnv("MATCH_AI_ENABLED", "false"), "true"),
 			MatchAITimeout:      matchAITimeout,
 			KPIBriefEnabled:     strings.EqualFold(getEnv("KPI_BRIEF_ENABLED", "false"), "true"),
