@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -66,25 +65,6 @@ function Brand({ collapsed }: { collapsed: boolean }) {
   const mounted = useMounted();
   const christmasTheme = useUIStore((s) => s.christmasTheme);
   const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
-
-  if (isFestive && !collapsed) {
-    return (
-      <Link
-        href="/dashboard"
-        aria-label={`${agency.name} CRM`}
-        className="mx-auto block w-[192px] rounded-xl transition-opacity hover:opacity-90"
-      >
-        <Image
-          src="/Images/christmas-sidebar-header-v3.webp"
-          alt={`${agency.name} CRM`}
-          width={775}
-          height={258}
-          priority
-          className="block h-auto w-full object-contain"
-        />
-      </Link>
-    );
-  }
 
   return (
     <Link
