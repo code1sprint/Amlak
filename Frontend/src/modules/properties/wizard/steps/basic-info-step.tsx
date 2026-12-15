@@ -23,6 +23,7 @@ import {
   SHOP_PLACEMENT_LABELS,
   allowedUsagesForPropertyType,
   isHouseOrVilla,
+  isIndustrial,
   isLand,
   isPreSaleListing,
   isShop,
@@ -125,6 +126,7 @@ export function BasicInfoStep({
   const houseOrVilla = isHouseOrVilla(propertyType);
   const land = isLand(propertyType);
   const shop = isShop(propertyType);
+  const industrial = isIndustrial(propertyType);
   const wholeBuilding = isWholeBuilding(propertyType);
   const preSale = isPreSaleListing(propertyType, dealType);
   const area = watch("area");
@@ -208,12 +210,20 @@ export function BasicInfoStep({
     if (nextSections.some((section, index) => section.usage !== sections[index]?.usage)) {
       setValue("usageSections", nextSections, { shouldDirty: true });
     }
-    if (!isHouseOrVilla(propertyType) && !isWholeBuilding(propertyType)) {
+    if (!isHouseOrVilla(propertyType) && !isWholeBuilding(propertyType) && !isIndustrial(propertyType)) {
       setValue("landArea", undefined, { shouldDirty: true });
     }
     if (!isHouseOrVilla(propertyType)) {
       setValue("villaStructureType", "", { shouldDirty: true });
       setValue("villaPosition", "", { shouldDirty: true });
+    }
+    if (!isIndustrial(propertyType)) {
+      setValue("industrialStructureType", "", { shouldDirty: true });
+      setValue("ceilingHeight", undefined, { shouldDirty: true });
+      setValue("powerAmperage", undefined, { shouldDirty: true });
+    } else {
+      setValue("rooms", 0, { shouldDirty: true });
+      setValue("masterRooms", 0, { shouldDirty: true });
     }
     if (!isLand(propertyType)) {
       setValue("landWidth", undefined, { shouldDirty: true });
@@ -231,7 +241,9 @@ export function BasicInfoStep({
       setValue("exchangeable", false, { shouldDirty: true });
       setValue("landSuitabilities", [], { shouldDirty: true });
       setValue("constructionPermit", "", { shouldDirty: true });
-      setValue("hasThreePhasePower", false, { shouldDirty: true });
+      if (!isIndustrial(propertyType)) {
+        setValue("hasThreePhasePower", false, { shouldDirty: true });
+      }
       setValue("commercialGroundFloor", false, { shouldDirty: true });
       setValue("requiredParkingCount", undefined, { shouldDirty: true });
     } else {
@@ -1206,6 +1218,60 @@ export function BasicInfoStep({
                 </Field>
               </div>
             </>
+          ) : industrial ? (
+            <>
+              <SectionTitle
+                title="مشخصات ملک صنعتی"
+                description="متراژ سالن یا زیربنا را وارد کنید. متراژ زمین و سال ساخت اختیاری هستند."
+              />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Field
+                  label="متراژ سالن / زیربنا (متر مربع)"
+                  htmlFor="area"
+                  required
+                  error={errors.area?.message}
+                >
+                  <NumberInput
+                    id="area"
+                    allowDecimal
+                    placeholder="0"
+                    {...register("area")}
+                  />
+                </Field>
+                <Field
+                  label="متراژ زمین / محوطه (متر مربع)"
+                  htmlFor="landArea"
+                  error={errors.landArea?.message}
+                >
+                  <NumberInput
+                    id="landArea"
+                    allowDecimal
+                    placeholder="اختیاری"
+                    {...register("landArea")}
+                  />
+                </Field>
+                <Field label="سال ساخت" error={errors.buildingAge?.message}>
+                  <Controller
+                    control={control}
+                    name="buildingAge"
+                    render={({ field }) => (
+                      <RHFSelect
+                        value={field.value || (SENTINEL as never)}
+                        onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                        placeholder="انتخاب سال ساخت"
+                        options={[
+                          { value: SENTINEL, label: "—" },
+                          ...buildingYearOptions(BUILDING_YEAR_SPAN).map((year) => ({
+                            value: year,
+                            label: toPersianDigits(year),
+                          })),
+                        ]}
+                      />
+                    )}
+                  />
+                </Field>
+              </div>
+            </>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field
@@ -1289,7 +1355,7 @@ export function BasicInfoStep({
             </div>
           )}
 
-          {typeof rooms === "number" && rooms > 0 ? (
+          {!land && !shop && !industrial && typeof rooms === "number" && rooms > 0 ? (
             <div className="space-y-3 rounded-lg border border-border/60 p-3">
               <div>
                 <p className="text-sm font-medium">

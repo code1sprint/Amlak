@@ -12,6 +12,7 @@ import {
   ELEVATOR_TYPE_LABELS,
   FACADE_MATERIAL_LABELS,
   FLOORING_TYPE_LABELS,
+  INDUSTRIAL_STRUCTURE_TYPE_LABELS,
   LAND_SUITABILITIES_BY_USE,
   LAND_SUITABILITY_LABELS,
   PARKING_TYPE_LABELS,
@@ -25,6 +26,7 @@ import {
   deedStatusesFieldLabel,
   isConditionAllowedForPropertyType,
   isHouseOrVilla,
+  isIndustrial,
   isLand,
   isShop,
   villaShowsElevator,
@@ -52,6 +54,7 @@ import {
   FacadeMaterial,
   FlooringType,
   Furnishing,
+  IndustrialStructureType,
   LandSuitability,
   LandUseType,
   LeaseDuration,
@@ -104,6 +107,7 @@ export function DetailsStep({
   const houseOrVilla = isHouseOrVilla(propertyType);
   const land = isLand(propertyType);
   const shop = isShop(propertyType);
+  const industrial = isIndustrial(propertyType);
   const dealType = watch("dealType");
   const isSale = dealType === DealType.SALE;
   const preSale = isPreSaleListing(propertyType, dealType);
@@ -641,6 +645,178 @@ export function DetailsStep({
               </p>
             ) : null}
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (industrial) {
+    const hasThreePhase = watch("hasThreePhasePower");
+    return (
+      <div className="space-y-6">
+        {rentTermsSection}
+        <SectionTitle
+          title="مشخصات فنی صنعتی"
+          description="نوع سازه صنعتی، ارتفاع سقف و مشخصات برق را وارد کنید."
+        />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field
+            label="نوع سازه صنعتی"
+            required={!isQuickEntry}
+            error={errors.industrialStructureType?.message}
+          >
+            <Controller
+              control={control}
+              name="industrialStructureType"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...Object.values(IndustrialStructureType).map((v) => ({
+                      value: v,
+                      label: INDUSTRIAL_STRUCTURE_TYPE_LABELS[v],
+                    })),
+                  ]}
+                />
+              )}
+            />
+          </Field>
+          <Field
+            label="ارتفاع سقف / تاج (متر)"
+            htmlFor="ceilingHeight"
+            error={errors.ceilingHeight?.message}
+          >
+            <NumberInput
+              id="ceilingHeight"
+              allowDecimal
+              placeholder="اختیاری"
+              {...register("ceilingHeight")}
+            />
+          </Field>
+          <Field
+            label="برق سه‌فاز"
+            error={errors.hasThreePhasePower?.message}
+          >
+            <Controller
+              control={control}
+              name="hasThreePhasePower"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value ? "true" : "false"}
+                  onChange={(v) => {
+                    const enabled = v === "true";
+                    field.onChange(enabled);
+                    if (!enabled) {
+                      setValue("powerAmperage", undefined, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      });
+                    }
+                  }}
+                  placeholder="انتخاب"
+                  options={[...YES_NO_OPTIONS]}
+                />
+              )}
+            />
+          </Field>
+          {hasThreePhase ? (
+            <Field
+              label="آمپر برق"
+              htmlFor="powerAmperage"
+              error={errors.powerAmperage?.message}
+            >
+              <NumberInput
+                id="powerAmperage"
+                placeholder="مثلاً ۱۰۰"
+                {...register("powerAmperage")}
+              />
+            </Field>
+          ) : null}
+        </div>
+
+        <SectionTitle title="وضعیت ملک، پارکینگ و نگهبانی" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field
+            label="وضعیت کلی ملک"
+            required={!isQuickEntry}
+            error={errors.propertyCondition?.message}
+          >
+            <Controller
+              control={control}
+              name="propertyCondition"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...conditionOptions.map((v) => ({
+                      value: v,
+                      label: PROPERTY_CONDITION_LABELS[v],
+                    })),
+                  ]}
+                />
+              )}
+            />
+          </Field>
+          <Field
+            label="پارکینگ / محوطه پارک"
+            required={!isQuickEntry}
+            error={errors.parkingType?.message}
+          >
+            <Controller
+              control={control}
+              name="parkingType"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => {
+                    const next = v === SENTINEL ? "" : v;
+                    field.onChange(next);
+                    setValue(
+                      "parking",
+                      Boolean(next && next !== ParkingType.NONE),
+                      { shouldDirty: true },
+                    );
+                  }}
+                  placeholder="انتخاب"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...Object.values(ParkingType).map((v) => ({
+                      value: v,
+                      label: PARKING_TYPE_LABELS[v],
+                    })),
+                  ]}
+                />
+              )}
+            />
+          </Field>
+          <Field label="نام نگهبان" htmlFor="guardName" error={errors.guardName?.message}>
+            <Input id="guardName" {...register("guardName")} />
+          </Field>
+          <Field
+            label="شماره تماس نگهبان"
+            htmlFor="guardPhone"
+            error={errors.guardPhone?.message}
+          >
+            <Controller
+              control={control}
+              name="guardPhone"
+              render={({ field }) => (
+                <PhoneInput
+                  id="guardPhone"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  name={field.name}
+                />
+              )}
+            />
+          </Field>
         </div>
       </div>
     );

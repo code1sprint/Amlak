@@ -111,6 +111,9 @@ const FIELD_LABELS: Partial<Record<string, string>> = {
   municipalCorrectionArea: "متراژ اصلاحی",
   hasMunicipalCorrection: "اصلاحی شهرداری",
   hasThreePhasePower: "برق سه‌فاز",
+  industrialStructureType: "نوع سازه صنعتی",
+  ceilingHeight: "ارتفاع سقف",
+  powerAmperage: "آمپر برق",
   commercialGroundFloor: "همکف تجاری",
   requiredParkingCount: "تعداد پارکینگ مورد نیاز",
   rooms: "تعداد خواب",
@@ -1137,6 +1140,9 @@ export function PropertyWizard({
                 formErrors.existingBuildingArea ||
                 formErrors.allowedFloors ||
                 formErrors.hasThreePhasePower ||
+                formErrors.industrialStructureType ||
+                formErrors.ceilingHeight ||
+                formErrors.powerAmperage ||
                 formErrors.commercialGroundFloor ||
                 formErrors.requiredParkingCount ||
                 formErrors.shopTenure ||

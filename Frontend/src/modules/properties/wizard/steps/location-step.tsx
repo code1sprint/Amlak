@@ -12,6 +12,7 @@ import {
   UNITS_PER_FLOOR_OPTIONS,
   getCitiesForProvince,
   isHouseOrVilla,
+  isIndustrial,
   isLand,
   isPreSaleListing,
   isShop,
@@ -80,7 +81,11 @@ export function LocationStep({
     dealType === DealType.SALE ||
     dealType === DealType.RENT ||
     dealType === DealType.PRE_SALE;
-  const hideBuildingDetails = isHouseOrVilla(propertyType) || isLand(propertyType) || shop;
+  const hideBuildingDetails =
+    isHouseOrVilla(propertyType) ||
+    isLand(propertyType) ||
+    shop ||
+    isIndustrial(propertyType);
   const showMallUnit = shop && shopPlacement === ShopPlacement.MALL;
   const unitRequired =
     showMallUnit ||
