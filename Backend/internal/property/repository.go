@@ -1052,7 +1052,7 @@ func (r *mongoRepository) ListForMatch(ctx context.Context, q MatchCandidatesQue
 		roomsClause := bson.M{
 			"$or": []bson.M{
 				{"rooms": bson.M{"$gte": *q.RoomsMin}},
-				{"propertyType": bson.M{"$in": []string{TypeLand, TypeShop, TypeOldBuilding}}},
+				{"propertyType": bson.M{"$in": nonRoomMatchPropertyTypes()}},
 			},
 		}
 		filter = mergeAndFilter(filter, roomsClause)
@@ -1443,6 +1443,10 @@ func fromDoc(doc *propertyDoc) *Property {
 		OwnershipTransferredAt:  doc.OwnershipTransferredAt,
 		OwnershipTransferredBy:  doc.OwnershipTransferredBy,
 	}
+}
+
+func nonRoomMatchPropertyTypes() []string {
+	return []string{TypeLand, TypeShop, TypeOldBuilding, TypeIndustrial}
 }
 
 func mergeAndFilter(filter, extra bson.M) bson.M {

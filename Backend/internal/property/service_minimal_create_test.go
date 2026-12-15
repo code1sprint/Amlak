@@ -242,4 +242,10 @@ func TestCreateProperty_IndustrialSaleAndRentSucceeds(t *testing.T) {
 	if _, err := svc.Create(context.Background(), preSaleReq); err == nil {
 		t.Fatal("expected PRE_SALE to be rejected for INDUSTRIAL")
 	}
+
+	negLandReq := saleReq
+	negLandReq.LandArea = -100
+	if _, err := svc.Create(context.Background(), negLandReq); err == nil {
+		t.Fatal("expected negative landArea to be rejected for INDUSTRIAL")
+	}
 }

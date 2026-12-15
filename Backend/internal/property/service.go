@@ -406,7 +406,7 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 			}
 		}
 	}
-	if err := validateIndustrialFields(req.PropertyType, req.IndustrialStructureType, req.CeilingHeight, req.PowerAmperage, !isQuickEntry); err != nil {
+	if err := validateIndustrialFields(req.PropertyType, req.IndustrialStructureType, req.LandArea, req.CeilingHeight, req.PowerAmperage, !isQuickEntry); err != nil {
 		return err
 	}
 
@@ -1538,7 +1538,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	if p.DealType == DealRent && !SupportsRent(p.PropertyType) {
 		return nil, errormap.New(400, "رهن و اجاره برای زمین مجاز نیست؛ آپارتمان، ویلا، اداری یا مغازه انتخاب کنید", errormap.ErrValidation)
 	}
-	if err := validateIndustrialFields(p.PropertyType, p.IndustrialStructureType, p.CeilingHeight, p.PowerAmperage, false); err != nil {
+	if err := validateIndustrialFields(p.PropertyType, p.IndustrialStructureType, p.LandArea, p.CeilingHeight, p.PowerAmperage, false); err != nil {
 		return nil, err
 	}
 	normalizeLandFields(p)

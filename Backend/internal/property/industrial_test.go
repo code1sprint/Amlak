@@ -20,20 +20,36 @@ func TestIsValidIndustrialStructureType(t *testing.T) {
 }
 
 func TestValidateIndustrialFields(t *testing.T) {
-	if err := validateIndustrialFields(TypeIndustrial, IndustrialStructureShed, 8.5, 100, true); err != nil {
+	if err := validateIndustrialFields(TypeIndustrial, IndustrialStructureShed, 1200, 8.5, 100, true); err != nil {
 		t.Fatalf("valid full industrial fields failed: %v", err)
 	}
-	if err := validateIndustrialFields(TypeIndustrial, "", 0, 0, false); err != nil {
+	if err := validateIndustrialFields(TypeIndustrial, "", 0, 0, 0, false); err != nil {
 		t.Fatalf("quick-entry optional industrial fields failed: %v", err)
 	}
-	if err := validateIndustrialFields(TypeIndustrial, "", 8.5, 100, true); err == nil {
+	if err := validateIndustrialFields(TypeIndustrial, "", 0, 8.5, 100, true); err == nil {
 		t.Fatal("expected error when industrialStructureType missing and required=true")
 	}
-	if err := validateIndustrialFields(TypeIndustrial, IndustrialStructureShed, -1, 0, false); err == nil {
+	if err := validateIndustrialFields(TypeIndustrial, IndustrialStructureShed, -50, 8, 0, false); err == nil {
+		t.Fatal("expected error for negative landArea")
+	}
+	if err := validateIndustrialFields(TypeIndustrial, IndustrialStructureShed, 0, -1, 0, false); err == nil {
 		t.Fatal("expected error for negative ceilingHeight")
 	}
-	if err := validateIndustrialFields(TypeIndustrial, IndustrialStructureShed, 8, -32, false); err == nil {
+	if err := validateIndustrialFields(TypeIndustrial, IndustrialStructureShed, 0, 8, -32, false); err == nil {
 		t.Fatal("expected error for negative powerAmperage")
+	}
+}
+
+func TestListForMatchNonRoomTypesIncludesIndustrial(t *testing.T) {
+	found := false
+	for _, pt := range nonRoomMatchPropertyTypes() {
+		if pt == TypeIndustrial {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected TypeIndustrial in nonRoomMatchPropertyTypes, got %v", nonRoomMatchPropertyTypes())
 	}
 }
 

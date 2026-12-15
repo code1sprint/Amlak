@@ -29,6 +29,7 @@ const {
 const { labelsFromErrors, getNestedError } = jiti("./wizard/property-wizard.tsx");
 const { computeUsageSectionsAreaSummary } = jiti("../../lib/property-usage.ts");
 const { mergeDraftValues } = jiti("./wizard/wizard-draft.ts");
+const { ARCHITECTURE_STYLE_LABELS } = jiti("../../constants/index.ts");
 
 const {
   PropertyType,
@@ -1723,5 +1724,68 @@ test("standardStep0Fields and standardStep1Fields exclude rooms, floor, and unit
   assert.equal(s1.includes("unitsPerFloor"), false);
   assert.equal(s1.includes("floor"), false);
   assert.equal(s1.includes("buildingFloors"), false);
+});
+
+test("formValuesToCreateInput filters stale amenities across property types including INDUSTRIAL", () => {
+  const indPayload = formValuesToCreateInput({
+    ...propertyDefaultValues,
+    dealType: DealType.SALE,
+    title: "سوله صنعتی",
+    code: "P-IND-AMEN",
+    propertyType: PropertyType.INDUSTRIAL,
+    area: 500,
+    usageType: UsageType.INDUSTRIAL,
+    amenities: ["کولر گازی", "برق سه‌فاز", "جرثقیل سقفی", "استخر", "گاز فشار قوی"],
+    city: "اردبیل",
+    district: "شهرک صنعتی",
+    price: 10_000_000_000,
+    ownerName: "تست",
+    ownerMobile: "09121112233",
+  });
+  assert.deepEqual(indPayload.amenities, ["جرثقیل سقفی", "گاز فشار قوی"]);
+
+  const aptPayload = formValuesToCreateInput({
+    ...propertyDefaultValues,
+    dealType: DealType.SALE,
+    title: "آپارتمان",
+    code: "P-APT-AMEN",
+    propertyType: PropertyType.APARTMENT,
+    area: 100,
+    rooms: 2,
+    usageType: UsageType.RESIDENTIAL,
+    amenities: ["جرثقیل سقفی", "برق سه‌فاز", "لابی", "کولر گازی"],
+    city: "اردبیل",
+    district: "حافظ",
+    price: 5_000_000_000,
+    ownerName: "تست",
+    ownerMobile: "09121112233",
+  });
+  assert.deepEqual(aptPayload.amenities, ["لابی", "کولر گازی"]);
+});
+
+test("ArchitectureStyle.RAW (خام) is supported by schema, labels, and create input", () => {
+  assert.equal(ArchitectureStyle.RAW, "RAW");
+  assert.equal(ARCHITECTURE_STYLE_LABELS[ArchitectureStyle.RAW], "خام");
+
+  const parsed = propertyWizardSchema.safeParse({
+    ...propertyDefaultValues,
+    dealType: DealType.SALE,
+    title: "آپارتمان نوساز خام",
+    code: "P-RAW-1",
+    propertyType: PropertyType.APARTMENT,
+    area: 120,
+    usageType: UsageType.RESIDENTIAL,
+    rooms: 2,
+    city: "اردبیل",
+    district: "شریعتی",
+    price: 8_000_000_000,
+    architectureStyle: ArchitectureStyle.RAW,
+    ownerName: "علی رضایی",
+    ownerMobile: "09121112233",
+  });
+  assert.equal(parsed.success, true, parsed.success ? "" : JSON.stringify(parsed.error.issues));
+  if (parsed.success) {
+    assert.equal(formValuesToCreateInput(parsed.data).architectureStyle, ArchitectureStyle.RAW);
+  }
 });
 

@@ -65,6 +65,7 @@ import {
   BUILDING_YEAR_SPAN,
   LAND_SUITABILITIES_BY_USE,
   PRE_SALE_DELIVERY_YEAR_HORIZON,
+  amenityGroupsForPropertyType,
   isConditionAllowedForPropertyType,
   isHouseOrVilla,
   isIndustrial,
@@ -1388,6 +1389,7 @@ export function standardStep4Fields(
 export const PARTICIPATION_STEP_FIELDS: string[][] = [
   ["dealType", "title", "code"],
   [
+    "province",
     "city",
     "district",
     "participation.fileRange",
@@ -1994,6 +1996,15 @@ export function formValuesToCreateInput(
   const industrialListing = !isParticipation && isIndustrial(values.propertyType);
   const shopInMall = shopListing && values.shopPlacement === ShopPlacement.MALL;
   const preSale = isPreSaleListing(values.propertyType, values.dealType);
+  const allowedAmenities = new Set(
+    amenityGroupsForPropertyType(
+      isParticipation ? PropertyType.LAND : values.propertyType,
+      values.landUseType,
+    ).flatMap((group) => group.items),
+  );
+  const sanitizedAmenities = (values.amenities ?? []).filter((item) =>
+    allowedAmenities.has(item),
+  );
 
   return {
     code: values.code,
@@ -2221,7 +2232,7 @@ export function formValuesToCreateInput(
         : values.unitPosition,
     deedStatuses: values.deedStatuses,
     deliveryStatus: values.deliveryStatus,
-    amenities: values.amenities,
+    amenities: sanitizedAmenities,
     ownerName,
     ownerMobile,
     introductionMethod: values.introductionMethod,

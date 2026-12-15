@@ -22,6 +22,8 @@ import {
   SHOP_FLOOR_LABELS,
   SHOP_PLACEMENT_LABELS,
   allowedUsagesForPropertyType,
+  amenityGroupsForPropertyType,
+  isConditionAllowedForPropertyType,
   isHouseOrVilla,
   isIndustrial,
   isLand,
@@ -276,6 +278,25 @@ export function BasicInfoStep({
     }
     if (!requiresCommercialRentSubject(propertyType)) {
       setValue("commercialRentSubject", "", { shouldDirty: true });
+    }
+    const currentCondition = getValues("propertyCondition");
+    if (
+      currentCondition &&
+      !isConditionAllowedForPropertyType(propertyType, currentCondition)
+    ) {
+      setValue("propertyCondition", "", { shouldDirty: true, shouldValidate: true });
+    }
+    const allowedAmenities = new Set(
+      amenityGroupsForPropertyType(propertyType, getValues("landUseType")).flatMap(
+        (group) => group.items,
+      ),
+    );
+    const currentAmenities = getValues("amenities") ?? [];
+    const nextAmenities = currentAmenities.filter((item) =>
+      allowedAmenities.has(item),
+    );
+    if (nextAmenities.length !== currentAmenities.length) {
+      setValue("amenities", nextAmenities, { shouldDirty: true, shouldValidate: true });
     }
   }, [
     allowedUsages,
@@ -717,7 +738,7 @@ export function BasicInfoStep({
             {fields.map((field, index) => (
               <div
                 key={field.id}
-                className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border/60 p-3 sm:grid-cols-[1fr_1fr_150px_auto]"
+                className="grid grid-cols-1 items-start gap-3 rounded-lg border border-border/60 p-3 sm:grid-cols-[1fr_1fr_150px_auto]"
               >
                 <Field
                   label="نام بخش"
@@ -765,16 +786,17 @@ export function BasicInfoStep({
                     {...register(`usageSections.${index}.area`)}
                   />
                 </Field>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="mb-0.5"
-                  onClick={() => remove(index)}
-                  aria-label="حذف بخش"
-                >
-                  <Trash2Icon className="text-destructive" />
-                </Button>
+                <div className="flex items-center sm:mt-5 sm:h-11 md:h-8">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => remove(index)}
+                    aria-label="حذف بخش"
+                  >
+                    <Trash2Icon className="text-destructive" />
+                  </Button>
+                </div>
               </div>
             ))}
             {sectionsAreaSum > 0 ? (

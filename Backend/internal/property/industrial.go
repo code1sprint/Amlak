@@ -39,7 +39,7 @@ func IsValidIndustrialStructureType(v string) bool {
 
 func validateIndustrialFields(
 	propertyType, structureType string,
-	ceilingHeight float64,
+	landArea, ceilingHeight float64,
 	powerAmperage int,
 	structureRequired bool,
 ) error {
@@ -52,6 +52,9 @@ func validateIndustrialFields(
 	}
 	if structureType != "" && !IsValidIndustrialStructureType(structureType) {
 		return errormap.New(400, "invalid industrialStructureType", errormap.ErrValidation)
+	}
+	if math.IsNaN(landArea) || math.IsInf(landArea, 0) || landArea < 0 {
+		return errormap.New(400, "landArea cannot be negative", errormap.ErrValidation)
 	}
 	if math.IsNaN(ceilingHeight) || math.IsInf(ceilingHeight, 0) || ceilingHeight < 0 {
 		return errormap.New(400, "ceilingHeight cannot be negative", errormap.ErrValidation)

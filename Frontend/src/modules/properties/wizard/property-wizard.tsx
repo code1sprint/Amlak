@@ -56,7 +56,7 @@ import {
   standardStep4Fields,
   type PropertyFormValues,
 } from "@/modules/properties/property-schema";
-import { deedStatusesFieldLabel, isHouseOrVilla, isShop } from "@/constants";
+import { deedStatusesFieldLabel, isHouseOrVilla, isIndustrial, isShop } from "@/constants";
 import {
   clearWizardDraft,
   isMeaningfulDraft,
@@ -1080,7 +1080,7 @@ export function PropertyWizard({
                 formErrors.expectedDeliverySeason ||
                 formErrors.constructionProgress ||
                 formErrors.progressPercent ||
-                (formErrors.buildingAge && isHouseOrVilla(pt))
+                (formErrors.buildingAge && (isHouseOrVilla(pt) || isIndustrial(pt)))
               )
                 setStep(0);
               else if (
