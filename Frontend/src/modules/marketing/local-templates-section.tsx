@@ -185,7 +185,7 @@ export function LocalTemplatesSection({
     <div className="space-y-3">
       {/* Note */}
       <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300">
-        این قالب‌ها متن‌های تبلیغاتی عمومی بدون نام مشتری هستند و از طریق وب‌سرویس نظیربه‌نظیر (likeToLike) ارسال می‌شوند.
+        این قالب‌ها متن‌های تبلیغاتی عمومی بدون نام مشتری هستند و از طریق وب‌سرویس نظیربه‌نظیر ارسال می‌شوند. ارسال در بازه ساعت ۸ الی ۲۲ انجام می‌شود.
       </div>
 
       {/* Search, category filter, and Super Admin Add button */}
