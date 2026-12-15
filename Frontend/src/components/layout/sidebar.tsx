@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -65,6 +66,25 @@ function Brand({ collapsed }: { collapsed: boolean }) {
   const mounted = useMounted();
   const christmasTheme = useUIStore((s) => s.christmasTheme);
   const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
+
+  if (isFestive && !collapsed) {
+    return (
+      <Link
+        href="/dashboard"
+        aria-label={`${agency.name} CRM`}
+        className="block w-full overflow-hidden rounded-xl shadow-xs ring-1 ring-sidebar-border/60 transition-all hover:brightness-105 hover:ring-[var(--festive-gold)]/50"
+      >
+        <Image
+          src="/Images/christmas-sidebar-banner.webp"
+          alt={`${agency.name} CRM`}
+          width={896}
+          height={314}
+          priority
+          className="block h-auto w-full object-cover"
+        />
+      </Link>
+    );
+  }
 
   return (
     <Link
@@ -651,6 +671,9 @@ function UserFooter({
 function DesktopSidebar() {
   const collapsed = useUIStore((s) => s.collapsed);
   const toggleCollapsed = useUIStore((s) => s.toggleCollapsed);
+  const mounted = useMounted();
+  const christmasTheme = useUIStore((s) => s.christmasTheme);
+  const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
 
   return (
     <motion.aside
@@ -663,7 +686,12 @@ function DesktopSidebar() {
         "festive-shell-panel",
       )}
     >
-      <div className="flex h-16 items-center px-3">
+      <div
+        className={cn(
+          "flex items-center",
+          isFestive && !collapsed ? "px-2.5 pt-2.5 pb-1.5" : "h-16 px-3",
+        )}
+      >
         <Brand collapsed={collapsed} />
       </div>
       <NavList collapsed={collapsed} />
@@ -672,7 +700,10 @@ function DesktopSidebar() {
         type="button"
         onClick={toggleCollapsed}
         aria-label={collapsed ? "باز کردن نوار کناری" : "جمع کردن نوار کناری"}
-        className="absolute -end-3 top-20 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground"
+        className={cn(
+          "absolute -end-3 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground",
+          isFestive && !collapsed ? "top-[104px]" : "top-20",
+        )}
       >
         <ChevronLeftIcon
           className={cn(
@@ -689,6 +720,9 @@ function DesktopSidebar() {
 function MobileSidebar() {
   const open = useUIStore((s) => s.mobileOpen);
   const setOpen = useUIStore((s) => s.setMobileOpen);
+  const mounted = useMounted();
+  const christmasTheme = useUIStore((s) => s.christmasTheme);
+  const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -696,7 +730,12 @@ function MobileSidebar() {
         <SheetHeader className="sr-only">
           <SheetTitle>منوی ناوبری</SheetTitle>
         </SheetHeader>
-        <div className="flex h-16 items-center border-b border-sidebar-border px-3">
+        <div
+          className={cn(
+            "flex items-center border-b border-sidebar-border",
+            isFestive ? "px-2.5 py-2.5" : "h-16 px-3",
+          )}
+        >
           <Brand collapsed={false} />
         </div>
         <NavList collapsed={false} onNavigate={() => setOpen(false)} />
