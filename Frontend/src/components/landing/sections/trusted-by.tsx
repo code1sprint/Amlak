@@ -18,7 +18,12 @@ function LogoMark({ name }: { name: string }) {
 
 export function TrustedBySection() {
   const { content } = useLandingContent();
-  const { label, partners } = content.trustedBy;
+  const label = content.trustedBy?.label ?? "";
+  const partners = Array.isArray(content.trustedBy?.partners)
+    ? content.trustedBy.partners
+    : [];
+
+  if (partners.length === 0) return null;
 
   return (
     <section className="relative border-y border-border/40 bg-muted/20 py-12">

@@ -19,6 +19,7 @@ import {
   PROPERTY_CONDITION_LABELS,
   SHOP_OCCUPANCY_LABELS,
   SHOP_TENURE_LABELS,
+  UNIT_POSITION_FORM_VALUES,
   UNIT_POSITION_LABELS,
   VILLA_POSITION_LABELS,
   VILLA_STRUCTURE_TYPE_LABELS,
@@ -39,6 +40,9 @@ import {
   UTILITIES_PAYER_LABELS,
   VACANCY_STATUS_LABELS,
   COMMERCIAL_RENT_SUBJECT_LABELS,
+  CARDINAL_ORIENTATION_OPTIONS,
+  DUAL_FRONT_ORIENTATION_OPTIONS,
+  PROPERTY_ORIENTATION_LABELS,
   requiresCommercialRentSubject,
   requiresRentFurnishing,
   showsRentPets,
@@ -120,6 +124,16 @@ export function DetailsStep({
   const landUseType = watch("landUseType");
   const hasDilapidatedBuilding = watch("hasDilapidatedBuilding");
   const deedStatuses = watch("deedStatuses") ?? [];
+  const villaPosition = watch("villaPosition");
+  const unitPosition = watch("unitPosition");
+  const villaOrientationOptions =
+    villaPosition === VillaPosition.TWO_FRONT
+      ? DUAL_FRONT_ORIENTATION_OPTIONS
+      : CARDINAL_ORIENTATION_OPTIONS;
+  const unitOrientationOptions =
+    unitPosition === UnitPosition.TWO_FRONT
+      ? DUAL_FRONT_ORIENTATION_OPTIONS
+      : CARDINAL_ORIENTATION_OPTIONS;
   const showElevator = !houseOrVilla || villaShowsElevator(villaStructureType);
   const showGuard = !houseOrVilla || villaShowsGuard(villaStructureType);
   const deedLabel = deedStatusesFieldLabel(propertyType);
@@ -873,6 +887,30 @@ export function DetailsStep({
                 )}
               />
             </Field>
+            <Field
+              label="جهت ملک"
+              required={villaPosition === VillaPosition.TWO_FRONT}
+              error={errors.orientation?.message}
+            >
+              <Controller
+                control={control}
+                name="orientation"
+                render={({ field }) => (
+                  <RHFSelect
+                    value={field.value || (SENTINEL as never)}
+                    onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                    placeholder="انتخاب"
+                    options={[
+                      { value: SENTINEL, label: "—" },
+                      ...villaOrientationOptions.map((v) => ({
+                        value: v,
+                        label: PROPERTY_ORIENTATION_LABELS[v],
+                      })),
+                    ]}
+                  />
+                )}
+              />
+            </Field>
           </div>
         </>
       ) : null}
@@ -1109,26 +1147,52 @@ export function DetailsStep({
           />
         </Field>
         {!houseOrVilla ? (
-          <Field label="موقعیت واحد" required={!isQuickEntry} error={errors.unitPosition?.message}>
-            <Controller
-              control={control}
-              name="unitPosition"
-              render={({ field }) => (
-                <RHFSelect
-                  value={field.value || (SENTINEL as never)}
-                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-                  placeholder="انتخاب"
-                  options={[
-                    { value: SENTINEL, label: "—" },
-                    ...Object.values(UnitPosition).map((v) => ({
-                      value: v,
-                      label: UNIT_POSITION_LABELS[v],
-                    })),
-                  ]}
-                />
-              )}
-            />
-          </Field>
+          <>
+            <Field label="موقعیت واحد" required={!isQuickEntry} error={errors.unitPosition?.message}>
+              <Controller
+                control={control}
+                name="unitPosition"
+                render={({ field }) => (
+                  <RHFSelect
+                    value={field.value || (SENTINEL as never)}
+                    onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                    placeholder="انتخاب"
+                    options={[
+                      { value: SENTINEL, label: "—" },
+                      ...UNIT_POSITION_FORM_VALUES.map((v) => ({
+                        value: v,
+                        label: UNIT_POSITION_LABELS[v],
+                      })),
+                    ]}
+                  />
+                )}
+              />
+            </Field>
+            <Field
+              label="جهت ملک"
+              required={unitPosition === UnitPosition.TWO_FRONT}
+              error={errors.orientation?.message}
+            >
+              <Controller
+                control={control}
+                name="orientation"
+                render={({ field }) => (
+                  <RHFSelect
+                    value={field.value || (SENTINEL as never)}
+                    onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                    placeholder="انتخاب"
+                    options={[
+                      { value: SENTINEL, label: "—" },
+                      ...unitOrientationOptions.map((v) => ({
+                        value: v,
+                        label: PROPERTY_ORIENTATION_LABELS[v],
+                      })),
+                    ]}
+                  />
+                )}
+              />
+            </Field>
+          </>
         ) : null}
       </div>
 

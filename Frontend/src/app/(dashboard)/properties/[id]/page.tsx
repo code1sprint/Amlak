@@ -68,6 +68,8 @@ import {
   SHOP_PLACEMENT_LABELS,
   SHOP_TENURE_LABELS,
   UNIT_POSITION_LABELS,
+  PROPERTY_ORIENTATION_LABELS,
+  normalizeLegacyCornerPlacement,
   USER_ROLE_LABELS,
   UTILITIES_PAYER_LABELS,
   VACANCY_STATUS_LABELS,
@@ -114,6 +116,7 @@ import {
   type PreSaleContractStatus,
   type Property,
   type PropertyCondition,
+  type PropertyOrientation,
   type RentContractType,
   type RentPaymentDue,
   type CommercialRentSubject,
@@ -1314,7 +1317,10 @@ function collectExtraDetails(property: Property): {
     );
     push(
       "موقعیت ملک",
-      labeledEnum(property.villaPosition as VillaPosition, VILLA_POSITION_LABELS),
+      labeledEnum(
+        normalizeLegacyCornerPlacement(property.villaPosition as VillaPosition),
+        VILLA_POSITION_LABELS,
+      ),
     );
   } else if (isShop(property.propertyType)) {
     if ((property.shopFrontage ?? 0) > 0) {
@@ -1463,6 +1469,10 @@ function collectExtraDetails(property: Property): {
     );
   }
   push(
+    "جهت ملک",
+    labeledEnum(property.orientation as PropertyOrientation, PROPERTY_ORIENTATION_LABELS),
+  );
+  push(
     property.dealType === DealType.RENT
       ? "زمان تخلیه / تحویل به مستأجر"
       : isShop(property.propertyType)
@@ -1539,7 +1549,7 @@ function MiniMap({
             id: "property",
             lat: lat!,
             lng: lng!,
-            color: "#480010",
+            color: "#9B2C3A",
             title: "موقعیت ملک",
           },
         ]}

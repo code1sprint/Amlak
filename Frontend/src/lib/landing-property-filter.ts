@@ -7,6 +7,7 @@ import type { LandingFeaturedProperty } from "@/types";
 
 export type LandingSearchParams = {
   tab?: string;
+  province?: string;
   city?: string;
   neighborhood?: string;
   type?: string;
@@ -14,6 +15,7 @@ export type LandingSearchParams = {
   area?: string;
   rooms?: string;
   facilities?: string[];
+  q?: string;
 };
 
 const TYPE_ALIASES: Record<string, string[]> = {
@@ -39,11 +41,32 @@ function extractNumbers(label: string): number[] {
   return matches.map(Number).filter((n) => Number.isFinite(n));
 }
 
+function normalizeSearchText(value: string): string {
+  return value
+    .replace(/ي/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/\u200c/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
 function includesLoose(haystack: string, needle: string): boolean {
-  const h = haystack.trim().toLowerCase();
-  const n = needle.trim().toLowerCase();
+  const h = normalizeSearchText(haystack);
+  const n = normalizeSearchText(needle);
   if (!n) return true;
+  if (!h) return false;
   return h.includes(n) || n.includes(h);
+}
+
+function matchesFreeText(p: LandingFeaturedProperty, query: string): boolean {
+  const normalizedQuery = normalizeSearchText(query);
+  if (!normalizedQuery) return true;
+  const tokens = normalizedQuery.split(" ").filter(Boolean);
+  const haystack = normalizeSearchText(
+    [p.title, p.place, p.city, p.province, p.district, p.type].filter(Boolean).join(" "),
+  );
+  return tokens.every((token) => haystack.includes(token));
 }
 
 function matchesType(propertyType: string, selected: string): boolean {
@@ -161,6 +184,14 @@ export function filterLandingProperties(
   return items.filter((p) => {
     if (!matchesDealTab(p, params.tab)) return false;
 
+    if (params.province?.trim()) {
+      const province = params.province.trim();
+      const ok = p.province?.trim()
+        ? includesLoose(p.province, province)
+        : includesLoose(p.place ?? "", province) || includesLoose(p.city ?? "", province);
+      if (!ok) return false;
+    }
+
     if (params.city?.trim()) {
       const city = params.city.trim();
       const ok =
@@ -178,6 +209,10 @@ export function filterLandingProperties(
     }
 
     if (params.type?.trim() && !matchesType(p.type, params.type.trim())) {
+      return false;
+    }
+
+    if (params.q?.trim() && !matchesFreeText(p, params.q)) {
       return false;
     }
 
@@ -211,12 +246,14 @@ export function parseLandingSearchParams(
   const tabRaw = searchParams.get("tab")?.trim() || undefined;
   return {
     tab: tabRaw && tabRaw !== "all" ? tabRaw : undefined,
+    province: searchParams.get("province") ?? undefined,
     city: searchParams.get("city") ?? undefined,
     neighborhood: searchParams.get("neighborhood") ?? undefined,
     type: searchParams.get("type") ?? undefined,
     price: searchParams.get("price") ?? undefined,
     area: searchParams.get("area") ?? undefined,
     rooms: searchParams.get("rooms") ?? undefined,
+    q: searchParams.get("q") ?? undefined,
     facilities: facilitiesRaw
       ? facilitiesRaw.split(",").map((s) => s.trim()).filter(Boolean)
       : [],
@@ -228,12 +265,14 @@ export function buildLandingSearchQuery(
 ): string {
   const q = new URLSearchParams();
   if (params.tab && params.tab !== "all") q.set("tab", params.tab);
+  if (params.province) q.set("province", params.province);
   if (params.city) q.set("city", params.city);
   if (params.neighborhood) q.set("neighborhood", params.neighborhood);
   if (params.type) q.set("type", params.type);
   if (params.price) q.set("price", params.price);
   if (params.area) q.set("area", params.area);
   if (params.rooms) q.set("rooms", params.rooms);
+  if (params.q) q.set("q", params.q);
   if (params.facilities?.length) q.set("facilities", params.facilities.join(","));
   const s = q.toString();
   return s ? `?${s}` : "";
@@ -243,12 +282,57 @@ export function summarizeLandingFilters(params: LandingSearchParams): string[] {
   const chips: string[] = [];
   if (params.tab === "buy") chips.push("خرید");
   if (params.tab === "rent") chips.push("اجاره");
+  if (params.province) chips.push(`استان ${params.province}`);
   if (params.city) chips.push(params.city);
   if (params.neighborhood) chips.push(params.neighborhood);
   if (params.type) chips.push(params.type);
   if (params.price) chips.push(params.price);
   if (params.area) chips.push(params.area);
   if (params.rooms) chips.push(params.rooms);
+  if (params.q) chips.push(params.q);
   for (const f of params.facilities ?? []) chips.push(f);
   return chips;
+}
+
+const CHIP_TYPE_KEYWORDS: { keyword: string; type: string }[] = [
+  { keyword: "آپارتمان", type: "آپارتمان" },
+  { keyword: "ویلا", type: "ویلا" },
+  { keyword: "خانه", type: "ویلا" },
+  { keyword: "دفتر کار", type: "دفتر کار" },
+  { keyword: "اداری", type: "دفتر کار" },
+  { keyword: "دفتر", type: "دفتر کار" },
+  { keyword: "مغازه", type: "مغازه" },
+  { keyword: "زمین", type: "زمین" },
+];
+
+/**
+ * Extracts structured search params from a human-readable chip label
+ * such as "ویلا نیاوران — خرید" or "آپارتمان سعادت‌آباد".
+ */
+export function parseSearchChipQuery(
+  label: string,
+  fallbackTab?: string,
+): LandingSearchParams {
+  let rest = label.replace(/[—–-]/g, " ").trim();
+  let tab = fallbackTab;
+
+  if (/اجاره|رهن/.test(rest)) {
+    tab = "rent";
+    rest = rest.replace(/اجاره|رهن/g, " ");
+  } else if (/خرید|فروش/.test(rest)) {
+    tab = "buy";
+    rest = rest.replace(/خرید|فروش/g, " ");
+  }
+
+  let type: string | undefined;
+  for (const entry of CHIP_TYPE_KEYWORDS) {
+    if (rest.includes(entry.keyword)) {
+      type = entry.type;
+      rest = rest.replace(entry.keyword, " ");
+      break;
+    }
+  }
+
+  const q = rest.replace(/\s+/g, " ").trim() || undefined;
+  return { tab, type, q };
 }

@@ -151,6 +151,7 @@ describe("Classic Navy dark-mode contrast regressions", () => {
       "utf8",
     );
     assert.match(loginSource, /brand-hero-surface/);
+    assert.match(cssSource, /\.dark\s+\.brand-hero-surface/);
     assert.match(cssSource, /\.dark\[data-palette="navy"\]\s+\.brand-hero-surface/);
   });
 

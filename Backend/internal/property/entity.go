@@ -233,6 +233,7 @@ type Property struct {
 	GuardPhone        string
 	PropertyCondition string
 	UnitPosition      string
+	Orientation       string
 
 	DeedStatuses   []string
 	DeliveryStatus string

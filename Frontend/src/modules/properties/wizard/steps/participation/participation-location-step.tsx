@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import { Controller, type UseFormReturn, useFieldArray } from "react-hook-form";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 
@@ -7,7 +8,11 @@ import {
   LAND_POSITION_LABELS,
   OWNERSHIP_MODEL_LABELS,
   TEHRAN_DISTRICTS,
-  IRANIAN_CITIES,
+  IRAN_PROVINCE_NAMES,
+  getCitiesForProvince,
+  CARDINAL_ORIENTATION_OPTIONS,
+  DUAL_FRONT_ORIENTATION_OPTIONS,
+  PROPERTY_ORIENTATION_LABELS,
 } from "@/constants";
 import { LandPosition, OwnershipModel } from "@/types";
 import { Button } from "@/components/ui/button";
@@ -30,8 +35,21 @@ export function ParticipationLocationStep({
   const {
     register,
     control,
+    watch,
+    setValue,
     formState: { errors },
   } = form;
+  const province = watch("province");
+  const city = watch("city");
+  const participationLandPosition = watch("participation.landPosition");
+  const cities = React.useMemo(
+    () => getCitiesForProvince(province || ""),
+    [province],
+  );
+  const orientationOptions =
+    participationLandPosition === LandPosition.TWO_FRONT
+      ? DUAL_FRONT_ORIENTATION_OPTIONS
+      : CARDINAL_ORIENTATION_OPTIONS;
   const pErrors = errors.participation;
 
   return (
@@ -47,6 +65,27 @@ export function ParticipationLocationStep({
 
       <SectionTitle title="اطلاعات موقعیت ملک" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label="استان" error={errors.province?.message}>
+          <Controller
+            control={control}
+            name="province"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => {
+                  const next = v === SENTINEL ? "" : v;
+                  field.onChange(next);
+                  setValue("city", "", { shouldDirty: true, shouldValidate: true });
+                }}
+                placeholder="انتخاب استان"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...IRAN_PROVINCE_NAMES.map((p) => ({ value: p, label: p })),
+                ]}
+              />
+            )}
+          />
+        </Field>
         <Field label="شهر" required error={errors.city?.message}>
           <Controller
             control={control}
@@ -55,31 +94,38 @@ export function ParticipationLocationStep({
               <RHFSelect
                 value={field.value || (SENTINEL as never)}
                 onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-                placeholder="انتخاب شهر"
+                placeholder={province ? "انتخاب شهر" : "ابتدا استان را انتخاب کنید"}
                 options={[
                   { value: SENTINEL, label: "—" },
-                  ...IRANIAN_CITIES.map((c) => ({ value: c, label: c })),
+                  ...cities.map((c) => ({ value: c, label: c })),
                 ]}
               />
             )}
           />
         </Field>
-        <Field label="منطقه" required error={errors.district?.message}>
-          <Controller
-            control={control}
-            name="district"
-            render={({ field }) => (
-              <RHFSelect
-                value={field.value || (SENTINEL as never)}
-                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-                placeholder="انتخاب منطقه"
-                options={[
-                  { value: SENTINEL, label: "—" },
-                  ...TEHRAN_DISTRICTS.map((d) => ({ value: d, label: d })),
-                ]}
-              />
-            )}
-          />
+        <Field label="محدوده / منطقه" required error={errors.district?.message}>
+          {city === "تهران" ? (
+            <Controller
+              control={control}
+              name="district"
+              render={({ field }) => (
+                <RHFSelect
+                  value={field.value || (SENTINEL as never)}
+                  onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                  placeholder="انتخاب منطقه"
+                  options={[
+                    { value: SENTINEL, label: "—" },
+                    ...TEHRAN_DISTRICTS.map((d) => ({ value: d, label: d })),
+                  ]}
+                />
+              )}
+            />
+          ) : (
+            <Input
+              placeholder="نام محدوده / محله"
+              {...register("district")}
+            />
+          )}
         </Field>
         <Field label="محله" htmlFor="neighborhood" error={pErrors?.neighborhood?.message}>
           <Input id="neighborhood" placeholder="اختیاری" {...register("participation.neighborhood")} />
@@ -125,6 +171,30 @@ export function ParticipationLocationStep({
                   ...Object.values(LandPosition).map((v) => ({
                     value: v,
                     label: LAND_POSITION_LABELS[v],
+                  })),
+                ]}
+              />
+            )}
+          />
+        </Field>
+        <Field
+          label="جهت زمین"
+          required={participationLandPosition === LandPosition.TWO_FRONT}
+          error={errors.orientation?.message}
+        >
+          <Controller
+            control={control}
+            name="orientation"
+            render={({ field }) => (
+              <RHFSelect
+                value={field.value || (SENTINEL as never)}
+                onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                placeholder="انتخاب"
+                options={[
+                  { value: SENTINEL, label: "—" },
+                  ...orientationOptions.map((v) => ({
+                    value: v,
+                    label: PROPERTY_ORIENTATION_LABELS[v],
                   })),
                 ]}
               />

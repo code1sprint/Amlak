@@ -54,6 +54,7 @@ import {
   PetsAllowed,
   PreSaleContractStatus,
   PropertyCondition,
+  PropertyOrientation,
   PropertyStatus,
   PropertyType,
   RecipientStatus,
@@ -125,6 +126,7 @@ export {
   PetsAllowed,
   PreSaleContractStatus,
   PropertyCondition,
+  PropertyOrientation,
   PropertyStatus,
   PropertyType,
   RecipientStatus,
@@ -1006,9 +1008,52 @@ export const UNIT_POSITION_LABELS: Record<UnitPosition, string> = {
   [UnitPosition.SOUTH]: "جنوبی",
   [UnitPosition.EAST]: "شرقی",
   [UnitPosition.WEST]: "غربی",
+  [UnitPosition.TWO_FRONT]: "دوکله",
   [UnitPosition.CORNER]: "نبش",
+  [UnitPosition.THREE_CORNER]: "سه نبش",
   [UnitPosition.CENTER]: "میانی",
 };
+
+/** Geometric unit positions shown in the form (cardinal directions live in PropertyOrientation). */
+export const UNIT_POSITION_FORM_VALUES: UnitPosition[] = [
+  UnitPosition.CENTER,
+  UnitPosition.TWO_FRONT,
+  UnitPosition.CORNER,
+  UnitPosition.THREE_CORNER,
+];
+
+export const PROPERTY_ORIENTATION_LABELS: Record<PropertyOrientation, string> = {
+  [PropertyOrientation.NORTH]: "شمالی",
+  [PropertyOrientation.SOUTH]: "جنوبی",
+  [PropertyOrientation.EAST]: "شرقی",
+  [PropertyOrientation.WEST]: "غربی",
+  [PropertyOrientation.NORTH_SOUTH]: "شمالی - جنوبی",
+  [PropertyOrientation.EAST_WEST]: "شرقی - غربی",
+};
+
+/** Cardinal orientation choices for standard parcels/buildings. */
+export const CARDINAL_ORIENTATION_OPTIONS: PropertyOrientation[] = [
+  PropertyOrientation.NORTH,
+  PropertyOrientation.SOUTH,
+  PropertyOrientation.EAST,
+  PropertyOrientation.WEST,
+];
+
+/** Orientation choices shown when a property is دوکله (two-front). */
+export const DUAL_FRONT_ORIENTATION_OPTIONS: PropertyOrientation[] = [
+  PropertyOrientation.NORTH,
+  PropertyOrientation.SOUTH,
+  PropertyOrientation.EAST,
+  PropertyOrientation.WEST,
+  PropertyOrientation.NORTH_SOUTH,
+  PropertyOrientation.EAST_WEST,
+];
+
+/** Maps legacy TWO_CORNER ("دونبش") stored values to CORNER ("نبش"). */
+export function normalizeLegacyCornerPlacement<T extends string>(value: T | "" | undefined): T | "" {
+  if (!value) return "";
+  return (value === "TWO_CORNER" ? "CORNER" : value) as T;
+}
 
 export const VILLA_STRUCTURE_TYPE_LABELS: Record<VillaStructureType, string> = {
   [VillaStructureType.INDEPENDENT]: "ویلایی مستقل",
@@ -1031,14 +1076,14 @@ export const INDUSTRIAL_STRUCTURE_TYPE_LABELS: Record<
 
 export const VILLA_POSITION_LABELS: Record<VillaPosition, string> = {
   [VillaPosition.TWO_FRONT]: "دوکله",
-  [VillaPosition.TWO_CORNER]: "دونبش",
+  [VillaPosition.CORNER]: "نبش",
   [VillaPosition.THREE_CORNER]: "سه نبش",
 };
 
 export const LAND_PLACEMENT_LABELS: Record<LandPlacement, string> = {
   [LandPlacement.ONE_SIDE]: "یک‌بر",
   [LandPlacement.TWO_FRONT]: "دوکله",
-  [LandPlacement.TWO_CORNER]: "دونبش",
+  [LandPlacement.CORNER]: "نبش",
   [LandPlacement.THREE_CORNER]: "سه نبش",
 };
 
@@ -1108,7 +1153,7 @@ export const SHOP_PLACEMENT_LABELS: Record<ShopPlacement, string> = {
   [ShopPlacement.MAIN_STREET]: "بر خیابان اصلی",
   [ShopPlacement.ALLEY]: "داخل کوچه",
   [ShopPlacement.CORNER]: "نبش",
-  [ShopPlacement.TWO_CORNER]: "دونبش",
+  [ShopPlacement.THREE_CORNER]: "سه نبش",
   [ShopPlacement.MALL]: "داخل پاساژ یا مجتمع",
 };
 
@@ -1192,7 +1237,9 @@ export const LAND_POSITION_LABELS: Record<LandPosition, string> = {
   [LandPosition.ONE_SIDE]: "یک‌بر",
   [LandPosition.TWO_SIDE]: "دوبر",
   [LandPosition.THREE_SIDE]: "سه‌بر",
+  [LandPosition.TWO_FRONT]: "دوکله",
   [LandPosition.CORNER]: "نبش",
+  [LandPosition.THREE_CORNER]: "سه نبش",
   [LandPosition.DEAD_END]: "بن‌بست",
 };
 

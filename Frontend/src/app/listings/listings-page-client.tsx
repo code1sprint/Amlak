@@ -106,12 +106,14 @@ function ListingsResults({
     };
     if (chip === "خرید" && next.tab === "buy") next.tab = undefined;
     else if (chip === "اجاره" && next.tab === "rent") next.tab = undefined;
+    else if (next.province && chip === `استان ${next.province}`) next.province = undefined;
     else if (chip === next.city) next.city = undefined;
     else if (chip === next.neighborhood) next.neighborhood = undefined;
     else if (chip === next.type) next.type = undefined;
     else if (chip === next.price) next.price = undefined;
     else if (chip === next.area) next.area = undefined;
     else if (chip === next.rooms) next.rooms = undefined;
+    else if (chip === next.q) next.q = undefined;
     else if (next.facilities?.includes(chip)) {
       next.facilities = next.facilities.filter((f) => f !== chip);
     }
@@ -208,9 +210,9 @@ function ListingsResults({
             {chips.length > 0 ? (
               <Reveal delay={0.05} className="mt-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  {chips.map((chip) => (
+                  {chips.map((chip, idx) => (
                     <button
-                      key={chip}
+                      key={`${idx}-${chip}`}
                       type="button"
                       onClick={() => removeChip(chip)}
                       className="inline-flex items-center gap-1.5 rounded-full border border-[var(--chart-blue)]/30 bg-[var(--chart-blue)]/10 px-3 py-1 text-xs font-medium text-[var(--chart-blue)] transition-colors hover:bg-[var(--chart-blue)]/15"

@@ -75,18 +75,24 @@ export function ChristmasSnow() {
     let lastTime = performance.now();
     let elapsed = 0;
 
+    const FRAME_INTERVAL_MS = 1000 / 30;
+
     const resize = () => {
       width = window.innerWidth;
       height = window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // 1x DPR is visually indistinguishable for soft snowflakes and cuts fill area by up to 4x.
+      canvas.width = Math.floor(width);
+      canvas.height = Math.floor(height);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       flakes = createSnowflakes(getSnowflakeCount(width), width, height);
     };
 
     const drawFrame = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+      rafId = window.requestAnimationFrame(drawFrame);
+      const elapsedMs = now - lastTime;
+      if (elapsedMs < FRAME_INTERVAL_MS) return;
+
+      const dt = Math.min(0.05, Math.max(0.001, elapsedMs / 1000));
       lastTime = now;
       elapsed += dt;
 
@@ -99,8 +105,6 @@ export function ChristmasSnow() {
         ctx.fillStyle = getSnowflakeFillStyle(isDark, flake.opacity);
         ctx.fill();
       }
-
-      rafId = window.requestAnimationFrame(drawFrame);
     };
 
     resize();

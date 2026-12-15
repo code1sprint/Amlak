@@ -4,6 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
+import { useTheme } from "next-themes";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDownIcon, ChevronLeftIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -54,20 +55,47 @@ import {
 import { resolveNavIcon } from "@/components/layout/nav-icons";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { ChristmasLogoAccent } from "@/components/layout/christmas-decor";
+import { resolveChristmasSidebarHeaderSrc } from "@/components/layout/christmas-decor-utils";
+import { resolveAgencyBrandTokens } from "@/lib/brand-color";
 import { useMounted } from "@/hooks/use-mounted";
 import { useAgency } from "@/components/agency-provider";
 import { resolveMediaUrl } from "@/utils/media";
 
 const COLLAPSED_GROUPS_STORAGE_KEY = "amlak_sidebar_collapsed_groups";
 
+function subscribePaletteAttr(callback: () => void) {
+  if (typeof document === "undefined") return () => {};
+  const observer = new MutationObserver(callback);
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-palette"],
+  });
+  return () => observer.disconnect();
+}
+
+function getPaletteAttrSnapshot(): "navy" | null {
+  if (typeof document === "undefined") return null;
+  return document.documentElement.dataset.palette === "navy" ? "navy" : null;
+}
+
 /** Shared brand/logo block rendered at the top of the sidebar. */
 function Brand({ collapsed }: { collapsed: boolean }) {
   const { agency } = useAgency();
   const mounted = useMounted();
+  const { resolvedTheme } = useTheme();
   const christmasTheme = useUIStore((s) => s.christmasTheme);
   const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
+  const isDark = mounted && resolvedTheme === "dark";
+  const domPalette = React.useSyncExternalStore(
+    subscribePaletteAttr,
+    getPaletteAttrSnapshot,
+    () => null,
+  );
+  const palette =
+    domPalette ?? resolveAgencyBrandTokens(agency.primaryColor).palette;
 
   if (isFestive && !collapsed) {
+    const headerSrc = resolveChristmasSidebarHeaderSrc({ isDark, palette });
     return (
       <Link
         href="/dashboard"
@@ -75,10 +103,10 @@ function Brand({ collapsed }: { collapsed: boolean }) {
         className="mx-auto block w-[164px] rounded-lg transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
       >
         <Image
-          src="/Images/christmas-sidebar-header-v7.webp"
+          src={headerSrc}
           alt="پنل املاک پالیز"
-          width={1001}
-          height={252}
+          width={isDark ? 1001 : 1024}
+          height={isDark ? 252 : 256}
           priority
           className="block h-auto w-full object-contain drop-shadow-xs"
         />

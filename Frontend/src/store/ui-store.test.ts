@@ -13,6 +13,16 @@ test("useUIStore defaults christmasTheme to true and toggles cleanly", () => {
   assert.equal(useUIStore.getState().christmasTheme, true);
 });
 
+test("useUIStore defaults christmasMusic to true and toggles cleanly", () => {
+  assert.equal(useUIStore.getState().christmasMusic, true);
+
+  useUIStore.getState().toggleChristmasMusic();
+  assert.equal(useUIStore.getState().christmasMusic, false);
+
+  useUIStore.getState().setChristmasMusic(true);
+  assert.equal(useUIStore.getState().christmasMusic, true);
+});
+
 test("resolveEffectiveFestiveMode returns false before mount to prevent hydration mismatch", () => {
   assert.equal(resolveEffectiveFestiveMode(false, true), false);
   assert.equal(resolveEffectiveFestiveMode(false, false), false);

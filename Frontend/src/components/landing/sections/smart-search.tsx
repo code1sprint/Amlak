@@ -9,7 +9,79 @@ import { Reveal, StaggerGroup, StaggerItem } from "@/components/landing/motion/p
 import { LandingSearchForm } from "@/components/landing/landing-search-form";
 import { useLandingContent } from "@/components/landing-content-provider";
 import { HighlightTitle } from "@/lib/landing-icons";
-import { buildLandingSearchQuery } from "@/lib/landing-property-filter";
+import {
+  buildLandingSearchQuery,
+  parseSearchChipQuery,
+  summarizeLandingFilters,
+  type LandingSearchParams,
+} from "@/lib/landing-property-filter";
+
+const RECENT_STORAGE_KEY = "amlak_landing_recent_searches";
+const MAX_RECENT_ITEMS = 5;
+
+type StoredRecentSearch = {
+  label: string;
+  params: LandingSearchParams;
+};
+
+const EMPTY_RECENT: StoredRecentSearch[] = [];
+let cachedRaw: string | null = null;
+let cachedParsed: StoredRecentSearch[] = EMPTY_RECENT;
+const recentListeners = new Set<() => void>();
+
+function readStoredRecent(): StoredRecentSearch[] {
+  if (typeof window === "undefined") return EMPTY_RECENT;
+  try {
+    const raw = window.localStorage.getItem(RECENT_STORAGE_KEY);
+    if (raw === cachedRaw) return cachedParsed;
+    cachedRaw = raw;
+    if (!raw) {
+      cachedParsed = EMPTY_RECENT;
+      return EMPTY_RECENT;
+    }
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      cachedParsed = EMPTY_RECENT;
+      return EMPTY_RECENT;
+    }
+    cachedParsed = parsed.filter(
+      (item): item is StoredRecentSearch =>
+        Boolean(item && typeof item.label === "string" && item.params && typeof item.params === "object"),
+    );
+    return cachedParsed;
+  } catch {
+    return EMPTY_RECENT;
+  }
+}
+
+function subscribeRecent(callback: () => void): () => void {
+  recentListeners.add(callback);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === RECENT_STORAGE_KEY) callback();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    recentListeners.delete(callback);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+function saveStoredRecent(params: LandingSearchParams): void {
+  const chips = summarizeLandingFilters(params);
+  if (chips.length === 0) return;
+  const label = chips.join(" · ");
+  const prev = readStoredRecent().filter((item) => item.label !== label);
+  const next = [{ label, params }, ...prev].slice(0, MAX_RECENT_ITEMS);
+  try {
+    const serialized = JSON.stringify(next);
+    window.localStorage.setItem(RECENT_STORAGE_KEY, serialized);
+    cachedRaw = serialized;
+    cachedParsed = next;
+    for (const listener of recentListeners) listener();
+  } catch {
+    // Ignore storage quota / privacy mode errors.
+  }
+}
 
 export function SmartSearchSection() {
   const router = useRouter();
@@ -17,15 +89,27 @@ export function SmartSearchSection() {
   const search = content.smartSearch;
   const tabs = search.tabs?.length ? search.tabs : [{ id: "buy", label: "خرید" }];
   const [tabHint, setTabHint] = React.useState(tabs[0]?.id ?? "buy");
+  const storedRecent = React.useSyncExternalStore(
+    subscribeRecent,
+    readStoredRecent,
+    () => EMPTY_RECENT,
+  );
 
-  function applyRecent(label: string) {
-    const lower = label.toLowerCase();
-    const nextTab = lower.includes("اجاره")
-      ? "rent"
-      : lower.includes("خرید")
-        ? "buy"
-        : tabHint;
-    router.push(`/listings${buildLandingSearchQuery({ tab: nextTab })}`);
+  const recentItems: StoredRecentSearch[] = React.useMemo(() => {
+    if (storedRecent.length > 0) return storedRecent;
+    return search.recentSearches.map((label) => ({
+      label,
+      params: parseSearchChipQuery(label, tabHint),
+    }));
+  }, [storedRecent, search.recentSearches, tabHint]);
+
+  function applyParams(params: LandingSearchParams) {
+    if (params.tab) setTabHint(params.tab);
+    router.push(`/listings${buildLandingSearchQuery(params)}`);
+  }
+
+  function applyChip(label: string) {
+    applyParams(parseSearchChipQuery(label, tabHint));
   }
 
   return (
@@ -56,8 +140,8 @@ export function SmartSearchSection() {
             search={search}
             layoutId="search-tab-pill"
             onSubmit={(params) => {
-              if (params.tab) setTabHint(params.tab);
-              router.push(`/listings${buildLandingSearchQuery(params)}`);
+              saveStoredRecent(params);
+              applyParams(params);
             }}
           />
         </Reveal>
@@ -69,14 +153,14 @@ export function SmartSearchSection() {
                 <Clock className="size-4 text-muted-foreground" /> {search.recentLabel}
               </p>
               <div className="flex flex-wrap gap-2">
-                {search.recentSearches.map((s) => (
+                {recentItems.map((item) => (
                   <button
-                    key={s}
+                    key={item.label}
                     type="button"
-                    onClick={() => applyRecent(s)}
+                    onClick={() => applyParams(item.params)}
                     className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/40 px-3 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    {s}
+                    {item.label}
                   </button>
                 ))}
               </div>
@@ -92,7 +176,7 @@ export function SmartSearchSection() {
                   <StaggerItem key={s}>
                     <button
                       type="button"
-                      onClick={() => applyRecent(s)}
+                      onClick={() => applyChip(s)}
                       className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-muted/40 px-3 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
                     >
                       <Search className="size-3" /> {s}

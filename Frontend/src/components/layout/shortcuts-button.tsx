@@ -36,7 +36,7 @@ export function ShortcutsButton() {
         />
         <TooltipContent side="bottom" sideOffset={8} align="center">
           <span>کلیدهای میانبر</span>
-          <kbd className="ms-1.5 px-1.5 py-0.5 text-[10px] font-mono rounded bg-muted border border-border">
+          <kbd className="ms-1.5 px-1.5 py-0.5 text-[10px] font-mono rounded bg-background/15 text-background border border-background/25">
             ?
           </kbd>
         </TooltipContent>

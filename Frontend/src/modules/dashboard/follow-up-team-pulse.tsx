@@ -110,12 +110,12 @@ export function FollowUpTeamPulse({
           <div className="flex flex-wrap gap-2">
             <Link
               href="/follow-ups"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive"
+              className="inline-flex items-center gap-1.5 rounded-lg badge-destructive px-2.5 py-1 text-xs font-medium"
             >
               <TriangleAlertIcon className="size-3.5" />
               {toPersianDigits(overdueTotal)} سررسید گذشته
             </Link>
-            <span className="inline-flex items-center rounded-lg bg-success/10 px-2.5 py-1 text-xs font-medium text-success">
+            <span className="inline-flex items-center rounded-lg badge-success px-2.5 py-1 text-xs font-medium">
               {toPersianDigits(completedWeek)} تکمیل این هفته
             </span>
           </div>

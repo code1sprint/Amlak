@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { format as formatGregorian } from "date-fns";
 
 import { formatJalali, toPersianDigits } from "@/lib/jalali";
@@ -29,35 +28,8 @@ function useLiveNow(): Date {
   return now;
 }
 
-/** Single glyph: digits roll up/out, colon stays static. */
-function RollingChar({ char }: { char: string }) {
-  if (char === ":") {
-    return (
-      <span className="inline-flex w-[0.28em] shrink-0 justify-center text-muted-foreground/50" aria-hidden>
-        :
-      </span>
-    );
-  }
-
-  return (
-    <span className="relative inline-flex h-[1em] w-[0.58em] shrink-0 items-center justify-center overflow-hidden">
-      <AnimatePresence initial={false}>
-        <motion.span
-          key={char}
-          initial={{ y: "100%", opacity: 0.4 }}
-          animate={{ y: "0%", opacity: 1 }}
-          exit={{ y: "-100%", opacity: 0 }}
-          transition={{ duration: 0.7, ease: [0.33, 1, 0.32, 1] }}
-          className="absolute inset-0 flex items-center justify-center"
-        >
-          {char}
-        </motion.span>
-      </AnimatePresence>
-    </span>
-  );
-}
-
-function RollingTime({ value, className }: { value: string; className?: string }) {
+/** Lightweight tabular clock display without per-second DOM node churn. */
+function StaticTime({ value, className }: { value: string; className?: string }) {
   return (
     <span
       className={cn(
@@ -66,9 +38,7 @@ function RollingTime({ value, className }: { value: string; className?: string }
       )}
       dir="ltr"
     >
-      {Array.from(value).map((char, index) => (
-        <RollingChar key={index} char={char} />
-      ))}
+      {value}
     </span>
   );
 }
@@ -80,6 +50,19 @@ function RollingTime({ value, className }: { value: string; className?: string }
 export function PanelDateTime({ className }: { className?: string }) {
   const mounted = useMounted();
   const now = useLiveNow();
+
+  const dayKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+  const dateLabels = React.useMemo(
+    () => ({
+      weekday: formatJalali(now, "EEEE"),
+      jalaliDay: formatJalali(now, "d MMMM"),
+      jalaliYear: formatJalali(now, "yyyy"),
+      jalaliLong: formatJalali(now, "EEEE d MMMM yyyy"),
+      gregorian: formatGregorian(now, "yyyy/MM/dd"),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [dayKey],
+  );
 
   if (!mounted) {
     return (
@@ -96,11 +79,7 @@ export function PanelDateTime({ className }: { className?: string }) {
 
   const latinTime = formatGregorian(now, "HH:mm:ss");
   const time = toPersianDigits(latinTime);
-  const weekday = formatJalali(now, "EEEE");
-  const jalaliDay = formatJalali(now, "d MMMM");
-  const jalaliYear = formatJalali(now, "yyyy");
-  const jalaliLong = formatJalali(now, "EEEE d MMMM yyyy");
-  const gregorian = formatGregorian(now, "yyyy/MM/dd");
+  const { weekday, jalaliDay, jalaliYear, jalaliLong, gregorian } = dateLabels;
 
   return (
     <div
@@ -114,7 +93,7 @@ export function PanelDateTime({ className }: { className?: string }) {
       )}
     >
       <time dateTime={now.toISOString()} className="leading-none">
-        <RollingTime value={time} />
+        <StaticTime value={time} />
       </time>
 
       <span

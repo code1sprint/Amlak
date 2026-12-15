@@ -10,6 +10,11 @@ import { Reveal, Counter } from "@/components/landing/motion/primitives";
 import { AuroraBackground, GridBackdrop } from "@/components/landing/effects/ambient";
 import { MiniPropertyCard } from "@/components/landing/mockup/property-card";
 import { useLandingContent } from "@/components/landing-content-provider";
+import {
+  buildLandingSearchQuery,
+  parseSearchChipQuery,
+  type LandingSearchParams,
+} from "@/lib/landing-property-filter";
 import { resolveMediaUrl } from "@/utils/media";
 
 const AVATAR_COLORS = [
@@ -35,16 +40,18 @@ function HeroSearch() {
   const [place, setPlace] = React.useState("");
   const [typeQuery, setTypeQuery] = React.useState("");
 
-  function goListings(extra?: { city?: string; type?: string; tab?: string }) {
-    const q = new URLSearchParams();
-    const nextTab = extra?.tab ?? tab;
-    if (nextTab) q.set("tab", nextTab);
-    const city = (extra?.city ?? place).trim();
-    if (city) q.set("city", city);
-    const type = (extra?.type ?? typeQuery).trim();
-    if (type) q.set("type", type);
-    const s = q.toString();
-    router.push(s ? `/listings?${s}` : "/listings");
+  function goListings(extra?: LandingSearchParams) {
+    if (extra) {
+      const qs = buildLandingSearchQuery({ tab, ...extra });
+      router.push(`/listings${qs}`);
+      return;
+    }
+    const qs = buildLandingSearchQuery({
+      tab,
+      q: place.trim() || undefined,
+      type: typeQuery.trim() || undefined,
+    });
+    router.push(`/listings${qs}`);
   }
 
   return (
@@ -117,7 +124,7 @@ function HeroSearch() {
           <button
             key={s}
             type="button"
-            onClick={() => goListings({ city: s })}
+            onClick={() => goListings(parseSearchChipQuery(s, tab))}
             className="rounded-full border border-border/60 bg-card/50 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
           >
             {s}

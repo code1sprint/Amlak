@@ -114,3 +114,20 @@ export function splitFestiveBrandName(name: string): {
   }
   return { prefix: "پنل", highlight: cleaned };
 }
+
+/**
+ * Resolves the seasonal sidebar header image path for the active light/dark mode
+ * and agency color palette (`navy` vs default `burgundy`).
+ */
+export function resolveChristmasSidebarHeaderSrc(options: {
+  isDark: boolean;
+  palette?: "burgundy" | "navy" | null;
+}): string {
+  if (options.isDark) {
+    return "/Images/christmas-sidebar-header-v7.webp";
+  }
+  if (options.palette === "navy") {
+    return "/Images/christmas-sidebar-header-navy.webp";
+  }
+  return "/Images/christmas-sidebar-header-burgundy.webp";
+}

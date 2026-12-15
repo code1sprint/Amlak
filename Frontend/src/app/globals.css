@@ -8,9 +8,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-vazirmatn), ui-monospace, monospace;
-  --font-heading: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-dana), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-dana), ui-monospace, monospace;
+  --font-heading: var(--font-doran), var(--font-dana), ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -213,8 +213,8 @@
   --accent: var(--brand-tint);
   --accent-foreground: oklch(0.95 0.008 20);
 
-  --destructive: oklch(0.58 0.16 18);
-  --destructive-foreground: oklch(0.985 0.004 20);
+  --destructive: oklch(0.72 0.15 18);
+  --destructive-foreground: oklch(0.16 0.015 15);
   --success: oklch(0.55 0.12 161);
   --success-foreground: oklch(0.985 0.004 160);
   --warning: oklch(0.68 0.13 70);
@@ -265,6 +265,13 @@
   --sidebar-accent-foreground: oklch(0.95 0.008 20);
   --sidebar-border: oklch(1 0.01 18 / 12%);
   --sidebar-ring: oklch(0.62 0.10 24);
+}
+
+/* Keep dark-mode hero/auth surfaces rich deep burgundy so inverted white logos stay legible. */
+.dark .brand-hero-surface {
+  --brand-primary: var(--agency-brand-primary, oklch(0.22 0.088 16.9));
+  --brand-secondary: oklch(0.31 0.098 22);
+  --primary-foreground: oklch(0.985 0.004 20);
 }
 
 /*
@@ -402,36 +409,33 @@
   }
   html {
     @apply font-sans;
-    font-family: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-dana), ui-sans-serif, system-ui, sans-serif;
     /*
-     * Vazirmatn ss01 = Farsi Digits (Latin/Arabic → Persian glyphs).
-     * Do NOT set font-variant-numeric: lining-nums — its `lnum` feature
-     * remaps only 6/8 to *.pnum variants that ss01 does not cover, so those
-     * two digits stay Latin while the rest look Persian.
+     * Dana Pro ss02 = Farsi Digits (Latin/Arabic → Persian glyphs).
      */
-    font-feature-settings: "ss01";
+    font-feature-settings: "ss02";
     font-weight: 400;
   }
   body {
     /* Base UI Drawer overlay needs a positioned body on iOS Safari. */
     position: relative;
     @apply bg-background text-foreground;
-    font-family: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-dana), ui-sans-serif, system-ui, sans-serif;
     font-weight: 400;
-    line-height: 1.6;
+    line-height: 1.65;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  /* Headings — Vazirmatn Bold for a clear, scannable hierarchy. */
+  /* Headings — Doran for architectural luxury hierarchy, falling back to Dana. */
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-vazirmatn), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-doran), var(--font-dana), ui-sans-serif, system-ui, sans-serif;
     font-weight: 700;
-    line-height: 1.4;
+    line-height: 1.35;
   }
   h1 { font-weight: 800; }
   h2 { font-weight: 700; }
-  h3 { font-weight: 600; }
+  h3 { font-weight: 700; }
   /* Form labels — Medium for legibility & emphasis. */
   label {
     font-weight: 500;
@@ -458,8 +462,8 @@
 }
 
 /* ============================================================================
- * Typography utilities — semantic weight scale (Vazirmatn)
- *   • font-heading → display/titles
+ * Typography utilities — semantic weight scale (Dana Pro + Doran headings)
+ *   • font-heading → Doran display/titles
  *   • text-label   → buttons, badges, table headers, links (Medium)
  *   • text-body    → paragraphs & descriptions (Regular)
  *   • text-display → large hero numbers (Bold)
@@ -498,6 +502,10 @@
   .text-display {
     font-weight: 700;
     letter-spacing: -0.01em;
+  }
+  /* Dana Pro ss03 = tabular/monospace Persian numerals for tables & prices. */
+  .tabular-nums {
+    font-feature-settings: "ss02", "ss03";
   }
   /* Emphasised interactive links. */
   a.link,

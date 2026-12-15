@@ -71,13 +71,15 @@ var landSuitabilitiesByUse = map[string][]string{
 const (
 	LandPlacementOneSide     = "ONE_SIDE"
 	LandPlacementTwoFront    = VillaPositionTwoFront
-	LandPlacementTwoCorner   = VillaPositionTwoCorner
+	LandPlacementCorner      = VillaPositionCorner
+	LandPlacementTwoCorner   = VillaPositionTwoCorner // Legacy alias for CORNER
 	LandPlacementThreeCorner = VillaPositionThreeCorner
 )
 
 var validLandPlacements = []string{
 	LandPlacementOneSide,
 	LandPlacementTwoFront,
+	LandPlacementCorner,
 	LandPlacementTwoCorner,
 	LandPlacementThreeCorner,
 }

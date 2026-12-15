@@ -38,6 +38,7 @@ import {
   PetsAllowed,
   PreSaleContractStatus,
   PropertyCondition,
+  PropertyOrientation,
   PropertyStatus,
   PropertyType,
   RentContractType,
@@ -63,6 +64,7 @@ import {
 } from "@/utils/phone";
 import {
   BUILDING_YEAR_SPAN,
+  normalizeLegacyCornerPlacement,
   LAND_SUITABILITIES_BY_USE,
   PRE_SALE_DELIVERY_YEAR_HORIZON,
   amenityGroupsForPropertyType,
@@ -377,6 +379,7 @@ export const propertyWizardSchema = z
     guardPhone: optionalIranMobile,
     propertyCondition: emptyableEnum(Object.values(PropertyCondition)),
     unitPosition: emptyableEnum(Object.values(UnitPosition)),
+    orientation: emptyableEnum(Object.values(PropertyOrientation)),
 
     deedStatuses: z.array(z.enum(Object.values(DeedStatus) as [DeedStatus, ...DeedStatus[]])).default([]),
     deliveryStatus: emptyableEnum(Object.values(DeliveryStatus)),
@@ -434,6 +437,9 @@ export const propertyWizardSchema = z
         { allowZero: false },
       );
       requireEnum(p.landPosition, ctx, ["participation", "landPosition"], "موقعیت زمین الزامی است");
+      if (p.landPosition === LandPosition.TWO_FRONT) {
+        requireEnum(data.orientation, ctx, ["orientation"], "در حالت دوکله، جهت زمین الزامی است");
+      }
 
       // Essential agreement metrics
       requireEnum(p.permitStatus, ctx, ["participation", "permitStatus"], "وضعیت مجوز الزامی است");
@@ -656,6 +662,9 @@ export const propertyWizardSchema = z
         );
         requireEnum(data.villaPosition, ctx, ["villaPosition"], "موقعیت ملک الزامی است");
       }
+      if (data.villaPosition === VillaPosition.TWO_FRONT) {
+        requireEnum(data.orientation, ctx, ["orientation"], "در حالت دوکله، جهت ملک الزامی است");
+      }
     }
     if (land) {
       if (!isSaleOrRent) {
@@ -715,6 +724,9 @@ export const propertyWizardSchema = z
           });
         }
         requireEnum(data.landPlacement, ctx, ["landPlacement"], "موقعیت قرارگیری الزامی است");
+      }
+      if (data.landPlacement === LandPlacement.TWO_FRONT) {
+        requireEnum(data.orientation, ctx, ["orientation"], "در حالت دوکله، جهت زمین الزامی است");
       }
       requireEnum(data.landUseType, ctx, ["landUseType"], "کاربری طبق طرح الزامی است");
       if (data.hasMunicipalCorrection) {
@@ -1131,6 +1143,9 @@ export const propertyWizardSchema = z
           requireEnum(data.unitPosition, ctx, ["unitPosition"], "موقعیت واحد الزامی است");
         }
       }
+      if (!houseOrVilla && data.unitPosition === UnitPosition.TWO_FRONT) {
+        requireEnum(data.orientation, ctx, ["orientation"], "در حالت دوکله، جهت ملک الزامی است");
+      }
       if (
         data.propertyType &&
         data.propertyCondition &&
@@ -1229,6 +1244,7 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
     "buildingDensity",
     "occupancyRatio",
     "landPlacement",
+    "orientation",
     "landUseType",
     "hasMunicipalCorrection",
     "municipalCorrectionArea",
@@ -1300,6 +1316,7 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
     "guardPhone",
     "propertyCondition",
     "unitPosition",
+    "orientation",
     "villaStructureType",
     "villaPosition",
     "landSuitabilities",
@@ -1400,6 +1417,7 @@ export const PARTICIPATION_STEP_FIELDS: string[][] = [
     "participation.landArea",
     "participation.landFrontage",
     "participation.landPosition",
+    "orientation",
     "participation.currentUsage",
     "participation.ownershipModel",
   ],
@@ -1450,6 +1468,7 @@ export function standardStep0Fields(
       "buildingDensity",
       "occupancyRatio",
       "landPlacement",
+      "orientation",
       "landUseType",
       "hasMunicipalCorrection",
       "municipalCorrectionArea",
@@ -1662,6 +1681,7 @@ export const propertyDefaultValues: PropertyFormValues = {
   guardPhone: "",
   propertyCondition: "",
   unitPosition: "",
+  orientation: "",
   deedStatuses: [],
   deliveryStatus: "",
   amenities: [],
@@ -1746,14 +1766,14 @@ export function propertyToFormValues(
     area: property.area,
     landArea: property.landArea,
     villaStructureType: property.villaStructureType ?? "",
-    villaPosition: property.villaPosition ?? "",
+    villaPosition: normalizeLegacyCornerPlacement(property.villaPosition as VillaPosition | ""),
     landWidth: property.landWidth,
     landDepth: property.landDepth,
     passageWidth: property.passageWidth,
     buildingDensity: property.buildingDensity,
     occupancyRatio: property.occupancyRatio,
     allowedFloors: property.allowedFloors,
-    landPlacement: property.landPlacement ?? "",
+    landPlacement: normalizeLegacyCornerPlacement(property.landPlacement as LandPlacement | ""),
     landUseType: property.landUseType ?? "",
     hasDilapidatedBuilding: property.hasDilapidatedBuilding ?? false,
     existingBuildingArea: property.existingBuildingArea,
@@ -1770,7 +1790,7 @@ export function propertyToFormValues(
     powerAmperage: property.powerAmperage,
     shopFrontage: property.shopFrontage,
     shopFloor: property.shopFloor ?? "",
-    shopPlacement: property.shopPlacement ?? "",
+    shopPlacement: normalizeLegacyCornerPlacement(property.shopPlacement as ShopPlacement | ""),
     shopTenure: property.shopTenure ?? "",
     shopOccupancy: property.shopOccupancy ?? "",
     rooms: property.rooms,
@@ -1852,7 +1872,17 @@ export function propertyToFormValues(
     guardName: property.guardName ?? "",
     guardPhone: property.guardPhone ?? "",
     propertyCondition: property.propertyCondition ?? "",
-    unitPosition: property.unitPosition ?? "",
+    unitPosition:
+      property.unitPosition &&
+      ["NORTH", "SOUTH", "EAST", "WEST"].includes(property.unitPosition)
+        ? ""
+        : (property.unitPosition ?? ""),
+    orientation:
+      property.orientation ||
+      (property.unitPosition &&
+      ["NORTH", "SOUTH", "EAST", "WEST"].includes(property.unitPosition)
+        ? (property.unitPosition as unknown as PropertyOrientation)
+        : ""),
     deedStatuses: property.deedStatuses ?? [],
     deliveryStatus: property.deliveryStatus ?? "",
     amenities: property.amenities ?? [],
@@ -2230,6 +2260,7 @@ export function formValuesToCreateInput(
       landListing || houseOrVilla || shopListing || industrialListing
         ? ""
         : values.unitPosition,
+    orientation: shopListing || industrialListing ? "" : values.orientation,
     deedStatuses: values.deedStatuses,
     deliveryStatus: values.deliveryStatus,
     amenities: sanitizedAmenities,

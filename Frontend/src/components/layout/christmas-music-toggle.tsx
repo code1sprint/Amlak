@@ -14,25 +14,95 @@ import {
 } from "./christmas-music-utils";
 
 /**
- * Optional, opt-in Christmas background music toggle shown in TopNav ONLY
- * while the Christmas theme is active. Loads audio lazily on first click,
- * never autoplays, and stops automatically when Christmas mode is turned off.
+ * Christmas background music toggle shown in TopNav while the Christmas theme
+ * is active. Enabled by default (`christmasMusic: true`), attempts autoplay on
+ * mount with a first-gesture fallback if the browser blocks unmuted autoplay,
+ * and stops automatically when Christmas mode or music is turned off.
  */
 export function ChristmasMusicToggle() {
   const mounted = useMounted();
   const christmasTheme = useUIStore((s) => s.christmasTheme);
+  const christmasMusic = useUIStore((s) => s.christmasMusic);
+  const setChristmasMusic = useUIStore((s) => s.setChristmasMusic);
   const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
 
+  const buttonRef = React.useRef<HTMLButtonElement | null>(null);
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = React.useState(false);
-  const effectivePlaying = isFestive && isPlaying;
+  const effectivePlaying = isFestive && christmasMusic && isPlaying;
 
-  // Pause audio whenever Christmas mode turns off or component unmounts.
-  React.useEffect(() => {
-    if (!effectivePlaying && audioRef.current && !audioRef.current.paused) {
-      audioRef.current.pause();
+  const ensureAudio = React.useCallback(() => {
+    if (!audioRef.current) {
+      const audio = new Audio(CHRISTMAS_AUDIO_SRC);
+      audio.loop = true;
+      audio.preload = "auto";
+      audio.volume = CHRISTMAS_AUDIO_VOLUME;
+      audioRef.current = audio;
     }
-  }, [effectivePlaying]);
+    audioRef.current.volume = CHRISTMAS_AUDIO_VOLUME;
+    return audioRef.current;
+  }, []);
+
+  React.useEffect(() => {
+    if (!isFestive || !christmasMusic) {
+      if (audioRef.current && !audioRef.current.paused) {
+        audioRef.current.pause();
+      }
+      return;
+    }
+
+    let cancelled = false;
+    const audio = ensureAudio();
+
+    const removeGestureListeners = () => {
+      window.removeEventListener("pointerdown", onFirstGesture, true);
+      window.removeEventListener("keydown", onFirstGesture, true);
+    };
+
+    const tryPlay = () => {
+      void audio
+        .play()
+        .then(() => {
+          if (cancelled) {
+            audio.pause();
+            return;
+          }
+          setIsPlaying(true);
+          removeGestureListeners();
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setIsPlaying(false);
+          }
+        });
+    };
+
+    const onFirstGesture = (event: Event) => {
+      if (
+        event.target instanceof Node &&
+        buttonRef.current?.contains(event.target)
+      ) {
+        return;
+      }
+      tryPlay();
+    };
+
+    window.addEventListener("pointerdown", onFirstGesture, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener("keydown", onFirstGesture, {
+      capture: true,
+      passive: true,
+    });
+
+    tryPlay();
+
+    return () => {
+      cancelled = true;
+      removeGestureListeners();
+    };
+  }, [isFestive, christmasMusic, ensureAudio]);
 
   React.useEffect(() => {
     return () => {
@@ -50,20 +120,14 @@ export function ChristmasMusicToggle() {
     if (effectivePlaying) {
       audioRef.current?.pause();
       setIsPlaying(false);
+      setChristmasMusic(false);
       return;
     }
 
-    if (!audioRef.current) {
-      const audio = new Audio(CHRISTMAS_AUDIO_SRC);
-      audio.loop = true;
-      audio.preload = "none";
-      audio.volume = CHRISTMAS_AUDIO_VOLUME;
-      audioRef.current = audio;
-    }
-
-    audioRef.current.volume = CHRISTMAS_AUDIO_VOLUME;
+    setChristmasMusic(true);
+    const audio = ensureAudio();
     setIsPlaying(true);
-    void audioRef.current.play().catch(() => {
+    void audio.play().catch(() => {
       setIsPlaying(false);
     });
   };
@@ -72,6 +136,7 @@ export function ChristmasMusicToggle() {
 
   return (
     <Button
+      ref={buttonRef}
       type="button"
       variant="ghost"
       size="icon-sm"

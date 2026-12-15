@@ -65,6 +65,10 @@ export async function uploadLandingMedia(
   return apiUpload<{ url: string }>("/api/v1/landing/media", form);
 }
 
+function pickArray<T>(incoming: T[] | null | undefined, fallback: T[]): T[] {
+  return Array.isArray(incoming) ? incoming : fallback;
+}
+
 /** Merge API payload with defaults so older documents still work. */
 export function mergeLandingWithDefaults(
   data: Partial<LandingContent> | null | undefined,
@@ -72,7 +76,7 @@ export function mergeLandingWithDefaults(
   const base = structuredClone(DEFAULT_LANDING);
   if (!data) return base;
   const navLinks = ensureAboutNavLink(
-    (data.navLinks?.length ? data.navLinks : base.navLinks).filter(
+    (Array.isArray(data.navLinks) && data.navLinks.length ? data.navLinks : base.navLinks).filter(
       (l) =>
         l.section !== "map" &&
         l.href !== "#map" &&
@@ -83,9 +87,9 @@ export function mergeLandingWithDefaults(
   const footer = {
     ...base.footer,
     ...data.footer,
-    columns: (data.footer?.columns ?? base.footer.columns).map((col) => ({
+    columns: pickArray(data.footer?.columns, base.footer.columns).map((col) => ({
       ...col,
-      links: (col.links ?? []).filter(
+      links: pickArray(col.links, []).filter(
         (l) => l.href !== "#map" && l.href !== "#blog",
       ),
     })),
@@ -93,10 +97,14 @@ export function mergeLandingWithDefaults(
   const hero = migrateHeroPlaceholderImages({
     ...base.hero,
     ...data.hero,
+    popularSearches: pickArray(data.hero?.popularSearches, base.hero.popularSearches),
+    stats: pickArray(data.hero?.stats, base.hero.stats),
+    floatingCards: pickArray(data.hero?.floatingCards, base.hero.floatingCards),
   }, base.hero);
   const seo = {
     ...base.seo,
     ...data.seo,
+    keywords: pickArray(data.seo?.keywords, base.seo.keywords),
   };
   if (
     !seo.ogImage?.trim() ||
@@ -122,49 +130,93 @@ export function mergeLandingWithDefaults(
       mobile: false,
     },
     hero,
-    trustedBy: { ...base.trustedBy, ...data.trustedBy },
-    smartSearch: { ...base.smartSearch, ...data.smartSearch },
+    trustedBy: {
+      ...base.trustedBy,
+      ...data.trustedBy,
+      partners: pickArray(data.trustedBy?.partners, base.trustedBy.partners),
+    },
+    smartSearch: {
+      ...base.smartSearch,
+      ...data.smartSearch,
+      tabs: pickArray(data.smartSearch?.tabs, base.smartSearch.tabs),
+      fields: pickArray(data.smartSearch?.fields, base.smartSearch.fields).map((f) => ({
+        ...f,
+        options: pickArray(f.options, []),
+      })),
+      facilities: pickArray(data.smartSearch?.facilities, base.smartSearch.facilities),
+      recentSearches: pickArray(data.smartSearch?.recentSearches, base.smartSearch.recentSearches),
+    },
     featured: {
       ...base.featured,
       ...data.featured,
       listings: featuredListings,
       propertyIds: featuredListings.map((l) => l.propertyId),
-      items: Array.isArray(data.featured?.items)
-        ? data.featured.items
-        : base.featured.items,
-      filters: data.featured?.filters?.length
+      items: pickArray(data.featured?.items, base.featured.items),
+      filters: Array.isArray(data.featured?.filters) && data.featured.filters.length
         ? data.featured.filters
         : base.featured.filters,
     },
     map: base.map,
-    categories: { ...base.categories, ...data.categories },
-    why: { ...base.why, ...data.why },
-    workflow: { ...base.workflow, ...data.workflow },
-    analytics: { ...base.analytics, ...data.analytics },
-    testimonials: { ...base.testimonials, ...data.testimonials },
+    categories: {
+      ...base.categories,
+      ...data.categories,
+      items: pickArray(data.categories?.items, base.categories.items),
+    },
+    why: {
+      ...base.why,
+      ...data.why,
+      items: pickArray(data.why?.items, base.why.items),
+      secondary: pickArray(data.why?.secondary, base.why.secondary),
+    },
+    workflow: {
+      ...base.workflow,
+      ...data.workflow,
+      steps: pickArray(data.workflow?.steps, base.workflow.steps),
+    },
+    analytics: {
+      ...base.analytics,
+      ...data.analytics,
+      stats: pickArray(data.analytics?.stats, base.analytics.stats),
+    },
+    testimonials: {
+      ...base.testimonials,
+      ...data.testimonials,
+      items: pickArray(data.testimonials?.items, base.testimonials.items),
+    },
     agents: {
       ...base.agents,
       ...data.agents,
-      userIds: Array.isArray(data.agents?.userIds)
-        ? data.agents.userIds
-        : base.agents.userIds,
-      items: Array.isArray(data.agents?.items)
-        ? data.agents.items
-        : base.agents.items,
+      userIds: pickArray(data.agents?.userIds, base.agents.userIds),
+      items: pickArray(data.agents?.items, base.agents.items).map((a) => ({
+        ...a,
+        languages: pickArray(a.languages, []),
+      })),
     },
-    mobile: { ...base.mobile, ...data.mobile },
-    blog: { ...base.blog, ...data.blog },
+    mobile: {
+      ...base.mobile,
+      ...data.mobile,
+      features: pickArray(data.mobile?.features, base.mobile.features),
+    },
+    blog: {
+      ...base.blog,
+      ...data.blog,
+      posts: pickArray(data.blog?.posts, base.blog.posts),
+    },
     faq: {
       ...base.faq,
       ...data.faq,
-      items: (data.faq?.items ?? base.faq.items).filter(
+      items: pickArray(data.faq?.items, base.faq.items).filter(
         (item) =>
           !/اپلیکیشن موبایل|اندروید و\s*iOS|App Store|Google Play/i.test(
             `${item.q} ${item.a}`,
           ),
       ),
     },
-    cta: { ...base.cta, ...data.cta },
+    cta: {
+      ...base.cta,
+      ...data.cta,
+      cards: pickArray(data.cta?.cards, base.cta.cards),
+    },
     footer,
     id: data.id ?? base.id,
     createdAt: data.createdAt ?? base.createdAt,

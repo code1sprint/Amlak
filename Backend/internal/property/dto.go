@@ -116,6 +116,7 @@ type CreatePropertyRequest struct {
 	GuardPhone        string `json:"guardPhone" validate:"omitempty"`
 	PropertyCondition string `json:"propertyCondition" validate:"omitempty"`
 	UnitPosition      string `json:"unitPosition" validate:"omitempty"`
+	Orientation       string `json:"orientation" validate:"omitempty"`
 
 	DeedStatuses   []string `json:"deedStatuses" validate:"omitempty"`
 	DeliveryStatus string   `json:"deliveryStatus" validate:"omitempty"`
@@ -251,6 +252,7 @@ type UpdatePropertyRequest struct {
 	GuardPhone        *string `json:"guardPhone" validate:"omitempty"`
 	PropertyCondition *string `json:"propertyCondition" validate:"omitempty"`
 	UnitPosition      *string `json:"unitPosition" validate:"omitempty"`
+	Orientation       *string `json:"orientation" validate:"omitempty"`
 
 	DeedStatuses   []string `json:"deedStatuses" validate:"omitempty"`
 	DeliveryStatus *string  `json:"deliveryStatus" validate:"omitempty"`
@@ -448,6 +450,7 @@ type PropertyResponse struct {
 	GuardPhone        string `json:"guardPhone,omitempty"`
 	PropertyCondition string `json:"propertyCondition,omitempty"`
 	UnitPosition      string `json:"unitPosition,omitempty"`
+	Orientation       string `json:"orientation,omitempty"`
 
 	DeedStatuses   []string `json:"deedStatuses"`
 	DeliveryStatus string   `json:"deliveryStatus,omitempty"`

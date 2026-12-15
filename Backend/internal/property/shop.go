@@ -17,11 +17,12 @@ var validShopFloors = []string{
 }
 
 const (
-	ShopPlacementMainStreet = "MAIN_STREET"
-	ShopPlacementAlley      = "ALLEY"
-	ShopPlacementCorner     = "CORNER"
-	ShopPlacementTwoCorner  = "TWO_CORNER"
-	ShopPlacementMall       = "MALL"
+	ShopPlacementMainStreet  = "MAIN_STREET"
+	ShopPlacementAlley       = "ALLEY"
+	ShopPlacementCorner      = "CORNER"
+	ShopPlacementTwoCorner   = "TWO_CORNER" // Legacy alias for CORNER
+	ShopPlacementThreeCorner = "THREE_CORNER"
+	ShopPlacementMall        = "MALL"
 )
 
 var validShopPlacements = []string{
@@ -29,6 +30,7 @@ var validShopPlacements = []string{
 	ShopPlacementAlley,
 	ShopPlacementCorner,
 	ShopPlacementTwoCorner,
+	ShopPlacementThreeCorner,
 	ShopPlacementMall,
 }
 

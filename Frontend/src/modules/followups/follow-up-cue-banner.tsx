@@ -51,7 +51,7 @@ export function FollowUpCueBanner({
       {overdue > 0 ? (
         <Link
           href="/follow-ups"
-          className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-2.5 py-0.5 text-xs font-medium text-destructive hover:underline"
+          className="inline-flex items-center gap-1 rounded-full badge-destructive px-2.5 py-0.5 text-xs font-medium hover:underline"
         >
           <TriangleAlertIcon className="size-3" />
           {toPersianDigits(overdue)} سررسید گذشته

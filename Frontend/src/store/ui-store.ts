@@ -46,6 +46,8 @@ interface UIState {
   assistantResizing: boolean;
   /** Toggleable seasonal Christmas/winter overlay layer. */
   christmasTheme: boolean;
+  /** Toggleable seasonal Christmas background music preference. */
+  christmasMusic: boolean;
 
   toggleCollapsed: () => void;
   setCollapsed: (collapsed: boolean) => void;
@@ -58,6 +60,8 @@ interface UIState {
   setAssistantResizing: (resizing: boolean) => void;
   setChristmasTheme: (christmasTheme: boolean) => void;
   toggleChristmasTheme: () => void;
+  setChristmasMusic: (christmasMusic: boolean) => void;
+  toggleChristmasMusic: () => void;
 }
 
 export const useUIStore = create<UIState>()(
@@ -70,6 +74,7 @@ export const useUIStore = create<UIState>()(
       assistantDrawerWidth: ASSISTANT_DRAWER_WIDTH_DEFAULT,
       assistantResizing: false,
       christmasTheme: true,
+      christmasMusic: true,
       toggleCollapsed: () => set((s) => ({ collapsed: !s.collapsed })),
       setCollapsed: (collapsed) => set({ collapsed }),
       setMobileOpen: (mobileOpen) => set({ mobileOpen }),
@@ -84,6 +89,9 @@ export const useUIStore = create<UIState>()(
       setChristmasTheme: (christmasTheme) => set({ christmasTheme }),
       toggleChristmasTheme: () =>
         set((s) => ({ christmasTheme: !s.christmasTheme })),
+      setChristmasMusic: (christmasMusic) => set({ christmasMusic }),
+      toggleChristmasMusic: () =>
+        set((s) => ({ christmasMusic: !s.christmasMusic })),
     }),
     {
       name: "amlak-ui",
@@ -91,6 +99,7 @@ export const useUIStore = create<UIState>()(
         collapsed: state.collapsed,
         assistantDrawerWidth: state.assistantDrawerWidth,
         christmasTheme: state.christmasTheme,
+        christmasMusic: state.christmasMusic,
       }),
     },
   ),

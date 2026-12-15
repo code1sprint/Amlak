@@ -24,12 +24,14 @@ var ValidVillaStructureTypes = []string{
 
 const (
 	VillaPositionTwoFront    = "TWO_FRONT"
-	VillaPositionTwoCorner   = "TWO_CORNER"
+	VillaPositionCorner      = "CORNER"
+	VillaPositionTwoCorner   = "TWO_CORNER" // Legacy alias for CORNER
 	VillaPositionThreeCorner = "THREE_CORNER"
 )
 
 var ValidVillaPositions = []string{
 	VillaPositionTwoFront,
+	VillaPositionCorner,
 	VillaPositionTwoCorner,
 	VillaPositionThreeCorner,
 }

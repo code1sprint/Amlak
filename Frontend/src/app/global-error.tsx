@@ -7,14 +7,23 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { AppErrorPage } from "@/components/error";
 import "./globals.css";
 
-/** Cap to ≤3 weights — never preload the full Vazirmatn family on critical path. */
-const vazirmatn = localFont({
+/** Dana Pro Variable (~71KB) — single file covering weights 100–900. */
+const dana = localFont({
+  src: "../../public/Fonts/DanaVF.woff2",
+  variable: "--font-dana",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  preload: true,
+});
+
+/** Doran — display typeface for headings on error views. */
+const doran = localFont({
   src: [
-    { path: "../../public/Fonts/Vazirmatn-Regular.ttf", weight: "400", style: "normal" },
-    { path: "../../public/Fonts/Vazirmatn-Medium.ttf", weight: "500", style: "normal" },
-    { path: "../../public/Fonts/Vazirmatn-Bold.ttf", weight: "700", style: "normal" },
+    { path: "../../public/Fonts/Doran-Bold.woff2", weight: "700", style: "normal" },
+    { path: "../../public/Fonts/Doran-ExtraBold.woff2", weight: "800", style: "normal" },
   ],
-  variable: "--font-vazirmatn",
+  variable: "--font-doran",
   display: "swap",
   preload: true,
 });
@@ -38,13 +47,13 @@ export default function GlobalError({ error, reset, unstable_retry }: ErrorPageP
     <html
       lang="fa"
       dir="rtl"
-      className={`${vazirmatn.variable} h-full antialiased`}
+      className={`${dana.variable} ${doran.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full">
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="dark"
           enableSystem
           disableTransitionOnChange
         >

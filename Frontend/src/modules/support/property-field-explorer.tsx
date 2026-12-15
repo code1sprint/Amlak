@@ -559,7 +559,7 @@ export const ALL_PROPERTY_STEPS: StepGroup[] = [
         type: "انتخابی",
         dealScope: "all",
         propertyScope: "apartment",
-        rules: "الزامی - مدرن، کلاسیک، نئوکلاسیک، مینیمال",
+        rules: "الزامی - مدرن، کلاسیک، نئوکلاسیک، مینیمال، صنعتی، خام، سایر",
         consultantGuide: "تطابق با سلیقه خریدار؛ سبک نئوکلاسیک در بازار فعلی بیشترین متقاضی را دارد.",
       },
       {

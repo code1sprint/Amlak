@@ -286,6 +286,7 @@ var architectureStyleLabels = map[string]string{
 	"MINIMAL":    "مینیمال",
 	"NEOCLASSIC": "نئوکلاسیک",
 	"INDUSTRIAL": "صنعتی",
+	"RAW":        "خام",
 	"OTHER":      "سایر",
 }
 
@@ -343,12 +344,14 @@ var propertyConditionLabels = map[string]string{
 }
 
 var unitPositionLabels = map[string]string{
-	"NORTH":  "شمالی",
-	"SOUTH":  "جنوبی",
-	"EAST":   "شرقی",
-	"WEST":   "غربی",
-	"CORNER": "نبش",
-	"CENTER": "میانی",
+	"NORTH":        "شمالی",
+	"SOUTH":        "جنوبی",
+	"EAST":         "شرقی",
+	"WEST":         "غربی",
+	"TWO_FRONT":    "دوکله",
+	"CORNER":       "نبش",
+	"THREE_CORNER": "سه نبش",
+	"CENTER":       "میانی",
 }
 
 var villaStructureLabels = map[string]string{
@@ -361,7 +364,8 @@ var villaStructureLabels = map[string]string{
 
 var villaPositionLabels = map[string]string{
 	"TWO_FRONT":    "دوکله",
-	"TWO_CORNER":   "دونبش",
+	"CORNER":       "نبش",
+	"TWO_CORNER":   "نبش",
 	"THREE_CORNER": "سه نبش",
 }
 

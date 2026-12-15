@@ -67,7 +67,7 @@ export function WhatsNewButton() {
           <TooltipContent side="bottom" sideOffset={8} align="center">
             <span>آخرین تغییرات و امکانات جدید</span>
             {hasUnread && (
-              <span className="ms-1 font-bold text-amber-300 dark:text-amber-400">
+              <span className="ms-1 font-bold text-amber-300 dark:text-amber-700">
                 (جدید)
               </span>
             )}

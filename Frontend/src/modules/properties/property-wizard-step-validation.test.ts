@@ -31,7 +31,7 @@ const { SELECTABLE_PROPERTY_TYPES } = jiti("../../constants/index.ts");
 const { PROPERTY_TYPE_SELECT_ITEMS } = jiti("../leads/lead-schema.ts");
 const { computeUsageSectionsAreaSummary } = jiti("../../lib/property-usage.ts");
 const { mergeDraftValues } = jiti("./wizard/wizard-draft.ts");
-const { ARCHITECTURE_STYLE_LABELS } = jiti("../../constants/index.ts");
+const { ARCHITECTURE_STYLE_LABELS, normalizeLegacyCornerPlacement } = jiti("../../constants/index.ts");
 
 const {
   PropertyType,
@@ -45,6 +45,7 @@ const {
   FlooringType,
   CabinetType,
   PropertyCondition,
+  PropertyOrientation,
   DeedStatus,
   DeliveryStatus,
   IntroductionMethod,
@@ -347,6 +348,7 @@ test("Step transition validation across all property types with realistic inputs
     priceNotes: "قیمت مقطوع",
     villaStructureType: VillaStructureType.DUPLEX,
     villaPosition: VillaPosition.TWO_FRONT,
+    orientation: PropertyOrientation.NORTH_SOUTH,
     architectureStyle: ArchitectureStyle.CLASSIC,
     parkingType: ParkingType.TWO,
     facadeMaterial: FacadeMaterial.STONE,
@@ -382,7 +384,7 @@ test("Step transition validation across all property types with realistic inputs
     leaseDuration: LeaseDuration.ONE_YEAR,
     furnishing: Furnishing.FULL,
     villaStructureType: VillaStructureType.TRIPLEX,
-    villaPosition: VillaPosition.TWO_CORNER,
+    villaPosition: VillaPosition.CORNER,
     architectureStyle: ArchitectureStyle.CLASSIC,
     parkingType: ParkingType.TWO,
     facadeMaterial: FacadeMaterial.STONE,
@@ -475,7 +477,7 @@ test("Step transition validation across all property types with realistic inputs
     buildingDensity: 240,
     occupancyRatio: 60,
     allowedFloors: 4,
-    landPlacement: LandPlacement.TWO_CORNER,
+    landPlacement: LandPlacement.CORNER,
     landUseType: LandUseType.RESIDENTIAL,
     hasMunicipalCorrection: true,
     municipalCorrectionArea: 25,
@@ -1802,6 +1804,73 @@ test("ArchitectureStyle.RAW (خام) is supported by schema, labels, and create 
   assert.equal(parsed.success, true, parsed.success ? "" : JSON.stringify(parsed.error.issues));
   if (parsed.success) {
     assert.equal(formValuesToCreateInput(parsed.data).architectureStyle, ArchitectureStyle.RAW);
+  }
+});
+
+test("TWO_FRONT requires orientation, supports NORTH/SOUTH/NORTH_SOUTH, and normalizes legacy TWO_CORNER", () => {
+  assert.equal(normalizeLegacyCornerPlacement("TWO_CORNER"), "CORNER");
+  assert.equal(normalizeLegacyCornerPlacement("THREE_CORNER"), "THREE_CORNER");
+
+  const missingOrientation = propertyWizardSchema.safeParse({
+    ...propertyDefaultValues,
+    dealType: DealType.SALE,
+    title: "زمین دوکله",
+    code: "P-2F-1",
+    propertyType: PropertyType.LAND,
+    area: 300,
+    landWidth: 12,
+    landDepth: 25,
+    passageWidth: 12,
+    buildingDensity: 60,
+    occupancyRatio: 60,
+    landPlacement: LandPlacement.TWO_FRONT,
+    landUseType: LandUseType.RESIDENTIAL,
+    city: "اردبیل",
+    district: "شریعتی",
+    price: 9_000_000_000,
+    ownerName: "علی رضایی",
+    ownerMobile: "09121112233",
+  });
+  assert.equal(missingOrientation.success, false);
+  if (!missingOrientation.success) {
+    assert.ok(
+      missingOrientation.error.issues.some((issue: { path: PropertyKey[] }) =>
+        issue.path.includes("orientation"),
+      ),
+    );
+  }
+
+  const withOrientation = propertyWizardSchema.safeParse({
+    ...propertyDefaultValues,
+    dealType: DealType.SALE,
+    title: "زمین دوکله",
+    code: "P-2F-2",
+    propertyType: PropertyType.LAND,
+    area: 300,
+    landWidth: 12,
+    landDepth: 25,
+    passageWidth: 12,
+    buildingDensity: 60,
+    occupancyRatio: 60,
+    landPlacement: LandPlacement.TWO_FRONT,
+    orientation: PropertyOrientation.NORTH_SOUTH,
+    landUseType: LandUseType.RESIDENTIAL,
+    city: "اردبیل",
+    district: "شریعتی",
+    price: 9_000_000_000,
+    ownerName: "علی رضایی",
+    ownerMobile: "09121112233",
+  });
+  assert.equal(
+    withOrientation.success,
+    true,
+    withOrientation.success ? "" : JSON.stringify(withOrientation.error.issues),
+  );
+  if (withOrientation.success) {
+    assert.equal(
+      formValuesToCreateInput(withOrientation.data).orientation,
+      PropertyOrientation.NORTH_SOUTH,
+    );
   }
 });
 

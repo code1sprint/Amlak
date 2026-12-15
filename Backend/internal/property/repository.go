@@ -165,6 +165,7 @@ type propertyDoc struct {
 	GuardPhone        string `bson:"guardPhone"`
 	PropertyCondition string `bson:"propertyCondition"`
 	UnitPosition      string `bson:"unitPosition"`
+	Orientation       string `bson:"orientation"`
 
 	DeedStatuses   []string `bson:"deedStatuses"`
 	DeliveryStatus string   `bson:"deliveryStatus"`
@@ -1261,6 +1262,7 @@ func toDoc(p *Property) *propertyDoc {
 		GuardPhone:              strings.TrimSpace(p.GuardPhone),
 		PropertyCondition:       strings.TrimSpace(p.PropertyCondition),
 		UnitPosition:            strings.TrimSpace(p.UnitPosition),
+		Orientation:             strings.TrimSpace(p.Orientation),
 		DeedStatuses:            stringSlicesOrEmpty(p.DeedStatuses),
 		DeliveryStatus:          strings.TrimSpace(p.DeliveryStatus),
 		Amenities:               stringSlicesOrEmpty(p.Amenities),
@@ -1409,6 +1411,7 @@ func fromDoc(doc *propertyDoc) *Property {
 		GuardPhone:              doc.GuardPhone,
 		PropertyCondition:       doc.PropertyCondition,
 		UnitPosition:            doc.UnitPosition,
+		Orientation:             doc.Orientation,
 		DeedStatuses:            stringSlicesOrEmpty(doc.DeedStatuses),
 		DeliveryStatus:          doc.DeliveryStatus,
 		Amenities:               stringSlicesOrEmpty(doc.Amenities),

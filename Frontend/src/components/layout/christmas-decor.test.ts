@@ -6,6 +6,7 @@ import {
   MOBILE_NAV_SNOW_LAYERS,
   SNOWDRIFT_LAYERS,
   getChristmasToggleA11y,
+  resolveChristmasSidebarHeaderSrc,
   splitFestiveBrandName,
 } from "./christmas-decor-utils.ts";
 
@@ -85,4 +86,27 @@ test("MOBILE_NAV_SNOW_LAYERS defines compact closed snow ledges for MobileBottom
     assert.ok(layer.path.startsWith("M 0 "));
     assert.ok(layer.path.endsWith("L 900 16 L 0 16 Z"));
   }
+});
+
+test("resolveChristmasSidebarHeaderSrc selects light/dark and palette-matched header", () => {
+  assert.equal(
+    resolveChristmasSidebarHeaderSrc({ isDark: true, palette: null }),
+    "/Images/christmas-sidebar-header-v7.webp",
+  );
+  assert.equal(
+    resolveChristmasSidebarHeaderSrc({ isDark: true, palette: "navy" }),
+    "/Images/christmas-sidebar-header-v7.webp",
+  );
+  assert.equal(
+    resolveChristmasSidebarHeaderSrc({ isDark: false, palette: null }),
+    "/Images/christmas-sidebar-header-burgundy.webp",
+  );
+  assert.equal(
+    resolveChristmasSidebarHeaderSrc({ isDark: false, palette: "burgundy" }),
+    "/Images/christmas-sidebar-header-burgundy.webp",
+  );
+  assert.equal(
+    resolveChristmasSidebarHeaderSrc({ isDark: false, palette: "navy" }),
+    "/Images/christmas-sidebar-header-navy.webp",
+  );
 });

@@ -35,6 +35,8 @@ import {
   SHOP_PLACEMENT_LABELS,
   SHOP_TENURE_LABELS,
   UNIT_POSITION_LABELS,
+  PROPERTY_ORIENTATION_LABELS,
+  normalizeLegacyCornerPlacement,
   VACANCY_STATUS_LABELS,
   UTILITIES_PAYER_LABELS,
   VILLA_POSITION_LABELS,
@@ -68,6 +70,7 @@ import {
   ParkingType,
   PetsAllowed,
   PropertyCondition,
+  PropertyOrientation,
   RentContractType,
   RentPaymentDue,
   CommercialRentSubject,
@@ -402,7 +405,10 @@ export function buildPropertySheetModel(property: Property): PropertySheetModel 
     pushSpec(
       details,
       "موقعیت ملک",
-      labeled(VILLA_POSITION_LABELS, property.villaPosition as VillaPosition),
+      labeled(
+        VILLA_POSITION_LABELS,
+        normalizeLegacyCornerPlacement(property.villaPosition as VillaPosition),
+      ),
     );
   } else if (isIndustrial(property.propertyType)) {
     pushSpec(
@@ -437,6 +443,11 @@ export function buildPropertySheetModel(property: Property): PropertySheetModel 
       labeled(UNIT_POSITION_LABELS, property.unitPosition as UnitPosition),
     );
   }
+  pushSpec(
+    details,
+    "جهت ملک",
+    labeled(PROPERTY_ORIENTATION_LABELS, property.orientation as PropertyOrientation),
+  );
   if (!isShop(property.propertyType)) {
     pushSpec(
       details,

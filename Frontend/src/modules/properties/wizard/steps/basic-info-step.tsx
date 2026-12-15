@@ -12,6 +12,9 @@ import {
   LAND_PLACEMENT_LABELS,
   LAND_SUITABILITIES_BY_USE,
   LAND_USE_TYPE_LABELS,
+  CARDINAL_ORIENTATION_OPTIONS,
+  DUAL_FRONT_ORIENTATION_OPTIONS,
+  PROPERTY_ORIENTATION_LABELS,
   PRE_SALE_DELIVERY_YEAR_HORIZON,
   PRE_SALE_SELECTABLE_PROPERTY_TYPES,
   PROPERTY_TYPE_LABELS,
@@ -138,6 +141,11 @@ export function BasicInfoStep({
   const additionalUsageTypes = watch("additionalUsageTypes");
   const usageSections = watch("usageSections");
   const unitUnassigned = watch("unitUnassigned");
+  const landPlacement = watch("landPlacement");
+  const landOrientationOptions =
+    landPlacement === LandPlacement.TWO_FRONT
+      ? DUAL_FRONT_ORIENTATION_OPTIONS
+      : CARDINAL_ORIENTATION_OPTIONS;
   const selectedAdditional = additionalUsageTypes ?? [];
   const isParticipation = dealType === DealType.PARTICIPATION;
 
@@ -941,6 +949,30 @@ export function BasicInfoStep({
                           ...Object.values(LandPlacement).map((v) => ({
                             value: v,
                             label: LAND_PLACEMENT_LABELS[v],
+                          })),
+                        ]}
+                      />
+                    )}
+                  />
+                </Field>
+                <Field
+                  label="جهت زمین"
+                  required={landPlacement === LandPlacement.TWO_FRONT}
+                  error={errors.orientation?.message}
+                >
+                  <Controller
+                    control={control}
+                    name="orientation"
+                    render={({ field }) => (
+                      <RHFSelect
+                        value={field.value || (SENTINEL as never)}
+                        onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                        placeholder="انتخاب"
+                        options={[
+                          { value: SENTINEL, label: "—" },
+                          ...landOrientationOptions.map((v) => ({
+                            value: v,
+                            label: PROPERTY_ORIENTATION_LABELS[v],
                           })),
                         ]}
                       />

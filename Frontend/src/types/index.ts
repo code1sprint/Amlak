@@ -234,6 +234,7 @@ export enum ArchitectureStyle {
   MINIMAL = "MINIMAL",
   NEOCLASSIC = "NEOCLASSIC",
   INDUSTRIAL = "INDUSTRIAL",
+  RAW = "RAW",
   OTHER = "OTHER",
 }
 
@@ -315,8 +316,20 @@ export enum UnitPosition {
   SOUTH = "SOUTH",
   EAST = "EAST",
   WEST = "WEST",
+  TWO_FRONT = "TWO_FRONT",
   CORNER = "CORNER",
+  THREE_CORNER = "THREE_CORNER",
   CENTER = "CENTER",
+}
+
+/** Cardinal / dual-front orientation of a property or land parcel. */
+export enum PropertyOrientation {
+  NORTH = "NORTH",
+  SOUTH = "SOUTH",
+  EAST = "EAST",
+  WEST = "WEST",
+  NORTH_SOUTH = "NORTH_SOUTH",
+  EAST_WEST = "EAST_WEST",
 }
 
 /** Villa / house structure form. */
@@ -340,15 +353,15 @@ export enum IndustrialStructureType {
 /** Street-facing position of a villa or house (no ONE_SIDE). */
 export enum VillaPosition {
   TWO_FRONT = "TWO_FRONT",
-  TWO_CORNER = "TWO_CORNER",
+  CORNER = "CORNER",
   THREE_CORNER = "THREE_CORNER",
 }
 
-/** Street-facing position of an urban land parcel (includes یک‌بر). */
+/** Street-facing position of an urban land parcel. */
 export enum LandPlacement {
   ONE_SIDE = "ONE_SIDE",
   TWO_FRONT = "TWO_FRONT",
-  TWO_CORNER = "TWO_CORNER",
+  CORNER = "CORNER",
   THREE_CORNER = "THREE_CORNER",
 }
 
@@ -389,7 +402,7 @@ export enum ShopPlacement {
   MAIN_STREET = "MAIN_STREET",
   ALLEY = "ALLEY",
   CORNER = "CORNER",
-  TWO_CORNER = "TWO_CORNER",
+  THREE_CORNER = "THREE_CORNER",
   MALL = "MALL",
 }
 
@@ -475,7 +488,9 @@ export enum LandPosition {
   ONE_SIDE = "ONE_SIDE",
   TWO_SIDE = "TWO_SIDE",
   THREE_SIDE = "THREE_SIDE",
+  TWO_FRONT = "TWO_FRONT",
   CORNER = "CORNER",
+  THREE_CORNER = "THREE_CORNER",
   DEAD_END = "DEAD_END",
 }
 
@@ -1262,6 +1277,7 @@ export interface Property {
   guardPhone?: string;
   propertyCondition?: PropertyCondition | "";
   unitPosition?: UnitPosition | "";
+  orientation?: PropertyOrientation | "";
   deedStatuses?: DeedStatus[];
   deliveryStatus?: DeliveryStatus | "";
   amenities?: string[];
@@ -1650,6 +1666,7 @@ export interface LandingFeaturedProperty {
   cabinetType?: string;
   propertyCondition?: string;
   unitPosition?: string;
+  orientation?: string;
   landArea?: number;
   villaStructureType?: string;
   villaPosition?: string;

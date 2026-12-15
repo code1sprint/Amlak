@@ -894,6 +894,7 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		GuardPhone:              strings.TrimSpace(req.GuardPhone),
 		PropertyCondition:       strings.TrimSpace(req.PropertyCondition),
 		UnitPosition:            strings.TrimSpace(req.UnitPosition),
+		Orientation:             strings.TrimSpace(req.Orientation),
 		DeedStatuses:            stringSlicesOrEmpty(req.DeedStatuses),
 		DeliveryStatus:          strings.TrimSpace(req.DeliveryStatus),
 		Amenities:               stringSlicesOrEmpty(req.Amenities),
@@ -1434,6 +1435,7 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 		}
 	}
 	setStr(&p.UnitPosition, req.UnitPosition)
+	setStr(&p.Orientation, req.Orientation)
 	if req.DeedStatuses != nil {
 		p.DeedStatuses = req.DeedStatuses
 	}

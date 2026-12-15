@@ -133,6 +133,7 @@ func ToResponse(p *Property) *PropertyResponse {
 		GuardPhone:              p.GuardPhone,
 		PropertyCondition:       p.PropertyCondition,
 		UnitPosition:            p.UnitPosition,
+		Orientation:             p.Orientation,
 		DeedStatuses:            deed,
 		DeliveryStatus:          p.DeliveryStatus,
 		Amenities:               amenities,

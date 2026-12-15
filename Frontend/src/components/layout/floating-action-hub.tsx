@@ -76,7 +76,14 @@ export function FloatingActionHub() {
 
     checkModal();
     const observer = new MutationObserver(checkModal);
-    observer.observe(document.body, { childList: true, subtree: true });
+    // Portals mount as direct children of document.body, and Base UI toggles
+    // data-base-ui-scroll-locked on <html>. Avoid subtree: true on body so
+    // routine page/clock DOM updates don't trigger full-DOM queries.
+    observer.observe(document.body, { childList: true, subtree: false });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-base-ui-scroll-locked"],
+    });
     return () => observer.disconnect();
   }, []);
 
@@ -253,7 +260,7 @@ export function FloatingActionHub() {
           className={cn(
             "relative flex size-13 items-center justify-center rounded-2xl cursor-pointer z-10",
             // Glassmorphic styling
-            "bg-card/85 dark:bg-card/65 backdrop-blur-2xl",
+            "bg-card/90 dark:bg-card/75 backdrop-blur-md",
             "border border-white/30 dark:border-white/12",
             "shadow-[0_10px_30px_-6px_rgba(0,0,0,0.15)] dark:shadow-[0_12px_32px_-6px_rgba(0,0,0,0.5)]",
             "hover:shadow-[0_14px_36px_-6px_color-mix(in_oklab,var(--brand-primary)_28%,transparent)]",

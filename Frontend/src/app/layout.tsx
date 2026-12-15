@@ -13,16 +13,29 @@ import {
 import { publicLayoutMetadataBase } from "@/lib/seo/metadata";
 
 /**
- * Vazirmatn — preload ONLY 400/500/700 (S7). Extra weights were preloading 9 TTF in prod.
- * Prefer font-bold (700) over font-extrabold/black on public first paint.
+ * Dana Pro Variable (DanaVF.woff2 — ~71KB) covers all weights 100–900 in one file
+ * for body copy, dashboard UI, forms, and prices.
  */
-const vazirmatn = localFont({
+const dana = localFont({
+  src: "../../public/Fonts/DanaVF.woff2",
+  variable: "--font-dana",
+  weight: "100 900",
+  style: "normal",
+  display: "swap",
+  preload: true,
+});
+
+/**
+ * Doran — architectural display typeface for headings and hero titles.
+ * Preload only Medium/Bold/ExtraBold WOFF2 (~48–49KB each).
+ */
+const doran = localFont({
   src: [
-    { path: "../../public/Fonts/Vazirmatn-Regular.ttf", weight: "400", style: "normal" },
-    { path: "../../public/Fonts/Vazirmatn-Medium.ttf", weight: "500", style: "normal" },
-    { path: "../../public/Fonts/Vazirmatn-Bold.ttf", weight: "700", style: "normal" },
+    { path: "../../public/Fonts/Doran-Medium.woff2", weight: "500", style: "normal" },
+    { path: "../../public/Fonts/Doran-Bold.woff2", weight: "700", style: "normal" },
+    { path: "../../public/Fonts/Doran-ExtraBold.woff2", weight: "800", style: "normal" },
   ],
-  variable: "--font-vazirmatn",
+  variable: "--font-doran",
   display: "swap",
   preload: true,
 });
@@ -65,12 +78,12 @@ export default function RootLayout({
       lang="fa"
       dir="rtl"
       suppressHydrationWarning
-      className={`${vazirmatn.variable} h-full antialiased`}
+      className={`${dana.variable} ${doran.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="dark"
           enableSystem
           disableTransitionOnChange
         >

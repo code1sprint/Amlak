@@ -171,6 +171,7 @@ const FIELD_LABELS: Partial<Record<string, string>> = {
   guardPhone: "شماره تماس نگهبان",
   propertyCondition: "وضعیت کلی ملک",
   unitPosition: "موقعیت واحد",
+  orientation: "جهت ملک",
   shopTenure: "نوع حق",
   shopOccupancy: "وضعیت کسب",
   commercialRentSubject: "موضوع اجاره",
