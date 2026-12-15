@@ -75,7 +75,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
         className="block w-full rounded-xl px-0.5 py-0.5 transition-opacity hover:opacity-90"
       >
         <Image
-          src="/Images/christmas-sidebar-banner.webp"
+          src="/Images/christmas-sidebar-header-v2.webp"
           alt={`${agency.name} CRM`}
           width={912}
           height={430}
