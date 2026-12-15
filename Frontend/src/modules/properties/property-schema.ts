@@ -23,6 +23,7 @@ import {
   FlooringType,
   Furnishing,
   GiftSuiteStatus,
+  IndustrialStructureType,
   IntroductionMethod,
   LandPlacement,
   LandPosition,
@@ -66,6 +67,7 @@ import {
   PRE_SALE_DELIVERY_YEAR_HORIZON,
   isConditionAllowedForPropertyType,
   isHouseOrVilla,
+  isIndustrial,
   isLand,
   isPreSaleListing,
   isShop,
@@ -264,6 +266,12 @@ export const propertyWizardSchema = z
     requiredParkingCount: optionalNumber(
       (n) => Number.isInteger(n) && n >= 0,
       "تعداد پارکینگ نمی‌تواند منفی باشد",
+    ),
+    industrialStructureType: emptyableEnum(Object.values(IndustrialStructureType)),
+    ceilingHeight: optionalNumber((n) => n >= 0, "ارتفاع سقف نمی‌تواند منفی باشد"),
+    powerAmperage: optionalNumber(
+      (n) => Number.isInteger(n) && n >= 0,
+      "آمپر برق باید عدد صحیح و نامنفی باشد",
     ),
     shopFrontage: optionalNumber((n) => n >= 0, "عرض دهنه نمی‌تواند منفی باشد"),
     shopFloor: emptyableEnum(Object.values(ShopFloor)),
@@ -507,6 +515,7 @@ export const propertyWizardSchema = z
     const houseOrVilla = isHouseOrVilla(data.propertyType);
     const land = isLand(data.propertyType);
     const shop = isShop(data.propertyType);
+    const industrial = isIndustrial(data.propertyType);
     const preSale = isPreSaleListing(data.propertyType, data.dealType);
     const isSale = data.dealType === DealType.SALE;
     const isRent = data.dealType === DealType.RENT;
@@ -716,6 +725,15 @@ export const propertyWizardSchema = z
           { allowZero: false },
         );
       }
+    } else if (industrial) {
+      if (!isSaleOrRent) {
+        requireEnum(
+          data.industrialStructureType,
+          ctx,
+          ["industrialStructureType"],
+          "نوع سازه صنعتی الزامی است",
+        );
+      }
     } else if (!shop) {
     requireDefinedNumber(
       data.rooms,
@@ -725,7 +743,7 @@ export const propertyWizardSchema = z
     );
     }
     const rooms = data.rooms ?? 0;
-    if (!land && !shop && rooms > 0) {
+    if (!land && !shop && !industrial && rooms > 0) {
       if (
         !isSaleOrRent &&
         (data.masterRooms === undefined ||
@@ -765,7 +783,7 @@ export const propertyWizardSchema = z
       requireTrimmed(data.street, ctx, ["street"], "خیابان الزامی است");
       requireTrimmed(data.alley, ctx, ["alley"], "کوچه الزامی است");
       requireTrimmed(data.plaque, ctx, ["plaque"], "پلاک الزامی است");
-      if (!shop && !houseOrVilla && !land && !isWholeBuilding(data.propertyType)) {
+      if (!shop && !houseOrVilla && !land && !industrial && !isWholeBuilding(data.propertyType)) {
         if (!(preSale && data.unitUnassigned)) {
           requireTrimmed(data.unitNumber, ctx, ["unitNumber"], "شماره واحد الزامی است");
         }
@@ -1080,6 +1098,22 @@ export const propertyWizardSchema = z
         requireEnum(data.shopTenure, ctx, ["shopTenure"], "نوع حق الزامی است");
         requireEnum(data.shopOccupancy, ctx, ["shopOccupancy"], "وضعیت کسب الزامی است");
       }
+    } else if (industrial) {
+      if (!isSaleOrRent) {
+        requireEnum(data.parkingType, ctx, ["parkingType"], "نوع پارکینگ الزامی است");
+        requireEnum(data.propertyCondition, ctx, ["propertyCondition"], "وضعیت کلی ملک الزامی است");
+      }
+      if (
+        data.propertyType &&
+        data.propertyCondition &&
+        !isConditionAllowedForPropertyType(data.propertyType, data.propertyCondition)
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "این وضعیت برای نوع ملک انتخاب‌شده مجاز نیست",
+          path: ["propertyCondition"],
+        });
+      }
     } else {
       if (!isSaleOrRent) {
         requireEnum(data.architectureStyle, ctx, ["architectureStyle"], "دیزاین داخلی الزامی است");
@@ -1274,6 +1308,9 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
     "hasThreePhasePower",
     "commercialGroundFloor",
     "requiredParkingCount",
+    "industrialStructureType",
+    "ceilingHeight",
+    "powerAmperage",
     "shopTenure",
     "shopOccupancy",
     "vacancyStatus",
@@ -1308,17 +1345,18 @@ export const STANDARD_STEP_FIELDS: (keyof PropertyFormValues)[][] = [
   ],
 ];
 
-/** Location step fields; whole-building omits single-unit fields. */
+/** Location step fields; whole-building and industrial omit single-unit fields. */
 export function standardStep1Fields(
   propertyType: PropertyType | "",
 ): (keyof PropertyFormValues)[] {
   const fields = [...STANDARD_STEP_FIELDS[1]];
-  if (isWholeBuilding(propertyType)) {
+  if (isWholeBuilding(propertyType) || isIndustrial(propertyType)) {
     return fields.filter(
       (field) =>
         field !== "unitNumber" &&
         field !== "unitsPerFloor" &&
-        field !== "floor",
+        field !== "floor" &&
+        (!isIndustrial(propertyType) || field !== "buildingFloors"),
     );
   }
   return fields;
@@ -1419,6 +1457,13 @@ export function standardStep0Fields(
   fields.push("usageType", "additionalUsageTypes", "usageSections");
   if (isShop(propertyType)) {
     fields.push("shopFrontage", "shopFloor", "shopPlacement");
+    if (dealType === DealType.RENT) {
+      fields.push("rentContractType");
+    }
+    return fields;
+  }
+  if (isIndustrial(propertyType)) {
+    fields.push("landArea", "buildingAge");
     if (dealType === DealType.RENT) {
       fields.push("rentContractType");
     }
@@ -1542,6 +1587,9 @@ export const propertyDefaultValues: PropertyFormValues = {
   hasThreePhasePower: false,
   commercialGroundFloor: false,
   requiredParkingCount: undefined,
+  industrialStructureType: "",
+  ceilingHeight: undefined,
+  powerAmperage: undefined,
   shopFrontage: undefined,
   shopFloor: "",
   shopPlacement: "",
@@ -1715,6 +1763,9 @@ export function propertyToFormValues(
     hasThreePhasePower: property.hasThreePhasePower ?? false,
     commercialGroundFloor: property.commercialGroundFloor ?? false,
     requiredParkingCount: property.requiredParkingCount,
+    industrialStructureType: property.industrialStructureType ?? "",
+    ceilingHeight: property.ceilingHeight,
+    powerAmperage: property.powerAmperage,
     shopFrontage: property.shopFrontage,
     shopFloor: property.shopFloor ?? "",
     shopPlacement: property.shopPlacement ?? "",
@@ -1940,6 +1991,7 @@ export function formValuesToCreateInput(
   const shopListing = !isParticipation && isShop(values.propertyType);
   const houseOrVilla = isHouseOrVilla(values.propertyType);
   const wholeBuilding = isWholeBuilding(values.propertyType);
+  const industrialListing = !isParticipation && isIndustrial(values.propertyType);
   const shopInMall = shopListing && values.shopPlacement === ShopPlacement.MALL;
   const preSale = isPreSaleListing(values.propertyType, values.dealType);
 
@@ -1950,7 +2002,10 @@ export function formValuesToCreateInput(
     city: values.city,
     district: values.district,
     area,
-    landArea: houseOrVilla || wholeBuilding ? (values.landArea ?? 0) : 0,
+    landArea:
+      houseOrVilla || wholeBuilding || industrialListing
+        ? (values.landArea ?? 0)
+        : 0,
     villaStructureType: isHouseOrVilla(values.propertyType)
       ? values.villaStructureType
       : "",
@@ -1977,11 +2032,13 @@ export function formValuesToCreateInput(
     landSuitabilities: landListing ? (values.landSuitabilities ?? []) : [],
     constructionPermit: landListing ? values.constructionPermit : "",
     hasThreePhasePower:
-      landListing &&
-      (values.landUseType === LandUseType.COMMERCIAL ||
-        values.landUseType === LandUseType.MIXED)
-        ? values.hasThreePhasePower
-        : false,
+      industrialListing
+        ? Boolean(values.hasThreePhasePower)
+        : landListing &&
+            (values.landUseType === LandUseType.COMMERCIAL ||
+              values.landUseType === LandUseType.MIXED)
+          ? values.hasThreePhasePower
+          : false,
     commercialGroundFloor:
       landListing && values.landUseType === LandUseType.MIXED
         ? values.commercialGroundFloor
@@ -1989,6 +2046,14 @@ export function formValuesToCreateInput(
     requiredParkingCount:
       landListing && values.landUseType === LandUseType.OFFICE
         ? (values.requiredParkingCount ?? 0)
+        : 0,
+    industrialStructureType: industrialListing
+      ? values.industrialStructureType
+      : "",
+    ceilingHeight: industrialListing ? (values.ceilingHeight ?? 0) : 0,
+    powerAmperage:
+      industrialListing && values.hasThreePhasePower
+        ? (values.powerAmperage ?? 0)
         : 0,
     shopFrontage: shopListing ? (values.shopFrontage ?? 0) : 0,
     shopFloor: shopListing ? values.shopFloor : "",
@@ -2040,23 +2105,33 @@ export function formValuesToCreateInput(
     propertyType: isParticipation
       ? PropertyType.LAND
       : (values.propertyType as PropertyType),
-    rooms: landListing || shopListing ? 0 : (values.rooms ?? 0),
-    masterRooms: landListing || shopListing || !values.rooms ? 0 : (values.masterRooms ?? 0),
-    floor: landListing || shopListing || wholeBuilding ? 0 : (values.floor ?? 0),
+    rooms: landListing || shopListing || industrialListing ? 0 : (values.rooms ?? 0),
+    masterRooms:
+      landListing || shopListing || industrialListing || !values.rooms
+        ? 0
+        : (values.masterRooms ?? 0),
+    floor:
+      landListing || shopListing || wholeBuilding || industrialListing
+        ? 0
+        : (values.floor ?? 0),
     parking: landListing || shopListing ? false : hasParking,
-    elevator: landListing || shopListing
-      ? false
-      : isHouseOrVilla(values.propertyType) && !villaShowsElevator(values.villaStructureType)
+    elevator:
+      landListing || shopListing || industrialListing
         ? false
-        : values.elevator,
-    elevatorType: shopListing
-      ? ""
-      : values.elevator &&
-          (!isHouseOrVilla(values.propertyType) ||
-            villaShowsElevator(values.villaStructureType))
-        ? values.elevatorType
-        : "",
-    warehouse: landListing || shopListing ? false : values.warehouse,
+        : isHouseOrVilla(values.propertyType) &&
+            !villaShowsElevator(values.villaStructureType)
+          ? false
+          : values.elevator,
+    elevatorType:
+      shopListing || industrialListing
+        ? ""
+        : values.elevator &&
+            (!isHouseOrVilla(values.propertyType) ||
+              villaShowsElevator(values.villaStructureType))
+          ? values.elevatorType
+          : "",
+    warehouse:
+      landListing || shopListing || industrialListing ? false : values.warehouse,
     images: values.images,
     coordinates: values.coordinates ?? { lat: 0, lng: 0 },
     status: values.status,
@@ -2086,12 +2161,21 @@ export function formValuesToCreateInput(
     alley: values.alley,
     plaque: values.plaque,
     unitNumber:
-      landListing || houseOrVilla || wholeBuilding || (shopListing && !shopInMall)
+      landListing ||
+      houseOrVilla ||
+      wholeBuilding ||
+      industrialListing ||
+      (shopListing && !shopInMall)
         ? ""
         : values.unitNumber,
-    buildingFloors: landListing || shopListing ? 0 : values.buildingFloors,
+    buildingFloors:
+      landListing || shopListing || industrialListing ? 0 : values.buildingFloors,
     unitsPerFloor:
-      landListing || houseOrVilla || shopListing || wholeBuilding
+      landListing ||
+      houseOrVilla ||
+      shopListing ||
+      wholeBuilding ||
+      industrialListing
         ? ""
         : values.unitsPerFloor,
     buildingAge: landListing || shopListing || preSale ? "" : values.buildingAge,
@@ -2119,15 +2203,22 @@ export function formValuesToCreateInput(
     paymentInstallment: values.paymentInstallment,
     paymentBarter: values.paymentBarter || (landListing && values.exchangeable),
     priceNotes: values.priceNotes,
-    architectureStyle: landListing || shopListing ? "" : values.architectureStyle,
+    architectureStyle:
+      landListing || shopListing || industrialListing
+        ? ""
+        : values.architectureStyle,
     parkingType: landListing || shopListing ? "" : values.parkingType,
-    facadeMaterial: landListing ? "" : values.facadeMaterial,
-    flooringType: landListing ? "" : values.flooringType,
-    cabinetType: landListing || shopListing ? "" : values.cabinetType,
+    facadeMaterial: landListing || industrialListing ? "" : values.facadeMaterial,
+    flooringType: landListing || industrialListing ? "" : values.flooringType,
+    cabinetType:
+      landListing || shopListing || industrialListing ? "" : values.cabinetType,
     guardName: landListing || shopListing ? "" : values.guardName,
     guardPhone: landListing || shopListing ? "" : guardPhone,
     propertyCondition: landListing || shopListing ? "" : values.propertyCondition,
-    unitPosition: landListing || houseOrVilla || shopListing ? "" : values.unitPosition,
+    unitPosition:
+      landListing || houseOrVilla || shopListing || industrialListing
+        ? ""
+        : values.unitPosition,
     deedStatuses: values.deedStatuses,
     deliveryStatus: values.deliveryStatus,
     amenities: values.amenities,

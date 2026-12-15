@@ -107,3 +107,42 @@ test("sale listing with 1 image receives partial image score (10 pts instead of 
   assert.equal(result.breakdown.gallery, 10);
   assert.ok(result.missingItems.some((i: { id: string }) => i.id === "more_images"));
 });
+
+test("Industrial sale listing achieves 100 completeness without rooms, cabinetType, or elevator", () => {
+  const industrial = {
+    id: "p-ind",
+    title: "سوله صنعتی جاده تبریز",
+    code: "P-IND-100",
+    dealType: DealType.SALE,
+    propertyType: PropertyType.INDUSTRIAL,
+    industrialStructureType: "SHED",
+    area: 600,
+    landArea: 1200,
+    ceilingHeight: 8.5,
+    hasThreePhasePower: true,
+    powerAmperage: 100,
+    rooms: 0,
+    cabinetType: "",
+    elevator: false,
+    warehouse: false,
+    propertyCondition: "GOOD",
+    parking: true,
+    buildingAge: "1401",
+    city: "اردبیل",
+    district: "شهرک صنعتی ۲",
+    street: "بلوار صنعت",
+    coordinates: { lat: 38.25, lng: 48.29 },
+    price: 25000000000,
+    deedStatuses: ["SINGLE_SHEET"],
+    deliveryStatus: "IMMEDIATE",
+    amenities: ["گاز فشار قوی"],
+    ownerName: "احمد کریمی",
+    ownerMobile: "09121112233",
+    images: ["https://example.com/1.jpg", "https://example.com/2.jpg", "https://example.com/3.jpg"],
+  };
+
+  const result = calculatePropertyCompleteness(industrial);
+  assert.equal(result.score, 100);
+  assert.equal(result.tier, "complete");
+  assert.equal(result.missingItems.length, 0);
+});

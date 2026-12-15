@@ -60,6 +60,7 @@ export function calculatePropertyCompleteness(
   const isPreSale = dealType === DealType.PRE_SALE;
   const isLandType = propertyType === PropertyType.LAND;
   const isShopType = propertyType === PropertyType.SHOP;
+  const isIndustrialType = propertyType === PropertyType.INDUSTRIAL;
 
   // 1. BASE ESSENTIALS (Total: 40 pts)
   // 1.1 Identity & Type (10 pts)
@@ -228,6 +229,22 @@ export function calculatePropertyCompleteness(
     if (property.shopFrontage || property.shopFloor) specPoints += 5;
     if (property.shopPlacement || property.shopTenure) specPoints += 5;
     if (property.facadeMaterial || property.flooringType) specPoints += 5;
+  } else if (isIndustrialType) {
+    if (property.industrialStructureType || property.buildingAge?.trim()) specPoints += 5;
+    if (
+      (property.ceilingHeight ?? 0) > 0 ||
+      property.hasThreePhasePower ||
+      (property.powerAmperage ?? 0) > 0
+    ) {
+      specPoints += 5;
+    }
+    if (
+      property.propertyCondition ||
+      property.parking ||
+      (property.landArea ?? 0) > 0
+    ) {
+      specPoints += 5;
+    }
   } else if (isParticipation) {
     if (property.participation?.landFrontage || property.participation?.landPosition) specPoints += 5;
     if (property.participation?.permitStatus || property.participation?.allowedFloors) specPoints += 5;
@@ -247,7 +264,9 @@ export function calculatePropertyCompleteness(
         ? "ابعاد و مشخصات فنی زمین"
         : isShopType
           ? "مشخصات تجاری و موقعیت مغازه"
-          : "مشخصات داخلی و متریال ساختمانی",
+          : isIndustrialType
+            ? "مشخصات فنی سوله / ملک صنعتی"
+            : "مشخصات داخلی و متریال ساختمانی",
       points: 15 - specs,
       category: "specs",
       targetStep: 3,

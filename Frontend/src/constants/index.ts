@@ -36,6 +36,7 @@ import {
   FollowUpStatus,
   Furnishing,
   GiftSuiteStatus,
+  IndustrialStructureType,
   IntroductionMethod,
   ConstructionStage,
   LandPosition,
@@ -106,6 +107,7 @@ export {
   FollowUpStatus,
   Furnishing,
   GiftSuiteStatus,
+  IndustrialStructureType,
   IntroductionMethod,
   ConstructionStage,
   LandPosition,
@@ -405,6 +407,7 @@ export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
   [PropertyType.OLD_BUILDING]: "کلنگی",
   [PropertyType.COMMERCIAL_RESIDENTIAL]: "تجاری مسکونی",
   [PropertyType.WHOLE_BUILDING]: "یکجا",
+  [PropertyType.INDUSTRIAL]: "صنعتی",
 };
 
 /**
@@ -653,6 +656,13 @@ export const USAGE_TYPES_BY_PROPERTY_TYPE: Record<PropertyType, UsageType[]> = {
     UsageType.SERVICE,
   ],
   [PropertyType.WHOLE_BUILDING]: BUILDING_USAGES,
+  [PropertyType.INDUSTRIAL]: [
+    UsageType.INDUSTRIAL,
+    UsageType.WAREHOUSE,
+    UsageType.SERVICE,
+    UsageType.COMMERCIAL,
+    UsageType.OFFICE,
+  ],
 };
 
 export function allowedUsagesForPropertyType(
@@ -701,6 +711,12 @@ export function isWholeBuilding(
   return propertyType === PropertyType.WHOLE_BUILDING;
 }
 
+export function isIndustrial(
+  propertyType: PropertyType | "" | undefined,
+): boolean {
+  return propertyType === PropertyType.INDUSTRIAL;
+}
+
 /**
  * Property types that may use dealType PRE_SALE
  * (Phase 3: apartment, villa/house legacy, office). Land and shop are rejected.
@@ -730,7 +746,8 @@ export function supportsRentPropertyType(
     propertyType === PropertyType.APARTMENT ||
     isHouseOrVilla(propertyType) ||
     propertyType === PropertyType.OFFICE ||
-    propertyType === PropertyType.SHOP
+    propertyType === PropertyType.SHOP ||
+    isIndustrial(propertyType)
   );
 }
 
@@ -962,6 +979,7 @@ export function allowedConditionsForPropertyType(
     case PropertyType.OFFICE:
     case PropertyType.SHOP:
     case PropertyType.LAND:
+    case PropertyType.INDUSTRIAL:
       return [...BASE_PROPERTY_CONDITIONS];
     default:
       return uniqueConditions([
@@ -995,6 +1013,17 @@ export const VILLA_STRUCTURE_TYPE_LABELS: Record<VillaStructureType, string> = {
   [VillaStructureType.DUPLEX]: "دوبلکس",
   [VillaStructureType.TRIPLEX]: "تریبلکس",
   [VillaStructureType.APARTMENT_STYLE]: "آپارتمانی",
+};
+
+export const INDUSTRIAL_STRUCTURE_TYPE_LABELS: Record<
+  IndustrialStructureType,
+  string
+> = {
+  [IndustrialStructureType.SHED]: "سوله",
+  [IndustrialStructureType.WORKSHOP]: "کارگاه",
+  [IndustrialStructureType.FACTORY]: "کارخانه",
+  [IndustrialStructureType.WAREHOUSE]: "انبار",
+  [IndustrialStructureType.COLD_STORAGE]: "سردخانه",
 };
 
 export const VILLA_POSITION_LABELS: Record<VillaPosition, string> = {
@@ -1337,6 +1366,28 @@ export function landAmenityGroups(
   return LAND_AMENITY_GROUPS;
 }
 
+/** Industrial facility utilities and operational features (omits برق سه‌فاز; tracked via hasThreePhasePower). */
+export const INDUSTRIAL_AMENITY_GROUPS: { title: string; items: string[] }[] = [
+  {
+    title: "انشعابات صنعتی",
+    items: ["گاز فشار قوی", "آب صنعتی", "تلفن"],
+  },
+  {
+    title: "تجهیزات و دسترسی",
+    items: [
+      "جرثقیل سقفی",
+      "باسکول",
+      "دسترسی تریلی",
+      "رمپ بارگیری",
+      "سیستم اطفاء حریق",
+      "دوربین مداربسته",
+      "نگهبانی ۲۴ ساعته",
+      "فضای اداری / کارگری",
+      "کف بتنی / اپوکسی",
+    ],
+  },
+];
+
 export function amenityGroupsForPropertyType(
   propertyType: PropertyType | "" | undefined,
   landUseType?: LandUseType | "" | null,
@@ -1344,6 +1395,7 @@ export function amenityGroupsForPropertyType(
   if (isShop(propertyType)) return SHOP_AMENITY_GROUPS;
   if (isLand(propertyType)) return landAmenityGroups(landUseType);
   if (isHouseOrVilla(propertyType)) return VILLA_AMENITY_GROUPS;
+  if (isIndustrial(propertyType)) return INDUSTRIAL_AMENITY_GROUPS;
   return AMENITY_GROUPS;
 }
 

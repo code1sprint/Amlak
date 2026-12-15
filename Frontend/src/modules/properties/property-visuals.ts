@@ -9,6 +9,7 @@
 import {
   Building2Icon,
   BuildingIcon,
+  FactoryIcon,
   HomeIcon,
   LandPlotIcon,
   StoreIcon,
@@ -28,6 +29,7 @@ const PROPERTY_GRADIENTS: Record<PropertyType, string> = {
   [PropertyType.OLD_BUILDING]: "from-[var(--chart-amber)]/80 to-[var(--destructive)]/70",
   [PropertyType.COMMERCIAL_RESIDENTIAL]: "from-[var(--chart-cyan)]/80 to-[var(--brand-primary)]/80",
   [PropertyType.WHOLE_BUILDING]: "from-[var(--brand-primary)]/80 to-[var(--chart-slate)]/80",
+  [PropertyType.INDUSTRIAL]: "from-[var(--chart-slate)]/80 to-[var(--chart-amber)]/75",
 };
 
 /** Lucide icon per property type for placeholder overlays. */
@@ -41,6 +43,7 @@ const PROPERTY_ICONS: Record<PropertyType, LucideIcon> = {
   [PropertyType.OLD_BUILDING]: HomeIcon,
   [PropertyType.COMMERCIAL_RESIDENTIAL]: Building2Icon,
   [PropertyType.WHOLE_BUILDING]: BuildingIcon,
+  [PropertyType.INDUSTRIAL]: FactoryIcon,
 };
 
 /** Deterministic gradient for a property (falls back to its type). */

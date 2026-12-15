@@ -19,6 +19,7 @@ const {
   propertyDefaultValues,
   formValuesToCreateInput,
   standardStep0Fields,
+  standardStep1Fields,
   standardStep3Fields,
   standardStep4Fields,
   STANDARD_STEP_FIELDS,
@@ -52,6 +53,7 @@ const {
   ShopPlacement,
   ShopTenure,
   ShopOccupancy,
+  IndustrialStructureType,
   UnitPosition,
   RentContractType,
   VacancyStatus,
@@ -1618,5 +1620,108 @@ test("mergeDraftValues preserves string and numeric usageSections area values", 
     { name: "تراس", usage: UsageType.GARDEN, area: undefined },
     { name: "منفی", usage: UsageType.PARKING, area: undefined },
   ]);
+});
+
+test("Industrial Sale and Rent listings succeed without rooms, floor, cabinetType, or furnishing", () => {
+  const saleInput = {
+    ...propertyDefaultValues,
+    dealType: DealType.SALE,
+    title: "سوله صنعتی جاده تبریز",
+    code: "P-IND-1",
+    propertyType: PropertyType.INDUSTRIAL,
+    industrialStructureType: IndustrialStructureType.SHED,
+    area: 600,
+    landArea: 1200,
+    ceilingHeight: 8.5,
+    hasThreePhasePower: true,
+    powerAmperage: 100,
+    usageType: UsageType.INDUSTRIAL,
+    rooms: 3,
+    floor: 2,
+    unitNumber: "4",
+    cabinetType: "MDF",
+    architectureStyle: "MODERN",
+    elevator: true,
+    warehouse: true,
+    unitPosition: "NORTH",
+    city: "اردبیل",
+    district: "شهرک صنعتی ۲",
+    price: 25_000_000_000,
+    paymentCash: true,
+    ownerName: "احمد کریمی",
+    ownerMobile: "09121112233",
+  };
+  const parsedSale = propertyWizardSchema.safeParse(saleInput);
+  assert.equal(parsedSale.success, true, parsedSale.success ? "" : JSON.stringify(parsedSale.error.issues));
+  if (parsedSale.success) {
+    const payload = formValuesToCreateInput(parsedSale.data);
+    assert.equal(payload.industrialStructureType, IndustrialStructureType.SHED);
+    assert.equal(payload.landArea, 1200);
+    assert.equal(payload.ceilingHeight, 8.5);
+    assert.equal(payload.hasThreePhasePower, true);
+    assert.equal(payload.powerAmperage, 100);
+    assert.equal(payload.rooms, 0);
+    assert.equal(payload.floor, 0);
+    assert.equal(payload.unitNumber, "");
+    assert.equal(payload.cabinetType, "");
+    assert.equal(payload.architectureStyle, "");
+    assert.equal(payload.elevator, false);
+    assert.equal(payload.warehouse, false);
+    assert.equal(payload.unitPosition, "");
+  }
+
+  const parsedNoPower = propertyWizardSchema.safeParse({
+    ...saleInput,
+    hasThreePhasePower: false,
+    powerAmperage: 100,
+  });
+  assert.equal(parsedNoPower.success, true);
+  if (parsedNoPower.success) {
+    assert.equal(formValuesToCreateInput(parsedNoPower.data).powerAmperage, 0);
+  }
+
+  const parsedRent = propertyWizardSchema.safeParse({
+    ...propertyDefaultValues,
+    dealType: DealType.RENT,
+    title: "اجاره انبار صنعتی",
+    code: "P-IND-2",
+    propertyType: PropertyType.INDUSTRIAL,
+    area: 400,
+    usageType: UsageType.WAREHOUSE,
+    city: "اردبیل",
+    district: "شهرک صنعتی ۱",
+    rentContractType: RentContractType.MORTGAGE_AND_RENT,
+    mortgage: 200_000_000,
+    rent: 30_000_000,
+    vacancyStatus: "VACANT",
+    ownerName: "سعید نوری",
+    ownerMobile: "09129998877",
+  });
+  assert.equal(parsedRent.success, true, parsedRent.success ? "" : JSON.stringify(parsedRent.error.issues));
+
+  const parsedPreSale = propertyWizardSchema.safeParse({
+    ...saleInput,
+    dealType: DealType.PRE_SALE,
+  });
+  assert.equal(parsedPreSale.success, false);
+
+  const parsedNegHeight = propertyWizardSchema.safeParse({
+    ...saleInput,
+    ceilingHeight: -2,
+  });
+  assert.equal(parsedNegHeight.success, false);
+});
+
+test("standardStep0Fields and standardStep1Fields exclude rooms, floor, and unitNumber for INDUSTRIAL", () => {
+  const s0 = standardStep0Fields(false, PropertyType.INDUSTRIAL, DealType.SALE);
+  assert.equal(s0.includes("rooms"), false);
+  assert.equal(s0.includes("masterRooms"), false);
+  assert.equal(s0.includes("landArea"), true);
+
+  const s1 = standardStep1Fields(PropertyType.INDUSTRIAL);
+  assert.equal(s1.includes("unitNumber"), false);
+  assert.equal(s1.includes("unitsPerFloor"), false);
+  assert.equal(s1.includes("floor"), false);
+  assert.equal(s1.includes("buildingFloors"), false);
 });
 

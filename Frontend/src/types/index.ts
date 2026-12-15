@@ -43,6 +43,7 @@ export enum PropertyType {
   OLD_BUILDING = "OLD_BUILDING",
   COMMERCIAL_RESIDENTIAL = "COMMERCIAL_RESIDENTIAL",
   WHOLE_BUILDING = "WHOLE_BUILDING",
+  INDUSTRIAL = "INDUSTRIAL",
 }
 
 /**
@@ -325,6 +326,15 @@ export enum VillaStructureType {
   DUPLEX = "DUPLEX",
   TRIPLEX = "TRIPLEX",
   APARTMENT_STYLE = "APARTMENT_STYLE",
+}
+
+/** Industrial facility structure form. */
+export enum IndustrialStructureType {
+  SHED = "SHED",
+  WORKSHOP = "WORKSHOP",
+  FACTORY = "FACTORY",
+  WAREHOUSE = "WAREHOUSE",
+  COLD_STORAGE = "COLD_STORAGE",
 }
 
 /** Street-facing position of a villa or house (no ONE_SIDE). */
@@ -1173,6 +1183,11 @@ export interface Property {
   hasThreePhasePower?: boolean;
   commercialGroundFloor?: boolean;
   requiredParkingCount?: number;
+  industrialStructureType?: IndustrialStructureType | "";
+  /** Clear ceiling / ridge height in meters for INDUSTRIAL listings. */
+  ceilingHeight?: number;
+  /** Electrical capacity in amps when hasThreePhasePower is enabled on INDUSTRIAL listings. */
+  powerAmperage?: number;
   /** Shop frontage width in meters. */
   shopFrontage?: number;
   shopFloor?: ShopFloor | "";
