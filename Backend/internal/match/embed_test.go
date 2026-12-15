@@ -118,20 +118,20 @@ func TestBuildLeadEmbedText_PersianLabels(t *testing.T) {
 	l := &lead.Lead{
 		Intent:         lead.IntentBuy,
 		PreferredAreas: []string{"حافظ", "کارشناسان"},
-		PropertyTypes:  []string{property.TypeOldBuilding, property.TypeVilla, property.TypeCommercialResidential},
+		PropertyTypes:  []string{property.TypeOldBuilding, property.TypeVilla, property.TypeCommercialResidential, property.TypeIndustrial},
 		RoomsMin:       &rooms,
 		AreaMin:        &minArea,
 		AreaMax:        &maxArea,
 		Notes:          "سند تک برگ",
 	}
 	text := BuildLeadEmbedText(l)
-	for _, want := range []string{"خرید", "حافظ", "کارشناسان", "کلنگی", "ویلایی", "تجاری مسکونی", "حداقل 2 خواب", "متراژ 100 تا 200", "سند تک برگ"} {
+	for _, want := range []string{"خرید", "حافظ", "کارشناسان", "کلنگی", "ویلایی", "تجاری مسکونی", "صنعتی", "حداقل 2 خواب", "متراژ 100 تا 200", "سند تک برگ"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("expected text to contain %q, got: %s", want, text)
 		}
 	}
 	// Verify raw English tokens are not in embed text
-	for _, forbidden := range []string{"BUY", "OLD_BUILDING", "VILLA", "COMMERCIAL_RESIDENTIAL"} {
+	for _, forbidden := range []string{"BUY", "OLD_BUILDING", "VILLA", "COMMERCIAL_RESIDENTIAL", "INDUSTRIAL"} {
 		if strings.Contains(text, forbidden) {
 			t.Fatalf("expected text NOT to contain raw English %q, got: %s", forbidden, text)
 		}

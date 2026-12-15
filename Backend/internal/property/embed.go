@@ -32,6 +32,21 @@ func BuildEmbedText(p *Property) string {
 	if p.Rooms > 0 {
 		parts = append(parts, fmt.Sprintf("%d خواب", p.Rooms))
 	}
+	if IsIndustrial(p.PropertyType) {
+		if st := strings.TrimSpace(p.IndustrialStructureType); st != "" {
+			parts = append(parts, st)
+		}
+		if p.CeilingHeight > 0 {
+			parts = append(parts, fmt.Sprintf("ارتفاع سقف %g متر", p.CeilingHeight))
+		}
+		if p.HasThreePhasePower {
+			if p.PowerAmperage > 0 {
+				parts = append(parts, fmt.Sprintf("برق سه‌فاز %d آمپر", p.PowerAmperage))
+			} else {
+				parts = append(parts, "برق سه‌فاز")
+			}
+		}
+	}
 	for _, sec := range p.UsageSections {
 		name := strings.TrimSpace(sec.Name)
 		usage := strings.TrimSpace(sec.Usage)

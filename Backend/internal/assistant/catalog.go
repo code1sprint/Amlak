@@ -704,6 +704,8 @@ func normalizePropertyType(pt string) string {
 		return property.TypeShop
 	case "OLD_BUILDING":
 		return property.TypeOldBuilding
+	case "INDUSTRIAL", "صنعتی", "سوله", "کارگاه", "کارخانه", "انبار":
+		return property.TypeIndustrial
 	default:
 		return pt
 	}

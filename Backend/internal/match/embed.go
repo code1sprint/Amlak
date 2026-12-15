@@ -32,6 +32,8 @@ func propertyTypeLabelFa(t string) string {
 		return "تجاری مسکونی"
 	case property.TypeWholeBuilding:
 		return "یکجا"
+	case property.TypeIndustrial:
+		return "صنعتی"
 	default:
 		return strings.TrimSpace(t)
 	}

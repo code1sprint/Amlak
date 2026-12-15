@@ -444,3 +444,32 @@ func TestPassesHardFilter_OldBuildingMatching(t *testing.T) {
 	}
 }
 
+func TestPassesHardFilter_IndustrialMatching(t *testing.T) {
+	statuses := []string{property.StatusAvailable}
+	deals := DealTypesForIntent(lead.IntentBuy)
+	in := baseBuyInput()
+	in.PropertyTypes = []string{property.TypeIndustrial}
+
+	pInd := baseSaleProp()
+	pInd.PropertyType = property.TypeIndustrial
+	if !PassesHardFilter(in, pInd, statuses, deals) {
+		t.Fatal("INDUSTRIAL property should match INDUSTRIAL lead")
+	}
+	res := ScoreProperty(in, pInd)
+	hasReason := false
+	for _, r := range res.Reasons {
+		if r == "نوع صنعتی" {
+			hasReason = true
+		}
+	}
+	if !hasReason {
+		t.Fatalf("expected 'نوع صنعتی' reason, got %v", res.Reasons)
+	}
+
+	pApt := baseSaleProp()
+	pApt.PropertyType = property.TypeApartment
+	if PassesHardFilter(in, pApt, statuses, deals) {
+		t.Fatal("APARTMENT should not match INDUSTRIAL lead")
+	}
+}
+

@@ -401,6 +401,8 @@ func propertyTypeReason(t string) string {
 		return "نوع تجاری مسکونی"
 	case property.TypeWholeBuilding:
 		return "نوع یکجا"
+	case property.TypeIndustrial:
+		return "نوع صنعتی"
 	default:
 		return "نوع ملک مطابق"
 	}

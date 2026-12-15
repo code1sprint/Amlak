@@ -164,6 +164,14 @@ func propertyTypeLabel(t string) string {
 		return "مغازه"
 	case property.TypeLand:
 		return "زمین"
+	case property.TypeOldBuilding:
+		return "کلنگی"
+	case property.TypeCommercialResidential:
+		return "تجاری مسکونی"
+	case property.TypeWholeBuilding:
+		return "یکجا"
+	case property.TypeIndustrial:
+		return "صنعتی"
 	default:
 		if strings.TrimSpace(t) == "" {
 			return "ملک"

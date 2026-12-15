@@ -53,6 +53,26 @@ func TestBuildEmbedText_IncludesUsageSections(t *testing.T) {
 	}
 }
 
+func TestBuildEmbedText_IndustrialFields(t *testing.T) {
+	p := &Property{
+		Title:                   "سوله صنعتی",
+		District:                "شهرک صنعتی",
+		City:                    "اردبیل",
+		PropertyType:            TypeIndustrial,
+		IndustrialStructureType: IndustrialStructureShed,
+		Area:                    600,
+		CeilingHeight:           8.5,
+		HasThreePhasePower:      true,
+		PowerAmperage:           100,
+	}
+	text := BuildEmbedText(p)
+	for _, want := range []string{"INDUSTRIAL", "SHED", "8.5", "برق سه‌فاز", "100 آمپر"} {
+		if !containsASCII(text, want) {
+			t.Fatalf("missing %q in %s", want, text)
+		}
+	}
+}
+
 func containsASCII(s, sub string) bool {
 	return len(sub) == 0 || (len(s) >= len(sub) && indexOf(s, sub) >= 0)
 }

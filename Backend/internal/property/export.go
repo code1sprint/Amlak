@@ -32,6 +32,7 @@ var exportTypeLabels = map[string]string{
 	TypeOldBuilding:           "کلنگی",
 	TypeCommercialResidential: "تجاری مسکونی",
 	TypeWholeBuilding:         "یکجا",
+	TypeIndustrial:            "صنعتی",
 }
 
 var exportStatusLabels = map[string]string{
