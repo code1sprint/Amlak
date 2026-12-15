@@ -70,14 +70,21 @@ func (h *Handler) UpdateSettings(c echo.Context) error {
 	return c.JSON(http.StatusOK, res)
 }
 
+func (h *Handler) ListApprovedTemplates(c echo.Context) error {
+	refresh := strings.EqualFold(strings.TrimSpace(c.QueryParam("refresh")), "true") || c.QueryParam("refresh") == "1"
+	res, err := h.service.ListApprovedTemplates(c.Request().Context(), refresh)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, res)
+}
+
 func (h *Handler) SendBulk(c echo.Context) error {
 	var req SendBulkRequest
 	if err := c.Bind(&req); err != nil {
 		return errormap.Map(errormap.ErrBadRequest)
 	}
-	if err := c.Validate(&req); err != nil {
-		return err
-	}
+	req.IdempotencyKey = strings.TrimSpace(c.Request().Header.Get("Idempotency-Key"))
 	res, err := h.service.SendBulk(c.Request().Context(), req)
 	if err != nil {
 		return errormap.Map(err)
@@ -89,9 +96,6 @@ func (h *Handler) SendLikeToLike(c echo.Context) error {
 	var req SendLikeToLikeRequest
 	if err := c.Bind(&req); err != nil {
 		return errormap.Map(errormap.ErrBadRequest)
-	}
-	if err := c.Validate(&req); err != nil {
-		return err
 	}
 	res, err := h.service.SendLikeToLike(c.Request().Context(), req)
 	if err != nil {

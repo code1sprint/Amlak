@@ -96,9 +96,11 @@ type Campaign struct {
 	ID             string     `bson:"publicId"`
 	Title          string     `bson:"title"`
 	Type           string     `bson:"type"` // BULK | LIKE_TO_LIKE
-	LineNumber     string     `bson:"lineNumber"`
-	MessageText    string     `bson:"messageText"` // For bulk or reference
-	TemplateID     string     `bson:"templateId,omitempty"`
+	LineNumber     string            `bson:"lineNumber"`
+	MessageText    string            `bson:"messageText"` // Template text preview for reporting
+	TemplateID     string            `bson:"templateId,omitempty"`
+	Parameters     map[string]string `bson:"parameters,omitempty"`
+	AutoFillFields map[string]string `bson:"autoFillFields,omitempty"`
 	TotalRecipients int       `bson:"totalRecipients"`
 	BatchCount     int        `bson:"batchCount"`
 	AcceptedCount  int        `bson:"acceptedCount"`

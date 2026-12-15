@@ -98,6 +98,7 @@ type App struct {
 
 	purgeCancel               context.CancelFunc
 	smsWorkerCancel           context.CancelFunc
+	marketingSchedulerCancel  context.CancelFunc
 	notifyCueCancel           context.CancelFunc
 	notifySLACancel           context.CancelFunc
 	notifyDigestCancel        context.CancelFunc
@@ -384,6 +385,35 @@ func NewApp(ctx context.Context) (*App, error) {
 			return st.APIKey, line, nil
 		})
 	}
+	marketingService.SetExcludedTemplateIDsProvider(func(ctx context.Context) ([]int, error) {
+		var tplID, staffID int
+		if smsRepo != nil {
+			if st, err := smsRepo.GetSettings(ctx); err == nil && st != nil {
+				tplID = st.TemplateID
+				staffID = st.StaffTemplateID
+			}
+		}
+		if tplID <= 0 {
+			tplID = cfg.SMS.TemplateID
+		}
+		if tplID <= 0 {
+			tplID = sms.DefaultTemplateID
+		}
+		if staffID <= 0 {
+			staffID = cfg.SMS.StaffTemplateID
+		}
+		if staffID <= 0 {
+			staffID = sms.DefaultStaffTemplateID
+		}
+		ids := make([]int, 0, 2)
+		if tplID > 0 {
+			ids = append(ids, tplID)
+		}
+		if staffID > 0 {
+			ids = append(ids, staffID)
+		}
+		return ids, nil
+	})
 	marketingHandler := marketing.NewHandler(marketingService)
 
 	if mongoDB != nil {
@@ -554,6 +584,7 @@ func NewApp(ctx context.Context) (*App, error) {
 	app.registerRoutes()
 	app.startTrashPurgeJob()
 	app.startSMSReminderWorker()
+	app.startMarketingScheduler()
 	app.startNotificationWorkers()
 	app.startLiveLocationCleanupJob()
 
@@ -565,6 +596,15 @@ func (a *App) startSMSReminderWorker() {
 		return
 	}
 	a.smsWorkerCancel = sms.StartReminderWorker(context.Background(), a.SMSService, a.Log, 30*time.Second)
+}
+
+func (a *App) startMarketingScheduler() {
+	if a.MarketingService == nil {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.marketingSchedulerCancel = cancel
+	go a.MarketingService.StartScheduler(ctx)
 }
 
 func (a *App) startNotificationWorkers() {
@@ -628,6 +668,9 @@ func (a *App) Close(ctx context.Context) error {
 	}
 	if a.smsWorkerCancel != nil {
 		a.smsWorkerCancel()
+	}
+	if a.marketingSchedulerCancel != nil {
+		a.marketingSchedulerCancel()
 	}
 	if a.notifyCueCancel != nil {
 		a.notifyCueCancel()
