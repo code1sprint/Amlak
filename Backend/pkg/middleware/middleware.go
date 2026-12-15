@@ -104,6 +104,7 @@ func CORS(allowedOrigins ...string) echo.MiddlewareFunc {
 			"X-Refresh-Token", // legacy alias during client transition
 			"X-Requested-With",
 			"X-CSRF-Token",
+			"Idempotency-Key",
 		},
 		ExposeHeaders: []string{
 			echo.HeaderXRequestID,

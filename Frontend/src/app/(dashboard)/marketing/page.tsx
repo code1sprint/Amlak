@@ -123,8 +123,8 @@ export default function MarketingPage() {
           color="red"
         />
         <MetricCard
-          title="اعتبار باقیمانده (ریال)"
-          value={stats ? `${stats.credit.toLocaleString("fa-IR")}` : "۰"}
+          title="تعداد پیامک قابل ارسال"
+          value={stats ? `${stats.credit.toLocaleString("fa-IR")} پیامک` : "۰ پیامک"}
           icon={CreditCard}
           color="purple"
         />
