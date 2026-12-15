@@ -76,6 +76,22 @@ export const SNOWDRIFT_LAYERS: readonly SnowdriftLayerSpec[] = [
   },
 ];
 
+/**
+ * Compact two-layer snow ledge perched along the top border of MobileBottomNav (viewBox 900×16).
+ */
+export const MOBILE_NAV_SNOW_LAYERS: readonly SnowdriftLayerSpec[] = [
+  {
+    depth: "back",
+    path: "M 0 11 C 95 4, 185 12, 290 6 C 400 1, 500 11, 615 5 C 720 1, 810 9, 900 4 L 900 16 L 0 16 Z",
+  },
+  {
+    depth: "front",
+    path: "M 0 13 C 100 7, 195 14, 310 9 C 425 5, 520 13, 640 8 C 745 4, 825 12, 900 8 L 900 16 L 0 16 Z",
+    crestPath:
+      "M 0 13 C 100 7, 195 14, 310 9 C 425 5, 520 13, 640 8 C 745 4, 825 12, 900 8",
+  },
+];
+
 
 const PERSIAN_CHAR_RE = /[\u0600-\u06FF]/;
 

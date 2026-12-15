@@ -8,6 +8,12 @@ import { PlusIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PermissionAction, PermissionModule } from "@/constants";
 import { usePermissionStore } from "@/store/permission-store";
+import { useUIStore, resolveEffectiveFestiveMode } from "@/store/ui-store";
+import { useMounted } from "@/hooks/use-mounted";
+import {
+  ChristmasLogoAccent,
+  ChristmasMobileNavSnow,
+} from "@/components/layout/christmas-decor";
 import { resolveNavIcon } from "@/components/layout/nav-icons";
 import {
   resolveMobileNavSlots,
@@ -61,6 +67,9 @@ export function MobileBottomNav() {
   usePermissionStore((s) => s.permissions);
 
   const [quickCreateOpen, setQuickCreateOpen] = React.useState(false);
+  const mounted = useMounted();
+  const christmasTheme = useUIStore((s) => s.christmasTheme);
+  const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
 
   const { beforeFab, afterFab } = resolveMobileNavSlots((mod: PermissionModule) =>
     hasPermission(mod, PermissionAction.VIEW),
@@ -83,7 +92,8 @@ export function MobileBottomNav() {
           aria-label="ناوبری سریع موبایل"
           className="fixed inset-x-0 bottom-0 z-30 border-t border-border/70 bg-background/95 px-2 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
         >
-          <div className="mx-auto flex max-w-lg items-center justify-around gap-1">
+          {isFestive ? <ChristmasMobileNavSnow /> : null}
+          <div className="relative z-10 mx-auto flex max-w-lg items-center justify-around gap-1">
             {beforeFab.map((slot) => (
               <BottomNavItem
                 key={slot.id}
@@ -103,11 +113,13 @@ export function MobileBottomNav() {
                   "group relative flex size-[52px] shrink-0 -translate-y-3 items-center justify-center rounded-[18px]",
                   "bg-[linear-gradient(135deg,var(--brand-secondary)_0%,var(--brand-primary)_55%,var(--brand-primary-hover)_100%)] text-[var(--brand-primary-foreground)]",
                   "border border-white/25 ring-[5px] ring-background",
+                  isFestive && "border-[var(--festive-gold)]/55",
                   "shadow-[0_10px_24px_-6px_color-mix(in_oklab,var(--brand-primary)_65%,transparent),inset_0_1px_1px_rgba(255,255,255,0.35)]",
                   "transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
                   "hover:brightness-110 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 )}
               >
+                {isFestive ? <ChristmasLogoAccent /> : null}
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute -inset-1 -z-10 rounded-[22px] bg-[radial-gradient(circle,color-mix(in_oklab,var(--brand-secondary)_45%,transparent)_0%,transparent_70%)] opacity-80 blur-sm transition-opacity duration-300 group-hover:opacity-100"

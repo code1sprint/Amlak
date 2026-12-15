@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import {
   GARLAND_BULBS,
   GARLAND_WIRE_PATH,
+  MOBILE_NAV_SNOW_LAYERS,
   SNOWDRIFT_LAYERS,
   getChristmasToggleA11y,
   splitFestiveBrandName,
@@ -173,7 +174,7 @@ export function ChristmasBottomSnow({
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-20 select-none lg:absolute lg:inset-x-px lg:bottom-px lg:rounded-b-[calc(var(--shell-radius)-1px)] print:hidden"
+      className="pointer-events-none hidden lg:block lg:absolute lg:inset-x-px lg:bottom-px z-20 select-none lg:rounded-b-[calc(var(--shell-radius)-1px)] print:hidden"
     >
       {/* Back & mid snow waves */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 overflow-hidden lg:h-9 lg:rounded-b-[calc(var(--shell-radius)-1px)]">
@@ -234,6 +235,57 @@ export function ChristmasBottomSnow({
           ) : null}
         </svg>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Slim snow ledge draped along the top border of MobileBottomNav (`< lg`).
+ * Keeps mobile lists and forms uncluttered while echoing the desktop snowbank.
+ */
+export function ChristmasMobileNavSnow() {
+  const gradId = React.useId();
+  const backLayer = MOBILE_NAV_SNOW_LAYERS.find((l) => l.depth === "back");
+  const frontLayer = MOBILE_NAV_SNOW_LAYERS.find((l) => l.depth === "front");
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 -top-[10px] z-0 h-3.5 select-none overflow-hidden print:hidden"
+    >
+      <svg
+        viewBox="0 0 900 16"
+        preserveAspectRatio="none"
+        className="h-full w-full"
+      >
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
+            <stop offset="100%" stopColor="#dbeafe" stopOpacity="0.88" />
+          </linearGradient>
+        </defs>
+        {backLayer ? (
+          <path
+            d={backLayer.path}
+            className="fill-sky-200/45 dark:fill-slate-200/22"
+          />
+        ) : null}
+        {frontLayer ? (
+          <path
+            d={frontLayer.path}
+            fill={`url(#${gradId})`}
+            className="opacity-95 dark:opacity-90"
+          />
+        ) : null}
+        {frontLayer?.crestPath ? (
+          <path
+            d={frontLayer.crestPath}
+            fill="none"
+            strokeWidth="1.2"
+            className="stroke-slate-300/65 dark:stroke-white/80"
+          />
+        ) : null}
+      </svg>
     </div>
   );
 }

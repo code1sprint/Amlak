@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   GARLAND_BULBS,
   GARLAND_WIRE_PATH,
+  MOBILE_NAV_SNOW_LAYERS,
   SNOWDRIFT_LAYERS,
   getChristmasToggleA11y,
   splitFestiveBrandName,
@@ -72,4 +73,16 @@ test("splitFestiveBrandName falls back to Persian Paliz label when agency name i
     prefix: "پنل املاک",
     highlight: "پالیز",
   });
+});
+
+test("MOBILE_NAV_SNOW_LAYERS defines compact closed snow ledges for MobileBottomNav", () => {
+  assert.equal(MOBILE_NAV_SNOW_LAYERS.length, 2);
+  assert.deepEqual(
+    MOBILE_NAV_SNOW_LAYERS.map((layer) => layer.depth),
+    ["back", "front"],
+  );
+  for (const layer of MOBILE_NAV_SNOW_LAYERS) {
+    assert.ok(layer.path.startsWith("M 0 "));
+    assert.ok(layer.path.endsWith("L 900 16 L 0 16 Z"));
+  }
 });
