@@ -87,6 +87,11 @@ export type DivarAdProperty = {
     neighborhood?: string;
     landArea?: number;
   } | null;
+  usageSections?: Array<{
+    name?: string;
+    usage?: string;
+    area?: number;
+  }>;
 };
 
 const DEAL_TITLE_PREFIX: Record<string, string> = {
@@ -125,6 +130,27 @@ const TYPE_LABELS: Record<string, string> = {
   OFFICE: "اداری",
   SHOP: "مغازه",
   LAND: "زمین",
+  OLD_BUILDING: "کلنگی",
+  COMMERCIAL_RESIDENTIAL: "تجاری مسکونی",
+  WHOLE_BUILDING: "یکجا",
+};
+
+const USAGE_LABELS: Record<string, string> = {
+  RESIDENTIAL: "مسکونی",
+  COMMERCIAL: "تجاری",
+  OFFICE: "اداری",
+  MIXED: "مختلط",
+  INDUSTRIAL: "صنعتی",
+  AGRICULTURAL: "کشاورزی",
+  SERVICE: "خدماتی",
+  GARDEN: "باغی",
+  CONSTRUCTION: "ساختمانی",
+  TOURISM: "گردشگری",
+  EDUCATIONAL: "آموزشی",
+  MEDICAL: "درمانی",
+  RELIGIOUS: "مذهبی",
+  PARKING: "پارکینگ",
+  WAREHOUSE: "انبار",
 };
 
 const SHOP_FLOOR_LABELS: Record<string, string> = {
@@ -376,10 +402,26 @@ export function buildDivarAdBody(property: DivarAdProperty): string {
     if (shopFloor) lines.push(`طبقه: ${shopFloor}`);
   }
   if (
-    (property.propertyType === "VILLA" || property.propertyType === "HOUSE") &&
+    (property.propertyType === "VILLA" ||
+      property.propertyType === "HOUSE" ||
+      property.propertyType === "WHOLE_BUILDING") &&
     (property.landArea ?? 0) > 0
   ) {
     lines.push(`متراژ زمین: ${toPersianDigits(Math.round(property.landArea!))} متر`);
+  }
+  if (property.propertyType !== "LAND") {
+    for (const section of property.usageSections ?? []) {
+      const name = nonEmpty(section.name);
+      const usage = section.usage ? USAGE_LABELS[section.usage] ?? section.usage : "";
+      const areaPart =
+        typeof section.area === "number" && Number.isFinite(section.area) && section.area > 0
+          ? `${toPersianDigits(section.area)} متر`
+          : "";
+      const detail = [usage, areaPart].filter(Boolean).join(" — ");
+      if (name && detail) {
+        lines.push(`${name}: ${detail}`);
+      }
+    }
   }
   if (property.propertyType === "LAND") {
     if ((property.landWidth ?? 0) > 0) {

@@ -11,7 +11,6 @@ import {
   CONSTRUCTION_STAGE_LABELS,
   DEAL_TYPE_LABELS,
   DEED_STATUS_LABELS,
-  USAGE_TYPE_LABELS,
   DELIVERY_SEASON_LABELS,
   DELIVERY_STATUS_LABELS,
   ELEVATOR_TYPE_LABELS,
@@ -45,9 +44,10 @@ import {
   isLand,
   isPreSaleListing,
   isShop,
+  isWholeBuilding,
 } from "@/constants";
 import { formatRoomsBreakdown } from "@/lib/property-rooms";
-import { formatUsageLabel } from "@/lib/property-usage";
+import { formatUsageLabel, formatUsageSectionDetail } from "@/lib/property-usage";
 import { toPersianDigits } from "@/lib/jalali";
 import { formatCurrency } from "@/utils/format";
 import { resolveMediaUrl } from "@/utils/media";
@@ -226,7 +226,11 @@ export function buildPropertySheetModel(property: Property): PropertySheetModel 
   if (shopFloorLabel) {
     specs.push({ label: "طبقه", value: shopFloorLabel });
   }
-  if (isHouseOrVilla(property.propertyType) && (property.landArea ?? 0) > 0) {
+  if (
+    (isHouseOrVilla(property.propertyType) ||
+      isWholeBuilding(property.propertyType)) &&
+    (property.landArea ?? 0) > 0
+  ) {
     specs.push({
       label: "متراژ زمین",
       value: `${toPersianDigits(Math.round(property.landArea!))} متر`,
@@ -246,9 +250,13 @@ export function buildPropertySheetModel(property: Property): PropertySheetModel 
     !isHouseOrVilla(property.propertyType) &&
     !isLand(property.propertyType) &&
     !isShop(property.propertyType) &&
+    !isWholeBuilding(property.propertyType) &&
     (property.floor ?? 0) > 0
   ) {
     specs.push({ label: "طبقه", value: toPersianDigits(property.floor) });
+  }
+  if (isWholeBuilding(property.propertyType) && (property.buildingFloors ?? 0) > 0) {
+    specs.push({ label: "تعداد طبقات", value: toPersianDigits(property.buildingFloors ?? 0) });
   }
   const age = buildingAgeLabel(property.buildingAge);
   if (age) specs.push({ label: "سال / سن بنا", value: age });
@@ -293,8 +301,8 @@ export function buildPropertySheetModel(property: Property): PropertySheetModel 
   if (!isLand(property.propertyType)) {
     for (const section of property.usageSections ?? []) {
       const name = nonEmpty(section.name);
-      const usage = labeled(USAGE_TYPE_LABELS, section.usage);
-      if (name && usage) pushSpec(details, name, usage);
+      const detail = formatUsageSectionDetail(section);
+      if (name && detail !== "—") pushSpec(details, name, detail);
     }
   }
   if (isLand(property.propertyType)) {

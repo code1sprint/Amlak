@@ -98,3 +98,25 @@ test("participation uses land area and neighborhood", () => {
   assert.doesNotMatch(ad.full, /09120000000/);
   assert.doesNotMatch(ad.full, /یادداشت داخلی مشارکت/);
 });
+
+test("whole building includes type label, land area, and usage sections with areas", () => {
+  const ad = buildDivarAdText(
+    sample({
+      propertyType: "WHOLE_BUILDING",
+      area: 445,
+      landArea: 220,
+      floor: 0,
+      usageSections: [
+        { name: "طبقه اول", usage: "COMMERCIAL", area: 120 },
+        { name: "طبقات دوم و سوم", usage: "SERVICE", area: 240 },
+        { name: "بهارخواب", usage: "RESIDENTIAL", area: 85 },
+      ],
+    }),
+  );
+  assert.match(ad.title, /^فروش یکجا ۴۴۵ متری/);
+  assert.match(ad.body, /نوع ملک: یکجا/);
+  assert.match(ad.body, /متراژ زمین: ۲۲۰ متر/);
+  assert.match(ad.body, /طبقه اول: تجاری — ۱۲۰ متر/);
+  assert.match(ad.body, /طبقات دوم و سوم: خدماتی — ۲۴۰ متر/);
+  assert.match(ad.body, /بهارخواب: مسکونی — ۸۵ متر/);
+});

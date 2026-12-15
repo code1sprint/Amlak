@@ -67,7 +67,6 @@ import {
   SHOP_PLACEMENT_LABELS,
   SHOP_TENURE_LABELS,
   UNIT_POSITION_LABELS,
-  USAGE_TYPE_LABELS,
   USER_ROLE_LABELS,
   UTILITIES_PAYER_LABELS,
   VACANCY_STATUS_LABELS,
@@ -79,11 +78,12 @@ import {
   isLand,
   isPreSaleListing,
   isShop,
+  isWholeBuilding,
   villaShowsElevator,
 } from "@/constants";
 import { toPersianDigits } from "@/lib/jalali";
 import { formatRoomsBreakdown } from "@/lib/property-rooms";
-import { formatUsageLabel } from "@/lib/property-usage";
+import { formatUsageLabel, formatUsageSectionDetail } from "@/lib/property-usage";
 import { cn } from "@/lib/utils";
 import {
   BuildingAge,
@@ -716,7 +716,9 @@ export default function PropertyDetailPage() {
                       : "—"
                   }
                 />
-              ) : isHouseOrVilla(property.propertyType) && (property.landArea ?? 0) > 0 ? (
+              ) : (isHouseOrVilla(property.propertyType) ||
+                  isWholeBuilding(property.propertyType)) &&
+                (property.landArea ?? 0) > 0 ? (
                 <StatTile
                   label="متراژ زمین"
                   value={`${toPersianDigits(property.landArea ?? 0)} متر`}
@@ -748,6 +750,18 @@ export default function PropertyDetailPage() {
                   label="اتاق"
                   value={formatRoomsBreakdown(property.rooms, property.masterRooms)}
                 />
+              ) : isWholeBuilding(property.propertyType) ? (
+                (property.buildingFloors ?? 0) > 0 ? (
+                  <StatTile
+                    label="طبقات"
+                    value={toPersianDigits(property.buildingFloors ?? 0)}
+                  />
+                ) : (
+                  <StatTile
+                    label="اتاق"
+                    value={formatRoomsBreakdown(property.rooms, property.masterRooms)}
+                  />
+                )
               ) : (
                 <StatTile
                   label="طبقه"
@@ -781,11 +795,7 @@ export default function PropertyDetailPage() {
                       key={`${section.name}-${section.usage}`}
                       icon={LayersIcon}
                       label={section.name || "بخش"}
-                      value={
-                        section.usage
-                          ? USAGE_TYPE_LABELS[section.usage] ?? section.usage
-                          : "—"
-                      }
+                      value={formatUsageSectionDetail(section)}
                     />
                   ))
                 : null}
