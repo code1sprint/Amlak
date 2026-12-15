@@ -66,3 +66,26 @@ func (h *Handler) GetTransactions(c echo.Context) error {
 	}
 	return c.Blob(http.StatusOK, "application/json", raw)
 }
+
+func (h *Handler) GetSettings(c echo.Context) error {
+	resp, err := h.service.GetSettings(c.Request().Context())
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, resp)
+}
+
+func (h *Handler) UpdateSettings(c echo.Context) error {
+	var req UpdateSettingsRequest
+	if err := c.Bind(&req); err != nil {
+		return errormap.Map(errormap.New(http.StatusBadRequest, "فرمت درخواست نامعتبر است", errormap.ErrBadRequest))
+	}
+	if req.APIKey != nil && len(strings.TrimSpace(*req.APIKey)) > 256 {
+		return errormap.Map(errormap.New(http.StatusBadRequest, "طول کلید API بیش از حد مجاز است", errormap.ErrBadRequest))
+	}
+	resp, err := h.service.UpdateSettings(c.Request().Context(), req)
+	if err != nil {
+		return errormap.Map(err)
+	}
+	return c.JSON(http.StatusOK, resp)
+}

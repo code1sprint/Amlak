@@ -83,3 +83,89 @@ func TestClient_GetEndpoints(t *testing.T) {
 		t.Fatalf("unexpected tx raw: %s", string(txRaw))
 	}
 }
+
+type memSettingsRepo struct {
+	st *Settings
+}
+
+func (m *memSettingsRepo) Get(ctx context.Context) (*Settings, error) {
+	if m.st == nil {
+		return nil, nil
+	}
+	cp := *m.st
+	return &cp, nil
+}
+
+func (m *memSettingsRepo) Upsert(ctx context.Context, s *Settings) error {
+	cp := *s
+	m.st = &cp
+	return nil
+}
+
+func TestService_GetSettings_RequiresSuperAdmin(t *testing.T) {
+	repo := &memSettingsRepo{}
+	svc := NewServiceWithSettings(nil, repo, "sk-env-9999")
+
+	_, err := svc.GetSettings(withRole(user.RoleConsultant))
+	if err == nil {
+		t.Fatal("expected forbidden error for non-superadmin")
+	}
+
+	resp, err := svc.GetSettings(withRole(user.RoleSuperAdmin))
+	if err != nil {
+		t.Fatalf("GetSettings failed: %v", err)
+	}
+	if !resp.APIKeyConfigured || resp.APIKeyFromPanel || resp.APIKeyMasked != "••••9999" {
+		t.Fatalf("unexpected settings response: %+v", resp)
+	}
+}
+
+func TestService_UpdateSettings_SetAndPreserveAndClear(t *testing.T) {
+	repo := &memSettingsRepo{}
+	svc := NewServiceWithSettings(nil, repo, "sk-env-9999")
+	adminCtx := withRole(user.RoleSuperAdmin)
+
+	key := "sk-panel-12345678"
+	resp, err := svc.UpdateSettings(adminCtx, UpdateSettingsRequest{APIKey: &key})
+	if err != nil {
+		t.Fatalf("UpdateSettings set failed: %v", err)
+	}
+	if !resp.APIKeyConfigured || !resp.APIKeyFromPanel || resp.APIKeyMasked != "••••5678" {
+		t.Fatalf("unexpected response after set: %+v", resp)
+	}
+
+	empty := "   "
+	resp, err = svc.UpdateSettings(adminCtx, UpdateSettingsRequest{APIKey: &empty})
+	if err != nil {
+		t.Fatalf("UpdateSettings preserve failed: %v", err)
+	}
+	if !resp.APIKeyFromPanel || resp.APIKeyMasked != "••••5678" {
+		t.Fatalf("expected existing key preserved, got: %+v", resp)
+	}
+
+	clearTrue := true
+	resp, err = svc.UpdateSettings(adminCtx, UpdateSettingsRequest{ClearAPIKey: &clearTrue})
+	if err != nil {
+		t.Fatalf("UpdateSettings clear failed: %v", err)
+	}
+	if !resp.APIKeyConfigured || resp.APIKeyFromPanel || resp.APIKeyMasked != "••••9999" {
+		t.Fatalf("expected fallback to env after clear, got: %+v", resp)
+	}
+}
+
+func TestService_ResolveAPIKey(t *testing.T) {
+	repo := &memSettingsRepo{}
+	svc := NewServiceWithSettings(nil, repo, "sk-env-fallback")
+
+	if got := svc.ResolveAPIKey(context.Background()); got != "sk-env-fallback" {
+		t.Fatalf("expected env fallback, got %q", got)
+	}
+
+	key := "sk-panel-active"
+	if _, err := svc.UpdateSettings(withRole(user.RoleSuperAdmin), UpdateSettingsRequest{APIKey: &key}); err != nil {
+		t.Fatalf("UpdateSettings failed: %v", err)
+	}
+	if got := svc.ResolveAPIKey(context.Background()); got != "sk-panel-active" {
+		t.Fatalf("expected panel key, got %q", got)
+	}
+}
