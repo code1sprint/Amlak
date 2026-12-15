@@ -74,16 +74,47 @@ export function additionalUsageTypesFromProperty(property: UsageSource): UsageTy
   );
 }
 
+export function parsePositiveAreaInput(value: unknown): number | undefined {
+  if (typeof value === "number") {
+    return Number.isFinite(value) && value > 0 ? value : undefined;
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return undefined;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+  }
+  return undefined;
+}
+
+export function computeUsageSectionsAreaSummary(
+  sections: Array<{ area?: unknown }> | undefined,
+  rawTotalArea: unknown,
+): {
+  sectionsSum: number;
+  totalArea: number | undefined;
+  hasMismatch: boolean;
+} {
+  const sum = (sections ?? []).reduce((acc, section) => {
+    const parsed = parsePositiveAreaInput(section?.area);
+    return parsed !== undefined ? acc + parsed : acc;
+  }, 0);
+  const sectionsSum = Math.round(sum * 100) / 100;
+  const totalArea = parsePositiveAreaInput(rawTotalArea);
+  const hasMismatch =
+    sectionsSum > 0 &&
+    totalArea !== undefined &&
+    Math.abs(totalArea - sectionsSum) > 0.01;
+  return { sectionsSum, totalArea, hasMismatch };
+}
+
 export function usageSectionsFromProperty(
   property: UsageSource,
 ): PropertyUsageSection[] {
   return (property.usageSections ?? []).map((section) => ({
     name: section.name ?? "",
     usage: section.usage ?? "",
-    area:
-      typeof section.area === "number" && Number.isFinite(section.area) && section.area > 0
-        ? section.area
-        : undefined,
+    area: parsePositiveAreaInput(section.area),
   }));
 }
 

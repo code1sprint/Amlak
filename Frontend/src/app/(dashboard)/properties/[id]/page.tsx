@@ -751,17 +751,14 @@ export default function PropertyDetailPage() {
                   value={formatRoomsBreakdown(property.rooms, property.masterRooms)}
                 />
               ) : isWholeBuilding(property.propertyType) ? (
-                (property.buildingFloors ?? 0) > 0 ? (
-                  <StatTile
-                    label="طبقات"
-                    value={toPersianDigits(property.buildingFloors ?? 0)}
-                  />
-                ) : (
-                  <StatTile
-                    label="اتاق"
-                    value={formatRoomsBreakdown(property.rooms, property.masterRooms)}
-                  />
-                )
+                <StatTile
+                  label="طبقات"
+                  value={
+                    (property.buildingFloors ?? 0) > 0
+                      ? toPersianDigits(property.buildingFloors ?? 0)
+                      : "—"
+                  }
+                />
               ) : (
                 <StatTile
                   label="طبقه"

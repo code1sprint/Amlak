@@ -26,6 +26,8 @@ const {
 } = jiti("./property-schema.ts");
 
 const { labelsFromErrors, getNestedError } = jiti("./wizard/property-wizard.tsx");
+const { computeUsageSectionsAreaSummary } = jiti("../../lib/property-usage.ts");
+const { mergeDraftValues } = jiti("./wizard/wizard-draft.ts");
 
 const {
   PropertyType,
@@ -1571,5 +1573,50 @@ test("Usage section validation rejects negative area and partial area-only row",
     usageSections: [{ name: "همکف", usage: UsageType.COMMERCIAL, area: undefined }],
   });
   assert.equal(noAreaResult.success, true);
+});
+
+test("computeUsageSectionsAreaSummary detects mismatch when total area or section area is a typed string", () => {
+  const mismatch = computeUsageSectionsAreaSummary(
+    [
+      { name: "همکف", usage: UsageType.COMMERCIAL, area: "120" },
+      { name: "طبقه ۱", usage: UsageType.SERVICE, area: 240 },
+    ],
+    "400",
+  );
+  assert.equal(mismatch.sectionsSum, 360);
+  assert.equal(mismatch.totalArea, 400);
+  assert.equal(mismatch.hasMismatch, true);
+
+  const matched = computeUsageSectionsAreaSummary(
+    [{ name: "همکف", usage: UsageType.COMMERCIAL, area: "360" }],
+    "360",
+  );
+  assert.equal(matched.hasMismatch, false);
+
+  const blankTotal = computeUsageSectionsAreaSummary(
+    [{ name: "همکف", usage: UsageType.COMMERCIAL, area: "120" }],
+    "",
+  );
+  assert.equal(blankTotal.sectionsSum, 120);
+  assert.equal(blankTotal.totalArea, undefined);
+  assert.equal(blankTotal.hasMismatch, false);
+});
+
+test("mergeDraftValues preserves string and numeric usageSections area values", () => {
+  const restored = mergeDraftValues({
+    usageSections: [
+      { name: "همکف", usage: UsageType.COMMERCIAL, area: "120.5" },
+      { name: "بهارخواب", usage: UsageType.RESIDENTIAL, area: 85 },
+      { name: "تراس", usage: UsageType.GARDEN },
+      { name: "منفی", usage: UsageType.PARKING, area: "-10" },
+    ],
+  });
+  assert.ok(restored);
+  assert.deepEqual(restored.usageSections, [
+    { name: "همکف", usage: UsageType.COMMERCIAL, area: 120.5 },
+    { name: "بهارخواب", usage: UsageType.RESIDENTIAL, area: 85 },
+    { name: "تراس", usage: UsageType.GARDEN, area: undefined },
+    { name: "منفی", usage: UsageType.PARKING, area: undefined },
+  ]);
 });
 

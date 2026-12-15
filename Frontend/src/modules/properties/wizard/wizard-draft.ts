@@ -9,6 +9,7 @@
  */
 
 import { IMAGE_MAX_COUNT } from "@/lib/image";
+import { parsePositiveAreaInput } from "@/lib/property-usage";
 import type { PropertyImage } from "@/modules/properties/property-image-upload";
 import {
   propertyDefaultValues,
@@ -131,7 +132,7 @@ export function isMeaningfulDraft(
   return false;
 }
 
-function mergeDraftValues(raw: unknown): PropertyFormValues | null {
+export function mergeDraftValues(raw: unknown): PropertyFormValues | null {
   if (!raw || typeof raw !== "object") return null;
   const partial = raw as Partial<PropertyFormValues>;
   const participation = {
@@ -157,10 +158,7 @@ function mergeDraftValues(raw: unknown): PropertyFormValues | null {
       ? partial.usageSections.map((section) => ({
           name: typeof section?.name === "string" ? section.name : "",
           usage: typeof section?.usage === "string" ? section.usage : "",
-          area:
-            typeof section?.area === "number" && Number.isFinite(section.area) && section.area > 0
-              ? section.area
-              : undefined,
+          area: parsePositiveAreaInput(section?.area),
         }))
       : [],
   };

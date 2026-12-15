@@ -54,7 +54,10 @@ import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
 import { buildingYearOptions, deliveryYearOptions, toPersianDigits } from "@/lib/jalali";
 import { formatRoomsBreakdown, regularRooms } from "@/lib/property-rooms";
-import { formatPropertyUsagePreview } from "@/lib/property-usage";
+import {
+  computeUsageSectionsAreaSummary,
+  formatPropertyUsagePreview,
+} from "@/lib/property-usage";
 import {
   DEAL_TYPE_VALUES,
   clearedPreSaleFormValues,
@@ -149,13 +152,14 @@ export function BasicInfoStep({
     name: "usageSections",
   });
 
-  const sectionsAreaSum = React.useMemo(() => {
-    const sum = (usageSections ?? []).reduce((acc, section) => {
-      const val = Number(section?.area);
-      return Number.isFinite(val) && val > 0 ? acc + val : acc;
-    }, 0);
-    return Math.round(sum * 100) / 100;
-  }, [usageSections]);
+  const {
+    sectionsSum: sectionsAreaSum,
+    totalArea: numericTotalArea,
+    hasMismatch: hasSectionAreaMismatch,
+  } = React.useMemo(
+    () => computeUsageSectionsAreaSummary(usageSections, area),
+    [area, usageSections],
+  );
 
   const allowedUsages = React.useMemo(
     () => allowedUsagesForPropertyType(propertyType),
@@ -767,11 +771,9 @@ export function BasicInfoStep({
                   <p className="font-medium text-foreground">
                     مجموع متراژ بخش‌ها: {toPersianDigits(sectionsAreaSum)} متر مربع
                   </p>
-                  {typeof area === "number" &&
-                  area > 0 &&
-                  Math.abs(area - sectionsAreaSum) > 0.01 ? (
+                  {hasSectionAreaMismatch && numericTotalArea !== undefined ? (
                     <p className="text-amber-600 dark:text-amber-400">
-                      با متراژ کل ثبت‌شده ({toPersianDigits(area)} متر) تفاوت دارد (ممکن است بابت مشاعات یا بالکن باشد).
+                      با متراژ کل ثبت‌شده ({toPersianDigits(numericTotalArea)} متر) تفاوت دارد (ممکن است بابت مشاعات یا بالکن باشد).
                     </p>
                   ) : null}
                 </div>
