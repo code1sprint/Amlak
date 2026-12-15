@@ -56,7 +56,6 @@ import {
   ChristmasHeaderGarland,
   ChristmasThemeToggle,
 } from "@/components/layout/christmas-decor";
-import { useMounted } from "@/hooks/use-mounted";
 import { LiveLocationMenuItem } from "@/components/layout/live-location-toggle";
 import { ConfirmDialog } from "@/components/shared";
 import { cn } from "@/lib/utils";
