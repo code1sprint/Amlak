@@ -326,3 +326,12 @@ func TestNormalizeUsageSectionArea(t *testing.T) {
 		t.Fatal("expected area-only row without name/usage to fail")
 	}
 }
+
+func TestIndustrialAllowedUsages(t *testing.T) {
+	if !IsUsageAllowedForType(TypeIndustrial, UsageIndustrial) || !IsUsageAllowedForType(TypeIndustrial, UsageWarehouse) {
+		t.Fatal("industrial should allow INDUSTRIAL and WAREHOUSE usages")
+	}
+	if IsUsageAllowedForType(TypeIndustrial, UsageAgricultural) {
+		t.Fatal("industrial should not allow AGRICULTURAL usage")
+	}
+}

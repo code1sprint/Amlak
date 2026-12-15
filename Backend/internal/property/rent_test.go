@@ -17,8 +17,14 @@ func validRent() rentFields {
 
 func TestSupportsRent(t *testing.T) {
 	if !SupportsRent(TypeApartment) || !SupportsRent(TypeVilla) || !SupportsRent(TypeHouse) ||
-		!SupportsRent(TypeOffice) || !SupportsRent(TypeShop) {
+		!SupportsRent(TypeOffice) || !SupportsRent(TypeShop) || !SupportsRent(TypeIndustrial) {
 		t.Fatal("expected supported rent types")
+	}
+	if RequiresRentFurnishing(TypeIndustrial) {
+		t.Fatal("industrial should not require furnishing")
+	}
+	if RequiresCommercialRentSubject(TypeIndustrial) {
+		t.Fatal("industrial should not require commercialRentSubject")
 	}
 	if SupportsRent(TypeLand) {
 		t.Fatal("land should not support rent")

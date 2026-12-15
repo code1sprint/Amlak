@@ -406,6 +406,9 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 			}
 		}
 	}
+	if err := validateIndustrialFields(req.PropertyType, req.IndustrialStructureType, req.CeilingHeight, req.PowerAmperage, !isQuickEntry); err != nil {
+		return err
+	}
 
 	if req.Rooms < 0 {
 		return errormap.New(400, "rooms cannot be negative", errormap.ErrValidation)
@@ -448,7 +451,7 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 		if err := requireTrimmed(req.Plaque, "plaque"); err != nil {
 			return err
 		}
-		if !IsHouseOrVilla(req.PropertyType) && req.PropertyType != TypeLand && req.PropertyType != TypeWholeBuilding {
+		if !IsHouseOrVilla(req.PropertyType) && req.PropertyType != TypeLand && req.PropertyType != TypeWholeBuilding && req.PropertyType != TypeIndustrial {
 			if !(IsPreSaleListing(req.PropertyType, req.DealType) && req.UnitUnassigned) {
 				if err := requireTrimmed(req.UnitNumber, "unitNumber"); err != nil {
 					return err
@@ -580,6 +583,16 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 				return err
 			}
 			if err := requireTrimmed(req.FlooringType, "flooringType"); err != nil {
+				return err
+			}
+		} else if req.PropertyType == TypeIndustrial {
+			if err := requireTrimmed(req.ParkingType, "parkingType"); err != nil {
+				return err
+			}
+			if err := requireTrimmed(req.PropertyCondition, "propertyCondition"); err != nil {
+				return err
+			}
+			if err := ValidatePropertyCondition(req.PropertyType, req.PropertyCondition); err != nil {
 				return err
 			}
 		} else if req.PropertyType != TypeLand {
@@ -801,6 +814,9 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		HasThreePhasePower:      req.HasThreePhasePower,
 		CommercialGroundFloor:   req.CommercialGroundFloor,
 		RequiredParkingCount:    req.RequiredParkingCount,
+		IndustrialStructureType: strings.TrimSpace(req.IndustrialStructureType),
+		CeilingHeight:           req.CeilingHeight,
+		PowerAmperage:           req.PowerAmperage,
 		ShopFrontage:            req.ShopFrontage,
 		ShopFloor:               strings.TrimSpace(req.ShopFloor),
 		ShopPlacement:           strings.TrimSpace(req.ShopPlacement),
@@ -900,6 +916,7 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 		UpdatedAt:               now,
 	}
 	normalizeLandFields(p)
+	normalizeIndustrialFields(p)
 	normalizePreSaleFields(p)
 	normalizeRentFields(p)
 
@@ -1232,6 +1249,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	setBool(&p.HasThreePhasePower, req.HasThreePhasePower)
 	setBool(&p.CommercialGroundFloor, req.CommercialGroundFloor)
 	setInt(&p.RequiredParkingCount, req.RequiredParkingCount)
+	setStr(&p.IndustrialStructureType, req.IndustrialStructureType)
+	setFloat(&p.CeilingHeight, req.CeilingHeight)
+	setInt(&p.PowerAmperage, req.PowerAmperage)
 	setFloat(&p.ShopFrontage, req.ShopFrontage)
 	setStr(&p.ShopFloor, req.ShopFloor)
 	setStr(&p.ShopPlacement, req.ShopPlacement)
@@ -1518,7 +1538,11 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 	if p.DealType == DealRent && !SupportsRent(p.PropertyType) {
 		return nil, errormap.New(400, "رهن و اجاره برای زمین مجاز نیست؛ آپارتمان، ویلا، اداری یا مغازه انتخاب کنید", errormap.ErrValidation)
 	}
+	if err := validateIndustrialFields(p.PropertyType, p.IndustrialStructureType, p.CeilingHeight, p.PowerAmperage, false); err != nil {
+		return nil, err
+	}
 	normalizeLandFields(p)
+	normalizeIndustrialFields(p)
 	normalizePreSaleFields(p)
 	normalizeRentFields(p)
 	if p.DealType != DealParticipation {

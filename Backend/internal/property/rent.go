@@ -115,10 +115,10 @@ var validCommercialRentSubjects = []string{
 }
 
 // SupportsRent reports whether propertyType may use deal type RENT.
-// Phase 1: apartment, villa/house, office, shop. Land is rejected.
+// Apartment, villa/house, office, shop, and industrial support rent. Land is rejected.
 func SupportsRent(propertyType string) bool {
 	pt := strings.TrimSpace(propertyType)
-	return pt == TypeApartment || IsHouseOrVilla(pt) || pt == TypeOffice || pt == TypeShop
+	return pt == TypeApartment || IsHouseOrVilla(pt) || pt == TypeOffice || pt == TypeShop || pt == TypeIndustrial
 }
 
 // RequiresCommercialRentSubject is true for SHOP/OFFICE under RENT (Phase 3).

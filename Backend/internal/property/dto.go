@@ -32,6 +32,9 @@ type CreatePropertyRequest struct {
 	HasThreePhasePower      bool        `json:"hasThreePhasePower"`
 	CommercialGroundFloor   bool        `json:"commercialGroundFloor"`
 	RequiredParkingCount    int         `json:"requiredParkingCount" validate:"omitempty"`
+	IndustrialStructureType string      `json:"industrialStructureType" validate:"omitempty"`
+	CeilingHeight           float64     `json:"ceilingHeight" validate:"omitempty"`
+	PowerAmperage           int         `json:"powerAmperage" validate:"omitempty"`
 	ShopFrontage            float64     `json:"shopFrontage" validate:"omitempty"`
 	ShopFloor               string      `json:"shopFloor" validate:"omitempty"`
 	ShopPlacement           string      `json:"shopPlacement" validate:"omitempty"`
@@ -51,7 +54,7 @@ type CreatePropertyRequest struct {
 	PetsAllowed             string      `json:"petsAllowed" validate:"omitzero,oneof=ALLOWED NOT_ALLOWED"`
 	UtilitiesPayer          string      `json:"utilitiesPayer" validate:"omitzero,oneof=TENANT LANDLORD SHARED"`
 	CommercialRentSubject   string      `json:"commercialRentSubject" validate:"omitzero,oneof=PROPERTY GOODWILL PROPERTY_AND_GOODWILL"`
-	PropertyType            string      `json:"propertyType" validate:"required,oneof=APARTMENT HOUSE VILLA OFFICE SHOP LAND OLD_BUILDING COMMERCIAL_RESIDENTIAL WHOLE_BUILDING"`
+	PropertyType            string      `json:"propertyType" validate:"required,oneof=APARTMENT HOUSE VILLA OFFICE SHOP LAND OLD_BUILDING COMMERCIAL_RESIDENTIAL WHOLE_BUILDING INDUSTRIAL"`
 	Rooms                   int         `json:"rooms" validate:"omitempty"`
 	MasterRooms             int         `json:"masterRooms" validate:"omitempty"`
 	Floor                   int         `json:"floor" validate:"omitempty"`
@@ -164,6 +167,9 @@ type UpdatePropertyRequest struct {
 	HasThreePhasePower      *bool        `json:"hasThreePhasePower" validate:"omitempty"`
 	CommercialGroundFloor   *bool        `json:"commercialGroundFloor" validate:"omitempty"`
 	RequiredParkingCount    *int         `json:"requiredParkingCount" validate:"omitempty"`
+	IndustrialStructureType *string      `json:"industrialStructureType" validate:"omitempty"`
+	CeilingHeight           *float64     `json:"ceilingHeight" validate:"omitempty"`
+	PowerAmperage           *int         `json:"powerAmperage" validate:"omitempty"`
 	ShopFrontage            *float64     `json:"shopFrontage" validate:"omitempty"`
 	ShopFloor               *string      `json:"shopFloor" validate:"omitempty"`
 	ShopPlacement           *string      `json:"shopPlacement" validate:"omitempty"`
@@ -183,7 +189,7 @@ type UpdatePropertyRequest struct {
 	PetsAllowed             *string      `json:"petsAllowed" validate:"omitzero,oneof=ALLOWED NOT_ALLOWED"`
 	UtilitiesPayer          *string      `json:"utilitiesPayer" validate:"omitzero,oneof=TENANT LANDLORD SHARED"`
 	CommercialRentSubject   *string      `json:"commercialRentSubject" validate:"omitzero,oneof=PROPERTY GOODWILL PROPERTY_AND_GOODWILL"`
-	PropertyType            *string      `json:"propertyType" validate:"omitzero,oneof=APARTMENT HOUSE VILLA OFFICE SHOP LAND OLD_BUILDING COMMERCIAL_RESIDENTIAL WHOLE_BUILDING"`
+	PropertyType            *string      `json:"propertyType" validate:"omitzero,oneof=APARTMENT HOUSE VILLA OFFICE SHOP LAND OLD_BUILDING COMMERCIAL_RESIDENTIAL WHOLE_BUILDING INDUSTRIAL"`
 	Rooms                   *int         `json:"rooms" validate:"omitempty"`
 	MasterRooms             *int         `json:"masterRooms" validate:"omitempty"`
 	Floor                   *int         `json:"floor" validate:"omitempty"`
@@ -357,6 +363,9 @@ type PropertyResponse struct {
 	HasThreePhasePower      bool        `json:"hasThreePhasePower,omitempty"`
 	CommercialGroundFloor   bool        `json:"commercialGroundFloor,omitempty"`
 	RequiredParkingCount    int         `json:"requiredParkingCount,omitempty"`
+	IndustrialStructureType string      `json:"industrialStructureType,omitempty"`
+	CeilingHeight           float64     `json:"ceilingHeight,omitempty"`
+	PowerAmperage           int         `json:"powerAmperage,omitempty"`
 	ShopFrontage            float64     `json:"shopFrontage,omitempty"`
 	ShopFloor               string      `json:"shopFloor,omitempty"`
 	ShopPlacement           string      `json:"shopPlacement,omitempty"`

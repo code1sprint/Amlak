@@ -187,3 +187,59 @@ func TestCreateProperty_WholeBuildingWithSectionAreas(t *testing.T) {
 		t.Fatalf("expected landArea 220, got %v", resp.LandArea)
 	}
 }
+
+func TestCreateProperty_IndustrialSaleAndRentSucceeds(t *testing.T) {
+	repo := &mockPropertyRepo{props: make(map[string]*Property)}
+	svc := &service{repo: repo}
+
+	saleReq := CreatePropertyRequest{
+		Title:                   "سوله صنعتی جاده تبریز",
+		PropertyType:            TypeIndustrial,
+		DealType:                DealSale,
+		UsageType:               UsageIndustrial,
+		IndustrialStructureType: IndustrialStructureShed,
+		Area:                    600,
+		LandArea:                1200,
+		CeilingHeight:           8.5,
+		HasThreePhasePower:      true,
+		PowerAmperage:           100,
+		City:                    "اردبیل",
+		District:                "شهرک صنعتی ۲",
+		Price:                   25000000000,
+		PaymentCash:             true,
+		OwnerName:               "احمد کریمی",
+		OwnerMobile:             "09121112233",
+	}
+	saleResp, err := svc.Create(context.Background(), saleReq)
+	if err != nil {
+		t.Fatalf("industrial sale create failed: %v", err)
+	}
+	if saleResp.IndustrialStructureType != IndustrialStructureShed || !saleResp.HasThreePhasePower || saleResp.PowerAmperage != 100 || saleResp.CeilingHeight != 8.5 {
+		t.Fatalf("unexpected industrial response: %+v", saleResp)
+	}
+
+	rentReq := CreatePropertyRequest{
+		Title:            "اجاره انبار صنعتی",
+		PropertyType:     TypeIndustrial,
+		DealType:         DealRent,
+		UsageType:        UsageWarehouse,
+		Area:             400,
+		City:             "اردبیل",
+		District:         "شهرک صنعتی ۱",
+		RentContractType: RentContractMortgageAndRent,
+		Mortgage:         200000000,
+		Rent:             30000000,
+		VacancyStatus:    VacancyVacant,
+		OwnerName:        "سعید نوری",
+		OwnerMobile:      "09129998877",
+	}
+	if _, err := svc.Create(context.Background(), rentReq); err != nil {
+		t.Fatalf("industrial rent create failed: %v", err)
+	}
+
+	preSaleReq := saleReq
+	preSaleReq.DealType = DealPreSale
+	if _, err := svc.Create(context.Background(), preSaleReq); err == nil {
+		t.Fatal("expected PRE_SALE to be rejected for INDUSTRIAL")
+	}
+}

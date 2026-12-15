@@ -93,6 +93,9 @@ var usagesAllowedByType = map[string][]string{
 		UsageResidential, UsageCommercial, UsageOffice, UsageService,
 		UsageEducational, UsageMedical, UsageReligious, UsageParking, UsageWarehouse,
 	},
+	TypeIndustrial: {
+		UsageIndustrial, UsageWarehouse, UsageService, UsageCommercial, UsageOffice,
+	},
 }
 
 func IsValidUsageType(v string) bool {

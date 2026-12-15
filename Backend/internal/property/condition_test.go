@@ -50,3 +50,15 @@ func TestValidatePropertyConditionRejectsEmpty(t *testing.T) {
 		t.Fatal("expected error for empty condition")
 	}
 }
+
+func TestIndustrialKeepsBaseConditions(t *testing.T) {
+	if !IsConditionAllowedForType(TypeIndustrial, ConditionGood) {
+		t.Fatal("industrial should allow GOOD")
+	}
+	if IsConditionAllowedForType(TypeIndustrial, ConditionRaw) {
+		t.Fatal("industrial should not allow RAW")
+	}
+	if IsConditionAllowedForType(TypeIndustrial, ConditionNewlyBuilt) {
+		t.Fatal("industrial should not allow NEWLY_BUILT")
+	}
+}

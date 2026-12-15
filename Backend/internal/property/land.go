@@ -233,7 +233,9 @@ func normalizeLandFields(p *Property) {
 		p.Exchangeable = false
 		p.LandSuitabilities = nil
 		p.ConstructionPermit = ""
-		p.HasThreePhasePower = false
+		if !IsIndustrial(p.PropertyType) {
+			p.HasThreePhasePower = false
+		}
 		p.CommercialGroundFloor = false
 		p.RequiredParkingCount = 0
 		return

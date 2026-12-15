@@ -46,7 +46,7 @@ func AllowedConditionsForType(propertyType string) []string {
 		return append(append([]string{}, apartmentConditionExtras...), basePropertyConditions...)
 	case TypeVilla, TypeHouse:
 		return append(append([]string{}, villaConditionExtras...), basePropertyConditions...)
-	case TypeOffice, TypeShop, TypeLand:
+	case TypeOffice, TypeShop, TypeLand, TypeIndustrial:
 		return append([]string{}, basePropertyConditions...)
 	default:
 		out := append([]string{}, apartmentConditionExtras...)

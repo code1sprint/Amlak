@@ -82,6 +82,9 @@ type propertyDoc struct {
 	HasThreePhasePower      bool               `bson:"hasThreePhasePower"`
 	CommercialGroundFloor   bool               `bson:"commercialGroundFloor"`
 	RequiredParkingCount    int                `bson:"requiredParkingCount"`
+	IndustrialStructureType string             `bson:"industrialStructureType,omitempty"`
+	CeilingHeight           float64            `bson:"ceilingHeight,omitempty"`
+	PowerAmperage           int                `bson:"powerAmperage,omitempty"`
 	ShopFrontage            float64            `bson:"shopFrontage"`
 	ShopFloor               string             `bson:"shopFloor"`
 	ShopPlacement           string             `bson:"shopPlacement"`
@@ -1178,6 +1181,9 @@ func toDoc(p *Property) *propertyDoc {
 		HasThreePhasePower:      p.HasThreePhasePower,
 		CommercialGroundFloor:   p.CommercialGroundFloor,
 		RequiredParkingCount:    p.RequiredParkingCount,
+		IndustrialStructureType: strings.TrimSpace(p.IndustrialStructureType),
+		CeilingHeight:           p.CeilingHeight,
+		PowerAmperage:           p.PowerAmperage,
 		ShopFrontage:            p.ShopFrontage,
 		ShopFloor:               strings.TrimSpace(p.ShopFloor),
 		ShopPlacement:           strings.TrimSpace(p.ShopPlacement),
@@ -1323,6 +1329,9 @@ func fromDoc(doc *propertyDoc) *Property {
 		HasThreePhasePower:      doc.HasThreePhasePower,
 		CommercialGroundFloor:   doc.CommercialGroundFloor,
 		RequiredParkingCount:    doc.RequiredParkingCount,
+		IndustrialStructureType: doc.IndustrialStructureType,
+		CeilingHeight:           doc.CeilingHeight,
+		PowerAmperage:           doc.PowerAmperage,
 		ShopFrontage:            doc.ShopFrontage,
 		ShopFloor:               doc.ShopFloor,
 		ShopPlacement:           doc.ShopPlacement,

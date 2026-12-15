@@ -39,6 +39,7 @@ const (
 	TypeOldBuilding           = "OLD_BUILDING"
 	TypeCommercialResidential = "COMMERCIAL_RESIDENTIAL"
 	TypeWholeBuilding         = "WHOLE_BUILDING"
+	TypeIndustrial            = "INDUSTRIAL"
 )
 
 var ValidPropertyTypes = []string{
@@ -51,13 +52,14 @@ var ValidPropertyTypes = []string{
 	TypeOldBuilding,
 	TypeCommercialResidential,
 	TypeWholeBuilding,
+	TypeIndustrial,
 }
 
 // PropertySupportsRooms reports whether the property type typically has bedrooms / rooms.
-// Non-room types (LAND, SHOP, OLD_BUILDING) should not be hard-rejected by bedroom count.
+// Non-room types (LAND, SHOP, OLD_BUILDING, INDUSTRIAL) should not be hard-rejected by bedroom count.
 func PropertySupportsRooms(propertyType string) bool {
 	switch propertyType {
-	case TypeLand, TypeShop, TypeOldBuilding:
+	case TypeLand, TypeShop, TypeOldBuilding, TypeIndustrial:
 		return false
 	default:
 		return true
@@ -139,6 +141,9 @@ type Property struct {
 	HasThreePhasePower      bool
 	CommercialGroundFloor   bool
 	RequiredParkingCount    int
+	IndustrialStructureType string
+	CeilingHeight           float64
+	PowerAmperage           int
 	ShopFrontage            float64
 	ShopFloor               string
 	ShopPlacement           string
