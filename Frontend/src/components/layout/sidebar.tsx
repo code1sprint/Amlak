@@ -72,7 +72,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
       <Link
         href="/dashboard"
         aria-label={`${agency.name} CRM`}
-        className="block w-full rounded-xl px-0.5 py-0.5 transition-opacity hover:opacity-90"
+        className="mx-auto block w-[192px] rounded-xl transition-opacity hover:opacity-90"
       >
         <Image
           src="/Images/christmas-sidebar-header-v3.webp"
@@ -671,9 +671,6 @@ function UserFooter({
 function DesktopSidebar() {
   const collapsed = useUIStore((s) => s.collapsed);
   const toggleCollapsed = useUIStore((s) => s.toggleCollapsed);
-  const mounted = useMounted();
-  const christmasTheme = useUIStore((s) => s.christmasTheme);
-  const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
 
   return (
     <motion.aside
@@ -686,12 +683,7 @@ function DesktopSidebar() {
         "festive-shell-panel",
       )}
     >
-      <div
-        className={cn(
-          "flex items-center",
-          isFestive && !collapsed ? "px-2.5 pt-2.5 pb-1.5" : "h-16 px-3",
-        )}
-      >
+      <div className="flex h-16 items-center px-3">
         <Brand collapsed={collapsed} />
       </div>
       <NavList collapsed={collapsed} />
@@ -700,10 +692,7 @@ function DesktopSidebar() {
         type="button"
         onClick={toggleCollapsed}
         aria-label={collapsed ? "باز کردن نوار کناری" : "جمع کردن نوار کناری"}
-        className={cn(
-          "absolute -end-3 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground",
-          isFestive && !collapsed ? "top-24" : "top-20",
-        )}
+        className="absolute -end-3 top-20 flex size-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm transition-colors hover:text-foreground"
       >
         <ChevronLeftIcon
           className={cn(
@@ -720,9 +709,6 @@ function DesktopSidebar() {
 function MobileSidebar() {
   const open = useUIStore((s) => s.mobileOpen);
   const setOpen = useUIStore((s) => s.setMobileOpen);
-  const mounted = useMounted();
-  const christmasTheme = useUIStore((s) => s.christmasTheme);
-  const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -730,12 +716,7 @@ function MobileSidebar() {
         <SheetHeader className="sr-only">
           <SheetTitle>منوی ناوبری</SheetTitle>
         </SheetHeader>
-        <div
-          className={cn(
-            "flex items-center border-b border-sidebar-border",
-            isFestive ? "px-2.5 py-2.5" : "h-16 px-3",
-          )}
-        >
+        <div className="flex h-16 items-center border-b border-sidebar-border px-3">
           <Brand collapsed={false} />
         </div>
         <NavList collapsed={false} onNavigate={() => setOpen(false)} />
