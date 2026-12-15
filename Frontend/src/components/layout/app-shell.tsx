@@ -32,8 +32,11 @@ import { PermissionGuard } from "@/components/auth/permission-guard";
 import { PermissionAction, PermissionModule } from "@/constants";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
-import { useUIStore } from "@/store/ui-store";
+import { useUIStore, resolveEffectiveFestiveMode } from "@/store/ui-store";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useMounted } from "@/hooks/use-mounted";
+import { ChristmasSnow } from "@/components/layout/christmas-snow";
+import { ChristmasBottomSnow } from "@/components/layout/christmas-decor";
 import { useLiveLocationTracker } from "@/hooks/use-live-location-tracker";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import {
@@ -88,6 +91,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const assistantOpen = useUIStore((s) => s.assistantOpen);
   const assistantDrawerWidth = useUIStore((s) => s.assistantDrawerWidth);
   const assistantResizing = useUIStore((s) => s.assistantResizing);
+  const christmasTheme = useUIStore((s) => s.christmasTheme);
+  const mounted = useMounted();
+  const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
   const isChatDrawerOpen = useChatStore((s) => s.isChatDrawerOpen);
   const chatDrawerWidth = useChatStore((s) => s.chatDrawerWidth);
   const isMobile = useIsMobile();
@@ -172,13 +178,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div
+      data-festive={isFestive ? "christmas" : undefined}
       className={cn(
-        "flex min-h-[100dvh] w-full bg-background pb-[env(safe-area-inset-bottom)]",
+        "relative flex min-h-[100dvh] w-full bg-background pb-[env(safe-area-inset-bottom)]",
         isFullBleedPage && "h-dvh max-h-dvh overflow-hidden pb-0",
         // Desktop floating shell: canvas padding + fixed viewport height
         "lg:h-dvh lg:gap-[var(--shell-gap)] lg:overflow-hidden lg:p-[var(--shell-gap)] lg:pb-[var(--shell-gap)]",
       )}
     >
+      {isFestive ? <ChristmasSnow /> : null}
       <NavigationProgress />
       <Sidebar />
       <div
@@ -203,30 +211,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <TopNav />
         {currentUser ? <LiveLocationTrackerHost /> : null}
         {currentUser ? <LiveChatSocketHost /> : null}
-        <main
-          ref={mainRef}
-          className={cn(
-            "min-w-0 flex-1 overflow-x-clip lg:overflow-y-auto lg:overflow-x-hidden",
-            isFullBleedPage && "flex flex-col overflow-hidden h-full min-h-0",
-            "lg:rounded-[var(--shell-radius)] lg:border lg:border-border lg:bg-card",
-          )}
-        >
-          <div
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col lg:overflow-hidden lg:rounded-[var(--shell-radius)]">
+          <main
+            ref={mainRef}
             className={cn(
-              "mx-auto w-full min-w-0 max-w-7xl",
-              isFullBleedPage
-                ? "flex-1 flex flex-col p-0 md:p-6 lg:p-8 space-y-0 h-full min-h-0"
-                : cn(
-                    "space-y-6 p-4 md:p-6 lg:p-8",
-                    currentUser &&
-                      needsMobileBottomNavPadding(pathname ?? "") &&
-                      "pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-8",
-                  ),
+              "min-w-0 flex-1 overflow-x-clip lg:overflow-y-auto lg:overflow-x-hidden",
+              isFullBleedPage && "flex flex-col overflow-hidden h-full min-h-0",
+              "lg:rounded-[var(--shell-radius)] lg:border lg:border-border lg:bg-card",
+              isFestive && "festive-shell-panel",
             )}
           >
-            <PermissionGuard>{children}</PermissionGuard>
-          </div>
-        </main>
+            <div
+              className={cn(
+                "mx-auto w-full min-w-0 max-w-7xl",
+                isFullBleedPage
+                  ? "flex-1 flex flex-col p-0 md:p-6 lg:p-8 space-y-0 h-full min-h-0"
+                  : cn(
+                      "space-y-6 p-4 md:p-6 lg:p-8",
+                      currentUser &&
+                        needsMobileBottomNavPadding(pathname ?? "") &&
+                        "pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-8",
+                    ),
+              )}
+            >
+              <PermissionGuard>{children}</PermissionGuard>
+            </div>
+          </main>
+          {isFestive ? (
+            <ChristmasBottomSnow showCottage={!isFullBleedPage} />
+          ) : null}
+        </div>
       </div>
       <AssistantDrawer />
       {canAccessChat ? <ChatDrawer /> : null}

@@ -94,7 +94,7 @@
  */
 :root {
   /* --- Brand scale -------------------------------------------------------- */
-  --brand-primary: oklch(0.255 0.102 16.9);           /* #480010 */
+  --brand-primary: var(--agency-brand-primary, oklch(0.255 0.102 16.9));           /* #480010 */
   --brand-primary-hover: oklch(0.192 0.077 13);       /* #2E000A — pressed/active */
   --brand-primary-foreground: oklch(0.985 0.004 20);
   --brand-secondary: oklch(0.371 0.113 24.5);         /* #702020 */
@@ -188,7 +188,7 @@
      buttons stay readable; chroma kept high enough for accents on dark UI.
      Primary/secondary lightness is high enough for text accents on dark
      surfaces (hero overlays, body copy highlights), not only button fills. */
-  --brand-primary: oklch(0.68 0.14 18);
+  --brand-primary: var(--agency-brand-primary-dark, oklch(0.68 0.14 18));
   --brand-primary-hover: oklch(0.60 0.13 18);
   --brand-primary-foreground: oklch(0.985 0.004 20);
   --brand-secondary: oklch(0.74 0.11 24);
@@ -265,6 +265,41 @@
   --sidebar-accent-foreground: oklch(0.95 0.008 20);
   --sidebar-border: oklch(1 0.01 18 / 12%);
   --sidebar-ring: oklch(0.62 0.10 24);
+}
+
+/*
+ * ===========================================================================
+ * Seasonal Festive Layer — Christmas / Winter Accents (opt-in overlay)
+ * ---------------------------------------------------------------------------
+ * Preserves Burgundy Premium brand & semantic tokens while layering pine,
+ * warm gold, and frost surface accents across light and dark modes.
+ * ===========================================================================
+ */
+[data-festive="christmas"] {
+  --festive-pine: oklch(0.45 0.095 156);
+  --festive-gold: oklch(0.74 0.135 82);
+  --festive-crimson: oklch(0.48 0.155 18);
+  --festive-frost: oklch(0.84 0.03 220 / 45%);
+}
+
+.dark [data-festive="christmas"],
+.dark[data-festive="christmas"] {
+  --festive-pine: oklch(0.65 0.115 156);
+  --festive-gold: oklch(0.82 0.135 84);
+  --festive-crimson: oklch(0.66 0.155 18);
+  --festive-frost: oklch(0.76 0.05 220 / 22%);
+}
+
+[data-festive="christmas"] .festive-shell-panel {
+  box-shadow:
+    inset 0 1px 0 0 var(--festive-frost),
+    0 1px 2px 0 color-mix(in oklab, var(--festive-pine) 8%, transparent);
+}
+
+[data-festive="christmas"] .festive-nav-active {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--festive-gold) 45%, transparent),
+    0 2px 8px -2px color-mix(in oklab, var(--festive-gold) 22%, transparent);
 }
 
 @layer base {
@@ -1069,4 +1104,24 @@ html {
 
 .shimmer {
   animation: trace-shimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes festive-twinkle {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.festive-bulb {
+  animation: festive-twinkle 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .festive-bulb {
+    animation: none;
+    opacity: 0.85;
+  }
 }

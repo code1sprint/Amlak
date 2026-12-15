@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -16,7 +17,7 @@ import {
   PermissionAction,
   USER_ROLE_LABELS,
 } from "@/constants";
-import { useUIStore } from "@/store/ui-store";
+import { useUIStore, resolveEffectiveFestiveMode } from "@/store/ui-store";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
 import { useChatStore } from "@/store/chat-store";
@@ -52,6 +53,8 @@ import {
 } from "@/components/ui/sidebar";
 import { resolveNavIcon } from "@/components/layout/nav-icons";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { ChristmasLogoAccent } from "@/components/layout/christmas-decor";
+import { useMounted } from "@/hooks/use-mounted";
 import { useAgency } from "@/components/agency-provider";
 import { resolveMediaUrl } from "@/utils/media";
 
@@ -60,12 +63,38 @@ const COLLAPSED_GROUPS_STORAGE_KEY = "amlak_sidebar_collapsed_groups";
 /** Shared brand/logo block rendered at the top of the sidebar. */
 function Brand({ collapsed }: { collapsed: boolean }) {
   const { agency } = useAgency();
+  const mounted = useMounted();
+  const christmasTheme = useUIStore((s) => s.christmasTheme);
+  const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
+
+  if (isFestive && !collapsed) {
+    return (
+      <Link
+        href="/dashboard"
+        aria-label={`${agency.name} CRM`}
+        className="block w-full overflow-hidden rounded-xl bg-gradient-to-l from-[#480010] via-[#38000c] to-[#230007] shadow-xs ring-1 ring-[var(--festive-gold)]/30 transition-all hover:brightness-105 hover:ring-[var(--festive-gold)]/60 dark:bg-none dark:shadow-none dark:ring-0"
+      >
+        <Image
+          src="/Images/christmas-sidebar-header-v5.webp"
+          alt={`${agency.name} CRM`}
+          width={1024}
+          height={256}
+          priority
+          className="block h-auto w-full object-contain"
+        />
+      </Link>
+    );
+  }
+
   return (
     <Link
       href="/dashboard"
       className="flex items-center gap-2.5 rounded-lg px-2 py-1 transition-colors hover:bg-sidebar-accent"
     >
-      <BrandLogo size={36} />
+      <span className="relative inline-flex shrink-0">
+        <BrandLogo size={36} />
+        {isFestive ? <ChristmasLogoAccent /> : null}
+      </span>
       <AnimatePresence initial={false}>
         {!collapsed ? (
           <motion.span
@@ -116,7 +145,7 @@ function NavLinkBody({
       {active ? (
         <motion.span
           layoutId="sidebar-active"
-          className="absolute inset-0 -z-10 rounded-lg bg-sidebar-primary"
+          className="festive-nav-active absolute inset-0 -z-10 rounded-lg bg-sidebar-primary"
           transition={{ type: "spring", stiffness: 400, damping: 32 }}
         />
       ) : null}
@@ -651,9 +680,10 @@ function DesktopSidebar() {
         "sticky top-0 hidden h-screen shrink-0 flex-col border-l border-sidebar-border bg-sidebar lg:flex",
         // Desktop floating shell: inset panel
         "lg:h-full lg:rounded-[var(--shell-radius)] lg:border lg:border-sidebar-border",
+        "festive-shell-panel",
       )}
     >
-      <div className="flex h-16 items-center px-3">
+      <div className="flex h-16 items-center px-2.5">
         <Brand collapsed={collapsed} />
       </div>
       <NavList collapsed={collapsed} />
@@ -686,7 +716,7 @@ function MobileSidebar() {
         <SheetHeader className="sr-only">
           <SheetTitle>منوی ناوبری</SheetTitle>
         </SheetHeader>
-        <div className="flex h-16 items-center border-b border-sidebar-border px-3">
+        <div className="flex min-h-16 items-center border-b border-sidebar-border px-3 py-1.5">
           <Brand collapsed={false} />
         </div>
         <NavList collapsed={false} onNavigate={() => setOpen(false)} />

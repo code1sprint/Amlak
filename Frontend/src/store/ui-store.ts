@@ -24,6 +24,13 @@ export function clampAssistantDrawerWidth(width: number): number {
   return Math.round(Math.min(max, Math.max(ASSISTANT_DRAWER_WIDTH_MIN, width)));
 }
 
+export function resolveEffectiveFestiveMode(
+  mounted: boolean,
+  christmasTheme: boolean,
+): boolean {
+  return mounted && christmasTheme;
+}
+
 interface UIState {
   /** Desktop sidebar collapsed (icon-only) state. */
   collapsed: boolean;
@@ -37,6 +44,8 @@ interface UIState {
   assistantDrawerWidth: number;
   /** True while the user is drag-resizing the assistant drawer. */
   assistantResizing: boolean;
+  /** Toggleable seasonal Christmas/winter overlay layer. */
+  christmasTheme: boolean;
 
   toggleCollapsed: () => void;
   setCollapsed: (collapsed: boolean) => void;
@@ -47,6 +56,8 @@ interface UIState {
   toggleShortcutsModalOpen: () => void;
   setAssistantDrawerWidth: (width: number) => void;
   setAssistantResizing: (resizing: boolean) => void;
+  setChristmasTheme: (christmasTheme: boolean) => void;
+  toggleChristmasTheme: () => void;
 }
 
 export const useUIStore = create<UIState>()(
@@ -58,6 +69,7 @@ export const useUIStore = create<UIState>()(
       shortcutsModalOpen: false,
       assistantDrawerWidth: ASSISTANT_DRAWER_WIDTH_DEFAULT,
       assistantResizing: false,
+      christmasTheme: true,
       toggleCollapsed: () => set((s) => ({ collapsed: !s.collapsed })),
       setCollapsed: (collapsed) => set({ collapsed }),
       setMobileOpen: (mobileOpen) => set({ mobileOpen }),
@@ -69,12 +81,16 @@ export const useUIStore = create<UIState>()(
       setAssistantDrawerWidth: (width) =>
         set({ assistantDrawerWidth: clampAssistantDrawerWidth(width) }),
       setAssistantResizing: (assistantResizing) => set({ assistantResizing }),
+      setChristmasTheme: (christmasTheme) => set({ christmasTheme }),
+      toggleChristmasTheme: () =>
+        set((s) => ({ christmasTheme: !s.christmasTheme })),
     }),
     {
       name: "amlak-ui",
       partialize: (state) => ({
         collapsed: state.collapsed,
         assistantDrawerWidth: state.assistantDrawerWidth,
+        christmasTheme: state.christmasTheme,
       }),
     },
   ),
