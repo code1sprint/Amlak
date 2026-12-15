@@ -72,7 +72,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
       <Link
         href="/dashboard"
         aria-label={`${agency.name} CRM`}
-        className="mx-auto block w-[220px] transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring rounded-lg"
+        className="mx-auto block w-[164px] rounded-lg transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
       >
         <Image
           src="/Images/christmas-sidebar-header-v7.webp"
