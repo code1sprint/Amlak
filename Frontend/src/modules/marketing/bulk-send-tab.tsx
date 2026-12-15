@@ -108,9 +108,7 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
   // State: Scheduling (server-side)
   const [isScheduled, setIsScheduled] = React.useState(false);
   const [scheduledAt, setScheduledAt] = React.useState<Date | undefined>(() => {
-    const d = new Date();
-    d.setHours(d.getHours() + 2, 0, 0, 0);
-    return d;
+    return new Date(Date.now() + 10 * 60 * 1000);
   });
 
   // State: Confirmation Modal, Summary Modal & Progress
@@ -471,9 +469,9 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
           toast.error("لطفاً تاریخ و زمان زمان‌بندی را مشخص کنید");
           return;
         }
-        const diffHours = (scheduledAt.getTime() - Date.now()) / (1000 * 60 * 60);
-        if (diffHours < 1) {
-          toast.error("زمان ارسال زمان‌بندی‌شده باید حداقل ۱ ساعت در آینده باشد");
+        const diffMinutes = (scheduledAt.getTime() - Date.now()) / (1000 * 60);
+        if (diffMinutes < 5) {
+          toast.error("زمان ارسال زمان‌بندی‌شده باید حداقل ۵ دقیقه در آینده باشد");
           return;
         }
       }
@@ -1038,7 +1036,7 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
                         />
                       </div>
                       <p className="text-[10px] text-amber-600">
-                        * حداقل زمان مجاز ۱ ساعت بعد و حداکثر ۳۶۵ روز در آینده می‌باشد.
+                        * حداقل زمان مجاز ۵ دقیقه بعد و حداکثر ۳۶۵ روز در آینده می‌باشد.
                       </p>
                     </div>
                   )}

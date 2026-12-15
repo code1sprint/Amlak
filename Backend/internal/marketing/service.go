@@ -289,17 +289,17 @@ func (s *service) GetStats(ctx context.Context) (*StatsResponse, error) {
 	}, nil
 }
 
-// validateScheduledTime validates that scheduled time is between 1 hour and 365 days in future.
+// validateScheduledTime validates that scheduled time is between 5 minutes and 365 days in future.
 func validateScheduledTime(scheduledUnix *int64) error {
 	if scheduledUnix == nil {
 		return nil
 	}
 	now := time.Now().UTC()
-	minTime := now.Add(1 * time.Hour).Unix()
+	minTime := now.Add(5 * time.Minute).Unix()
 	maxTime := now.Add(365 * 24 * time.Hour).Unix()
 
 	if *scheduledUnix < minTime {
-		return errormap.New(400, "زمان ارسال زمان‌بندی‌شده باید حداقل ۱ ساعت در آینده باشد", errormap.ErrValidation)
+		return errormap.New(400, "زمان ارسال زمان‌بندی‌شده باید حداقل ۵ دقیقه در آینده باشد", errormap.ErrValidation)
 	}
 	if *scheduledUnix > maxTime {
 		return errormap.New(400, "زمان ارسال زمان‌بندی‌شده نمی‌تواند بیش از ۳۶۵ روز در آینده باشد", errormap.ErrValidation)

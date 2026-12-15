@@ -838,8 +838,8 @@ func TestScheduledSend_ServerSideAndCancellation(t *testing.T) {
 	svc, repo := setupTestService(mock)
 	ctx := context.Background()
 
-	// Too soon (< 1 hour) must be rejected
-	tooSoon := time.Now().UTC().Add(10 * time.Minute).Unix()
+	// Too soon (< 5 minutes) must be rejected
+	tooSoon := time.Now().UTC().Add(2 * time.Minute).Unix()
 	_, err := svc.SendBulk(ctx, SendBulkRequest{
 		Title:        "زمان‌بندی نامعتبر",
 		TemplateID:   5001,
@@ -848,7 +848,7 @@ func TestScheduledSend_ServerSideAndCancellation(t *testing.T) {
 		SendDateTime: &tooSoon,
 	})
 	if err == nil {
-		t.Fatalf("expected error for schedule < 1 hour in future")
+		t.Fatalf("expected error for schedule < 5 minutes in future")
 	}
 
 	// Valid schedule: 2 hours in future -> stored as SCHEDULED, not sent yet
