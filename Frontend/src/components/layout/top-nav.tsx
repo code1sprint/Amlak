@@ -56,6 +56,7 @@ import {
   ChristmasHeaderGarland,
   ChristmasThemeToggle,
 } from "@/components/layout/christmas-decor";
+import { ChristmasMusicToggle } from "@/components/layout/christmas-music-toggle";
 import { LiveLocationMenuItem } from "@/components/layout/live-location-toggle";
 import { ConfirmDialog } from "@/components/shared";
 import { cn } from "@/lib/utils";
@@ -512,6 +513,7 @@ export function TopNav() {
         ) : null}
         <NotificationsMenu />
         <div className="hidden sm:flex sm:items-center sm:gap-0.5">
+          <ChristmasMusicToggle />
           <ChristmasThemeToggle />
           <ThemeSwitcher />
         </div>
