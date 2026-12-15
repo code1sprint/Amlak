@@ -194,7 +194,7 @@ export function ChristmasBottomSnow({
       {/* Festive cottage, tree, and snowman nestled inside the snowbank */}
       {showCottage ? (
         <Image
-          src="/Images/christmas-bottom-cottage-v1.webp"
+          src="/Images/christmas-bottom-cottage-v2.webp"
           alt=""
           width={859}
           height={482}
