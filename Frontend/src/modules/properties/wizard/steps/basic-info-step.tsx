@@ -26,6 +26,7 @@ import {
   isLand,
   isPreSaleListing,
   isShop,
+  isWholeBuilding,
   preSaleUsesUnitStack,
   requiresRentFurnishing,
   requiresCommercialRentSubject,
@@ -121,7 +122,9 @@ export function BasicInfoStep({
   const houseOrVilla = isHouseOrVilla(propertyType);
   const land = isLand(propertyType);
   const shop = isShop(propertyType);
+  const wholeBuilding = isWholeBuilding(propertyType);
   const preSale = isPreSaleListing(propertyType, dealType);
+  const area = watch("area");
   const rooms = watch("rooms");
   const masterRooms = watch("masterRooms");
   const usageType = watch("usageType");
@@ -145,6 +148,14 @@ export function BasicInfoStep({
     control,
     name: "usageSections",
   });
+
+  const sectionsAreaSum = React.useMemo(() => {
+    const sum = (usageSections ?? []).reduce((acc, section) => {
+      const val = Number(section?.area);
+      return Number.isFinite(val) && val > 0 ? acc + val : acc;
+    }, 0);
+    return Math.round(sum * 100) / 100;
+  }, [usageSections]);
 
   const allowedUsages = React.useMemo(
     () => allowedUsagesForPropertyType(propertyType),
@@ -193,8 +204,10 @@ export function BasicInfoStep({
     if (nextSections.some((section, index) => section.usage !== sections[index]?.usage)) {
       setValue("usageSections", nextSections, { shouldDirty: true });
     }
-    if (!isHouseOrVilla(propertyType)) {
+    if (!isHouseOrVilla(propertyType) && !isWholeBuilding(propertyType)) {
       setValue("landArea", undefined, { shouldDirty: true });
+    }
+    if (!isHouseOrVilla(propertyType)) {
       setValue("villaStructureType", "", { shouldDirty: true });
       setValue("villaPosition", "", { shouldDirty: true });
     }
@@ -688,7 +701,7 @@ export function BasicInfoStep({
             {fields.map((field, index) => (
               <div
                 key={field.id}
-                className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border/60 p-3 sm:grid-cols-[1fr_1fr_auto]"
+                className="grid grid-cols-1 items-end gap-3 rounded-lg border border-border/60 p-3 sm:grid-cols-[1fr_1fr_150px_auto]"
               >
                 <Field
                   label="نام بخش"
@@ -697,7 +710,7 @@ export function BasicInfoStep({
                 >
                   <Input
                     id={`usage-section-name-${index}`}
-                    placeholder="مثلاً همکف، طبقه اول، محوطه"
+                    placeholder="مثلاً همکف، طبقه اول، بهارخواب"
                     {...register(`usageSections.${index}.name`)}
                   />
                 </Field>
@@ -724,6 +737,18 @@ export function BasicInfoStep({
                     )}
                   />
                 </Field>
+                <Field
+                  label="متراژ (متر)"
+                  htmlFor={`usage-section-area-${index}`}
+                  error={errors.usageSections?.[index]?.area?.message}
+                >
+                  <NumberInput
+                    id={`usage-section-area-${index}`}
+                    allowDecimal
+                    placeholder="اختیاری"
+                    {...register(`usageSections.${index}.area`)}
+                  />
+                </Field>
                 <Button
                   type="button"
                   variant="ghost"
@@ -736,6 +761,35 @@ export function BasicInfoStep({
                 </Button>
               </div>
             ))}
+            {sectionsAreaSum > 0 ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs">
+                <div className="space-y-0.5">
+                  <p className="font-medium text-foreground">
+                    مجموع متراژ بخش‌ها: {toPersianDigits(sectionsAreaSum)} متر مربع
+                  </p>
+                  {typeof area === "number" &&
+                  area > 0 &&
+                  Math.abs(area - sectionsAreaSum) > 0.01 ? (
+                    <p className="text-amber-600 dark:text-amber-400">
+                      با متراژ کل ثبت‌شده ({toPersianDigits(area)} متر) تفاوت دارد (ممکن است بابت مشاعات یا بالکن باشد).
+                    </p>
+                  ) : null}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setValue("area", sectionsAreaSum, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                  }
+                >
+                  اعمال به متراژ کل
+                </Button>
+              </div>
+            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -743,6 +797,7 @@ export function BasicInfoStep({
                 append({
                   name: "",
                   usage: "",
+                  area: undefined,
                 })
               }
             >
@@ -1151,7 +1206,12 @@ export function BasicInfoStep({
             </>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="متراژ (متر مربع)" htmlFor="area" required error={errors.area?.message}>
+              <Field
+                label={wholeBuilding ? "متراژ کل بنا (متر مربع)" : "متراژ (متر مربع)"}
+                htmlFor="area"
+                required
+                error={errors.area?.message}
+              >
                 <NumberInput
                   id="area"
                   allowDecimal
@@ -1159,6 +1219,20 @@ export function BasicInfoStep({
                   {...register("area")}
                 />
               </Field>
+              {wholeBuilding ? (
+                <Field
+                  label="متراژ زمین / عرصه (متر مربع)"
+                  htmlFor="landArea"
+                  error={errors.landArea?.message}
+                >
+                  <NumberInput
+                    id="landArea"
+                    allowDecimal
+                    placeholder="اختیاری"
+                    {...register("landArea")}
+                  />
+                </Field>
+              ) : null}
               <Field label="تعداد خواب" htmlFor="rooms" required error={errors.rooms?.message}>
                 <Controller
                   control={control}

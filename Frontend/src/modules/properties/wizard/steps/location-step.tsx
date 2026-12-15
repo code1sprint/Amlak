@@ -15,6 +15,7 @@ import {
   isLand,
   isPreSaleListing,
   isShop,
+  isWholeBuilding,
 } from "@/constants";
 import { DealType, ShopPlacement } from "@/types";
 import {
@@ -73,6 +74,7 @@ export function LocationStep({
   const shopPlacement = watch("shopPlacement");
   const unitUnassigned = watch("unitUnassigned");
   const shop = isShop(propertyType);
+  const wholeBuilding = isWholeBuilding(propertyType);
   const preSale = isPreSaleListing(propertyType, dealType);
   const isQuickEntry =
     dealType === DealType.SALE ||
@@ -80,7 +82,9 @@ export function LocationStep({
     dealType === DealType.PRE_SALE;
   const hideBuildingDetails = isHouseOrVilla(propertyType) || isLand(propertyType) || shop;
   const showMallUnit = shop && shopPlacement === ShopPlacement.MALL;
-  const unitRequired = showMallUnit || (!isQuickEntry && !hideBuildingDetails && !(preSale && unitUnassigned));
+  const unitRequired =
+    showMallUnit ||
+    (!isQuickEntry && !hideBuildingDetails && !wholeBuilding && !(preSale && unitUnassigned));
   const showBuildingAge = !hideBuildingDetails && !preSale;
 
   React.useEffect(() => {
@@ -267,7 +271,7 @@ export function LocationStep({
         <Field label="پلاک" htmlFor="plaque" required={!isQuickEntry} error={errors.plaque?.message}>
           <NumberInput id="plaque" {...register("plaque")} />
         </Field>
-        {!hideBuildingDetails || showMallUnit ? (
+        {(!hideBuildingDetails && !wholeBuilding) || showMallUnit ? (
           <Field
             label="شماره واحد"
             htmlFor="unitNumber"
@@ -281,7 +285,7 @@ export function LocationStep({
 
       {!hideBuildingDetails ? (
         <>
-          <SectionTitle title="جزئیات ساختمان و واحد" />
+          <SectionTitle title={wholeBuilding ? "جزئیات ساختمان" : "جزئیات ساختمان و واحد"} />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field
@@ -295,50 +299,54 @@ export function LocationStep({
                 {...register("buildingFloors")}
               />
             </Field>
-            <Field label="واحد در هر طبقه" required={!isQuickEntry} error={errors.unitsPerFloor?.message}>
-              <Controller
-                control={control}
-                name="unitsPerFloor"
-                render={({ field }) => (
-                  <RHFSelect
-                    value={field.value || (SENTINEL as never)}
-                    onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
-                    placeholder="انتخاب"
-                    options={[
-                      { value: SENTINEL, label: "—" },
-                      ...UNITS_PER_FLOOR_OPTIONS.map((o) => ({ value: o, label: o })),
-                    ]}
+            {!wholeBuilding ? (
+              <>
+                <Field label="واحد در هر طبقه" required={!isQuickEntry} error={errors.unitsPerFloor?.message}>
+                  <Controller
+                    control={control}
+                    name="unitsPerFloor"
+                    render={({ field }) => (
+                      <RHFSelect
+                        value={field.value || (SENTINEL as never)}
+                        onChange={(v) => field.onChange(v === SENTINEL ? "" : v)}
+                        placeholder="انتخاب"
+                        options={[
+                          { value: SENTINEL, label: "—" },
+                          ...UNITS_PER_FLOOR_OPTIONS.map((o) => ({ value: o, label: o })),
+                        ]}
+                      />
+                    )}
                   />
-                )}
-              />
-            </Field>
-            <Field label="طبقه این واحد" htmlFor="floor" required={!isQuickEntry} error={errors.floor?.message}>
-              <div className="space-y-2">
-                <NumberInput id="floor" allowNegative {...register("floor")} />
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      setValue("floor", 0, { shouldDirty: true, shouldValidate: true })
-                    }
-                  >
-                    همکف
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      setValue("floor", -1, { shouldDirty: true, shouldValidate: true })
-                    }
-                  >
-                    منفی یک
-                  </Button>
-                </div>
-              </div>
-            </Field>
+                </Field>
+                <Field label="طبقه این واحد" htmlFor="floor" required={!isQuickEntry} error={errors.floor?.message}>
+                  <div className="space-y-2">
+                    <NumberInput id="floor" allowNegative {...register("floor")} />
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setValue("floor", 0, { shouldDirty: true, shouldValidate: true })
+                        }
+                      >
+                        همکف
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          setValue("floor", -1, { shouldDirty: true, shouldValidate: true })
+                        }
+                      >
+                        منفی یک
+                      </Button>
+                    </div>
+                  </div>
+                </Field>
+              </>
+            ) : null}
             {showBuildingAge ? (
             <Field label="سن بنا (سال ساخت)" required={!isQuickEntry} error={errors.buildingAge?.message}>
               <Controller

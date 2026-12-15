@@ -51,6 +51,7 @@ import {
   propertyToFormValues,
   propertyWizardSchema,
   standardStep0Fields,
+  standardStep1Fields,
   standardStep3Fields,
   standardStep4Fields,
   type PropertyFormValues,
@@ -705,7 +706,9 @@ export function PropertyWizard({
   }> => {
     const propertyType = watch("propertyType");
     let fields = (stepFields[step] ?? []) as Path<PropertyFormValues>[];
-    if (!isParticipation && step === 3) {
+    if (!isParticipation && step === 1) {
+      fields = standardStep1Fields(propertyType) as Path<PropertyFormValues>[];
+    } else if (!isParticipation && step === 3) {
       fields = standardStep3Fields(propertyType) as Path<PropertyFormValues>[];
     } else if (!isParticipation && step === 4) {
       fields = standardStep4Fields(propertyType) as Path<PropertyFormValues>[];
