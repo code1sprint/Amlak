@@ -9,6 +9,7 @@ import * as React from "react";
 
 import type { AgencyProfile, UpdateAgencyInput } from "@/types";
 import { DEFAULT_AGENCY } from "@/lib/default-agency";
+import { applyAgencyBrandTokens } from "@/lib/brand-color";
 import {
   MEDIA_DARK,
   MEDIA_LIGHT,
@@ -33,14 +34,7 @@ type AgencyContextValue = {
 const AgencyContext = React.createContext<AgencyContextValue | null>(null);
 
 function applyPrimaryColor(hex: string | undefined) {
-  if (typeof document === "undefined") return;
-  const root = document.documentElement;
-  const color = (hex || DEFAULT_AGENCY.primaryColor).trim();
-  if (!color) return;
-  root.style.setProperty("--agency-primary", color);
-  // Soft override of design-system brand primary (keeps dark-mode oklch when unset).
-  root.style.setProperty("--brand-primary", color);
-  root.style.setProperty("--primary", color);
+  applyAgencyBrandTokens(hex, DEFAULT_AGENCY.primaryColor);
 }
 
 function upsertLink(

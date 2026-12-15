@@ -269,6 +269,87 @@
 
 /*
  * ===========================================================================
+ * AMLAK Color System — Classic Navy (سرمه‌ای لاجوردی)
+ * ---------------------------------------------------------------------------
+ * Activated via `data-palette="navy"` on `<html>` when agency primaryColor
+ * matches the Classic Navy preset (`#183354`).
+ *
+ * Brand anchors:
+ *   Primary   #183354  → oklch(0.325 0.072 252)
+ *   Secondary #254B7A  → oklch(0.415 0.088 252)
+ *
+ * Cool-slate neutrals (hue ≈ 248–252°) keep tables, cards, and charts crisp
+ * while semantic status tokens remain unchanged for instant recognition.
+ * ===========================================================================
+ */
+[data-palette="navy"] {
+  --brand-primary: var(--agency-brand-primary, oklch(0.325 0.072 252)); /* #183354 */
+  --brand-primary-hover: oklch(0.255 0.068 252);
+  --brand-primary-foreground: oklch(0.985 0.004 250);
+  --brand-secondary: oklch(0.415 0.088 252);                            /* #254B7A */
+  --brand-secondary-hover: oklch(0.36 0.084 252);
+  --brand-secondary-foreground: oklch(0.985 0.004 250);
+  --brand-tint: oklch(0.955 0.015 248);
+  --brand-tint-strong: oklch(0.915 0.026 248);
+
+  --background: oklch(0.985 0.004 250);
+  --foreground: oklch(0.20 0.02 252);
+  --card: oklch(0.996 0.002 250);
+  --card-foreground: oklch(0.20 0.02 252);
+  --popover: oklch(0.996 0.002 250);
+  --popover-foreground: oklch(0.20 0.02 252);
+
+  --secondary: oklch(0.955 0.01 248);
+  --secondary-foreground: oklch(0.30 0.04 252);
+  --muted: oklch(0.958 0.008 248);
+  --muted-foreground: oklch(0.50 0.022 250);
+  --accent-foreground: oklch(0.28 0.05 252);
+
+  --border: oklch(0.90 0.012 248);
+  --input: oklch(0.90 0.012 248);
+
+  --sidebar: oklch(0.976 0.007 248);
+  --sidebar-foreground: oklch(0.20 0.02 252);
+  --sidebar-accent-foreground: oklch(0.28 0.05 252);
+  --sidebar-border: oklch(0.90 0.012 248);
+}
+
+.dark[data-palette="navy"] {
+  --brand-primary: var(--agency-brand-primary-dark, oklch(0.71 0.105 248)); /* #6EA4DF */
+  --brand-primary-hover: oklch(0.63 0.105 248);
+  --brand-primary-foreground: oklch(0.16 0.022 252);
+  --brand-secondary: oklch(0.77 0.088 246);                                 /* #85B5EB */
+  --brand-secondary-hover: oklch(0.69 0.09 246);
+  --brand-secondary-foreground: oklch(0.16 0.022 252);
+  --brand-tint: oklch(0.25 0.032 252);
+  --brand-tint-strong: oklch(0.30 0.042 252);
+
+  --background: oklch(0.16 0.018 252);
+  --foreground: oklch(0.97 0.006 248);
+  --card: oklch(0.20 0.022 252);
+  --card-foreground: oklch(0.97 0.006 248);
+  --popover: oklch(0.20 0.022 252);
+  --popover-foreground: oklch(0.97 0.006 248);
+
+  --secondary: oklch(0.25 0.022 252);
+  --secondary-foreground: oklch(0.95 0.008 248);
+  --muted: oklch(0.25 0.022 252);
+  --muted-foreground: oklch(0.70 0.022 248);
+  --accent-foreground: oklch(0.95 0.008 248);
+
+  --border: oklch(1 0.012 248 / 12%);
+  --input: oklch(1 0.012 248 / 15%);
+  --ring: oklch(0.66 0.09 248);
+
+  --sidebar: oklch(0.18 0.02 252);
+  --sidebar-foreground: oklch(0.97 0.006 248);
+  --sidebar-accent-foreground: oklch(0.95 0.008 248);
+  --sidebar-border: oklch(1 0.012 248 / 12%);
+  --sidebar-ring: oklch(0.66 0.09 248);
+}
+
+/*
+ * ===========================================================================
  * Seasonal Festive Layer — Christmas / Winter Accents (opt-in overlay)
  * ---------------------------------------------------------------------------
  * Preserves Burgundy Premium brand & semantic tokens while layering pine,
