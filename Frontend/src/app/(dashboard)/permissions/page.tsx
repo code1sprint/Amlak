@@ -121,7 +121,7 @@ export default function PermissionsPage() {
               type="button"
               onClick={() => setSelectedRole(role)}
               className={cn(
-                "inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:px-4",
+                "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors sm:px-4 md:min-h-0",
                 selectedRole === role
                   ? "bg-primary text-primary-foreground"
                   : "bg-muted text-muted-foreground hover:bg-muted/70",
@@ -369,7 +369,7 @@ const ModulePermissionCard = React.memo(function ModulePermissionCard({
           {enabledCount}/{ACTIONS.length}
         </span>
       </div>
-      <div className="grid grid-cols-1 gap-1 p-2 sm:grid-cols-2 md:grid-cols-3">
+      <div className="grid grid-cols-2 gap-1 p-2 md:grid-cols-3">
         {ACTIONS.map((action) => {
           const enabled = forceAll || actions.includes(action);
           const switchId = `perm-${role}-${module}-${action}`;
@@ -378,7 +378,7 @@ const ModulePermissionCard = React.memo(function ModulePermissionCard({
               key={action}
               htmlFor={switchId}
               className={cn(
-                "flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 transition-colors",
+                "flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2.5 transition-colors md:min-h-0",
                 "hover:bg-muted/50",
                 locked && "cursor-not-allowed opacity-70",
               )}

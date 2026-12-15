@@ -463,7 +463,39 @@ export default function AIUsageDashboardPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="overflow-x-auto">
+                <div className="space-y-2.5 md:hidden">
+                  {effectiveModelItems.length > 0 ? (
+                    effectiveModelItems.map((row, idx) => (
+                      <div
+                        key={row.model || idx}
+                        className="space-y-1.5 rounded-xl border border-border/60 bg-muted/20 p-3 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-mono font-semibold text-foreground">
+                            {row.model || "—"}
+                          </span>
+                          <span className="shrink-0 font-semibold text-emerald-600 dark:text-emerald-400">
+                            {formatCurrency(Number(row.total_cost_irt) || 0, false)}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+                          <span>فراخوانی: {formatNumber(row.count)}</span>
+                          <span className="font-mono">
+                            توکن: {formatCompact(row.total_tokens)}
+                          </span>
+                          <span className="font-mono">
+                            ${Number(row.total_cost_unit || 0).toFixed(4)}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="py-6 text-center text-xs text-muted-foreground">
+                      تراکنشی در این بازه زمانی یافت نشد.
+                    </p>
+                  )}
+                </div>
+                <div className="hidden overflow-x-auto md:block">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -526,7 +558,7 @@ export default function AIUsageDashboardPage() {
 
       {/* Recent Requests / Transactions Table */}
       <Card className="shadow-xs">
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+        <CardHeader className="flex flex-col gap-2 space-y-0 pb-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle className="text-sm font-semibold">ریز لاگ درخواست‌ها و تراکنش‌ها</CardTitle>
             <CardDescription className="text-xs">
@@ -534,13 +566,72 @@ export default function AIUsageDashboardPage() {
             </CardDescription>
           </div>
           {txData && (
-            <Badge variant="secondary" className="text-xs font-mono">
+            <Badge variant="secondary" className="w-fit text-xs font-mono">
               کل لاگ‌ها: {formatNumber(txData.total)}
             </Badge>
           )}
         </CardHeader>
         <CardContent>
-          <div className="rounded-lg border overflow-x-auto">
+          <div className="space-y-2.5 md:hidden">
+            {txData?.transactions && txData.transactions.length > 0 ? (
+              txData.transactions.map((tx) => (
+                <div
+                  key={tx.id}
+                  className="space-y-2 rounded-xl border border-border/60 p-3 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-mono font-medium text-foreground">
+                      {tx.model}
+                    </span>
+                    {tx.status_code === 200 ? (
+                      <Badge
+                        variant="outline"
+                        className="shrink-0 gap-1 border-emerald-500/40 text-[11px] text-emerald-600 dark:text-emerald-400"
+                      >
+                        <CheckCircle2 className="h-3 w-3" />
+                        ۲۰۰ OK
+                      </Badge>
+                    ) : (
+                      <Badge variant="destructive" className="shrink-0 gap-1 text-[11px]">
+                        <XCircle className="h-3 w-3" />
+                        {tx.status_code}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+                    <span>
+                      {tx.created_at ? formatJalali(tx.created_at, "d MMMM - HH:mm") : "—"}
+                    </span>
+                    <span className="font-mono font-semibold text-foreground">
+                      توکن کل: {formatNumber(tx.tokens?.total ?? 0)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-border/50 pt-2">
+                    <span className="font-mono text-muted-foreground">
+                      {tx.id.slice(0, 8)}...
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      onClick={() => handleCopy(tx.id)}
+                    >
+                      {copiedId === tx.id ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-500" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      کپی شناسه
+                    </Button>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="py-8 text-center text-xs text-muted-foreground">
+                هیچ تراکنشی یافت نشد.
+              </p>
+            )}
+          </div>
+          <div className="hidden overflow-x-auto rounded-lg border md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -618,8 +709,8 @@ export default function AIUsageDashboardPage() {
 
           {/* Pagination */}
           {txData && txData.total > 25 && (
-            <div className="flex items-center justify-between pt-4">
-              <span className="text-xs text-muted-foreground">
+            <div className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-center text-xs text-muted-foreground sm:text-start">
                 صفحه {formatNumber(txPage)} از {formatNumber(Math.ceil(txData.total / 25))}
               </span>
               <div className="flex items-center gap-2">
@@ -628,7 +719,7 @@ export default function AIUsageDashboardPage() {
                   size="sm"
                   disabled={txPage <= 1}
                   onClick={() => setTxPage((p) => Math.max(1, p - 1))}
-                  className="h-8 text-xs"
+                  className="flex-1 text-xs sm:flex-initial"
                 >
                   صفحه قبل
                 </Button>
@@ -637,7 +728,7 @@ export default function AIUsageDashboardPage() {
                   size="sm"
                   disabled={!txData.has_more && txPage * 25 >= txData.total}
                   onClick={() => setTxPage((p) => p + 1)}
-                  className="h-8 text-xs"
+                  className="flex-1 text-xs sm:flex-initial"
                 >
                   صفحه بعد
                 </Button>

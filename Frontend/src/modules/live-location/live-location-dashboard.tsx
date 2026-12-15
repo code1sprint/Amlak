@@ -288,7 +288,7 @@ function StaffCard({
               type="button"
               variant="ghost"
               size="sm"
-              className="mt-1 h-7 px-2 text-xs"
+              className="mt-1 px-2 text-xs md:h-7"
               onClick={(e) => {
                 e.stopPropagation();
                 onHistory();

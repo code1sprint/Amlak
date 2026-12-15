@@ -39,7 +39,15 @@ import {
   retryCampaign,
   syncDeliveryStatus,
 } from "@/services/marketing-service";
-import { PageHeader } from "@/components/shared";
+import {
+  PageHeader,
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -404,13 +412,81 @@ export default function CampaignDetailPage() {
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              className="text-xs h-8"
+              className="text-xs md:h-8"
             />
           </div>
         </div>
 
+        {/* Recipients Mobile Cards */}
+        <div className="space-y-2.5 md:hidden">
+          {loadingRecipients ? (
+            <div className="rounded-lg border py-8 text-center text-xs text-muted-foreground">
+              در حال دریافت مخاطبان...
+            </div>
+          ) : recipients.length === 0 ? (
+            <div className="rounded-lg border py-8 text-center text-xs text-muted-foreground">
+              هیچ مخاطبی مطابق این فیلتر یافت نشد.
+            </div>
+          ) : (
+            recipients.map((r) => {
+              const isChecked = selectedRecipientIds.has(r.id);
+              const statusBadgeColor =
+                RECIPIENT_STATUS_COLORS[r.status] || "badge-neutral";
+              return (
+                <div
+                  key={r.id}
+                  className={cn(
+                    "space-y-2 rounded-lg border p-3 text-xs",
+                    isChecked ? "border-primary/40 bg-primary/5" : "bg-card",
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <label className="flex min-w-0 flex-1 items-start gap-2.5">
+                      <Checkbox
+                        checked={isChecked}
+                        onCheckedChange={() => handleToggleRow(r.id)}
+                        className="mt-0.5"
+                      />
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="truncate font-medium">{r.customerName}</p>
+                        <p className="font-mono text-[11px] text-muted-foreground" dir="ltr">
+                          {r.mobile}
+                        </p>
+                      </div>
+                    </label>
+                    <span
+                      className={cn(
+                        "inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-[10px] font-medium",
+                        statusBadgeColor,
+                      )}
+                    >
+                      {RECIPIENT_STATUS_LABELS[r.status] || r.status}
+                    </span>
+                  </div>
+                  <p className="line-clamp-3 leading-relaxed text-foreground/85">
+                    {r.messageText}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-2 text-[11px] text-muted-foreground">
+                    <span>
+                      مخابرات:{" "}
+                      {r.deliveryStateName ||
+                        (r.deliveryState ? DELIVERY_STATE_LABELS[r.deliveryState] : "—")}
+                    </span>
+                    <span className="font-mono">
+                      {r.cost > 0 ? `${r.cost} ریال` : `${r.attempts} تلاش`}
+                    </span>
+                  </div>
+                  {r.lastError ? (
+                    <p className="text-[11px] text-destructive">{r.lastError}</p>
+                  ) : null}
+                </div>
+              );
+            })
+          )}
+        </div>
+
         {/* Table */}
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="hidden overflow-x-auto rounded-lg border md:block">
           <table className="w-full text-right text-xs">
             <thead className="bg-muted/40 text-muted-foreground border-b">
               <tr>
@@ -528,7 +604,7 @@ export default function CampaignDetailPage() {
                 size="sm"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                className="h-7 text-xs"
+                className="md:h-7 text-xs"
               >
                 قبلی
               </Button>
@@ -540,7 +616,7 @@ export default function CampaignDetailPage() {
                 size="sm"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                className="h-7 text-xs"
+                className="md:h-7 text-xs"
               >
                 بعدی
               </Button>
@@ -550,17 +626,17 @@ export default function CampaignDetailPage() {
       </Card>
 
       {/* Retry Confirmation Modal */}
-      <Dialog open={showRetryConfirm} onOpenChange={setShowRetryConfirm}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+      <ResponsiveDialog open={showRetryConfirm} onOpenChange={setShowRetryConfirm}>
+        <ResponsiveDialogContent className="sm:max-w-md">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle className="flex items-center gap-2 text-base font-semibold">
               <RotateCcw className="size-5 text-primary" />
               تأیید ارسال مجدد پیامک‌ها
-            </DialogTitle>
-            <DialogDescription className="text-xs leading-relaxed">
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription className="text-xs leading-relaxed">
               سیستم به صورت خودکار تنها مخاطبانی را که در ارسال‌های قبلی ناموفق بوده‌اند یا پیامک آن‌ها پذیرفته نشده است ارسال می‌کند. پیام‌هایی که قبلاً توسط سرویس پذیرفته شده‌اند مجدداً تکرار نخواهند شد.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
 
           <div className="rounded-lg bg-muted/40 p-3 text-xs space-y-1.5">
             <div className="flex justify-between">
@@ -577,7 +653,7 @@ export default function CampaignDetailPage() {
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:justify-start">
+          <ResponsiveDialogFooter className="gap-2 sm:justify-start">
             <Button
               type="button"
               onClick={handleExecuteRetry}
@@ -595,9 +671,9 @@ export default function CampaignDetailPage() {
             >
               انصراف
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }

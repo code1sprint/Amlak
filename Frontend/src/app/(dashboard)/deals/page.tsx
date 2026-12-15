@@ -14,6 +14,7 @@ import {
   ListIcon,
   PlusIcon,
   ShieldOffIcon,
+  SlidersHorizontalIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -112,6 +113,7 @@ export default function DealsPage() {
   const setPage = useDealStore((s) => s.setPage);
 
   const [searchBox, setSearchBox] = React.useState(search);
+  const [filtersOpen, setFiltersOpen] = React.useState(false);
   const [formOpen, setFormOpen] = React.useState(false);
   const [customers, setCustomers] = React.useState<Customer[]>([]);
   const [properties, setProperties] = React.useState<Property[]>([]);
@@ -336,14 +338,30 @@ export default function DealsPage() {
       </div>
 
       <div className="flex flex-col gap-3">
-        <div className="min-w-0 flex-1">
-          <SearchBar
-            value={searchBox}
-            onChange={setSearchBox}
-            onDebouncedChange={setSearch}
-            onClear={() => setSearch("")}
-            placeholder="جستجو کد، عنوان، شماره قرارداد…"
-          />
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SearchBar
+              value={searchBox}
+              onChange={setSearchBox}
+              onDebouncedChange={setSearch}
+              onClear={() => setSearch("")}
+              placeholder="جستجو کد، عنوان، شماره قرارداد…"
+            />
+          </div>
+          <Button
+            type="button"
+            variant={filtersOpen ? "default" : "outline"}
+            onClick={() => setFiltersOpen((v) => !v)}
+            className="shrink-0 md:hidden"
+          >
+            <SlidersHorizontalIcon />
+            فیلترها
+            {(filters.type ? 1 : 0) + (filters.primaryConsultantId ? 1 : 0) + (filters.status ? 1 : 0) > 0 ? (
+              <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+                {(filters.type ? 1 : 0) + (filters.primaryConsultantId ? 1 : 0) + (filters.status ? 1 : 0)}
+              </Badge>
+            ) : null}
+          </Button>
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
@@ -372,69 +390,76 @@ export default function DealsPage() {
             </Button>
           </div>
 
-          {viewMode === "kanban" ? (
-            <DealKanbanCancelledToggle
-              show={showCancelled}
-              onChange={setShowCancelled}
-            />
-          ) : null}
-
-          <Select
-            value={filters.type ?? SENTINEL}
-            onValueChange={(v) =>
-              setFilters({
-                ...filters,
-                type: pickSelectValue(v) as DealType | undefined,
-              })
-            }
-            items={[
-              { value: SENTINEL, label: "همه انواع" },
-              ...Object.values(DealType).map((type) => ({
-                value: type,
-                label: DEAL_TYPE_LABELS[type],
-              })),
-            ]}
+          <div
+            className={cn(
+              "flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center md:flex",
+              filtersOpen ? "flex" : "hidden",
+            )}
           >
-            <SelectTrigger className="w-full sm:w-40">
-              <SelectValue placeholder="نوع معامله" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={SENTINEL}>همه انواع</SelectItem>
-              {Object.values(DealType).map((type) => (
-                <SelectItem key={type} value={type}>
-                  {DEAL_TYPE_LABELS[type]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            {viewMode === "kanban" ? (
+              <DealKanbanCancelledToggle
+                show={showCancelled}
+                onChange={setShowCancelled}
+              />
+            ) : null}
 
-          {isManager ? (
             <Select
-              value={filters.primaryConsultantId ?? SENTINEL}
+              value={filters.type ?? SENTINEL}
               onValueChange={(v) =>
                 setFilters({
                   ...filters,
-                  primaryConsultantId: pickSelectValue(v),
+                  type: pickSelectValue(v) as DealType | undefined,
                 })
               }
               items={[
-                { value: SENTINEL, label: "همه مشاوران" },
-                ...consultants.map((u) => ({ value: u.id, label: u.name })),
+                { value: SENTINEL, label: "همه انواع" },
+                ...Object.values(DealType).map((type) => ({
+                  value: type,
+                  label: DEAL_TYPE_LABELS[type],
+                })),
               ]}
             >
-              <SelectTrigger className="w-full sm:w-44">
-                <SelectValue placeholder="مشاور" />
+              <SelectTrigger className="w-full sm:w-40">
+                <SelectValue placeholder="نوع معامله" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={SENTINEL}>همه مشاوران</SelectItem>
-                {consultants.map((u) => (
-                  <SelectItem key={u.id} value={u.id}>
-                    {u.name}
+                <SelectItem value={SENTINEL}>همه انواع</SelectItem>
+                {Object.values(DealType).map((type) => (
+                  <SelectItem key={type} value={type}>
+                    {DEAL_TYPE_LABELS[type]}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-          ) : null}
+
+            {isManager ? (
+              <Select
+                value={filters.primaryConsultantId ?? SENTINEL}
+                onValueChange={(v) =>
+                  setFilters({
+                    ...filters,
+                    primaryConsultantId: pickSelectValue(v),
+                  })
+                }
+                items={[
+                  { value: SENTINEL, label: "همه مشاوران" },
+                  ...consultants.map((u) => ({ value: u.id, label: u.name })),
+                ]}
+              >
+                <SelectTrigger className="w-full sm:w-44">
+                  <SelectValue placeholder="مشاور" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={SENTINEL}>همه مشاوران</SelectItem>
+                  {consultants.map((u) => (
+                    <SelectItem key={u.id} value={u.id}>
+                      {u.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -556,7 +581,7 @@ export default function DealsPage() {
               خودکار اضافه می‌شود.
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
+          <div className="max-h-[calc(86dvh-9.5rem)] sm:max-h-[min(64vh,calc(100dvh-12rem))] overflow-y-auto pe-1">
             {formLoading ? (
               <ListSkeleton items={3} />
             ) : (

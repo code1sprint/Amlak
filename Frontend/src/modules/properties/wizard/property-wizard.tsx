@@ -1279,46 +1279,60 @@ export function PropertyWizard({
           </div>
         ) : null}
 
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={goPrev}
-            disabled={step === 0 || busy}
-          >
-            <ArrowRightIcon />
-            قبلی
-          </Button>
+        <div className="sticky bottom-0 z-20 -mx-4 mt-6 flex flex-col gap-2 border-t border-border/60 bg-card/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:static sm:mx-0 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:bg-transparent sm:px-0 sm:py-0 sm:pt-4 sm:backdrop-blur-none">
+          {!isEdit && draftSaveState !== "idle" ? (
+            <span className="text-center text-xs text-muted-foreground sm:hidden">
+              {draftSaveState === "saving"
+                ? "در حال ذخیره…"
+                : draftSaveState === "saved"
+                  ? "ذخیره شد"
+                  : "ذخیره پیش‌نویس ناموفق"}
+            </span>
+          ) : null}
 
-          <div className="flex items-center gap-3">
-            {!isEdit && draftSaveState !== "idle" ? (
-              <span className="text-xs text-muted-foreground">
-                {draftSaveState === "saving"
-                  ? "در حال ذخیره…"
-                  : draftSaveState === "saved"
-                    ? "ذخیره شد"
-                    : "ذخیره پیش‌نویس ناموفق"}
-              </span>
-            ) : null}
-            {!isLast ? (
-              <Button
-                type="button"
-                onClick={(event) => {
-                  event.preventDefault();
-                  void goNext();
-                }}
-                disabled={busy}
-              >
-                {checkingCode ? <Loader2Icon className="animate-spin" /> : null}
-                بعدی
-                <ArrowLeftIcon />
-              </Button>
-            ) : (
-              <Button type="submit" disabled={busy}>
-                {busy ? <Loader2Icon className="animate-spin" /> : null}
-                {isEdit ? "ذخیره تغییرات" : "ثبت ملک"}
-              </Button>
-            )}
+          <div className="flex w-full items-center justify-between gap-2.5 sm:w-auto sm:flex-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={goPrev}
+              disabled={step === 0 || busy}
+              className="flex-1 sm:flex-initial"
+            >
+              <ArrowRightIcon />
+              قبلی
+            </Button>
+
+            <div className="flex flex-1 items-center justify-end gap-3 sm:flex-initial">
+              {!isEdit && draftSaveState !== "idle" ? (
+                <span className="hidden text-xs text-muted-foreground sm:inline">
+                  {draftSaveState === "saving"
+                    ? "در حال ذخیره…"
+                    : draftSaveState === "saved"
+                      ? "ذخیره شد"
+                      : "ذخیره پیش‌نویس ناموفق"}
+                </span>
+              ) : null}
+              {!isLast ? (
+                <Button
+                  type="button"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    void goNext();
+                  }}
+                  disabled={busy}
+                  className="w-full sm:w-auto"
+                >
+                  {checkingCode ? <Loader2Icon className="animate-spin" /> : null}
+                  بعدی
+                  <ArrowLeftIcon />
+                </Button>
+              ) : (
+                <Button type="submit" disabled={busy} className="w-full sm:w-auto">
+                  {busy ? <Loader2Icon className="animate-spin" /> : null}
+                  {isEdit ? "ذخیره تغییرات" : "ثبت ملک"}
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </form>

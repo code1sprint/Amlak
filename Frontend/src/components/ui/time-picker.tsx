@@ -183,7 +183,7 @@ export function TimePickerInput({
             variant="outline"
             type="button"
             className={cn(
-              "h-9 w-full justify-start text-right font-normal",
+              "md:h-9 w-full justify-start text-right font-normal",
               className,
             )}
           />

@@ -114,7 +114,7 @@ export default function SupportPage() {
         }}
         className="w-full"
       >
-        <div className="min-w-0 overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch] lg:overflow-visible">
+        <div className="min-w-0 snap-x overflow-x-auto overscroll-x-contain [-webkit-overflow-scrolling:touch] lg:overflow-visible">
           <TabsList className="inline-flex h-auto w-max max-w-none gap-1 p-1 lg:flex lg:w-full">
             {SUPPORT_TABS.map((tab) => {
               const Icon = tab.icon;
@@ -122,7 +122,7 @@ export default function SupportPage() {
                 <TabsTrigger
                   key={tab.value}
                   value={tab.value}
-                  className="flex-none gap-1.5 px-3 py-2 text-xs sm:text-sm lg:min-w-0 lg:flex-1"
+                  className="min-h-10 flex-none snap-start gap-1.5 px-3 py-2 text-xs sm:text-sm md:min-h-0 lg:min-w-0 lg:flex-1"
                 >
                   <Icon className="size-4 shrink-0" />
                   <span className="whitespace-nowrap lg:truncate">{tab.label}</span>

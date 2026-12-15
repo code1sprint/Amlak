@@ -467,7 +467,7 @@ function UserCard({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8"
+                  className="size-10 md:size-8"
                   onClick={onEdit}
                 >
                   <PencilIcon className="h-4 w-4" />
@@ -475,7 +475,7 @@ function UserCard({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={`h-8 w-8 ${
+                  className={`size-10 md:size-8 ${
                     user.isActive
                       ? "text-destructive hover:text-destructive/80"
                       : "text-emerald-600 hover:text-emerald-500"
@@ -1082,7 +1082,7 @@ function UserFormDialog({ open, editing, onClose, onSubmit }: FormProps) {
 
             </div>
 
-            <ResponsiveDialogFooter className="m-0 sm:m-0 mx-0 mb-0 shrink-0 border-t border-border/60 bg-muted/30 px-5 py-3.5 flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
+            <ResponsiveDialogFooter className="m-0 sm:m-0 mx-0 mb-0 shrink-0 border-t border-border/60 bg-muted/30 px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:py-3.5 flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
               <Button
                 type="button"
                 variant="outline"

@@ -82,6 +82,9 @@ export interface LeadFormProps {
   onSuccess?: (lead: Lead) => void;
   onCancel?: () => void;
   className?: string;
+  bodyClassName?: string;
+  footerClassName?: string;
+  isDialogLayout?: boolean;
 }
 
 export { LEAD_SOURCE_OPTIONS };
@@ -240,6 +243,9 @@ export function LeadForm({
   onSuccess,
   onCancel,
   className,
+  bodyClassName,
+  footerClassName,
+  isDialogLayout = false,
 }: LeadFormProps) {
   const isEdit = Boolean(lead);
   const createLead = useLeadStore((s) => s.createLead);
@@ -492,12 +498,8 @@ export function LeadForm({
     );
   };
 
-  return (
-    <form
-      onSubmit={handleSubmit(onSubmit)}
-      className={cn("space-y-5", className)}
-      noValidate
-    >
+  const formFields = (
+    <>
       {/* ردیف ۱: اطلاعات پایه و انتساب */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="مشتری" required error={errors.customerId?.message}>
@@ -928,22 +930,70 @@ export function LeadForm({
           </Field>
         </div>
       </div>
+    </>
+  );
 
-      <div className="sticky -bottom-px z-10 -mx-1 flex items-center justify-end gap-2 border-t border-border/60 bg-popover/95 px-1 pt-3 pb-1 backdrop-blur-xs">
-        {onCancel ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onCancel}
-            disabled={isSubmitting}
-          >
-            انصراف
-          </Button>
-        ) : null}
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? <Loader2Icon className="animate-spin" /> : null}
-          {isEdit ? "ذخیره تغییرات لید" : "ثبت لید در قیف"}
+  const footerContent = (
+    <>
+      {onCancel ? (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={isSubmitting}
+        >
+          انصراف
         </Button>
+      ) : null}
+      <Button type="submit" disabled={isSubmitting}>
+        {isSubmitting ? <Loader2Icon className="animate-spin" /> : null}
+        {isEdit ? "ذخیره تغییرات لید" : "ثبت لید در قیف"}
+      </Button>
+    </>
+  );
+
+  if (isDialogLayout) {
+    return (
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className={cn("flex min-h-0 flex-1 flex-col overflow-hidden", className)}
+        noValidate
+      >
+        <div
+          className={cn(
+            "min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-6",
+            bodyClassName,
+          )}
+        >
+          {formFields}
+        </div>
+        <div
+          className={cn(
+            "flex shrink-0 items-center justify-end gap-2 border-t border-border/60 bg-popover px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 [&>button]:flex-1 sm:[&>button]:flex-initial",
+            footerClassName,
+          )}
+        >
+          {footerContent}
+        </div>
+      </form>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit(onSubmit)}
+      className={cn("space-y-5", className)}
+      noValidate
+    >
+      {formFields}
+
+      <div
+        className={cn(
+          "flex items-center justify-end gap-2 border-t border-border/60 pt-3 [&>button]:flex-1 sm:[&>button]:flex-initial",
+          footerClassName,
+        )}
+      >
+        {footerContent}
       </div>
     </form>
   );

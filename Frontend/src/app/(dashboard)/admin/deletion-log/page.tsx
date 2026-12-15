@@ -131,7 +131,7 @@ export default function DeletionLogPage() {
         description="فایل‌هایی که نقش‌های دیگر حذف کرده‌اند — بازیابی با انتخاب مالک و وضعیت، یا حذف کامل از دیتابیس."
       />
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
         {(Object.keys(ENTITY_LABELS) as Array<TrashEntityType | "all">).map(
           (key) => (
             <Button
@@ -182,7 +182,7 @@ export default function DeletionLogPage() {
                   {formatDate(item.deletedAt)} حذف کرد
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 [&>button]:flex-1 sm:[&>button]:flex-initial">
                 <Button
                   size="sm"
                   variant="outline"
@@ -215,7 +215,7 @@ export default function DeletionLogPage() {
           <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>بازیابی «{recoverTarget?.title}»</ResponsiveDialogTitle>
           </ResponsiveDialogHeader>
-          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] space-y-4 overflow-y-auto py-2 pr-1">
+          <div className="max-h-[min(64dvh,calc(100dvh-12rem))] space-y-4 overflow-y-auto py-2 pe-1">
             <div className="space-y-2">
               <Label>ثبت‌کننده / مالک</Label>
               <div className="flex flex-col gap-2">

@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import {
   DownloadIcon,
   ShareIcon,
@@ -14,10 +15,14 @@ import {
 
 import { useMounted } from "@/hooks/use-mounted";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
+import { needsMobileBottomNavPadding } from "@/lib/mobile-nav-state";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 export function InstallPrompt() {
   const mounted = useMounted();
+  const pathname = usePathname() ?? "";
+  const hasBottomNav = needsMobileBottomNavPadding(pathname);
   const {
     canShow,
     isIOS,
@@ -39,7 +44,12 @@ export function InstallPrompt() {
       {canShow ? (
         <aside
         aria-label="پیشنهاد نصب وب‌اپلیکیشن"
-        className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-4 right-4 z-50 mx-auto max-w-md animate-in fade-in slide-in-from-bottom-5 duration-300 sm:left-auto sm:right-6 sm:w-96"
+        className={cn(
+          "fixed left-4 right-4 z-40 mx-auto max-w-md animate-in fade-in slide-in-from-bottom-5 duration-300 sm:left-auto sm:right-6 sm:w-96",
+          hasBottomNav
+            ? "bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-[calc(1rem+env(safe-area-inset-bottom))]"
+            : "bottom-[calc(1rem+env(safe-area-inset-bottom))]",
+        )}
       >
         <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card/95 p-4 shadow-2xl backdrop-blur-md">
           {/* Subtle burgundy ambient glow */}
@@ -79,7 +89,7 @@ export function InstallPrompt() {
             {/* Dismiss Cross */}
             <Button
               variant="ghost"
-              size="icon-xs"
+              size="icon-sm"
               onClick={dismiss}
               aria-label="بستن پیشنهاد نصب"
               className="text-muted-foreground hover:text-foreground"
@@ -127,8 +137,9 @@ export function InstallPrompt() {
         <div
           role="dialog"
           aria-modal="true"
+          data-slot="dialog-popup"
           aria-label="راهنمای افزودن به صفحه اصلی در iOS"
-          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-4 backdrop-blur-xs sm:items-center"
+          className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xs sm:items-center"
         >
           <div className="relative w-full max-w-sm rounded-2xl border border-border/80 bg-card p-5 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b border-border/50 pb-3">
@@ -137,7 +148,7 @@ export function InstallPrompt() {
               </h3>
               <Button
                 variant="ghost"
-                size="icon-xs"
+                size="icon-sm"
                 onClick={() => setShowIosGuide(false)}
                 aria-label="بستن راهنما"
               >
@@ -205,8 +216,9 @@ export function InstallPrompt() {
         <div
           role="dialog"
           aria-modal="true"
+          data-slot="dialog-popup"
           aria-label="راهنمای نصب مرورگر"
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-xs"
         >
           <div className="relative w-full max-w-sm rounded-2xl border border-border/80 bg-card p-5 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between border-b border-border/50 pb-3">
@@ -215,7 +227,7 @@ export function InstallPrompt() {
               </h3>
               <Button
                 variant="ghost"
-                size="icon-xs"
+                size="icon-sm"
                 onClick={() => setShowDesktopGuide(false)}
                 aria-label="بستن راهنما"
               >

@@ -21,11 +21,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -716,11 +716,11 @@ export function MessageArea({ onBack }: MessageAreaProps) {
       </div>
 
       {/* Property Picker Modal */}
-      <Dialog open={isPropertyPickerOpen} onOpenChange={setIsPropertyPickerOpen}>
-        <DialogContent className="sm:max-w-[420px] text-right" dir="rtl">
-          <DialogHeader>
-            <DialogTitle>انتخاب ملک جهت ارسال در چت</DialogTitle>
-          </DialogHeader>
+      <ResponsiveDialog open={isPropertyPickerOpen} onOpenChange={setIsPropertyPickerOpen}>
+        <ResponsiveDialogContent className="text-right sm:max-w-[420px]" dir="rtl">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>انتخاب ملک جهت ارسال در چت</ResponsiveDialogTitle>
+          </ResponsiveDialogHeader>
 
           <div className="space-y-3 py-2">
             <div className="flex gap-2">
@@ -729,9 +729,8 @@ export function MessageArea({ onBack }: MessageAreaProps) {
                 value={propertySearch}
                 onChange={(e) => setPropertySearch(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && void searchProperties()}
-                className="h-9 text-xs"
               />
-              <Button size="sm" onClick={() => void searchProperties()} className="h-9">
+              <Button size="sm" onClick={() => void searchProperties()}>
                 جستجو
               </Button>
             </div>
@@ -750,7 +749,7 @@ export function MessageArea({ onBack }: MessageAreaProps) {
                   <div
                     key={p.id}
                     onClick={() => handleShareProperty(p)}
-                    className="flex items-center gap-3 p-2 hover:bg-muted/70 rounded-xl cursor-pointer transition-colors"
+                    className="flex min-h-14 items-center gap-3 p-2 hover:bg-muted/70 rounded-xl cursor-pointer transition-colors"
                   >
                     <div className="h-12 w-12 rounded-lg bg-muted overflow-hidden shrink-0">
                       {p.images?.[0] ? (
@@ -775,8 +774,8 @@ export function MessageArea({ onBack }: MessageAreaProps) {
               )}
             </div>
           </div>
-        </DialogContent>
-      </Dialog>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
 
       {/* Chat Theme Customization Dialog */}
       <ChatThemeDialog

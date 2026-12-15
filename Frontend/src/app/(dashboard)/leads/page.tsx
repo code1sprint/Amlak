@@ -16,6 +16,7 @@ import {
   PencilIcon,
   PlusIcon,
   ShieldOffIcon,
+  SlidersHorizontalIcon,
   SparklesIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -136,6 +137,7 @@ export default function LeadsPage() {
   const updateLead = useLeadStore((s) => s.updateLead);
 
   const [searchBox, setSearchBox] = React.useState(search);
+  const [filtersOpen, setFiltersOpen] = React.useState(false);
   const [customers, setCustomers] = React.useState<Customer[]>([]);
   const [formOpen, setFormOpen] = React.useState(false);
   const [editingLead, setEditingLead] = React.useState<Lead | null>(null);
@@ -254,6 +256,9 @@ export default function LeadsPage() {
     return counts;
   }, [leads]);
 
+  const activeFilterCount =
+    (filters.stage ? 1 : 0) + (filters.intent ? 1 : 0);
+
   if (!canView) {
     return (
       <div className="space-y-6">
@@ -289,7 +294,71 @@ export default function LeadsPage() {
 
       <LeadConsultantGuide />
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex items-center gap-2 sm:flex-1">
+          <div className="min-w-0 flex-1">
+            <SearchBar
+              value={searchBox}
+              onChange={setSearchBox}
+              onDebouncedChange={setSearch}
+              onClear={() => setSearch("")}
+              placeholder="جستجو در یادداشت، محله…"
+            />
+          </div>
+          <Button
+            type="button"
+            variant={filtersOpen ? "default" : "outline"}
+            onClick={() => setFiltersOpen((v) => !v)}
+            className="shrink-0 md:hidden"
+          >
+            <SlidersHorizontalIcon />
+            فیلترها
+            {activeFilterCount > 0 ? (
+              <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
+                {activeFilterCount}
+              </Badge>
+            ) : null}
+          </Button>
+        </div>
+
+        <div className={cn("md:block", !filtersOpen && "hidden")}>
+          <Select
+            value={filters.intent ?? SENTINEL}
+            onValueChange={(v) =>
+              setFilters({
+                ...filters,
+                intent: v === SENTINEL ? undefined : (v as LeadIntent),
+              })
+            }
+            items={[
+              { value: SENTINEL, label: "همه قصدها" },
+              ...Object.values(LeadIntent).map((intent) => ({
+                value: intent,
+                label: LEAD_INTENT_LABELS[intent],
+              })),
+            ]}
+          >
+            <SelectTrigger className="w-full sm:w-40">
+              <SelectValue placeholder="نوع قصد" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={SENTINEL}>همه قصدها</SelectItem>
+              {Object.values(LeadIntent).map((intent) => (
+                <SelectItem key={intent} value={intent}>
+                  {LEAD_INTENT_LABELS[intent]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div
+        className={cn(
+          "grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6 md:grid",
+          filtersOpen ? "grid" : "hidden",
+        )}
+      >
         {STAGES.map((stage) => (
           <button
             key={stage}
@@ -311,46 +380,6 @@ export default function LeadsPage() {
             </p>
           </button>
         ))}
-      </div>
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="flex-1">
-          <SearchBar
-            value={searchBox}
-            onChange={setSearchBox}
-            onDebouncedChange={setSearch}
-            onClear={() => setSearch("")}
-            placeholder="جستجو در یادداشت، محله…"
-          />
-        </div>
-        <Select
-          value={filters.intent ?? SENTINEL}
-          onValueChange={(v) =>
-            setFilters({
-              ...filters,
-              intent: v === SENTINEL ? undefined : (v as LeadIntent),
-            })
-          }
-          items={[
-            { value: SENTINEL, label: "همه قصدها" },
-            ...Object.values(LeadIntent).map((intent) => ({
-              value: intent,
-              label: LEAD_INTENT_LABELS[intent],
-            })),
-          ]}
-        >
-          <SelectTrigger className="w-full sm:w-40">
-            <SelectValue placeholder="نوع قصد" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={SENTINEL}>همه قصدها</SelectItem>
-            {Object.values(LeadIntent).map((intent) => (
-              <SelectItem key={intent} value={intent}>
-                {LEAD_INTENT_LABELS[intent]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
       </div>
 
       {loading && leads.length === 0 ? (
@@ -485,7 +514,7 @@ export default function LeadsPage() {
                       />
                       <DropdownMenuContent
                         align="end"
-                        className="min-w-44"
+                        className="w-[min(14rem,calc(100vw-2rem))]"
                       >
                         {canCreateActivity && isActiveLead(lead) ? (
                           <DropdownMenuItem
@@ -560,26 +589,25 @@ export default function LeadsPage() {
       )}
 
       <ResponsiveDialog open={formOpen} onOpenChange={setFormOpen}>
-        <ResponsiveDialogContent className="sm:max-w-2xl">
-          <ResponsiveDialogHeader>
+        <ResponsiveDialogContent className="flex h-[90dvh] max-h-[90dvh] w-full flex-col gap-0 overflow-hidden p-0 sm:h-[min(90vh,calc(100dvh-2.5rem))] sm:max-h-[min(90vh,calc(100dvh-2.5rem))] sm:max-w-2xl">
+          <ResponsiveDialogHeader className="m-0 mb-0 shrink-0 border-b border-border/60 px-4 py-3 sm:px-6 sm:py-4">
             <ResponsiveDialogTitle>لید جدید</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
               قصد خرید یا اجاره را به یک مشتری موجود وصل کنید.
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
-            <LeadForm
-              customers={customers}
-              consultants={users}
-              defaultConsultantId={currentUser?.id}
-              canReassign={canReassign}
-              onSuccess={() => {
-                setFormOpen(false);
-                void customerService.getAllCustomers().then(setCustomers);
-              }}
-              onCancel={() => setFormOpen(false)}
-            />
-          </div>
+          <LeadForm
+            isDialogLayout
+            customers={customers}
+            consultants={users}
+            defaultConsultantId={currentUser?.id}
+            canReassign={canReassign}
+            onSuccess={() => {
+              setFormOpen(false);
+              void customerService.getAllCustomers().then(setCustomers);
+            }}
+            onCancel={() => setFormOpen(false)}
+          />
         </ResponsiveDialogContent>
       </ResponsiveDialog>
 
@@ -589,30 +617,29 @@ export default function LeadsPage() {
           if (!open) setEditingLead(null);
         }}
       >
-        <ResponsiveDialogContent className="sm:max-w-2xl">
-          <ResponsiveDialogHeader>
+        <ResponsiveDialogContent className="flex h-[90dvh] max-h-[90dvh] w-full flex-col gap-0 overflow-hidden p-0 sm:h-[min(90vh,calc(100dvh-2.5rem))] sm:max-h-[min(90vh,calc(100dvh-2.5rem))] sm:max-w-2xl">
+          <ResponsiveDialogHeader className="m-0 mb-0 shrink-0 border-b border-border/60 px-4 py-3 sm:px-6 sm:py-4">
             <ResponsiveDialogTitle>ویرایش لید</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
               ویرایش جزئیات تقاضا، بودجه، متراژ، محله‌ها و مرحله قیف فروش.
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
-            {editingLead ? (
-              <LeadForm
-                key={editingLead.id}
-                lead={editingLead}
-                customers={customers}
-                consultants={users}
-                defaultConsultantId={currentUser?.id}
-                canReassign={canReassign}
-                onSuccess={() => {
-                  setEditingLead(null);
-                  void fetchLeads();
-                }}
-                onCancel={() => setEditingLead(null)}
-              />
-            ) : null}
-          </div>
+          {editingLead ? (
+            <LeadForm
+              key={editingLead.id}
+              isDialogLayout
+              lead={editingLead}
+              customers={customers}
+              consultants={users}
+              defaultConsultantId={currentUser?.id}
+              canReassign={canReassign}
+              onSuccess={() => {
+                setEditingLead(null);
+                void fetchLeads();
+              }}
+              onCancel={() => setEditingLead(null)}
+            />
+          ) : null}
         </ResponsiveDialogContent>
       </ResponsiveDialog>
 

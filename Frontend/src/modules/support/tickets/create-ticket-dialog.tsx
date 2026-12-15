@@ -4,13 +4,13 @@ import * as React from "react";
 import { useSupportStore } from "@/store/support-store";
 import { useUserStore } from "@/store/user-store";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -77,24 +77,24 @@ export function CreateTicketDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg text-start" dir="rtl">
-        <DialogHeader>
-          <DialogTitle className="text-base font-bold">ثبت تیکت پشتیبانی جدید</DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground">
+    <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+      <ResponsiveDialogContent className="sm:max-w-lg text-start" dir="rtl">
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle className="text-base font-bold">ثبت تیکت پشتیبانی جدید</ResponsiveDialogTitle>
+          <ResponsiveDialogDescription className="text-xs text-muted-foreground">
             پیام شما مستقیماً برای تیم فنی و توسعه‌دهنده کاراپردازآوند ارسال خواهد شد.
-          </DialogDescription>
-        </DialogHeader>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-2">
           {/* Department & Priority */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label className="text-xs">دپارتمان مربوطه</Label>
               <select
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs focus:ring-1 focus:ring-primary focus:outline-hidden"
+                className="h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:h-9 md:text-xs focus:ring-1 focus:ring-primary focus:outline-hidden"
               >
                 <option value="technical">پشتیبانی فنی و باگ‌ها</option>
                 <option value="contracts">قراردادها و فایلینگ</option>
@@ -108,7 +108,7 @@ export function CreateTicketDialog({
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as "LOW" | "MEDIUM" | "HIGH" | "URGENT")}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs focus:ring-1 focus:ring-primary focus:outline-hidden"
+                className="h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base md:h-9 md:text-xs focus:ring-1 focus:ring-primary focus:outline-hidden"
               >
                 <option value="LOW">عادی (پاسخ طی ۲۴ ساعت)</option>
                 <option value="MEDIUM">متوسط</option>
@@ -125,7 +125,6 @@ export function CreateTicketDialog({
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               placeholder="مثال: مشکل در بارگذاری تصاویر ملک در فایلینگ"
-              className="text-xs"
               required
             />
           </div>
@@ -138,14 +137,14 @@ export function CreateTicketDialog({
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               placeholder="لطفاً شرح کامل مشکل و مراحل رخ دادن آن را یادداشت کنید..."
-              className="text-xs leading-relaxed"
+              className="leading-relaxed"
               required
             />
           </div>
 
           {error && <p className="text-xs text-destructive">{error}</p>}
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <ResponsiveDialogFooter className="gap-2 sm:gap-0">
             <Button
               type="button"
               variant="outline"
@@ -157,9 +156,9 @@ export function CreateTicketDialog({
             <Button type="submit" size="sm" disabled={isSubmitting || !subject.trim()}>
               {isSubmitting ? "در حال ثبت..." : "ارسال تیکت به کاراپردازآوند"}
             </Button>
-          </DialogFooter>
+          </ResponsiveDialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

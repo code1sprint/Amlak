@@ -123,7 +123,7 @@ export function NotificationsMenu() {
       />
       <DropdownMenuContent
         align="end"
-        className="w-80 p-0"
+        className="w-[min(22rem,calc(100vw-1.5rem))] p-0"
         positionerClassName="z-[70]"
       >
         <div className="flex items-center justify-between gap-2 px-3 py-2">
@@ -132,7 +132,7 @@ export function NotificationsMenu() {
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 gap-1 px-2 text-xs"
+            className="md:h-7 gap-1 px-2 text-xs"
             disabled={unread === 0}
             onClick={() => void onMarkAll()}
           >
@@ -187,14 +187,14 @@ export function NotificationsMenu() {
         <div className="space-y-0.5 px-2 py-1.5">
           <Link
             href="/notifications"
-            className="block rounded-md px-2 py-1.5 text-xs font-medium hover:bg-accent hover:text-accent-foreground"
+            className="block rounded-md px-2 py-2.5 text-xs font-medium hover:bg-accent hover:text-accent-foreground md:py-1.5"
             onClick={() => setOpen(false)}
           >
             مشاهده همه
           </Link>
           <Link
             href="/settings?tab=notifications"
-            className="block rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+            className="block rounded-md px-2 py-2.5 text-xs text-muted-foreground hover:bg-accent hover:text-accent-foreground md:py-1.5"
             onClick={() => setOpen(false)}
           >
             تنظیمات اعلان‌ها

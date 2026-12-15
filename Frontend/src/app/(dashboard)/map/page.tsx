@@ -473,7 +473,7 @@ export default function PropertyMapPage() {
               <SelectField
                 value={filters.province}
                 onValueChange={setProvince}
-                triggerClassName="h-9 w-full sm:w-[150px]"
+                triggerClassName="w-full sm:w-[150px] md:h-9"
                 options={[
                   { value: MAP_FILTER_ALL, label: "همه استان‌ها" },
                   ...IRAN_PROVINCE_NAMES.map((p) => ({ value: p, label: p })),
@@ -483,7 +483,7 @@ export default function PropertyMapPage() {
                 value={filters.city}
                 onValueChange={setCity}
                 disabled={isAllFilter(filters.province)}
-                triggerClassName="h-9 w-full sm:w-[150px]"
+                triggerClassName="w-full sm:w-[150px] md:h-9"
                 placeholder={
                   isAllFilter(filters.province) ? "ابتدا استان" : "همه شهرها"
                 }
@@ -504,7 +504,7 @@ export default function PropertyMapPage() {
                 filtersOpen || activeFilterCount > 0 ? "default" : "outline"
               }
               size="sm"
-              className="h-9 w-full sm:w-auto"
+              className="w-full sm:w-auto md:h-9"
               onClick={() => setFiltersOpen(true)}
             >
               <SlidersHorizontalIcon />
@@ -536,8 +536,8 @@ export default function PropertyMapPage() {
         <Card
           className={cn(
             "relative overflow-hidden p-0",
-            // Mobile / tablet: viewport-relative height so the map stays usable.
-            "h-[min(58svh,480px)] min-h-[280px]",
+            // Mobile / tablet: account for sticky TopNav + MobileBottomNav height.
+            "h-[calc(100dvh-16rem)] min-h-[280px]",
             "sm:h-[min(62svh,560px)]",
             // Desktop: fill the side-panel column height.
             "lg:h-auto lg:min-h-[600px]",

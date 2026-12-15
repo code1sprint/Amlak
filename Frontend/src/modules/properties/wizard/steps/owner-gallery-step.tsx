@@ -164,7 +164,7 @@ function OwnerNameCombobox({
             aria-invalid={invalid || undefined}
             disabled={disabled}
             className={cn(
-              "h-8 w-full justify-between font-normal",
+              "md:h-8 w-full justify-between font-normal",
               !label && "text-muted-foreground",
               invalid && "border-destructive aria-invalid:border-destructive",
             )}
@@ -550,19 +550,19 @@ export function OwnerGalleryStep({
       </div>
 
       <ResponsiveDialog open={ownerDialogOpen} onOpenChange={setOwnerDialogOpen}>
-        <ResponsiveDialogContent className="sm:max-w-2xl">
-          <ResponsiveDialogHeader>
+        <ResponsiveDialogContent className="flex h-[90dvh] max-h-[90dvh] w-full flex-col gap-0 overflow-hidden p-0 sm:h-[min(90vh,calc(100dvh-2.5rem))] sm:max-h-[min(90vh,calc(100dvh-2.5rem))] sm:max-w-2xl">
+          <ResponsiveDialogHeader className="m-0 mb-0 shrink-0 border-b border-border/60 px-4 py-3 sm:px-6 sm:py-4">
             <ResponsiveDialogTitle>افزودن مالک جدید</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
               پس از ذخیره، مالک به‌صورت خودکار در فرم انتخاب می‌شود.
             </ResponsiveDialogDescription>
           </ResponsiveDialogHeader>
-          <div className="max-h-[min(54vh,calc(100dvh-13.5rem))] overflow-y-auto pr-1">
-            <CustomerForm
-              consultants={consultants}
-              onSuccess={handleOwnerCreated}
-            />
-          </div>
+          <CustomerForm
+            isDialogLayout
+            consultants={consultants}
+            onCancel={() => setOwnerDialogOpen(false)}
+            onSuccess={handleOwnerCreated}
+          />
         </ResponsiveDialogContent>
       </ResponsiveDialog>
     </>

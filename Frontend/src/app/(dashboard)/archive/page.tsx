@@ -368,11 +368,11 @@ export default function ArchivePage() {
                 </div>
 
                 {/* Actions */}
-                <div className="mt-3 flex items-center gap-1 border-t pt-3 opacity-0 transition-opacity group-hover:opacity-100">
+                <div className="mt-3 flex items-center gap-1 border-t pt-3 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100">
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8"
+                    className="size-10 md:size-8"
                     onClick={() => setPreviewItem(item)}
                     aria-label="پیش‌نمایش"
                   >
@@ -381,7 +381,7 @@ export default function ArchivePage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8"
+                    className="size-10 md:size-8"
                     onClick={() => {
                       toast.success("دانلود فایل شبیه‌سازی شد");
                     }}
@@ -392,7 +392,7 @@ export default function ArchivePage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8"
+                    className="size-10 md:size-8"
                     onClick={() => openRename(item)}
                     aria-label="تغییر نام"
                   >
@@ -401,7 +401,7 @@ export default function ArchivePage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="ml-auto h-8 w-8 text-destructive hover:text-destructive/80"
+                    className="ms-auto size-10 text-destructive hover:text-destructive/80 md:size-8"
                     onClick={() => setDeleteTarget(item)}
                     aria-label="حذف"
                   >

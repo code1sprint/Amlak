@@ -382,7 +382,7 @@ export default function ReportsPage() {
               <SelectField
                 value={dateRange}
                 onValueChange={setDateRange}
-                triggerClassName="h-9 w-[170px]"
+                triggerClassName="w-full sm:w-[170px] md:h-9"
                 options={REPORT_DATE_RANGES.map((r) => ({ value: r.value, label: r.label }))}
               />
             ),
@@ -396,7 +396,7 @@ export default function ReportsPage() {
                     <SelectField
                       value={consultantId}
                       onValueChange={setConsultantId}
-                      triggerClassName="h-9 w-[180px]"
+                      triggerClassName="w-full sm:w-[180px] md:h-9"
                       options={consultantOptions}
                     />
                   ),
@@ -521,57 +521,90 @@ export default function ReportsPage() {
             />
           </div>
           <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
-            <Table>
-              <TableHeader>
-                <TableRow className="border-border/60 bg-muted/40 hover:bg-transparent">
-                  <TableHead className="h-11 font-semibold">شاخص</TableHead>
-                  <TableHead className="h-11 text-left font-semibold">مقدار</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {DROP_OFF_ROWS.map((row) => {
-                  const rate = kpi?.funnel?.dropOff?.[row.key];
-                  return (
-                    <TableRow key={row.key} className="border-border/50">
-                      <TableCell className="py-3 font-medium">{row.label}</TableCell>
-                      <TableCell className="py-3 text-left font-semibold tabular-nums">
-                        {rate == null ? "—" : formatRate(rate)}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-                <TableRow className="border-border/50">
-                  <TableCell className="py-3 font-medium">بسته از کوهورت</TableCell>
-                  <TableCell className="py-3 text-left font-semibold tabular-nums">
-                    {formatRate(kpi?.funnel?.closedFromCohort)}
-                  </TableCell>
-                </TableRow>
-                <TableRow className="border-border/50">
-                  <TableCell className="py-3 font-medium">از دست‌رفته از کوهورت</TableCell>
-                  <TableCell className="py-3 text-left font-semibold tabular-nums">
-                    {formatRate(kpi?.funnel?.lostFromCohort)}
-                  </TableCell>
-                </TableRow>
-                <TableRow className="border-border/50">
-                  <TableCell className="py-3 font-medium">بسته از مذاکره</TableCell>
-                  <TableCell className="py-3 text-left font-semibold tabular-nums">
-                    {formatRate(kpi?.funnel?.closedFromNegotiation)}
-                  </TableCell>
-                </TableRow>
-                <TableRow className="border-border/50">
-                  <TableCell className="py-3 font-medium">از دست‌رفته از مذاکره</TableCell>
-                  <TableCell className="py-3 text-left font-semibold tabular-nums">
-                    {formatRate(kpi?.funnel?.lostFromNegotiation)}
-                  </TableCell>
-                </TableRow>
-                <TableRow className="border-border/50">
-                  <TableCell className="py-3 font-medium">هنوز باز از مذاکره</TableCell>
-                  <TableCell className="py-3 text-left font-semibold tabular-nums">
-                    {formatRate(kpi?.funnel?.openFromNegotiation)}
-                  </TableCell>
-                </TableRow>
-              </TableBody>
-            </Table>
+            <div className="divide-y divide-border/50 md:hidden">
+              {DROP_OFF_ROWS.map((row) => {
+                const rate = kpi?.funnel?.dropOff?.[row.key];
+                return (
+                  <div
+                    key={row.key}
+                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                  >
+                    <span className="font-medium text-foreground">{row.label}</span>
+                    <span className="font-semibold tabular-nums">
+                      {rate == null ? "—" : formatRate(rate)}
+                    </span>
+                  </div>
+                );
+              })}
+              {[
+                { label: "بسته از کوهورت", value: formatRate(kpi?.funnel?.closedFromCohort) },
+                { label: "از دست‌رفته از کوهورت", value: formatRate(kpi?.funnel?.lostFromCohort) },
+                { label: "بسته از مذاکره", value: formatRate(kpi?.funnel?.closedFromNegotiation) },
+                { label: "از دست‌رفته از مذاکره", value: formatRate(kpi?.funnel?.lostFromNegotiation) },
+                { label: "هنوز باز از مذاکره", value: formatRate(kpi?.funnel?.openFromNegotiation) },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                >
+                  <span className="font-medium text-foreground">{item.label}</span>
+                  <span className="font-semibold tabular-nums">{item.value}</span>
+                </div>
+              ))}
+            </div>
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-border/60 bg-muted/40 hover:bg-transparent">
+                    <TableHead className="h-11 font-semibold">شاخص</TableHead>
+                    <TableHead className="h-11 text-left font-semibold">مقدار</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {DROP_OFF_ROWS.map((row) => {
+                    const rate = kpi?.funnel?.dropOff?.[row.key];
+                    return (
+                      <TableRow key={row.key} className="border-border/50">
+                        <TableCell className="py-3 font-medium">{row.label}</TableCell>
+                        <TableCell className="py-3 text-left font-semibold tabular-nums">
+                          {rate == null ? "—" : formatRate(rate)}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                  <TableRow className="border-border/50">
+                    <TableCell className="py-3 font-medium">بسته از کوهورت</TableCell>
+                    <TableCell className="py-3 text-left font-semibold tabular-nums">
+                      {formatRate(kpi?.funnel?.closedFromCohort)}
+                    </TableCell>
+                  </TableRow>
+                  <TableRow className="border-border/50">
+                    <TableCell className="py-3 font-medium">از دست‌رفته از کوهورت</TableCell>
+                    <TableCell className="py-3 text-left font-semibold tabular-nums">
+                      {formatRate(kpi?.funnel?.lostFromCohort)}
+                    </TableCell>
+                  </TableRow>
+                  <TableRow className="border-border/50">
+                    <TableCell className="py-3 font-medium">بسته از مذاکره</TableCell>
+                    <TableCell className="py-3 text-left font-semibold tabular-nums">
+                      {formatRate(kpi?.funnel?.closedFromNegotiation)}
+                    </TableCell>
+                  </TableRow>
+                  <TableRow className="border-border/50">
+                    <TableCell className="py-3 font-medium">از دست‌رفته از مذاکره</TableCell>
+                    <TableCell className="py-3 text-left font-semibold tabular-nums">
+                      {formatRate(kpi?.funnel?.lostFromNegotiation)}
+                    </TableCell>
+                  </TableRow>
+                  <TableRow className="border-border/50">
+                    <TableCell className="py-3 font-medium">هنوز باز از مذاکره</TableCell>
+                    <TableCell className="py-3 text-left font-semibold tabular-nums">
+                      {formatRate(kpi?.funnel?.openFromNegotiation)}
+                    </TableCell>
+                  </TableRow>
+                </TableBody>
+              </Table>
+            </div>
           </Card>
         </div>
       </AnalyticsSection>
@@ -702,24 +735,39 @@ export default function ReportsPage() {
         }
       >
         <Card className="overflow-hidden rounded-2xl border-border/60 p-0">
-          <Table>
-            <TableHeader>
-              <TableRow className="border-border/60 bg-muted/40 hover:bg-transparent">
-                <TableHead className="h-11 font-semibold">شاخص</TableHead>
-                <TableHead className="h-11 text-left font-semibold">مقدار</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {reportRows.map((row) => (
-                <TableRow key={row.metric} className="border-border/50">
-                  <TableCell className="py-3 font-medium">{row.metric}</TableCell>
-                  <TableCell className="py-3 text-left font-semibold tabular-nums">
-                    {row.value}
-                  </TableCell>
+          <div className="divide-y divide-border/50 md:hidden">
+            {reportRows.map((row) => (
+              <div
+                key={row.metric}
+                className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+              >
+                <span className="font-medium text-foreground">{row.metric}</span>
+                <span className="text-left font-semibold tabular-nums">
+                  {row.value}
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow className="border-border/60 bg-muted/40 hover:bg-transparent">
+                  <TableHead className="h-11 font-semibold">شاخص</TableHead>
+                  <TableHead className="h-11 text-left font-semibold">مقدار</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {reportRows.map((row) => (
+                  <TableRow key={row.metric} className="border-border/50">
+                    <TableCell className="py-3 font-medium">{row.metric}</TableCell>
+                    <TableCell className="py-3 text-left font-semibold tabular-nums">
+                      {row.value}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </Card>
       </AnalyticsSection>
 

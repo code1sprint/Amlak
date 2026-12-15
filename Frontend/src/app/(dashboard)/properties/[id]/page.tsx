@@ -469,7 +469,7 @@ export default function PropertyDetailPage() {
                 onClick={handleTogglePublish}
                 disabled={togglingPublish || !canUpdate}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium transition-all cursor-pointer",
+                  "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-all cursor-pointer md:min-h-0 md:px-2.5 md:py-0.5",
                   isPublished
                     ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 shadow-xs"
                     : "bg-muted text-muted-foreground border border-border line-through opacity-70",
@@ -483,9 +483,10 @@ export default function PropertyDetailPage() {
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto">
             {canUpdate && property.canManage ? (
               <Button
+                className="flex-1 sm:flex-initial"
                 nativeButton={false}
                 render={<Link href={`/properties/${property.id}/edit`} />}
               >
@@ -502,7 +503,7 @@ export default function PropertyDetailPage() {
                     </Button>
                   }
                 />
-                <DropdownMenuContent align="end" className="min-w-48">
+                <DropdownMenuContent align="end" className="w-[min(14rem,calc(100vw-1.5rem))]">
                   {canDeal ? (
                     <DropdownMenuItem
                       render={

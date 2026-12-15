@@ -40,7 +40,7 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-col gap-4 border-b border-border/60 pb-6 md:flex-row md:items-center md:justify-between md:gap-8",
+        "flex flex-col gap-3 border-b border-border/60 pb-4 md:flex-row md:items-center md:justify-between md:gap-8 md:pb-6",
         className,
       )}
     >
@@ -74,7 +74,7 @@ export function PageHeader({
           </nav>
         ) : null}
 
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground md:text-3xl">
+        <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl md:text-3xl">
           {title}
         </h1>
         {description ? (

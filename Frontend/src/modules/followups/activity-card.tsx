@@ -435,10 +435,10 @@ export function ActivityCard({
 
       <div
         className={cn(
-          "flex shrink-0 items-center gap-0.5",
+          "flex shrink-0 flex-wrap items-center gap-1",
           board
-            ? "justify-start border-t border-border/50 pt-1.5"
-            : "self-center",
+            ? "justify-start border-t border-border/50 pt-2 md:pt-1.5"
+            : "self-start sm:self-center",
         )}
       >
         {!isCompleted ? (
@@ -446,7 +446,7 @@ export function ActivityCard({
             type="button"
             size="icon"
             variant="ghost"
-            className="size-8 text-primary hover:bg-primary/10 hover:text-primary"
+            className="size-10 text-primary hover:bg-primary/10 hover:text-primary md:size-8"
             aria-label="آماده‌سازی قبل از پیگیری"
             title="آماده‌سازی قبل از پیگیری (هوش مصنوعی)"
             onClick={() => setBriefingOpen(true)}
@@ -459,7 +459,7 @@ export function ActivityCard({
             href={telHref}
             className={cn(
               buttonVariants({ variant: "ghost", size: "icon" }),
-              "size-8 text-primary hover:bg-primary/10 hover:text-primary",
+              "size-10 text-primary hover:bg-primary/10 hover:text-primary md:size-8",
             )}
             aria-label="تماس با مشتری"
             title="تماس"
@@ -472,7 +472,7 @@ export function ActivityCard({
             type="button"
             size="icon"
             variant="ghost"
-            className="size-8 text-success hover:bg-success/10 hover:text-success"
+            className="size-10 text-success hover:bg-success/10 hover:text-success md:size-8"
             aria-label="علامت‌گذاری به‌عنوان تکمیل‌شده"
             title="تکمیل شد"
             onClick={() => onComplete?.(activity)}
@@ -485,7 +485,7 @@ export function ActivityCard({
             type="button"
             size="sm"
             variant="ghost"
-            className="h-8 gap-1 px-2 text-xs text-primary hover:bg-primary/10 hover:text-primary font-medium"
+            className="h-10 gap-1 px-2.5 text-xs font-medium text-primary hover:bg-primary/10 hover:text-primary md:h-8 md:px-2"
             title={`تمدید هوشمند به ${aiPriority?.suggestedTimeSlot || "فردا ۱۰:۳۰"}`}
             onClick={() => {
               setIsRescheduling(true);
@@ -505,7 +505,7 @@ export function ActivityCard({
             type="button"
             size="icon"
             variant="ghost"
-            className="size-8"
+            className="size-10 md:size-8"
             aria-label="ویرایش فعالیت"
             title="ویرایش"
             onClick={() => onEdit?.(activity)}
@@ -518,7 +518,7 @@ export function ActivityCard({
             type="button"
             size="icon"
             variant="ghost"
-            className="size-8 text-destructive hover:bg-destructive/10"
+            className="size-10 text-destructive hover:bg-destructive/10 md:size-8"
             aria-label="حذف فعالیت"
             title="حذف"
             onClick={() => onDelete?.(activity)}

@@ -10,6 +10,7 @@ import { CalendarClockIcon } from "lucide-react";
 
 import type { Activity } from "@/types";
 import { Badge } from "@/components/ui/badge";
+import { toPersianDigits } from "@/lib/jalali";
 import { cn } from "@/lib/utils";
 import {
   LATER_LABEL,
@@ -17,6 +18,11 @@ import {
   type WorkbenchColumnKey,
   type WorkbenchColumns,
 } from "./date-utils";
+import {
+  defaultMobileWorkbenchBucket,
+  visibleWorkbenchColumns,
+  type MobileWorkbenchBucket,
+} from "./workbench-mobile-state";
 
 export interface FollowUpWorkbenchProps {
   columns: WorkbenchColumns;
@@ -41,16 +47,72 @@ export function FollowUpWorkbench({
   renderCard,
   className,
 }: FollowUpWorkbenchProps) {
+  const [selectedBucket, setSelectedBucket] =
+    React.useState<MobileWorkbenchBucket | null>(null);
+  const activeBucket =
+    selectedBucket ?? defaultMobileWorkbenchBucket(columns);
+  const visibleMobileKeys = React.useMemo(
+    () => new Set(visibleWorkbenchColumns(columns, activeBucket)),
+    [columns, activeBucket],
+  );
+  const totalCount =
+    columns.overdue.length + columns.today.length + columns.tomorrow.length;
+
+  const bucketOptions: Array<{
+    key: MobileWorkbenchBucket;
+    label: string;
+    count: number;
+  }> = [
+    { key: "all", label: "همه", count: totalCount },
+    { key: "overdue", label: "سررسید گذشته", count: columns.overdue.length },
+    { key: "today", label: "امروز", count: columns.today.length },
+    { key: "tomorrow", label: "فردا", count: columns.tomorrow.length },
+  ];
+
   return (
-    <div className={cn("space-y-5", className)}>
+    <div className={cn("space-y-4 lg:space-y-5", className)}>
+      {/* Mobile-only bucket switcher (avoids nested scroll boxes on < lg) */}
+      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden">
+        {bucketOptions.map((opt) => {
+          const isActive = activeBucket === opt.key;
+          return (
+            <button
+              key={opt.key}
+              type="button"
+              onClick={() => setSelectedBucket(opt.key)}
+              className={cn(
+                "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                isActive
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "border-border/70 bg-card text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <span>{opt.label}</span>
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
+                  isActive
+                    ? "bg-primary-foreground/20 text-primary-foreground"
+                    : "bg-muted text-foreground",
+                )}
+              >
+                {toPersianDigits(opt.count)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {WORKBENCH_COLUMN_META.map((col) => {
           const items = columns[col.key];
+          const showOnMobile = visibleMobileKeys.has(col.key);
           return (
             <section
               key={col.key}
               className={cn(
-                "flex min-w-0 flex-col rounded-xl ring-1",
+                "min-w-0 flex-col rounded-xl ring-1",
+                showOnMobile ? "flex" : "hidden lg:flex",
                 "lg:h-[min(52dvh,28rem)]",
                 COLUMN_SURFACE[col.key],
               )}
@@ -67,10 +129,10 @@ export function FollowUpWorkbench({
                 <Badge
                   variant={col.key === "overdue" ? "destructive" : "secondary"}
                 >
-                  {items.length}
+                  {toPersianDigits(items.length)}
                 </Badge>
               </header>
-              <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 max-lg:max-h-[min(50dvh,24rem)]">
+              <div className="flex min-h-0 flex-1 flex-col gap-2 p-2 lg:overflow-y-auto">
                 {items.length === 0 ? (
                   <p className="flex flex-1 items-center justify-center px-2 py-8 text-center text-xs text-muted-foreground">
                     موردی نیست

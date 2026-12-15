@@ -519,7 +519,7 @@ export function PropertyFilters({
           ) : (
             <span className="hidden sm:block" aria-hidden />
           )}
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 [&>button]:flex-1 sm:[&>button]:flex-initial">
             <Button type="button" variant="outline" onClick={handleReset}>
               <FilterXIcon />
               پاک کردن همه
@@ -785,7 +785,7 @@ export function PropertyActiveFilterChips({
           type="button"
           variant="ghost"
           size="sm"
-          className="h-7 text-xs"
+          className="md:h-7 text-xs"
           onClick={() => onUpdateFilters({})}
         >
           پاک کردن همه فیلترها

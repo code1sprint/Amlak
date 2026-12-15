@@ -113,7 +113,7 @@ export default function TrashPage() {
         description="موارد حذف‌شده تا ۳۰ روز قابل بازیابی هستند."
       />
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-nowrap gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
         {(Object.keys(ENTITY_LABELS) as Array<TrashEntityType | "all">).map(
           (key) => (
             <Button
@@ -163,7 +163,7 @@ export default function TrashPage() {
                     {left !== null ? ` · ${left} روز تا حذف از سطل` : ""}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 [&>button]:flex-1 sm:[&>button]:flex-initial">
                   <Button
                     size="sm"
                     variant="outline"

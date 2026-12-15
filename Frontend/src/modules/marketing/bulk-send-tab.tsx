@@ -37,13 +37,13 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SelectField, type SelectOption } from "@/components/ui/select-field";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from "@/components/shared";
 import { cn } from "@/lib/utils";
 import { DateTimePicker } from "@/components/ui/date-picker";
 import { formatJalali } from "@/lib/jalali";
@@ -423,7 +423,7 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
                 onValueChange={(val) => setRoleFilter(val || "ALL")}
                 options={roleOptions}
                 placeholder="فیلتر بر اساس نقش"
-                triggerClassName="text-xs h-9"
+                triggerClassName="text-xs md:h-9"
               />
             </div>
 
@@ -543,7 +543,7 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
                 onValueChange={(val) => setSelectedLine(val || "")}
                 options={lineOptions}
                 placeholder="انتخاب خط ارسال"
-                triggerClassName="text-xs font-mono h-9"
+                triggerClassName="text-xs font-mono md:h-9"
               />
             </div>
 
@@ -557,7 +557,7 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
                 onValueChange={(val) => handleSelectTemplate(val || "")}
                 options={templateOptions}
                 placeholder="انتخاب قالب آماده یا متن دلخواه..."
-                triggerClassName="text-xs h-9"
+                triggerClassName="text-xs md:h-9"
               />
             </div>
 
@@ -608,7 +608,7 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
                       value={scheduledAt}
                       onChange={setScheduledAt}
                       placeholder="انتخاب تاریخ و ساعت ارسال..."
-                      className="h-9 text-xs"
+                      className="md:h-9 text-xs"
                     />
                   </div>
                   <p className="text-[10px] text-amber-600">
@@ -648,17 +648,17 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
       </div>
 
       {/* Confirmation Dialog */}
-      <Dialog open={showConfirmModal} onOpenChange={setShowConfirmModal}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base font-semibold">
+      <ResponsiveDialog open={showConfirmModal} onOpenChange={setShowConfirmModal}>
+        <ResponsiveDialogContent className="sm:max-w-md">
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle className="flex items-center gap-2 text-base font-semibold">
               <AlertCircle className="size-5 text-primary" />
               تأیید نهایی و ارسال پیامک گروهی
-            </DialogTitle>
-            <DialogDescription className="text-xs">
+            </ResponsiveDialogTitle>
+            <ResponsiveDialogDescription className="text-xs">
               لطفاً مشخصات کمپین را قبل از ارسال نهایی با دقت بررسی فرمایید.
-            </DialogDescription>
-          </DialogHeader>
+            </ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
 
           <div className="space-y-3 py-2 text-xs">
             <div className="flex justify-between border-b pb-2">
@@ -693,7 +693,7 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:justify-start">
+          <ResponsiveDialogFooter className="gap-2 sm:justify-start">
             <Button
               type="button"
               onClick={handleConfirmSend}
@@ -710,9 +710,9 @@ export function BulkSendTab({ onSuccess, onSwitchToLikeToLike }: BulkSendTabProp
             >
               انصراف
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </div>
   );
 }

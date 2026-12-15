@@ -42,6 +42,11 @@ import {
   DealCancelDialog,
   DealCloseConfirmDialog,
 } from "@/modules/deals/deal-transition-dialogs";
+import {
+  countDealsByStage,
+  resolveActiveKanbanStage,
+} from "@/modules/deals/kanban-mobile-state";
+import { toPersianDigits } from "@/lib/jalali";
 import { cn } from "@/lib/utils";
 
 const DRAG_MIME = "application/x-amlak-deal-id";
@@ -390,7 +395,17 @@ function DealKanbanBoardView({
   const scrollerRef = React.useRef<HTMLDivElement>(null);
   const columnRefs = React.useRef<Map<DealStatus, HTMLDivElement>>(new Map());
   const [activeJump, setActiveJump] = React.useState<DealStatus>(columns[0]!);
+  const [mobileStage, setMobileStage] = React.useState<DealStatus>(columns[0]!);
   const [finePointer, setFinePointer] = React.useState(false);
+
+  const resolvedMobileStage = resolveActiveKanbanStage(mobileStage, columns);
+  const stageCounts = React.useMemo(() => {
+    const allItems: DealListItem[] = [];
+    for (const st of columns) {
+      allItems.push(...(byStatus.get(st) ?? []));
+    }
+    return countDealsByStage(allItems, columns);
+  }, [byStatus, columns]);
 
   React.useEffect(() => {
     const mq = window.matchMedia("(hover: hover) and (pointer: fine)");
@@ -449,8 +464,103 @@ function DealKanbanBoardView({
 
   return (
     <div className="min-w-0 space-y-3">
-      {/* Mobile / tablet column jumpers */}
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5 xl:hidden">
+      {/* Mobile (< md): single-column stage tabs with full-width deal cards */}
+      <div className="space-y-3 md:hidden">
+        <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          {columns.map((status) => {
+            const count = stageCounts[status] ?? 0;
+            const active = resolvedMobileStage === status;
+            return (
+              <button
+                key={status}
+                type="button"
+                onClick={() => setMobileStage(status)}
+                className={cn(
+                  "inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                  active
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border/70 bg-card text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <span>{DEAL_STATUS_LABELS[status]}</span>
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
+                    active
+                      ? "bg-primary-foreground/20 text-primary-foreground"
+                      : "bg-muted text-foreground",
+                  )}
+                >
+                  {toPersianDigits(count)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="space-y-2.5">
+          {(byStatus.get(resolvedMobileStage) ?? []).length === 0 ? (
+            <div className="rounded-xl border border-dashed border-border/70 bg-muted/20 px-4 py-8 text-center text-xs text-muted-foreground">
+              در مرحلهٔ «{DEAL_STATUS_LABELS[resolvedMobileStage]}» پرونده‌ای نیست.
+            </div>
+          ) : (
+            (byStatus.get(resolvedMobileStage) ?? []).map((deal) => {
+              const targets = moveTargetsFromStatus(deal.status);
+              const busy = busyId === deal.id;
+              return (
+                <DealBoardCard
+                  key={deal.id}
+                  deal={deal}
+                  consultantName={consultantNameById.get(
+                    deal.primaryConsultantId,
+                  )}
+                  draggable={false}
+                  canMove={canUpdate}
+                  className={cn(busy && "pointer-events-none opacity-70")}
+                  footer={
+                    canUpdate && targets.length > 0 ? (
+                      <div className="pt-1.5">
+                        <Select
+                          key={`m-${deal.id}-${deal.status}-${busy ? "b" : "i"}`}
+                          onValueChange={(v) => {
+                            if (!v) return;
+                            void onRequestMove(deal, v as DealStatus);
+                          }}
+                          items={targets.map((st) => ({
+                            value: st,
+                            label: DEAL_STATUS_LABELS[st],
+                          }))}
+                          disabled={busy}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue placeholder="انتقال به مرحله…" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {targets.map((st) => (
+                              <SelectItem key={st} value={st}>
+                                {DEAL_STATUS_LABELS[st]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {busy ? (
+                          <p className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
+                            <Loader2Icon className="size-3 animate-spin" />
+                            در حال انتقال…
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null
+                  }
+                />
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {/* Tablet column jumpers (md..lg) */}
+      <div className="-mx-1 hidden gap-1.5 overflow-x-auto px-1 pb-0.5 md:flex xl:hidden">
         {columns.map((status) => {
           const count = byStatus.get(status)?.length ?? 0;
           const active = activeJump === status;
@@ -482,8 +592,8 @@ function DealKanbanBoardView({
         })}
       </div>
 
-      {/* Full-bleed horizontal board within page padding */}
-      <div className="-mx-4 min-w-0 md:-mx-6 lg:-mx-8">
+      {/* Full-bleed horizontal board within page padding (md+) */}
+      <div className="-mx-4 hidden min-w-0 md:-mx-6 md:block lg:-mx-8">
         <div
           ref={scrollerRef}
           className="show-scrollbar flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain px-4 pb-3 touch-pan-x sm:gap-3 md:px-6 lg:px-8"

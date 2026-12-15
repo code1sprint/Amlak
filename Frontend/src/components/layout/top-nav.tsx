@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  BotIcon,
   Building2Icon,
   ChevronRightIcon,
   DownloadIcon,
@@ -12,15 +13,29 @@ import {
   LogOutIcon,
   MailIcon,
   MenuIcon,
+  MessageSquareIcon,
+  MoonIcon,
   PhoneIcon,
   ShieldCheckIcon,
   SparklesIcon,
+  SunIcon,
   UserIcon,
 } from "lucide-react";
+import { useTheme } from "next-themes";
 
-import { NAV_ITEMS, USER_ROLE_LABELS, USER_ROLE_COLORS } from "@/constants";
+import {
+  NAV_ITEMS,
+  PermissionAction,
+  PermissionModule,
+  USER_ROLE_LABELS,
+  USER_ROLE_COLORS,
+} from "@/constants";
 import { useUIStore, resolveEffectiveFestiveMode } from "@/store/ui-store";
 import { useUserStore } from "@/store/user-store";
+import { useChatStore } from "@/store/chat-store";
+import { usePermissionStore } from "@/store/permission-store";
+import { useMounted } from "@/hooks/use-mounted";
+import { toPersianDigits } from "@/lib/jalali";
 import { Button } from "@/components/ui/button";
 import {
   Avatar,
@@ -41,7 +56,6 @@ import {
   ChristmasHeaderGarland,
   ChristmasThemeToggle,
 } from "@/components/layout/christmas-decor";
-import { useMounted } from "@/hooks/use-mounted";
 import { LiveLocationMenuItem } from "@/components/layout/live-location-toggle";
 import { ConfirmDialog } from "@/components/shared";
 import { cn } from "@/lib/utils";
@@ -150,6 +164,11 @@ function UserMenu() {
   const currentUser = useUserStore((s) => s.currentUser);
   const logout = useUserStore((s) => s.logout);
   const loggingOut = useUserStore((s) => s.loggingOut);
+  const setAssistantOpen = useUIStore((s) => s.setAssistantOpen);
+  const setChatDrawerOpen = useChatStore((s) => s.setChatDrawerOpen);
+  const { resolvedTheme, setTheme } = useTheme();
+  const mounted = useMounted();
+  const isDark = mounted && resolvedTheme === "dark";
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const { isStandalone, install } = usePwaInstall({ trackBanner: false });
@@ -209,7 +228,10 @@ function UserMenu() {
             </Button>
           }
         />
-        <DropdownMenuContent align="end" className="w-80 p-0">
+        <DropdownMenuContent
+          align="end"
+          className="w-[min(20rem,calc(100vw-1.5rem))] p-0"
+        >
           <div className="border-b border-border/60 bg-muted/30 p-4">
             <div className="flex items-start gap-3">
               <Avatar className="size-12">
@@ -267,6 +289,27 @@ function UserMenu() {
 
           <div className="p-1.5 space-y-1">
             <LiveLocationMenuItem />
+            <DropdownMenuItem
+              className="lg:hidden cursor-pointer"
+              onClick={() => {
+                setChatDrawerOpen(false);
+                setAssistantOpen(true);
+              }}
+            >
+              <BotIcon className="size-4 text-amber-500" />
+              دستیار هوشمند
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="sm:hidden cursor-pointer"
+              onClick={() => setTheme(isDark ? "light" : "dark")}
+            >
+              {isDark ? (
+                <SunIcon className="size-4" />
+              ) : (
+                <MoonIcon className="size-4" />
+              )}
+              {isDark ? "حالت روشن" : "حالت تیره"}
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
 
             {!isStandalone ? (
@@ -353,6 +396,13 @@ function UserMenu() {
 /** Application top navigation bar. */
 export function TopNav() {
   const setMobileOpen = useUIStore((s) => s.setMobileOpen);
+  const setAssistantOpen = useUIStore((s) => s.setAssistantOpen);
+  const setChatDrawerOpen = useChatStore((s) => s.setChatDrawerOpen);
+  const totalUnread = useChatStore((s) => s.totalUnread);
+  const hasPermission = usePermissionStore((s) => s.hasPermission);
+  usePermissionStore((s) => s.activeRole);
+  usePermissionStore((s) => s.permissions);
+  const canAccessChat = hasPermission(PermissionModule.CHAT, PermissionAction.VIEW);
   const christmasTheme = useUIStore((s) => s.christmasTheme);
   const mounted = useMounted();
   const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
@@ -361,6 +411,7 @@ export function TopNav() {
   const router = useRouter();
   const { isStandalone } = usePwaInstall({ trackBanner: false });
   const isDeepRoute = pathname !== "/dashboard" && pathname !== "/";
+  const currentTitle = breadcrumbs[breadcrumbs.length - 1]?.label ?? "داشبورد";
 
   const handleBack = () => {
     if (typeof window !== "undefined" && window.history.length > 1) {
@@ -427,7 +478,11 @@ export function TopNav() {
         </ol>
       </nav>
 
-      <div className="min-w-0 flex-1 sm:hidden" />
+      <div className="min-w-0 flex-1 sm:hidden">
+        <p className="truncate text-sm font-semibold text-foreground">
+          {currentTitle}
+        </p>
+      </div>
 
       {/* Live clock — in header so it never covers page content */}
       <PanelDateTime />
@@ -435,10 +490,32 @@ export function TopNav() {
       {/* Right cluster */}
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
         <GlobalSearchPalette />
+        {canAccessChat ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="relative lg:hidden"
+            aria-label="چت همکاران"
+            onClick={() => {
+              setAssistantOpen(false);
+              setChatDrawerOpen(true);
+            }}
+          >
+            <MessageSquareIcon className="size-4" />
+            {totalUnread > 0 ? (
+              <span className="absolute -top-0.5 -start-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-0.5 text-[10px] font-medium text-destructive-foreground">
+                {totalUnread > 99 ? "۹۹+" : toPersianDigits(totalUnread)}
+              </span>
+            ) : null}
+          </Button>
+        ) : null}
         <NotificationsMenu />
-        <ChristmasThemeToggle />
-        <ThemeSwitcher />
-        <div className="mx-1 h-6 w-px bg-border" />
+        <div className="hidden sm:flex sm:items-center sm:gap-0.5">
+          <ChristmasThemeToggle />
+          <ThemeSwitcher />
+        </div>
+        <div className="mx-1 hidden h-6 w-px bg-border sm:block" />
         <UserMenu />
       </div>
     </header>

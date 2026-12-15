@@ -213,7 +213,7 @@ function NavItemSingle({
           }
         }}
         className={cn(
-          "group relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors cursor-not-allowed select-none opacity-60 text-sidebar-foreground/70 hover:bg-sidebar-accent/50",
+          "group relative flex min-h-11 items-center gap-3 rounded-lg px-2.5 py-2.5 text-sm font-medium transition-colors cursor-not-allowed select-none opacity-60 text-sidebar-foreground/70 hover:bg-sidebar-accent/50 md:min-h-0 md:py-2",
           collapsed && "justify-center px-0",
         )}
       >
@@ -246,7 +246,7 @@ function NavItemSingle({
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "group relative flex items-center gap-3 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
+        "group relative flex min-h-11 items-center gap-3 rounded-lg px-2.5 py-2.5 text-sm font-medium transition-colors md:min-h-0 md:py-2",
         active
           ? "bg-sidebar-primary text-sidebar-primary-foreground font-semibold"
           : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
@@ -338,7 +338,7 @@ function NavItemCollapsible({
           render={
             <SidebarMenuButton
               isActive={Boolean(isChildActive)}
-              className="w-full justify-between gap-2"
+              className="min-h-11 w-full justify-between gap-2 md:min-h-0"
             >
               <div className="flex items-center gap-3">
                 <Icon className="size-[18px] shrink-0" />
@@ -363,7 +363,7 @@ function NavItemCollapsible({
                     href={subItem.href}
                     onClick={onNavigate}
                     className={cn(
-                      "flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors",
+                      "flex min-h-10 items-center gap-2 rounded-md px-2.5 py-2 text-xs transition-colors md:min-h-0 md:py-1.5",
                       subActive
                         ? "bg-sidebar-primary text-sidebar-primary-foreground font-semibold"
                         : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
