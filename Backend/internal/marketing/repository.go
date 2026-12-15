@@ -200,7 +200,8 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 		return fmt.Errorf("local template indexes: %w", err)
 	}
 
-	// Daily Send Logs indexes (race-safe DB-level unique lock for pending/sent per mobile per Tehran day)
+	// Daily Send Logs indexes (non-unique: tracks daily send history for user warning without blocking)
+	_, _ = r.dailySendLogsCol.Indexes().DropOne(ctx, "mobile_1_sendDate_1")
 	_, err = r.dailySendLogsCol.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{
 			Keys:    bson.D{{Key: "publicId", Value: 1}},
@@ -208,9 +209,6 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 		},
 		{
 			Keys: bson.D{{Key: "mobile", Value: 1}, {Key: "sendDate", Value: 1}},
-			Options: options.Index().SetUnique(true).SetPartialFilterExpression(bson.M{
-				"status": bson.M{"$in": []string{DailySendStatusPending, DailySendStatusSent}},
-			}),
 		},
 		{
 			Keys: bson.D{{Key: "status", Value: 1}, {Key: "createdAt", Value: 1}},
@@ -962,7 +960,7 @@ func (r *mongoRepository) FindDailySendStatusByMobiles(ctx context.Context, send
 		"sendDate": sendDate,
 		"mobile":   bson.M{"$in": mobiles},
 		"status":   bson.M{"$in": []string{DailySendStatusPending, DailySendStatusSent}},
-	})
+	}, options.Find().SetSort(bson.D{{Key: "createdAt", Value: 1}}))
 	if err != nil {
 		return nil, err
 	}

@@ -73,6 +73,7 @@ type DailyStatusItem struct {
 	Status        string `json:"status,omitempty"`
 	Mode          string `json:"mode,omitempty"`
 	CampaignTitle string `json:"campaignTitle,omitempty"`
+	MessageText   string `json:"messageText,omitempty"`
 }
 
 // DailyStatusResponse maps normalized mobile numbers to today's send status in Asia/Tehran.

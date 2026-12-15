@@ -269,6 +269,7 @@ export interface DailyStatusItem {
   status?: string;
   mode?: string;
   campaignTitle?: string;
+  messageText?: string;
 }
 
 export interface DailyStatusResponse {

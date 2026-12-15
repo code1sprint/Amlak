@@ -502,12 +502,6 @@ func (m *memoryRepo) ListLocalTemplates(ctx context.Context, search, category st
 func (m *memoryRepo) ReserveDailySend(ctx context.Context, entry *DailySendLog) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for _, existing := range m.dailyLogs {
-		if existing.Mobile == entry.Mobile && existing.SendDate == entry.SendDate &&
-			(existing.Status == DailySendStatusPending || existing.Status == DailySendStatusSent) {
-			return false, nil
-		}
-	}
 	if entry.ID == "" {
 		entry.ID = fmt.Sprintf("dlog-%d", len(m.dailyLogs)+1)
 	}

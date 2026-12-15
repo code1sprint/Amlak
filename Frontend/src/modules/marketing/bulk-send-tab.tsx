@@ -381,26 +381,22 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
     }
   }
 
-  // Toggle select all filtered (skip already-sent-today contacts)
+  // Toggle select all filtered (allows all contacts, including already-sent-today)
   function handleToggleSelectAllFiltered() {
-    const eligible = filteredCustomers.filter((c) => !isCustomerSentToday(c));
     const next = new Set(selectedCustomerIds);
     const allSelected =
-      eligible.length > 0 && eligible.every((c) => next.has(c.id));
+      filteredCustomers.length > 0 &&
+      filteredCustomers.every((c) => next.has(c.id));
 
     if (allSelected) {
-      eligible.forEach((c) => next.delete(c.id));
+      filteredCustomers.forEach((c) => next.delete(c.id));
     } else {
-      eligible.forEach((c) => next.add(c.id));
+      filteredCustomers.forEach((c) => next.add(c.id));
     }
     setSelectedCustomerIds(next);
   }
 
   function handleToggleSingle(c: Customer) {
-    if (isCustomerSentToday(c)) {
-      toast.info("برای این مخاطب امروز پیامک بازاریابی ارسال شده است");
-      return;
-    }
     const next = new Set(selectedCustomerIds);
     if (next.has(c.id)) {
       next.delete(c.id);
@@ -581,10 +577,14 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
     }
   }
 
-  const eligibleFiltered = filteredCustomers.filter((c) => !isCustomerSentToday(c));
+  const alreadySentSelected = React.useMemo(
+    () => selectedCustomers.filter((c) => isCustomerSentToday(c)),
+    [selectedCustomers, isCustomerSentToday],
+  );
+
   const allFilteredSelected =
-    eligibleFiltered.length > 0 &&
-    eligibleFiltered.every((c) => selectedCustomerIds.has(c.id));
+    filteredCustomers.length > 0 &&
+    filteredCustomers.every((c) => selectedCustomerIds.has(c.id));
 
   return (
     <div className="w-full space-y-6">
@@ -690,7 +690,7 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
                 ))}
               </div>
               <span className="text-[10px] text-muted-foreground">
-                محدودیت: حداکثر ۱ پیامک مارکتینگ در روز به هر شماره
+                در صورت انتخاب مخاطب ارسال‌شده امروز، پیش از ارسال هشدار داده می‌شود
               </span>
             </div>
 
@@ -702,7 +702,7 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
                   onCheckedChange={handleToggleSelectAllFiltered}
                 />
                 <span className="font-medium">
-                  انتخاب همه موارد مجاز این لیست ({eligibleFiltered.length} مشتری)
+                  انتخاب همه موارد این لیست ({filteredCustomers.length} مشتری)
                 </span>
               </label>
               {selectedCustomerIds.size > 0 && (
@@ -729,26 +729,22 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
               ) : (
                 filteredCustomers.map((c) => {
                   const sentToday = isCustomerSentToday(c);
-                  const isChecked = !sentToday && selectedCustomerIds.has(c.id);
+                  const isChecked = selectedCustomerIds.has(c.id);
                   const isOptOut = c.marketingOptOut;
                   return (
                     <div
                       key={c.id}
                       onClick={() => handleToggleSingle(c)}
                       className={cn(
-                        "flex items-center justify-between rounded-lg border p-2.5 text-xs transition-colors",
-                        sentToday
-                          ? "cursor-not-allowed bg-muted/40 opacity-65"
-                          : "cursor-pointer",
+                        "flex cursor-pointer items-center justify-between rounded-lg border p-2.5 text-xs transition-colors",
                         isChecked
                           ? "border-primary/50 bg-primary/5"
-                          : !sentToday && "hover:bg-muted/50",
+                          : "hover:bg-muted/50",
                       )}
                     >
                       <div className="flex items-center gap-2.5">
                         <Checkbox
                           checked={isChecked}
-                          disabled={sentToday}
                           onCheckedChange={() => handleToggleSingle(c)}
                           onClick={(e) => e.stopPropagation()}
                         />
@@ -1128,6 +1124,34 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
                 {templatePreviewText}
               </div>
             </div>
+
+            {alreadySentSelected.length > 0 && (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 space-y-2 text-xs text-amber-900 dark:text-amber-200">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <AlertTriangle className="size-4 shrink-0 text-amber-600" />
+                  <span>
+                    امروز برای {alreadySentSelected.length} مخاطب زیر پیامک ارسال کرده‌اید؛ مطمئن هستید که دوباره ارسال شود؟
+                  </span>
+                </div>
+                <ul className="max-h-28 space-y-1.5 overflow-y-auto pr-1 text-[11px]">
+                  {alreadySentSelected.map((c) => {
+                    const norm = normalizeIranMobileClient(c.mobile);
+                    const info = norm ? dailyStatuses[norm] : undefined;
+                    const sentSummary =
+                      info?.messageText || info?.campaignTitle || "پیامک بازاریابی";
+                    return (
+                      <li key={c.id} className="rounded bg-background/60 p-1.5">
+                        <span className="font-semibold">{c.name}</span>{" "}
+                        <span className="font-mono text-muted-foreground">
+                          ({c.mobile})
+                        </span>
+                        : «{sentSummary.length > 70 ? `${sentSummary.slice(0, 70)}...` : sentSummary}»
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
           </div>
 
           <DialogFooter className="gap-2 sm:justify-start">

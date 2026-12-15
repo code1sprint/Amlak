@@ -211,6 +211,7 @@ type DailySendLog struct {
 	TemplateRef   string    `bson:"templateRef"`
 	CampaignID    string    `bson:"campaignId"`
 	CampaignTitle string    `bson:"campaignTitle"`
+	MessageText   string    `bson:"messageText,omitempty"`
 	Status        string    `bson:"status"` // pending | sent | failed
 	MessageID     int64     `bson:"messageId,omitempty"`
 	ErrorCode     int       `bson:"errorCode,omitempty"`

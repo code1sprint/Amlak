@@ -726,7 +726,7 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		logID := ""
 		if isImmediate {
 			logID = uuid.NewString()
-			reserved, resErr := s.repo.ReserveDailySend(ctx, &DailySendLog{
+			_, resErr := s.repo.ReserveDailySend(ctx, &DailySendLog{
 				ID:            logID,
 				Mobile:        normMobile,
 				SendDate:      todayTehran,
@@ -734,24 +734,10 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 				TemplateRef:   strconv.Itoa(selectedTpl.ID),
 				CampaignID:    campaignID,
 				CampaignTitle: title,
+				MessageText:   previewText,
 			})
 			if resErr != nil {
 				return nil, resErr
-			}
-			if !reserved {
-				summary.SkippedDuplicate++
-				failedRecipients = append(failedRecipients, &CampaignRecipient{
-					ID:           uuid.NewString(),
-					CampaignID:   campaignID,
-					CustomerID:   r.CustomerID,
-					CustomerName: name,
-					Mobile:       normMobile,
-					MessageText:  previewText,
-					Status:       RecipientStatusFailed,
-					Attempts:     1,
-					LastError:    "ارسال شده امروز (محدودیت روزانه)",
-				})
-				continue
 			}
 		}
 

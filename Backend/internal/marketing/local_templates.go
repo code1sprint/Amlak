@@ -370,6 +370,7 @@ func (s *service) GetDailyRecipientStatus(ctx context.Context, mobiles []string)
 				Status:        entry.Status,
 				Mode:          entry.Mode,
 				CampaignTitle: entry.CampaignTitle,
+				MessageText:   entry.MessageText,
 			}
 		} else {
 			statuses[norm] = DailyStatusItem{
@@ -517,7 +518,7 @@ func (s *service) SendLikeToLike(ctx context.Context, req SendLikeToLikeRequest)
 		seenMobiles[normMobile] = true
 
 		logID := uuid.NewString()
-		reserved, resErr := s.repo.ReserveDailySend(ctx, &DailySendLog{
+		_, resErr := s.repo.ReserveDailySend(ctx, &DailySendLog{
 			ID:            logID,
 			Mobile:        normMobile,
 			SendDate:      today,
@@ -525,24 +526,10 @@ func (s *service) SendLikeToLike(ctx context.Context, req SendLikeToLikeRequest)
 			TemplateRef:   tpl.ID,
 			CampaignID:    campaignID,
 			CampaignTitle: title,
+			MessageText:   tpl.Body,
 		})
 		if resErr != nil {
 			return nil, resErr
-		}
-		if !reserved {
-			summary.SkippedDuplicate++
-			skippedRecipients = append(skippedRecipients, &CampaignRecipient{
-				ID:           uuid.NewString(),
-				CampaignID:   campaignID,
-				CustomerID:   r.CustomerID,
-				CustomerName: name,
-				Mobile:       normMobile,
-				MessageText:  tpl.Body,
-				Status:       RecipientStatusFailed,
-				Attempts:     1,
-				LastError:    "ارسال شده امروز (محدودیت روزانه)",
-			})
-			continue
 		}
 
 		validTargets = append(validTargets, reservedTarget{

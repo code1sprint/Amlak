@@ -273,25 +273,28 @@ func TestDailyDuplicateProtectionAndRetryAfterFailure(t *testing.T) {
 		t.Fatalf("expected 2 sent, got %+v", res.Summary)
 	}
 
-	// 2. Sending again same day (even via Mode A or Mode B) must skip both as daily duplicate
+	// 2. Sending again same day is allowed (no hard block), and daily status reports sentToday + campaignTitle
 	consCtx := ctxWithRole("u-cons", user.RoleConsultant)
 	res2, err := svc.SendLikeToLike(consCtx, SendLikeToLikeRequest{
-		Title: "ارسال تکراری", LocalTemplateID: tpl.ID, Recipients: recips,
+		Title: "ارسال مجدد همان روز", LocalTemplateID: tpl.ID, Recipients: recips,
 	})
 	if err != nil {
-		t.Fatalf("expected clean skip response, got %v", err)
+		t.Fatalf("expected second send same day to succeed, got %v", err)
 	}
-	if res2.Summary == nil || res2.Summary.SkippedDuplicate != 2 || res2.Summary.Sent != 0 {
-		t.Fatalf("expected 2 skippedDuplicate and 0 sent, got %+v", res2.Summary)
+	if res2.Summary == nil || res2.Summary.Sent != 2 {
+		t.Fatalf("expected 2 sent on second same-day send, got %+v", res2.Summary)
 	}
 
-	// 3. Check GetDailyRecipientStatus
+	// 3. Check GetDailyRecipientStatus returns SentToday + CampaignTitle + MessageText
 	statusRes, err := svc.GetDailyRecipientStatus(consCtx, []string{"09121112233", "09129998877"})
 	if err != nil {
 		t.Fatalf("GetDailyRecipientStatus failed: %v", err)
 	}
 	if !statusRes.Statuses["09121112233"].SentToday {
 		t.Fatalf("expected 09121112233 SentToday=true")
+	}
+	if statusRes.Statuses["09121112233"].CampaignTitle == "" || statusRes.Statuses["09121112233"].MessageText == "" {
+		t.Fatalf("expected CampaignTitle and MessageText in daily status, got %+v", statusRes.Statuses["09121112233"])
 	}
 	if statusRes.Statuses["09129998877"].SentToday {
 		t.Fatalf("expected 09129998877 SentToday=false")
@@ -312,14 +315,14 @@ func TestTehranMidnightBoundary(t *testing.T) {
 	}
 }
 
-func TestConcurrentDailyReservationRaceSafe(t *testing.T) {
+func TestConcurrentDailyLogsRecorded(t *testing.T) {
 	repo := newMemoryRepo()
 	ctx := context.Background()
 	today := tehranDateString(time.Now())
 
 	var wg sync.WaitGroup
 	var mu sync.Mutex
-	wins := 0
+	recorded := 0
 
 	for i := 0; i < 10; i++ {
 		wg.Add(1)
@@ -332,14 +335,14 @@ func TestConcurrentDailyReservationRaceSafe(t *testing.T) {
 			})
 			if err == nil && ok {
 				mu.Lock()
-				wins++
+				recorded++
 				mu.Unlock()
 			}
 		}()
 	}
 	wg.Wait()
 
-	if wins != 1 {
-		t.Fatalf("expected exactly 1 concurrent winner, got %d", wins)
+	if recorded != 10 {
+		t.Fatalf("expected all 10 concurrent logs recorded without blocking, got %d", recorded)
 	}
 }
