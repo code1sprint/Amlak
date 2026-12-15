@@ -8,6 +8,7 @@ import * as React from "react";
 import {
   Building2Icon,
   CameraIcon,
+  CheckIcon,
   GlobeIcon,
   Loader2Icon,
   MailIcon,
@@ -28,6 +29,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { resolveMediaUrl } from "@/utils/media";
 import { ApiError } from "@/services/http-client";
+import {
+  AGENCY_COLOR_PRESETS,
+  applyAgencyBrandTokens,
+} from "@/lib/brand-color";
+import { DEFAULT_AGENCY } from "@/lib/default-agency";
 import { cn } from "@/lib/utils";
 
 const HEX_RE = /^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/;
@@ -111,9 +117,28 @@ export function AgencyIdentityForm() {
   );
   const [cropFavicon, setCropFavicon] = React.useState(false);
 
+  const savedPrimaryColorRef = React.useRef(agency.primaryColor);
+
   React.useEffect(() => {
+    savedPrimaryColorRef.current = agency.primaryColor;
     setForm(agency);
   }, [agency]);
+
+  React.useEffect(() => {
+    const trimmed = form.primaryColor.trim();
+    if (HEX_RE.test(trimmed)) {
+      applyAgencyBrandTokens(trimmed, DEFAULT_AGENCY.primaryColor);
+    }
+  }, [form.primaryColor]);
+
+  React.useEffect(() => {
+    return () => {
+      applyAgencyBrandTokens(
+        savedPrimaryColorRef.current,
+        DEFAULT_AGENCY.primaryColor,
+      );
+    };
+  }, []);
 
   function setField<K extends keyof AgencyProfile>(key: K, value: AgencyProfile[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -228,32 +253,107 @@ export function AgencyIdentityForm() {
               />
             </Field>
           </div>
-          <Field
-            id="ag-color"
-            label="رنگ اصلی برند"
-            hint="فرمت hex مانند #480010 — روی متغیر CSS اعمال می‌شود."
-          >
-            <div className="flex items-center gap-2">
-              <input
-                type="color"
-                aria-label="انتخاب رنگ"
-                value={
-                  HEX_RE.test(form.primaryColor) ? form.primaryColor : "#480010"
-                }
-                disabled={!canUpdate}
-                onChange={(e) => setField("primaryColor", e.target.value)}
-                className="h-9 w-12 cursor-pointer rounded border bg-transparent p-1"
-              />
-              <Input
-                id="ag-color"
-                value={form.primaryColor}
-                onChange={(e) => setField("primaryColor", e.target.value)}
-                disabled={!canUpdate}
-                dir="ltr"
-                className="font-mono"
-              />
-            </div>
-          </Field>
+          <div className="sm:col-span-2">
+            <Field
+              id="ag-color"
+              label="طیف رنگی و رنگ اصلی برند"
+              hint="پالت‌های آماده کل طیف روشن و تیره پنل را هماهنگ تنظیم می‌کنند؛ یا می‌توانید کد hex دلخواه وارد کنید (پیش‌نمایش زنده پیش از ذخیره)."
+            >
+              <div className="space-y-3">
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {AGENCY_COLOR_PRESETS.map((preset) => {
+                    const isSelected =
+                      form.primaryColor.trim().toLowerCase() ===
+                      preset.primaryHex.toLowerCase();
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        disabled={!canUpdate}
+                        onClick={() => setField("primaryColor", preset.primaryHex)}
+                        className={cn(
+                          "group flex items-start justify-between gap-3 rounded-xl border p-3 text-right transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
+                          isSelected
+                            ? "border-primary bg-accent/60 ring-1 ring-primary/30"
+                            : "border-border bg-background hover:border-primary/40 hover:bg-muted/40",
+                        )}
+                      >
+                        <div className="flex min-w-0 items-start gap-3">
+                          <div
+                            className="mt-0.5 flex shrink-0 items-center -space-x-1.5 space-x-reverse"
+                            aria-hidden="true"
+                          >
+                            <span
+                              className="size-6 rounded-full ring-2 ring-background shadow-xs"
+                              style={{ backgroundColor: preset.primaryHex }}
+                            />
+                            <span
+                              className="size-5 rounded-full ring-2 ring-background shadow-xs"
+                              style={{ backgroundColor: preset.secondaryHex }}
+                            />
+                            <span
+                              className="size-4 rounded-full border border-border ring-2 ring-background"
+                              style={{ backgroundColor: preset.surfaceHex }}
+                            />
+                          </div>
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-semibold text-foreground">
+                                {preset.name}
+                              </span>
+                              <span
+                                className="font-mono text-[11px] text-muted-foreground"
+                                dir="ltr"
+                              >
+                                {preset.primaryHex}
+                              </span>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              {preset.description}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={cn(
+                            "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                            isSelected
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-transparent text-transparent",
+                          )}
+                          aria-hidden="true"
+                        >
+                          <CheckIcon className="size-3" />
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center gap-2 sm:max-w-xs">
+                  <input
+                    type="color"
+                    aria-label="انتخاب رنگ"
+                    value={
+                      /^#[0-9A-Fa-f]{6}$/.test(form.primaryColor.trim())
+                        ? form.primaryColor.trim()
+                        : "#480010"
+                    }
+                    disabled={!canUpdate}
+                    onChange={(e) => setField("primaryColor", e.target.value)}
+                    className="h-9 w-12 shrink-0 cursor-pointer rounded border bg-transparent p-1 disabled:cursor-not-allowed disabled:opacity-60"
+                  />
+                  <Input
+                    id="ag-color"
+                    value={form.primaryColor}
+                    onChange={(e) => setField("primaryColor", e.target.value)}
+                    disabled={!canUpdate}
+                    dir="ltr"
+                    className="font-mono"
+                  />
+                </div>
+              </div>
+            </Field>
+          </div>
           <div className="sm:col-span-2">
             <Field id="ag-welcome" label="پیام خوش‌آمد (صفحه ورود)">
               <Textarea
