@@ -72,15 +72,15 @@ function Brand({ collapsed }: { collapsed: boolean }) {
       <Link
         href="/dashboard"
         aria-label={`${agency.name} CRM`}
-        className="block w-full overflow-hidden rounded-xl bg-gradient-to-l from-[#480010] via-[#38000c] to-[#230007] shadow-xs ring-1 ring-[var(--festive-gold)]/30 transition-all hover:brightness-105 hover:ring-[var(--festive-gold)]/60 dark:bg-none dark:shadow-none dark:ring-0"
+        className="block w-full transition-transform duration-200 hover:scale-[1.02]"
       >
         <Image
-          src="/Images/christmas-sidebar-header-v5.webp"
+          src="/Images/christmas-sidebar-header-v6.webp"
           alt={`${agency.name} CRM`}
-          width={1024}
-          height={256}
+          width={935}
+          height={237}
           priority
-          className="block h-auto w-full object-contain"
+          className="block h-auto w-full object-contain drop-shadow-xs"
         />
       </Link>
     );
