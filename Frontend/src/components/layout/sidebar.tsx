@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -52,10 +53,7 @@ import {
 } from "@/components/ui/sidebar";
 import { resolveNavIcon } from "@/components/layout/nav-icons";
 import { BrandLogo } from "@/components/brand/brand-logo";
-import {
-  ChristmasLogoAccent,
-  ChristmasSidebarBrand,
-} from "@/components/layout/christmas-decor";
+import { ChristmasLogoAccent } from "@/components/layout/christmas-decor";
 import { useMounted } from "@/hooks/use-mounted";
 import { useAgency } from "@/components/agency-provider";
 import { resolveMediaUrl } from "@/utils/media";
@@ -74,9 +72,16 @@ function Brand({ collapsed }: { collapsed: boolean }) {
       <Link
         href="/dashboard"
         aria-label={`${agency.name} CRM`}
-        className="block w-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        className="mx-auto block w-[220px] transition-transform duration-200 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring rounded-lg"
       >
-        <ChristmasSidebarBrand name={agency.name} />
+        <Image
+          src="/Images/christmas-sidebar-header-v7.webp"
+          alt="پنل املاک پالیز"
+          width={1001}
+          height={252}
+          priority
+          className="block h-auto w-full object-contain drop-shadow-xs"
+        />
       </Link>
     );
   }
