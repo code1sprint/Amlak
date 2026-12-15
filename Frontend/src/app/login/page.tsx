@@ -26,7 +26,7 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen w-full lg:grid-cols-2">
       {/* Brand / marketing panel (hidden on small screens) */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[var(--brand-primary)] via-[var(--brand-secondary)] to-[var(--brand-primary)] p-12 text-primary-foreground lg:flex">
+      <aside className="brand-hero-surface relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[var(--brand-primary)] via-[var(--brand-secondary)] to-[var(--brand-primary)] p-12 text-primary-foreground lg:flex">
         <div className="absolute inset-0 opacity-10">
           <svg className="h-full w-full" xmlns="http://www.w3.org/2000/svg">
             <defs>

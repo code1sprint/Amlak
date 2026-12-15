@@ -32,6 +32,7 @@ import { ApiError } from "@/services/http-client";
 import {
   AGENCY_COLOR_PRESETS,
   applyAgencyBrandTokens,
+  toColorInputValue,
 } from "@/lib/brand-color";
 import { DEFAULT_AGENCY } from "@/lib/default-agency";
 import { cn } from "@/lib/utils";
@@ -333,11 +334,7 @@ export function AgencyIdentityForm() {
                   <input
                     type="color"
                     aria-label="انتخاب رنگ"
-                    value={
-                      /^#[0-9A-Fa-f]{6}$/.test(form.primaryColor.trim())
-                        ? form.primaryColor.trim()
-                        : "#480010"
-                    }
+                    value={toColorInputValue(form.primaryColor)}
                     disabled={!canUpdate}
                     onChange={(e) => setField("primaryColor", e.target.value)}
                     className="h-9 w-12 shrink-0 cursor-pointer rounded border bg-transparent p-1 disabled:cursor-not-allowed disabled:opacity-60"

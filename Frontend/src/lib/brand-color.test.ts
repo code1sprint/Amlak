@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 
 import {
   AGENCY_COLOR_PRESETS,
   applyAgencyBrandTokens,
   resolveAgencyBrandTokens,
+  toColorInputValue,
 } from "./brand-color.ts";
 
 function createMockRoot() {
@@ -125,5 +128,40 @@ describe("applyAgencyBrandTokens", () => {
       mock.properties.get("--agency-brand-primary-dark"),
       "color-mix(in oklab, #1e3a8a 45%, white)",
     );
+  });
+});
+
+describe("toColorInputValue", () => {
+  it("normalizes uppercase, whitespace, and 3-digit hexes for native color inputs", () => {
+    assert.equal(toColorInputValue("#1E3A8A"), "#1e3a8a");
+    assert.equal(toColorInputValue(" #183354 "), "#183354");
+    assert.equal(toColorInputValue("#AbC"), "#aabbcc");
+    assert.equal(toColorInputValue("#18"), "#480010");
+  });
+});
+
+describe("Classic Navy dark-mode contrast regressions", () => {
+  it("uses brand-hero-surface on login aside so inverted logo stays legible in dark navy", () => {
+    const loginSource = fs.readFileSync(
+      path.resolve(import.meta.dirname, "../app/login/page.tsx"),
+      "utf8",
+    );
+    const cssSource = fs.readFileSync(
+      path.resolve(import.meta.dirname, "../app/globals.css"),
+      "utf8",
+    );
+    assert.match(loginSource, /brand-hero-surface/);
+    assert.match(cssSource, /\.dark\[data-palette="navy"\]\s+\.brand-hero-surface/);
+  });
+
+  it("uses text-primary-foreground instead of hardcoded text-white on bg-primary in support mockup", () => {
+    const mockupSource = fs.readFileSync(
+      path.resolve(
+        import.meta.dirname,
+        "../modules/support/article-mockups.tsx",
+      ),
+      "utf8",
+    );
+    assert.equal(mockupSource.includes("bg-primary text-white"), false);
   });
 });

@@ -62,6 +62,14 @@ function normalizeHex(input: string): string | null {
   return null;
 }
 
+/** Formats any valid 3/6-digit hex into lowercase `#rrggbb` for `<input type="color">`. */
+export function toColorInputValue(
+  hex: string | undefined,
+  fallback = "#480010",
+): string {
+  return normalizeHex(hex ?? "") ?? normalizeHex(fallback) ?? "#480010";
+}
+
 function relativeLuminance(hex6: string): number {
   const r = parseInt(hex6.slice(1, 3), 16) / 255;
   const g = parseInt(hex6.slice(3, 5), 16) / 255;

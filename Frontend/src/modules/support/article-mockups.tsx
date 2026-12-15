@@ -4094,7 +4094,7 @@ function NotificationWebPushMockup() {
         <div className="rounded-xl border-2 border-primary/30 bg-gradient-to-br from-card to-muted/30 p-3 shadow-lg space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <div className="flex size-5 items-center justify-center rounded bg-primary text-white text-[10px] font-bold">
+              <div className="flex size-5 items-center justify-center rounded bg-primary text-primary-foreground text-[10px] font-bold">
                 املاک
               </div>
               <span className="font-bold text-xs text-foreground">سامانه هوشمند املاک</span>

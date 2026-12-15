@@ -348,6 +348,13 @@
   --sidebar-ring: oklch(0.66 0.09 248);
 }
 
+/* Keep dark-navy hero/auth surfaces rich midnight navy so inverted white logos stay legible. */
+.dark[data-palette="navy"] .brand-hero-surface {
+  --brand-primary: oklch(0.24 0.058 252);
+  --brand-secondary: oklch(0.32 0.072 252);
+  --primary-foreground: oklch(0.985 0.004 250);
+}
+
 /*
  * ===========================================================================
  * Seasonal Festive Layer — Christmas / Winter Accents (opt-in overlay)
