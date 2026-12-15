@@ -77,15 +77,19 @@ export const SNOWDRIFT_LAYERS: readonly SnowdriftLayerSpec[] = [
 ];
 
 
+const PERSIAN_CHAR_RE = /[\u0600-\u06FF]/;
+
 /**
  * Splits an agency name into a subtle leading label and a highlighted brand word
- * for the typographic Christmas sidebar header.
+ * for the typographic Christmas sidebar header. Falls back to Persian "املاک پالیز"
+ * when the configured agency name contains only Latin characters.
  */
 export function splitFestiveBrandName(name: string): {
   prefix: string;
   highlight: string;
 } {
-  const cleaned = name.trim() || "املاک پالیز";
+  const raw = name.trim();
+  const cleaned = raw && PERSIAN_CHAR_RE.test(raw) ? raw : "املاک پالیز";
   if (cleaned.startsWith("املاک ")) {
     const rest = cleaned.slice("املاک ".length).trim();
     if (rest) {

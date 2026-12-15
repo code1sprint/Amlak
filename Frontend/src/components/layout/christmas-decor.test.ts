@@ -62,3 +62,14 @@ test("splitFestiveBrandName separates leading Amlak prefix from brand highlight"
     highlight: "پالیز",
   });
 });
+
+test("splitFestiveBrandName falls back to Persian Paliz label when agency name is Latin", () => {
+  assert.deepEqual(splitFestiveBrandName("PALIZ"), {
+    prefix: "پنل املاک",
+    highlight: "پالیز",
+  });
+  assert.deepEqual(splitFestiveBrandName("Paliz Real Estate"), {
+    prefix: "پنل املاک",
+    highlight: "پالیز",
+  });
+});
