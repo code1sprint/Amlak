@@ -293,3 +293,36 @@ func TestTooManySectionsRejected(t *testing.T) {
 		t.Fatal("expected too many sections")
 	}
 }
+
+func TestNormalizeUsageSectionArea(t *testing.T) {
+	n, err := NormalizeUsageInput(UsageCommercial, nil, []UsageSection{
+		{Name: "طبقه اول", Usage: UsageCommercial, Area: 120.5},
+		{Name: "طبقات بعدی", Usage: UsageService, Area: 240},
+		{Name: "بهارخواب", Usage: UsageResidential, Area: 0},
+		{Name: "", Usage: "", Area: 0},
+	})
+	if err != nil {
+		t.Fatalf("normalize with area: %v", err)
+	}
+	if err := ValidateNormalizedUsage(TypeWholeBuilding, n, true); err != nil {
+		t.Fatalf("validate whole building sections: %v", err)
+	}
+	if len(n.Sections) != 3 {
+		t.Fatalf("sections=%d, want 3", len(n.Sections))
+	}
+	if n.Sections[0].Area != 120.5 || n.Sections[1].Area != 240 || n.Sections[2].Area != 0 {
+		t.Fatalf("unexpected section areas: %+v", n.Sections)
+	}
+
+	if _, err := NormalizeUsageInput(UsageCommercial, nil, []UsageSection{
+		{Name: "همکف", Usage: UsageCommercial, Area: -10},
+	}); err == nil {
+		t.Fatal("expected negative section area to fail")
+	}
+
+	if _, err := NormalizeUsageInput(UsageCommercial, nil, []UsageSection{
+		{Name: "", Usage: "", Area: 50},
+	}); err == nil {
+		t.Fatal("expected area-only row without name/usage to fail")
+	}
+}

@@ -448,7 +448,7 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 		if err := requireTrimmed(req.Plaque, "plaque"); err != nil {
 			return err
 		}
-		if !IsHouseOrVilla(req.PropertyType) && req.PropertyType != TypeLand {
+		if !IsHouseOrVilla(req.PropertyType) && req.PropertyType != TypeLand && req.PropertyType != TypeWholeBuilding {
 			if !(IsPreSaleListing(req.PropertyType, req.DealType) && req.UnitUnassigned) {
 				if err := requireTrimmed(req.UnitNumber, "unitNumber"); err != nil {
 					return err

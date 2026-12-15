@@ -30,6 +30,29 @@ func TestBuildEmbedText_IncludesPublicNotPrivate(t *testing.T) {
 	}
 }
 
+func TestBuildEmbedText_IncludesUsageSections(t *testing.T) {
+	p := &Property{
+		Title:        "ساختمان یکجا",
+		District:     "ولیعصر",
+		City:         "تهران",
+		PropertyType: TypeWholeBuilding,
+		Area:         445,
+		UsageSections: []UsageSection{
+			{Name: "طبقه اول", Usage: UsageCommercial, Area: 120},
+			{Name: "بهارخواب", Usage: UsageResidential, Area: 0},
+		},
+	}
+	text := BuildEmbedText(p)
+	for _, want := range []string{"طبقه اول", "COMMERCIAL", "120 متر", "بهارخواب", "RESIDENTIAL"} {
+		if !containsASCII(text, want) {
+			t.Fatalf("missing %q in %s", want, text)
+		}
+	}
+	if containsASCII(text, "بهارخواب RESIDENTIAL 0 متر") {
+		t.Fatalf("zero section area should be omitted: %s", text)
+	}
+}
+
 func containsASCII(s, sub string) bool {
 	return len(sub) == 0 || (len(s) >= len(sub) && indexOf(s, sub) >= 0)
 }

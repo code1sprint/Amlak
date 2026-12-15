@@ -1,6 +1,7 @@
 package property
 
 import (
+	"math"
 	"strings"
 
 	"github.com/soheil/amlak/backend/pkg/errormap"
@@ -45,10 +46,11 @@ var ValidUsageTypes = []string{
 
 const maxUsageSections = 20
 
-// UsageSection is a named part of a listing (floor, garden, shop, …) with its own usage.
+// UsageSection is a named part of a listing (floor, garden, shop, …) with its own usage and optional area.
 type UsageSection struct {
-	Name  string `json:"name" bson:"name"`
-	Usage string `json:"usage" bson:"usage"`
+	Name  string  `json:"name" bson:"name"`
+	Usage string  `json:"usage" bson:"usage"`
+	Area  float64 `json:"area,omitempty" bson:"area,omitempty"`
 }
 
 type usageNormalization struct {
@@ -177,7 +179,10 @@ func NormalizeUsageInput(primary string, usages []string, sections []UsageSectio
 	for _, sec := range sections {
 		name := strings.TrimSpace(sec.Name)
 		usage := strings.TrimSpace(sec.Usage)
-		if name == "" && usage == "" {
+		if math.IsNaN(sec.Area) || math.IsInf(sec.Area, 0) || sec.Area < 0 {
+			return usageNormalization{}, errormap.New(400, "usage section area cannot be negative", errormap.ErrValidation)
+		}
+		if name == "" && usage == "" && sec.Area == 0 {
 			continue
 		}
 		if name == "" {
@@ -191,7 +196,7 @@ func NormalizeUsageInput(primary string, usages []string, sections []UsageSectio
 			return usageNormalization{}, errormap.New(400, "duplicate usage section name", errormap.ErrValidation)
 		}
 		seenNames[nameKey] = struct{}{}
-		cleanedSections = append(cleanedSections, UsageSection{Name: name, Usage: usage})
+		cleanedSections = append(cleanedSections, UsageSection{Name: name, Usage: usage, Area: sec.Area})
 		sectionUsages = append(sectionUsages, usage)
 	}
 	if len(cleanedSections) > maxUsageSections {

@@ -147,3 +147,43 @@ func TestCreateProperty_MinimalParticipationListingSucceeds(t *testing.T) {
 		t.Fatalf("expected non-empty property ID")
 	}
 }
+
+func TestCreateProperty_WholeBuildingWithSectionAreas(t *testing.T) {
+	repo := &mockPropertyRepo{props: make(map[string]*Property)}
+	svc := &service{repo: repo}
+
+	req := CreatePropertyRequest{
+		Title:        "ساختمان یکجا ولیعصر",
+		PropertyType: TypeWholeBuilding,
+		DealType:     DealSale,
+		UsageType:    UsageCommercial,
+		UsageSections: []UsageSection{
+			{Name: "طبقه اول", Usage: UsageCommercial, Area: 120},
+			{Name: "طبقات ۲ و ۳", Usage: UsageService, Area: 240},
+			{Name: "بهارخواب", Usage: UsageResidential, Area: 85},
+		},
+		Area:           445,
+		LandArea:       220,
+		BuildingFloors: 4,
+		City:           "تهران",
+		District:       "ولیعصر",
+		Price:          50000000000,
+		PaymentCash:    true,
+		OwnerName:      "رضا محمدی",
+		OwnerMobile:    "09121112233",
+	}
+
+	resp, err := svc.Create(context.Background(), req)
+	if err != nil {
+		t.Fatalf("whole building create should succeed, got: %v", err)
+	}
+	if len(resp.UsageSections) != 3 {
+		t.Fatalf("expected 3 usageSections, got %d", len(resp.UsageSections))
+	}
+	if resp.UsageSections[0].Area != 120 || resp.UsageSections[2].Area != 85 {
+		t.Fatalf("unexpected usageSections areas: %+v", resp.UsageSections)
+	}
+	if resp.LandArea != 220 {
+		t.Fatalf("expected landArea 220, got %v", resp.LandArea)
+	}
+}

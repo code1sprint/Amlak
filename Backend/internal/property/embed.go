@@ -32,6 +32,18 @@ func BuildEmbedText(p *Property) string {
 	if p.Rooms > 0 {
 		parts = append(parts, fmt.Sprintf("%d خواب", p.Rooms))
 	}
+	for _, sec := range p.UsageSections {
+		name := strings.TrimSpace(sec.Name)
+		usage := strings.TrimSpace(sec.Usage)
+		if name == "" && usage == "" {
+			continue
+		}
+		if sec.Area > 0 {
+			parts = append(parts, fmt.Sprintf("%s %s %.0f متر", name, usage, sec.Area))
+		} else {
+			parts = append(parts, strings.TrimSpace(name+" "+usage))
+		}
+	}
 	parts = append(parts, strings.TrimSpace(p.PublicNotes))
 	var b strings.Builder
 	for _, part := range parts {
