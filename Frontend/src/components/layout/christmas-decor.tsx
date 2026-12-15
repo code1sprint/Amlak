@@ -165,7 +165,7 @@ export function ChristmasBottomSnow() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-9 sm:h-11 select-none overflow-hidden print:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-8 select-none overflow-hidden lg:absolute lg:inset-x-px lg:bottom-px lg:h-9 lg:rounded-b-[calc(var(--shell-radius)-1px)] print:hidden"
     >
       <svg
         viewBox="0 0 1440 64"

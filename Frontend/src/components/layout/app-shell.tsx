@@ -185,7 +185,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       )}
     >
       {isFestive ? <ChristmasSnow /> : null}
-      {isFestive ? <ChristmasBottomSnow /> : null}
       <NavigationProgress />
       <Sidebar />
       <div
@@ -210,26 +209,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <TopNav />
         {currentUser ? <LiveLocationTrackerHost /> : null}
         {currentUser ? <LiveChatSocketHost /> : null}
-        <main
-          ref={mainRef}
-          className={cn(
-            "min-w-0 flex-1 overflow-y-auto overflow-x-hidden",
-            isFullBleedPage && "flex flex-col overflow-hidden h-full min-h-0",
-            "lg:rounded-[var(--shell-radius)] lg:border lg:border-border lg:bg-card",
-            isFestive && "festive-shell-panel",
-          )}
-        >
-          <div
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col lg:overflow-hidden lg:rounded-[var(--shell-radius)]">
+          <main
+            ref={mainRef}
             className={cn(
-              "mx-auto w-full min-w-0 max-w-7xl",
-              isFullBleedPage
-                ? "flex-1 flex flex-col p-0 md:p-6 lg:p-8 space-y-0 h-full min-h-0"
-                : "space-y-6 p-4 md:p-6 lg:p-8",
+              "min-w-0 flex-1 overflow-y-auto overflow-x-hidden",
+              isFullBleedPage && "flex flex-col overflow-hidden h-full min-h-0",
+              "lg:rounded-[var(--shell-radius)] lg:border lg:border-border lg:bg-card",
+              isFestive && "festive-shell-panel",
             )}
           >
-            <PermissionGuard>{children}</PermissionGuard>
-          </div>
-        </main>
+            <div
+              className={cn(
+                "mx-auto w-full min-w-0 max-w-7xl",
+                isFullBleedPage
+                  ? "flex-1 flex flex-col p-0 md:p-6 lg:p-8 space-y-0 h-full min-h-0"
+                  : "space-y-6 p-4 md:p-6 lg:p-8",
+              )}
+            >
+              <PermissionGuard>{children}</PermissionGuard>
+            </div>
+          </main>
+          {isFestive ? <ChristmasBottomSnow /> : null}
+        </div>
       </div>
       <AssistantDrawer />
       {canAccessChat ? <ChatDrawer /> : null}
