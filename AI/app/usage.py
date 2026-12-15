@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 import time
 from datetime import datetime, timezone, timedelta
@@ -39,16 +40,21 @@ def _set_in_cache(key: str, data: Any) -> None:
     _CACHE[key] = (time.time(), data)
 
 
+def _cache_key_for(prefix: str, api_key: str) -> str:
+    key_hash = hashlib.sha256(api_key.strip().encode("utf-8")).hexdigest()[:12]
+    return f"{prefix}:{key_hash}"
+
+
 async def get_avalai_credit(settings: Settings, *, force_refresh: bool = False) -> AICreditResponse:
-    cache_key = "avalai:credit"
+    key = (settings.avalai_api_key or "").strip()
+    if not key:
+        raise RuntimeError("AVALAI_API_KEY is not configured")
+
+    cache_key = _cache_key_for("avalai:credit", key)
     if not force_refresh:
         cached = _get_from_cache(cache_key, CREDIT_CACHE_TTL)
         if cached is not None:
             return cached
-
-    key = (settings.avalai_api_key or "").strip()
-    if not key:
-        raise RuntimeError("AVALAI_API_KEY is not configured")
 
     url = f"{settings.avalai_user_base_url.rstrip('/')}/credit"
     headers = {
@@ -95,15 +101,15 @@ async def get_avalai_summary(
     else:
         params["hours_ago"] = 24
 
-    cache_key = f"avalai:summary:{sorted(params.items())}"
+    key = (settings.avalai_api_key or "").strip()
+    if not key:
+        raise RuntimeError("AVALAI_API_KEY is not configured")
+
+    cache_key = _cache_key_for(f"avalai:summary:{sorted(params.items())}", key)
     if not force_refresh:
         cached = _get_from_cache(cache_key, SUMMARY_CACHE_TTL)
         if cached is not None:
             return cached
-
-    key = (settings.avalai_api_key or "").strip()
-    if not key:
-        raise RuntimeError("AVALAI_API_KEY is not configured")
 
     url = f"{settings.avalai_user_base_url.rstrip('/')}/transactions/summary"
     headers = {
@@ -191,15 +197,15 @@ async def get_avalai_transactions(
     if status_code is not None:
         params["status_code"] = status_code
 
-    cache_key = f"avalai:tx:{sorted(params.items())}"
+    key = (settings.avalai_api_key or "").strip()
+    if not key:
+        raise RuntimeError("AVALAI_API_KEY is not configured")
+
+    cache_key = _cache_key_for(f"avalai:tx:{sorted(params.items())}", key)
     if not force_refresh:
         cached = _get_from_cache(cache_key, TX_CACHE_TTL)
         if cached is not None:
             return cached
-
-    key = (settings.avalai_api_key or "").strip()
-    if not key:
-        raise RuntimeError("AVALAI_API_KEY is not configured")
 
     url = f"{settings.avalai_user_base_url.rstrip('/')}/transactions"
     headers = {

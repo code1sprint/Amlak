@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import JSONResponse
 
 from app.activity import analyze_activity_outcome, generate_pre_call_briefing, prioritize_workbench
@@ -43,9 +43,14 @@ app = FastAPI(
 )
 
 
+def effective_settings(
+    x_avalai_api_key: str | None = Header(default=None, alias="X-Avalai-Api-Key"),
+) -> Settings:
+    return get_settings().with_api_key(x_avalai_api_key)
+
+
 @app.get("/health", response_model=HealthResponse)
-async def health() -> HealthResponse:
-    s = get_settings()
+async def health(s: Settings = Depends(effective_settings)) -> HealthResponse:
     configured = s.is_configured
     return HealthResponse(
         status="ok",
@@ -57,8 +62,7 @@ async def health() -> HealthResponse:
 
 
 @app.post("/v1/match/explain", response_model=ExplainResponse)
-async def match_explain(req: ExplainRequest) -> ExplainResponse:
-    s = get_settings()
+async def match_explain(req: ExplainRequest, s: Settings = Depends(effective_settings)) -> ExplainResponse:
     if not s.is_configured:
         raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
     if len(req.candidates) > 50:
@@ -71,8 +75,7 @@ async def match_explain(req: ExplainRequest) -> ExplainResponse:
 
 
 @app.post("/v1/embed", response_model=EmbedResponse)
-async def embed(req: EmbedRequest) -> EmbedResponse:
-    s = get_settings()
+async def embed(req: EmbedRequest, s: Settings = Depends(effective_settings)) -> EmbedResponse:
     if not s.is_configured:
         raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
     if len(req.texts) == 0:
@@ -88,8 +91,7 @@ async def embed(req: EmbedRequest) -> EmbedResponse:
 
 
 @app.post("/v1/kpi/brief", response_model=KPIBriefResponse)
-async def kpi_brief(req: KPIBriefRequest) -> KPIBriefResponse:
-    s = get_settings()
+async def kpi_brief(req: KPIBriefRequest, s: Settings = Depends(effective_settings)) -> KPIBriefResponse:
     if not s.is_configured:
         raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
     if not req.kpi:
@@ -102,8 +104,7 @@ async def kpi_brief(req: KPIBriefRequest) -> KPIBriefResponse:
 
 
 @app.post("/v1/assistant/turn", response_model=AssistantTurnResponse)
-async def assistant_turn_endpoint(req: AssistantTurnRequest) -> AssistantTurnResponse:
-    s = get_settings()
+async def assistant_turn_endpoint(req: AssistantTurnRequest, s: Settings = Depends(effective_settings)) -> AssistantTurnResponse:
     if not s.is_configured:
         raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
     if not req.messages:
@@ -116,8 +117,7 @@ async def assistant_turn_endpoint(req: AssistantTurnRequest) -> AssistantTurnRes
 
 
 @app.post("/v1/activity/analyze-note", response_model=ActivityAnalyzeResponse)
-async def activity_analyze_note_endpoint(req: ActivityAnalyzeRequest) -> ActivityAnalyzeResponse:
-    s = get_settings()
+async def activity_analyze_note_endpoint(req: ActivityAnalyzeRequest, s: Settings = Depends(effective_settings)) -> ActivityAnalyzeResponse:
     if not s.is_configured:
         raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
     if not req.rawNote or not req.rawNote.strip():
@@ -130,8 +130,7 @@ async def activity_analyze_note_endpoint(req: ActivityAnalyzeRequest) -> Activit
 
 
 @app.post("/v1/activity/prioritize-workbench", response_model=WorkbenchPrioritizeResponse)
-async def activity_prioritize_workbench_endpoint(req: WorkbenchPrioritizeRequest) -> WorkbenchPrioritizeResponse:
-    s = get_settings()
+async def activity_prioritize_workbench_endpoint(req: WorkbenchPrioritizeRequest, s: Settings = Depends(effective_settings)) -> WorkbenchPrioritizeResponse:
     if not s.is_configured:
         raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
     try:
@@ -142,8 +141,7 @@ async def activity_prioritize_workbench_endpoint(req: WorkbenchPrioritizeRequest
 
 
 @app.post("/v1/activity/pre-call-briefing", response_model=PreCallBriefingResponse)
-async def activity_pre_call_briefing_endpoint(req: PreCallBriefingRequest) -> PreCallBriefingResponse:
-    s = get_settings()
+async def activity_pre_call_briefing_endpoint(req: PreCallBriefingRequest, s: Settings = Depends(effective_settings)) -> PreCallBriefingResponse:
     try:
         return await generate_pre_call_briefing(s, req)
     except Exception as exc:  # noqa: BLE001
@@ -152,8 +150,7 @@ async def activity_pre_call_briefing_endpoint(req: PreCallBriefingRequest) -> Pr
 
 
 @app.get("/v1/usage/credit", response_model=AICreditResponse)
-async def usage_credit_endpoint(refresh: bool = False) -> AICreditResponse:
-    s = get_settings()
+async def usage_credit_endpoint(refresh: bool = False, s: Settings = Depends(effective_settings)) -> AICreditResponse:
     if not s.is_configured:
         raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
     try:
@@ -170,8 +167,8 @@ async def usage_summary_endpoint(
     end_date: str | None = None,
     group_by: str = "model",
     refresh: bool = False,
+    s: Settings = Depends(effective_settings),
 ) -> AISummaryResponse:
-    s = get_settings()
     if not s.is_configured:
         raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
     try:
@@ -198,8 +195,8 @@ async def usage_transactions_endpoint(
     model: str | None = None,
     status_code: int | None = None,
     refresh: bool = False,
+    s: Settings = Depends(effective_settings),
 ) -> AITransactionsResponse:
-    s = get_settings()
     if not s.is_configured:
         raise HTTPException(status_code=503, detail="AVALAI_API_KEY not configured")
     try:

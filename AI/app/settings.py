@@ -60,6 +60,12 @@ class Settings(BaseSettings):
     def is_configured(self) -> bool:
         return bool((self.avalai_api_key or "").strip())
 
+    def with_api_key(self, api_key: str | None) -> Settings:
+        trimmed = (api_key or "").strip()
+        if not trimmed:
+            return self
+        return self.model_copy(update={"avalai_api_key": trimmed})
+
     def model_chain(self) -> list[str]:
         models = [self.avalai_model.strip()]
         for part in self.avalai_fallback_models.split(","):
