@@ -149,3 +149,25 @@ export async function getAITransactions(params?: {
 
   return apiRequest<AITransactionsResponse>("/api/v1/admin/ai-usage/transactions", { query });
 }
+
+export interface AISettings {
+  apiKeyConfigured: boolean;
+  apiKeyMasked?: string;
+  apiKeyFromPanel: boolean;
+}
+
+export interface UpdateAISettingsPayload {
+  apiKey?: string;
+  clearApiKey?: boolean;
+}
+
+export async function getAISettings(): Promise<AISettings> {
+  return apiRequest<AISettings>("/api/v1/admin/ai-usage/settings");
+}
+
+export async function updateAISettings(payload: UpdateAISettingsPayload): Promise<AISettings> {
+  return apiRequest<AISettings>("/api/v1/admin/ai-usage/settings", {
+    method: "PUT",
+    body: payload,
+  });
+}

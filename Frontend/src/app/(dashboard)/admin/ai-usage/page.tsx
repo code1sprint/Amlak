@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 
 import { PageHeader, type Breadcrumb } from "@/components/shared";
+import { AIApiKeyCard } from "@/components/admin/ai-api-key-card";
 import { MetricCard, MetricCardSkeleton } from "@/components/analytics";
 import { DonutChart } from "@/components/analytics/charts/DonutChart";
 import { BarChart } from "@/components/analytics/charts/BarChart";
@@ -293,6 +294,8 @@ export default function AIUsageDashboardPage() {
         breadcrumbs={BREADCRUMBS}
         actions={headerActions}
       />
+
+      <AIApiKeyCard onUpdated={() => void fetchData(true)} />
 
       {/* Low credit alert if total usable credit is very low */}
       {credit && isLowCredit && (
