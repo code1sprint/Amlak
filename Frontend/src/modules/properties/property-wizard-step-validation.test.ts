@@ -27,6 +27,8 @@ const {
 } = jiti("./property-schema.ts");
 
 const { labelsFromErrors, getNestedError } = jiti("./wizard/property-wizard.tsx");
+const { SELECTABLE_PROPERTY_TYPES } = jiti("../../constants/index.ts");
+const { PROPERTY_TYPE_SELECT_ITEMS } = jiti("../leads/lead-schema.ts");
 const { computeUsageSectionsAreaSummary } = jiti("../../lib/property-usage.ts");
 const { mergeDraftValues } = jiti("./wizard/wizard-draft.ts");
 const { ARCHITECTURE_STYLE_LABELS } = jiti("../../constants/index.ts");
@@ -1761,6 +1763,20 @@ test("formValuesToCreateInput filters stale amenities across property types incl
     ownerMobile: "09121112233",
   });
   assert.deepEqual(aptPayload.amenities, ["لابی", "کولر گازی"]);
+});
+
+test("SELECTABLE_PROPERTY_TYPES and PROPERTY_TYPE_SELECT_ITEMS exclude HOUSE and COMMERCIAL_RESIDENTIAL", () => {
+  assert.equal(SELECTABLE_PROPERTY_TYPES.includes(PropertyType.HOUSE), false);
+  assert.equal(
+    SELECTABLE_PROPERTY_TYPES.includes(PropertyType.COMMERCIAL_RESIDENTIAL),
+    false,
+  );
+  assert.equal(
+    PROPERTY_TYPE_SELECT_ITEMS.some(
+      (item: { value: string }) => item.value === PropertyType.COMMERCIAL_RESIDENTIAL,
+    ),
+    false,
+  );
 });
 
 test("ArchitectureStyle.RAW (خام) is supported by schema, labels, and create input", () => {

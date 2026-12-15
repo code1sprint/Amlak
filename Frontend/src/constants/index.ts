@@ -412,11 +412,13 @@ export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {
 
 /**
  * Types offered in create/edit pickers and filters.
- * HOUSE remains a valid stored value for legacy rows but is not selectable.
+ * HOUSE and COMMERCIAL_RESIDENTIAL remain valid stored values for legacy rows but are not selectable.
  */
 export const SELECTABLE_PROPERTY_TYPES: PropertyType[] = Object.values(
   PropertyType,
-).filter((t) => t !== PropertyType.HOUSE);
+).filter(
+  (t) => t !== PropertyType.HOUSE && t !== PropertyType.COMMERCIAL_RESIDENTIAL,
+);
 
 /** Map legacy HOUSE to VILLA for controlled selects that omit HOUSE. */
 export function selectablePropertyTypeValue(
@@ -869,6 +871,7 @@ export const ARCHITECTURE_STYLE_LABELS: Record<ArchitectureStyle, string> = {
   [ArchitectureStyle.MINIMAL]: "مینیمال",
   [ArchitectureStyle.NEOCLASSIC]: "نئوکلاسیک",
   [ArchitectureStyle.INDUSTRIAL]: "صنعتی",
+  [ArchitectureStyle.RAW]: "خام",
   [ArchitectureStyle.OTHER]: "سایر",
 };
 

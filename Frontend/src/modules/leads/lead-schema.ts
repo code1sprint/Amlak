@@ -52,7 +52,6 @@ export const PROPERTY_TYPE_GROUPS: readonly PropertyTypeGroup[] = [
     options: [
       { value: PropertyType.SHOP, label: "مغازه / تجاری" },
       { value: PropertyType.OFFICE, label: "دفتر کار / اداری" },
-      { value: PropertyType.COMMERCIAL_RESIDENTIAL, label: "تجاری مسکونی" },
       { value: PropertyType.INDUSTRIAL, label: "صنعتی / سوله و انبار" },
     ],
   },
