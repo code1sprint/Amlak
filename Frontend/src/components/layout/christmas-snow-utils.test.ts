@@ -4,6 +4,7 @@ import {
   createSnowflakes,
   getSnowflakeCount,
   getSnowflakeFillStyle,
+  resolveCanAnimateSnow,
   shouldAnimateSnow,
   stepSnowflakes,
 } from "./christmas-snow-utils.ts";
@@ -36,4 +37,11 @@ test("stepSnowflakes advances flakes downward and wraps at bottom edge", () => {
   flakes[0]!.y = 605;
   stepSnowflakes(flakes, 800, 600, 0.1, 1.0);
   assert.ok(flakes[0]!.y < 20, "flake past bottom edge should wrap back to top");
+});
+
+test("resolveCanAnimateSnow stays false until client motion and visibility state have synced", () => {
+  assert.equal(resolveCanAnimateSnow(false, false, false), false);
+  assert.equal(resolveCanAnimateSnow(true, false, false), true);
+  assert.equal(resolveCanAnimateSnow(true, true, false), false);
+  assert.equal(resolveCanAnimateSnow(true, false, true), false);
 });

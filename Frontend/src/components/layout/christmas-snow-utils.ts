@@ -34,6 +34,18 @@ export function shouldAnimateSnow(
 }
 
 /**
+ * Prevents scheduling any animation frame on mount until client reduced-motion
+ * and tab-visibility checks have been read.
+ */
+export function resolveCanAnimateSnow(
+  envSynced: boolean,
+  reducedMotion: boolean,
+  isHidden: boolean,
+): boolean {
+  return envSynced && shouldAnimateSnow(reducedMotion, isHidden);
+}
+
+/**
  * Resolves a subtle snowflake fill color suited for light warm surfaces or
  * dark burgundy surfaces without washing out text.
  */

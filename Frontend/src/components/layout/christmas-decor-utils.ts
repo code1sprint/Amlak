@@ -15,6 +15,13 @@ export interface GarlandBulbSpec {
 const BULB_TONES: readonly GarlandBulbTone[] = ["crimson", "gold", "pine"];
 
 /**
+ * Explicit four-arch quadratic wire path inside viewBox(0..1000, 0..16) so every
+ * arch drapes downward without SVG T-command reflection clipping.
+ */
+export const GARLAND_WIRE_PATH =
+  "M 0 1 Q 125 10 250 2 Q 375 10 500 2 Q 625 10 750 2 Q 875 10 1000 1";
+
+/**
  * Evenly spaced micro-bulbs along the TopNav upper edge with staggered twinkle delays.
  */
 export const GARLAND_BULBS: readonly GarlandBulbSpec[] = Array.from(
@@ -22,7 +29,7 @@ export const GARLAND_BULBS: readonly GarlandBulbSpec[] = Array.from(
   (_, idx) => ({
     id: idx,
     xPercent: 4 + idx * 6.5,
-    yOffset: idx % 2 === 0 ? 5.5 : 8.5,
+    yOffset: idx % 2 === 0 ? 5.5 : 7.5,
     tone: BULB_TONES[idx % BULB_TONES.length]!,
     delaySeconds: Number(((idx % 5) * 0.45).toFixed(2)),
   }),

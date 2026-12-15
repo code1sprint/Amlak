@@ -9,6 +9,7 @@ import { resolveEffectiveFestiveMode, useUIStore } from "@/store/ui-store";
 import { cn } from "@/lib/utils";
 import {
   GARLAND_BULBS,
+  GARLAND_WIRE_PATH,
   getChristmasToggleA11y,
   type GarlandBulbTone,
 } from "./christmas-decor-utils";
@@ -71,33 +72,29 @@ export function ChristmasHeaderGarland() {
         className="h-full w-full"
       >
         <path
-          d="M 0 1 Q 125 9 250 2 T 500 2 T 750 2 T 1000 1"
+          d={GARLAND_WIRE_PATH}
           fill="none"
           stroke="var(--festive-pine)"
           strokeOpacity="0.38"
           strokeWidth="1.2"
         />
-        {GARLAND_BULBS.map((bulb) => {
-          const cx = bulb.xPercent * 10;
-          const color = BULB_COLOR_VARS[bulb.tone];
-          return (
-            <g
-              key={bulb.id}
-              className="festive-bulb"
-              style={{ animationDelay: `${bulb.delaySeconds}s` }}
-            >
-              <circle
-                cx={cx}
-                cy={bulb.yOffset}
-                r="5.5"
-                fill={color}
-                fillOpacity="0.16"
-              />
-              <circle cx={cx} cy={bulb.yOffset} r="2.2" fill={color} />
-            </g>
-          );
-        })}
       </svg>
+      {GARLAND_BULBS.map((bulb) => {
+        const color = BULB_COLOR_VARS[bulb.tone];
+        return (
+          <span
+            key={bulb.id}
+            className="festive-bulb absolute size-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full"
+            style={{
+              left: `${bulb.xPercent}%`,
+              top: `${bulb.yOffset}px`,
+              backgroundColor: color,
+              boxShadow: `0 0 6px 1px ${color}`,
+              animationDelay: `${bulb.delaySeconds}s`,
+            }}
+          />
+        );
+      })}
     </div>
   );
 }

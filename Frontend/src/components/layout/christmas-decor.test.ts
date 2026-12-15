@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   GARLAND_BULBS,
+  GARLAND_WIRE_PATH,
   getChristmasToggleA11y,
 } from "./christmas-decor-utils.ts";
 
@@ -19,4 +20,15 @@ test("GARLAND_BULBS uses balanced pine, warm-gold, and burgundy palette", () => 
   assert.ok(GARLAND_BULBS.length >= 9);
   const tones = new Set(GARLAND_BULBS.map((b) => b.tone));
   assert.deepEqual([...tones].sort(), ["crimson", "gold", "pine"]);
+});
+
+test("GARLAND_WIRE_PATH uses explicit Q curves without upward T reflection clipping", () => {
+  assert.ok(!/\bT\b/.test(GARLAND_WIRE_PATH), "must not use SVG T command that reflects upward");
+  const qMatches = GARLAND_WIRE_PATH.match(/\bQ\b/g) ?? [];
+  assert.equal(qMatches.length, 4);
+
+  for (const bulb of GARLAND_BULBS) {
+    assert.ok(bulb.xPercent > 0 && bulb.xPercent < 100);
+    assert.ok(bulb.yOffset > 0 && bulb.yOffset < 16);
+  }
 });

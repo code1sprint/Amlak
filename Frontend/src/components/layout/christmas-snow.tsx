@@ -8,7 +8,7 @@ import {
   createSnowflakes,
   getSnowflakeCount,
   getSnowflakeFillStyle,
-  shouldAnimateSnow,
+  resolveCanAnimateSnow,
   stepSnowflakes,
   type Snowflake,
 } from "./christmas-snow-utils";
@@ -21,8 +21,11 @@ export function ChristmasSnow() {
   const mounted = useMounted();
   const { resolvedTheme } = useTheme();
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
-  const [reducedMotion, setReducedMotion] = React.useState(false);
-  const [isHidden, setIsHidden] = React.useState(false);
+  const [envState, setEnvState] = React.useState({
+    synced: false,
+    reducedMotion: false,
+    isHidden: false,
+  });
 
   const isDark = mounted && resolvedTheme === "dark";
 
@@ -30,22 +33,32 @@ export function ChristmasSnow() {
     if (!mounted) return;
 
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const syncMotion = () => setReducedMotion(media.matches);
-    const syncVisibility = () => setIsHidden(document.hidden);
+    const syncEnv = () => {
+      setEnvState({
+        synced: true,
+        reducedMotion: media.matches,
+        isHidden: document.hidden,
+      });
+    };
 
-    syncMotion();
-    syncVisibility();
+    syncEnv();
 
-    media.addEventListener("change", syncMotion);
-    document.addEventListener("visibilitychange", syncVisibility);
+    media.addEventListener("change", syncEnv);
+    document.addEventListener("visibilitychange", syncEnv);
 
     return () => {
-      media.removeEventListener("change", syncMotion);
-      document.removeEventListener("visibilitychange", syncVisibility);
+      media.removeEventListener("change", syncEnv);
+      document.removeEventListener("visibilitychange", syncEnv);
     };
   }, [mounted]);
 
-  const active = mounted && shouldAnimateSnow(reducedMotion, isHidden);
+  const active =
+    mounted &&
+    resolveCanAnimateSnow(
+      envState.synced,
+      envState.reducedMotion,
+      envState.isHidden,
+    );
 
   React.useEffect(() => {
     if (!active) return;
