@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 
 import { NAV_ITEMS, USER_ROLE_LABELS, USER_ROLE_COLORS } from "@/constants";
-import { useUIStore } from "@/store/ui-store";
+import { useUIStore, resolveEffectiveFestiveMode } from "@/store/ui-store";
 import { useUserStore } from "@/store/user-store";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,6 +37,11 @@ import {
 import { GlobalSearchPalette } from "@/components/layout/global-search-palette";
 import { PanelDateTime } from "@/components/layout/panel-datetime";
 import { ThemeSwitcher } from "@/components/layout/theme-switcher";
+import {
+  ChristmasHeaderGarland,
+  ChristmasThemeToggle,
+} from "@/components/layout/christmas-decor";
+import { useMounted } from "@/hooks/use-mounted";
 import { LiveLocationMenuItem } from "@/components/layout/live-location-toggle";
 import { ConfirmDialog } from "@/components/shared";
 import { cn } from "@/lib/utils";
@@ -348,6 +353,9 @@ function UserMenu() {
 /** Application top navigation bar. */
 export function TopNav() {
   const setMobileOpen = useUIStore((s) => s.setMobileOpen);
+  const christmasTheme = useUIStore((s) => s.christmasTheme);
+  const mounted = useMounted();
+  const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
   const breadcrumbs = useBreadcrumbs();
   const pathname = usePathname();
   const router = useRouter();
@@ -366,10 +374,12 @@ export function TopNav() {
     <header
       className={cn(
         "sticky top-0 z-30 flex min-h-16 h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] shrink-0 items-center gap-2 border-b border-border/60 bg-background/90 px-3 backdrop-blur-md md:gap-3 md:px-6",
-        // Desktop floating shell: separate rounded bar on the canvas
-        "lg:static lg:h-16 lg:pt-0 lg:rounded-[var(--shell-radius)] lg:border lg:border-border lg:bg-card lg:backdrop-blur-none",
+        // Desktop floating shell: separate rounded bar on the canvas (lg:relative provides garland anchor)
+        "lg:relative lg:top-auto lg:h-16 lg:pt-0 lg:rounded-[var(--shell-radius)] lg:border lg:border-border lg:bg-card lg:backdrop-blur-none",
+        isFestive && "festive-shell-panel",
       )}
     >
+      {isFestive ? <ChristmasHeaderGarland /> : null}
       {/* Mobile standalone back button for sub-routes */}
       {isStandalone && isDeepRoute ? (
         <Button
@@ -426,6 +436,7 @@ export function TopNav() {
       <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
         <GlobalSearchPalette />
         <NotificationsMenu />
+        <ChristmasThemeToggle />
         <ThemeSwitcher />
         <div className="mx-1 h-6 w-px bg-border" />
         <UserMenu />

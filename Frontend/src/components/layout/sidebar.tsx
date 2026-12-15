@@ -16,7 +16,7 @@ import {
   PermissionAction,
   USER_ROLE_LABELS,
 } from "@/constants";
-import { useUIStore } from "@/store/ui-store";
+import { useUIStore, resolveEffectiveFestiveMode } from "@/store/ui-store";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
 import { useChatStore } from "@/store/chat-store";
@@ -52,6 +52,8 @@ import {
 } from "@/components/ui/sidebar";
 import { resolveNavIcon } from "@/components/layout/nav-icons";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { ChristmasLogoAccent } from "@/components/layout/christmas-decor";
+import { useMounted } from "@/hooks/use-mounted";
 import { useAgency } from "@/components/agency-provider";
 import { resolveMediaUrl } from "@/utils/media";
 
@@ -60,12 +62,19 @@ const COLLAPSED_GROUPS_STORAGE_KEY = "amlak_sidebar_collapsed_groups";
 /** Shared brand/logo block rendered at the top of the sidebar. */
 function Brand({ collapsed }: { collapsed: boolean }) {
   const { agency } = useAgency();
+  const mounted = useMounted();
+  const christmasTheme = useUIStore((s) => s.christmasTheme);
+  const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
+
   return (
     <Link
       href="/dashboard"
       className="flex items-center gap-2.5 rounded-lg px-2 py-1 transition-colors hover:bg-sidebar-accent"
     >
-      <BrandLogo size={36} />
+      <span className="relative inline-flex shrink-0">
+        <BrandLogo size={36} />
+        {isFestive ? <ChristmasLogoAccent /> : null}
+      </span>
       <AnimatePresence initial={false}>
         {!collapsed ? (
           <motion.span
@@ -116,7 +125,7 @@ function NavLinkBody({
       {active ? (
         <motion.span
           layoutId="sidebar-active"
-          className="absolute inset-0 -z-10 rounded-lg bg-sidebar-primary"
+          className="festive-nav-active absolute inset-0 -z-10 rounded-lg bg-sidebar-primary"
           transition={{ type: "spring", stiffness: 400, damping: 32 }}
         />
       ) : null}
@@ -651,6 +660,7 @@ function DesktopSidebar() {
         "sticky top-0 hidden h-screen shrink-0 flex-col border-l border-sidebar-border bg-sidebar lg:flex",
         // Desktop floating shell: inset panel
         "lg:h-full lg:rounded-[var(--shell-radius)] lg:border lg:border-sidebar-border",
+        "festive-shell-panel",
       )}
     >
       <div className="flex h-16 items-center px-3">

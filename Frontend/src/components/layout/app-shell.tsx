@@ -30,8 +30,10 @@ import { PermissionGuard } from "@/components/auth/permission-guard";
 import { PermissionAction, PermissionModule } from "@/constants";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
-import { useUIStore } from "@/store/ui-store";
+import { useUIStore, resolveEffectiveFestiveMode } from "@/store/ui-store";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useMounted } from "@/hooks/use-mounted";
+import { ChristmasSnow } from "@/components/layout/christmas-snow";
 import { useLiveLocationTracker } from "@/hooks/use-live-location-tracker";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import {
@@ -86,6 +88,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const assistantOpen = useUIStore((s) => s.assistantOpen);
   const assistantDrawerWidth = useUIStore((s) => s.assistantDrawerWidth);
   const assistantResizing = useUIStore((s) => s.assistantResizing);
+  const christmasTheme = useUIStore((s) => s.christmasTheme);
+  const mounted = useMounted();
+  const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
   const isChatDrawerOpen = useChatStore((s) => s.isChatDrawerOpen);
   const chatDrawerWidth = useChatStore((s) => s.chatDrawerWidth);
   const isMobile = useIsMobile();
@@ -170,13 +175,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div
+      data-festive={isFestive ? "christmas" : undefined}
       className={cn(
-        "flex min-h-[100dvh] w-full bg-background pb-[env(safe-area-inset-bottom)]",
+        "relative flex min-h-[100dvh] w-full bg-background pb-[env(safe-area-inset-bottom)]",
         isFullBleedPage && "h-dvh max-h-dvh overflow-hidden pb-0",
         // Desktop floating shell: canvas padding + fixed viewport height
         "lg:h-dvh lg:gap-[var(--shell-gap)] lg:overflow-hidden lg:p-[var(--shell-gap)] lg:pb-[var(--shell-gap)]",
       )}
     >
+      {isFestive ? <ChristmasSnow /> : null}
       <NavigationProgress />
       <Sidebar />
       <div
@@ -207,6 +214,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             "min-w-0 flex-1 overflow-y-auto overflow-x-hidden",
             isFullBleedPage && "flex flex-col overflow-hidden h-full min-h-0",
             "lg:rounded-[var(--shell-radius)] lg:border lg:border-border lg:bg-card",
+            isFestive && "festive-shell-panel",
           )}
         >
           <div
