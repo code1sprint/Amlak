@@ -230,7 +230,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <PermissionGuard>{children}</PermissionGuard>
             </div>
           </main>
-          {isFestive ? <ChristmasBottomSnow /> : null}
+          {isFestive ? (
+            <ChristmasBottomSnow showCottage={!isFullBleedPage} />
+          ) : null}
         </div>
       </div>
       <AssistantDrawer />

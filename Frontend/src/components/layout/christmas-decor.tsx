@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import { SnowflakeIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -155,50 +156,83 @@ const SNOWDRIFT_LAYER_CLASSES: Record<SnowdriftDepth, string> = {
 };
 
 /**
- * Soft multi-layered snowbank settled along the bottom edge of the panel.
+ * Soft multi-layered snowbank settled along the bottom edge of the panel,
+ * optionally nestled with the festive cottage/tree/snowman scene.
  * Remains non-interactive and stays beneath floating action controls and modals.
  */
-export function ChristmasBottomSnow() {
+export function ChristmasBottomSnow({
+  showCottage = true,
+}: {
+  showCottage?: boolean;
+}) {
   const gradId = React.useId();
+  const backLayers = SNOWDRIFT_LAYERS.filter((l) => l.depth !== "front");
   const frontLayer = SNOWDRIFT_LAYERS.find((l) => l.depth === "front");
 
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-8 select-none overflow-hidden lg:absolute lg:inset-x-px lg:bottom-px lg:h-9 lg:rounded-b-[calc(var(--shell-radius)-1px)] print:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-20 select-none lg:absolute lg:inset-x-px lg:bottom-px lg:rounded-b-[calc(var(--shell-radius)-1px)] print:hidden"
     >
-      <svg
-        viewBox="0 0 1440 64"
-        preserveAspectRatio="none"
-        className="h-full w-full"
-      >
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.98" />
-            <stop offset="100%" stopColor="#dbeafe" stopOpacity="0.92" />
-          </linearGradient>
-        </defs>
-        {SNOWDRIFT_LAYERS.map((layer) => (
-          <path
-            key={layer.depth}
-            d={layer.path}
-            fill={layer.depth === "front" ? `url(#${gradId})` : undefined}
-            className={
-              layer.depth === "front"
-                ? "opacity-95 dark:opacity-90"
-                : SNOWDRIFT_LAYER_CLASSES[layer.depth]
-            }
-          />
-        ))}
-        {frontLayer?.crestPath ? (
-          <path
-            d={frontLayer.crestPath}
-            fill="none"
-            strokeWidth="1.5"
-            className="stroke-slate-300/65 dark:stroke-white/80"
-          />
-        ) : null}
-      </svg>
+      {/* Back & mid snow waves */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 overflow-hidden lg:h-9 lg:rounded-b-[calc(var(--shell-radius)-1px)]">
+        <svg
+          viewBox="0 0 1440 64"
+          preserveAspectRatio="none"
+          className="h-full w-full"
+        >
+          {backLayers.map((layer) => (
+            <path
+              key={layer.depth}
+              d={layer.path}
+              className={SNOWDRIFT_LAYER_CLASSES[layer.depth]}
+            />
+          ))}
+        </svg>
+      </div>
+
+      {/* Festive cottage, tree, and snowman nestled inside the snowbank */}
+      {showCottage ? (
+        <Image
+          src="/Images/christmas-bottom-cottage-v1.webp"
+          alt=""
+          width={859}
+          height={482}
+          priority
+          className="pointer-events-none absolute bottom-1 start-3 h-16 w-auto opacity-95 drop-shadow-sm sm:start-5 sm:h-20 lg:bottom-1.5 lg:start-6 lg:h-24"
+        />
+      ) : null}
+
+      {/* Front snow ridge overlapping the illustration base */}
+      <div className="pointer-events-none relative z-10 h-8 w-full overflow-hidden lg:h-9 lg:rounded-b-[calc(var(--shell-radius)-1px)]">
+        <svg
+          viewBox="0 0 1440 64"
+          preserveAspectRatio="none"
+          className="h-full w-full"
+        >
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity="0.98" />
+              <stop offset="100%" stopColor="#dbeafe" stopOpacity="0.92" />
+            </linearGradient>
+          </defs>
+          {frontLayer ? (
+            <path
+              d={frontLayer.path}
+              fill={`url(#${gradId})`}
+              className="opacity-95 dark:opacity-90"
+            />
+          ) : null}
+          {frontLayer?.crestPath ? (
+            <path
+              d={frontLayer.crestPath}
+              fill="none"
+              strokeWidth="1.5"
+              className="stroke-slate-300/65 dark:stroke-white/80"
+            />
+          ) : null}
+        </svg>
+      </div>
     </div>
   );
 }
