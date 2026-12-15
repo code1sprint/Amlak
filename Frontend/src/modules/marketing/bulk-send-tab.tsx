@@ -553,11 +553,19 @@ export function BulkSendTab({ onSuccess }: BulkSendTabProps) {
 
       if (!res) return;
 
-      toast.success(
-        sendMode === "sms_ir" && isScheduled
-          ? "کمپین با موفقیت در سرور زمان‌بندی شد"
-          : `ارسال پیامک انجام شد (${res.campaign.acceptedCount} از ${res.campaign.totalRecipients} پذیرفته شد)`,
-      );
+      if (sendMode === "sms_ir" && isScheduled) {
+        toast.success("کمپین با موفقیت در سرور زمان‌بندی شد");
+      } else if (res.campaign.acceptedCount === 0) {
+        toast.error("ارسال پیامک ناموفق بود؛ هیچ پیامکی پذیرفته نشد");
+      } else if (res.campaign.acceptedCount < res.campaign.totalRecipients) {
+        toast.warning(
+          `ارسال ناقص انجام شد (${res.campaign.acceptedCount} از ${res.campaign.totalRecipients} پذیرفته شد)`,
+        );
+      } else {
+        toast.success(
+          `ارسال پیامک با موفقیت انجام شد (${res.campaign.acceptedCount} پیامک)`,
+        );
+      }
       setShowConfirmModal(false);
       onSuccess?.();
       void refreshDailyStatuses(customers);

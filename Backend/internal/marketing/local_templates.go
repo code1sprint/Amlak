@@ -298,15 +298,25 @@ func (s *service) resolveUserName(ctx context.Context, userID string) string {
 	return u.Name
 }
 
-// resolveSenderLineNumber resolves the sender line from config/settings (read-only),
-// falling back to the first active line from GET /v1/line (cached briefly).
-func (s *service) resolveSenderLineNumber(ctx context.Context, apiKey, defaultLine string) (int64, string, error) {
-	lineStr := strings.TrimSpace(defaultLine)
+// resolveSenderLineNumber resolves the sender line from DB settings (marketing_settings or /settings?tab=sms),
+// then from GET /v1/line (cached briefly), and finally falls back to env/config default.
+func (s *service) resolveSenderLineNumber(ctx context.Context, apiKey, _ string) (int64, string, error) {
+	var lineStr string
+	if dbSettings, err := s.repo.GetSettings(ctx); err == nil && dbSettings != nil {
+		lineStr = strings.TrimSpace(dbSettings.DefaultLine)
+	}
+	if lineStr == "" && s.globalSMSProvider != nil {
+		if _, gLine, err := s.globalSMSProvider(ctx); err == nil {
+			lineStr = strings.TrimSpace(gLine)
+		}
+	}
 	if lineStr == "" {
-		lines, err := s.getCachedActiveLines(ctx, apiKey)
-		if err == nil && len(lines) > 0 {
+		if lines, err := s.getCachedActiveLines(ctx, apiKey); err == nil && len(lines) > 0 {
 			lineStr = strings.TrimSpace(lines[0])
 		}
+	}
+	if lineStr == "" {
+		lineStr = strings.TrimSpace(s.cfg.DefaultLine)
 	}
 	if lineStr == "" {
 		return 0, "", errormap.New(400, "شماره خط ارسال‌کننده در تنظیمات پیامک یا پنل sms.ir یافت نشد. لطفاً ابتدا شماره خط را تنظیم کنید", errormap.ErrValidation)
