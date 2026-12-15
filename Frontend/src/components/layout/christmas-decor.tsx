@@ -1,0 +1,150 @@
+"use client";
+
+import * as React from "react";
+import { SnowflakeIcon } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { useMounted } from "@/hooks/use-mounted";
+import { resolveEffectiveFestiveMode, useUIStore } from "@/store/ui-store";
+import { cn } from "@/lib/utils";
+import {
+  GARLAND_BULBS,
+  getChristmasToggleA11y,
+  type GarlandBulbTone,
+} from "./christmas-decor-utils";
+
+const BULB_COLOR_VARS: Record<GarlandBulbTone, string> = {
+  crimson: "var(--festive-crimson)",
+  gold: "var(--festive-gold)",
+  pine: "var(--festive-pine)",
+};
+
+/**
+ * Compact one-click toggle in TopNav for enabling/disabling the Christmas layer.
+ */
+export function ChristmasThemeToggle() {
+  const mounted = useMounted();
+  const christmasTheme = useUIStore((s) => s.christmasTheme);
+  const toggleChristmasTheme = useUIStore((s) => s.toggleChristmasTheme);
+
+  const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
+  const { label, ariaPressed } = getChristmasToggleA11y(isFestive);
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      aria-label={label}
+      aria-pressed={ariaPressed}
+      title={label}
+      onClick={toggleChristmasTheme}
+      className={cn(
+        "relative transition-colors",
+        isFestive && "text-[var(--festive-pine)] hover:bg-[var(--festive-pine)]/10",
+      )}
+    >
+      <SnowflakeIcon className="size-4" />
+      {isFestive ? (
+        <span
+          aria-hidden="true"
+          className="absolute end-1 top-1 size-1.5 rounded-full bg-[var(--festive-gold)] ring-1 ring-card"
+        />
+      ) : null}
+    </Button>
+  );
+}
+
+/**
+ * Ultra-slim micro-light garland anchored along the upper border of TopNav.
+ * Clips cleanly to the rounded header edge without altering header height.
+ */
+export function ChristmasHeaderGarland() {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none select-none absolute inset-x-0 top-0 h-4 overflow-hidden rounded-t-[inherit] print:hidden"
+    >
+      <svg
+        viewBox="0 0 1000 16"
+        preserveAspectRatio="none"
+        className="h-full w-full"
+      >
+        <path
+          d="M 0 1 Q 125 9 250 2 T 500 2 T 750 2 T 1000 1"
+          fill="none"
+          stroke="var(--festive-pine)"
+          strokeOpacity="0.38"
+          strokeWidth="1.2"
+        />
+        {GARLAND_BULBS.map((bulb) => {
+          const cx = bulb.xPercent * 10;
+          const color = BULB_COLOR_VARS[bulb.tone];
+          return (
+            <g
+              key={bulb.id}
+              className="festive-bulb"
+              style={{ animationDelay: `${bulb.delaySeconds}s` }}
+            >
+              <circle
+                cx={cx}
+                cy={bulb.yOffset}
+                r="5.5"
+                fill={color}
+                fillOpacity="0.16"
+              />
+              <circle cx={cx} cy={bulb.yOffset} r="2.2" fill={color} />
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * Minimal Santa-hat SVG accent perched cleanly on the sidebar BrandLogo corner.
+ */
+export function ChristmasLogoAccent() {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute -top-2 -start-1.5 z-10 select-none drop-shadow-xs print:hidden"
+    >
+      <svg
+        width="20"
+        height="16"
+        viewBox="0 0 24 20"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className="ltr:-scale-x-100"
+      >
+        <path
+          d="M4 14C5.5 7.5 11.5 3.5 18 4.5C15.5 7 15.2 10 17 13.5L4 14Z"
+          fill="var(--brand-secondary)"
+          stroke="var(--brand-primary)"
+          strokeWidth="1.1"
+          strokeLinejoin="round"
+        />
+        <rect
+          x="3"
+          y="12.5"
+          width="15.5"
+          height="4.2"
+          rx="2.1"
+          fill="#FAF8F8"
+          stroke="var(--border)"
+          strokeWidth="0.9"
+        />
+        <circle
+          cx="19.5"
+          cy="5.2"
+          r="2.4"
+          fill="#FAF8F8"
+          stroke="var(--border)"
+          strokeWidth="0.8"
+        />
+      </svg>
+    </span>
+  );
+}
