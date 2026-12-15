@@ -13,6 +13,7 @@ import {
   GARLAND_WIRE_PATH,
   SNOWDRIFT_LAYERS,
   getChristmasToggleA11y,
+  splitFestiveBrandName,
   type GarlandBulbTone,
   type SnowdriftDepth,
 } from "./christmas-decor-utils";
@@ -233,6 +234,142 @@ export function ChristmasBottomSnow({
           ) : null}
         </svg>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Crisp vector-and-typography Christmas header lockup for the expanded sidebar.
+ * Replaces raster banner images with razor-sharp Vazirmatn text, a miniature
+ * SVG Santa hat perched on the brand highlight, pine/holly corner accents,
+ * and subtle twinkling gold sparkles that adapt cleanly to light and dark modes.
+ */
+export function ChristmasSidebarBrand({ name }: { name: string }) {
+  const { prefix, highlight } = splitFestiveBrandName(name);
+
+  return (
+    <div
+      className={cn(
+        "relative flex h-12 w-full items-center justify-center overflow-hidden rounded-xl border px-3 transition-all",
+        "border-[var(--festive-gold)]/35 bg-gradient-to-l from-[var(--brand-primary)]/[0.06] via-card to-[var(--festive-pine)]/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]",
+        "hover:border-[var(--festive-gold)]/60 hover:shadow-xs",
+        "dark:border-[var(--festive-gold)]/25 dark:from-[var(--brand-primary)]/25 dark:via-sidebar dark:to-[var(--festive-pine)]/20 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]",
+      )}
+    >
+      {/* Top-end pine sprig & holly berries */}
+      <svg
+        aria-hidden="true"
+        width="30"
+        height="24"
+        viewBox="0 0 30 24"
+        fill="none"
+        className="pointer-events-none absolute -top-0.5 end-0.5 select-none opacity-85"
+      >
+        <path
+          d="M29 1C23 4 17 7 11 9M27 5C22 8 18 11 14 14M29 1C25 7 23 12 21 17"
+          stroke="var(--festive-pine)"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M23 3L19 1M20 5L16 4M17 7L13 6M25 8L27 12M23 11L25 15"
+          stroke="var(--festive-pine)"
+          strokeWidth="1.15"
+          strokeLinecap="round"
+          opacity="0.8"
+        />
+        <circle cx="23.5" cy="6.5" r="2" fill="var(--festive-crimson)" />
+        <circle cx="20.2" cy="8.5" r="1.8" fill="var(--festive-crimson)" />
+        <circle cx="23.8" cy="10.2" r="1.6" fill="var(--festive-crimson)" />
+      </svg>
+
+      {/* Bottom-start subtle snowflake watermark */}
+      <SnowflakeIcon
+        aria-hidden="true"
+        className="pointer-events-none absolute bottom-1 start-1.5 size-3.5 select-none text-[var(--festive-pine)]/40 dark:text-sky-200/35"
+      />
+
+      {/* Twinkling gold micro-sparkles */}
+      <svg
+        aria-hidden="true"
+        width="10"
+        height="10"
+        viewBox="0 0 12 12"
+        fill="none"
+        className="festive-bulb pointer-events-none absolute start-3 top-1.5 select-none"
+      >
+        <path
+          d="M6 0.5L7.1 4.9L11.5 6L7.1 7.1L6 11.5L4.9 7.1L0.5 6L4.9 4.9L6 0.5Z"
+          fill="var(--festive-gold)"
+        />
+      </svg>
+      <svg
+        aria-hidden="true"
+        width="7"
+        height="7"
+        viewBox="0 0 12 12"
+        fill="none"
+        style={{ animationDelay: "1.4s" }}
+        className="festive-bulb pointer-events-none absolute bottom-1.5 end-7 select-none"
+      >
+        <path
+          d="M6 0.5L7.1 4.9L11.5 6L7.1 7.1L6 11.5L4.9 7.1L0.5 6L4.9 4.9L6 0.5Z"
+          fill="var(--festive-gold)"
+        />
+      </svg>
+
+      {/* Main typographic lockup */}
+      <span className="relative z-10 flex items-baseline gap-1.5 whitespace-nowrap font-heading">
+        <span className="text-[13px] font-semibold tracking-tight text-sidebar-foreground/80">
+          {prefix}
+        </span>
+        <span className="relative inline-block">
+          {/* Crisp vector Santa hat perched on the highlighted brand word */}
+          <svg
+            aria-hidden="true"
+            width="20"
+            height="16"
+            viewBox="0 0 24 20"
+            fill="none"
+            className="pointer-events-none absolute -top-2.5 -start-1.5 select-none drop-shadow-xs ltr:-scale-x-100"
+          >
+            <path
+              d="M4 14C5.8 7.2 11.8 3.2 18.4 4.4C15.8 7 15.4 10 17.2 13.5L4 14Z"
+              fill="var(--festive-crimson)"
+              stroke="var(--brand-primary)"
+              strokeWidth="1"
+              strokeLinejoin="round"
+            />
+            <rect
+              x="2.8"
+              y="12.6"
+              width="15.8"
+              height="4"
+              rx="2"
+              fill="#FAF8F8"
+              stroke="var(--border)"
+              strokeWidth="0.8"
+            />
+            <circle
+              cx="19.6"
+              cy="5.1"
+              r="2.3"
+              fill="#FAF8F8"
+              stroke="var(--border)"
+              strokeWidth="0.75"
+            />
+          </svg>
+          <span className="bg-gradient-to-l from-[#7a001c] via-[#480010] to-[#9a6b2d] bg-clip-text text-[19px] font-extrabold tracking-tight text-transparent dark:from-[#f8e1a6] dark:via-[#fff8e7] dark:to-[#e5b84b]">
+            {highlight}
+          </span>
+        </span>
+      </span>
+
+      {/* Bottom warm-gold hairline */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-4 bottom-0 h-[1.5px] rounded-full bg-gradient-to-l from-transparent via-[var(--festive-gold)]/70 to-transparent"
+      />
     </div>
   );
 }

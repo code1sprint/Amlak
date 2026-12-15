@@ -75,3 +75,22 @@ export const SNOWDRIFT_LAYERS: readonly SnowdriftLayerSpec[] = [
       "M 0 50 C 140 42, 280 56, 460 46 C 650 36, 830 54, 1030 44 C 1210 36, 1350 50, 1440 42",
   },
 ];
+
+
+/**
+ * Splits an agency name into a subtle leading label and a highlighted brand word
+ * for the typographic Christmas sidebar header.
+ */
+export function splitFestiveBrandName(name: string): {
+  prefix: string;
+  highlight: string;
+} {
+  const cleaned = name.trim() || "املاک پالیز";
+  if (cleaned.startsWith("املاک ")) {
+    const rest = cleaned.slice("املاک ".length).trim();
+    if (rest) {
+      return { prefix: "پنل املاک", highlight: rest };
+    }
+  }
+  return { prefix: "پنل", highlight: cleaned };
+}

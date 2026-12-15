@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -53,7 +52,10 @@ import {
 } from "@/components/ui/sidebar";
 import { resolveNavIcon } from "@/components/layout/nav-icons";
 import { BrandLogo } from "@/components/brand/brand-logo";
-import { ChristmasLogoAccent } from "@/components/layout/christmas-decor";
+import {
+  ChristmasLogoAccent,
+  ChristmasSidebarBrand,
+} from "@/components/layout/christmas-decor";
 import { useMounted } from "@/hooks/use-mounted";
 import { useAgency } from "@/components/agency-provider";
 import { resolveMediaUrl } from "@/utils/media";
@@ -72,16 +74,9 @@ function Brand({ collapsed }: { collapsed: boolean }) {
       <Link
         href="/dashboard"
         aria-label={`${agency.name} CRM`}
-        className="block w-full transition-transform duration-200 hover:scale-[1.02]"
+        className="block w-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
       >
-        <Image
-          src="/Images/christmas-sidebar-header-v6.webp"
-          alt={`${agency.name} CRM`}
-          width={935}
-          height={237}
-          priority
-          className="block h-auto w-full object-contain drop-shadow-xs"
-        />
+        <ChristmasSidebarBrand name={agency.name} />
       </Link>
     );
   }

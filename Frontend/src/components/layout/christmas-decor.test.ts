@@ -5,6 +5,7 @@ import {
   GARLAND_WIRE_PATH,
   SNOWDRIFT_LAYERS,
   getChristmasToggleA11y,
+  splitFestiveBrandName,
 } from "./christmas-decor-utils.ts";
 
 test("getChristmasToggleA11y returns accurate Persian labels and aria-pressed", () => {
@@ -44,4 +45,20 @@ test("SNOWDRIFT_LAYERS defines closed back-to-front snow waves for the bottom ed
     assert.ok(layer.path.startsWith("M 0 "));
     assert.ok(layer.path.endsWith("L 1440 64 L 0 64 Z"));
   }
+});
+
+
+test("splitFestiveBrandName separates leading Amlak prefix from brand highlight", () => {
+  assert.deepEqual(splitFestiveBrandName("املاک پالیز"), {
+    prefix: "پنل املاک",
+    highlight: "پالیز",
+  });
+  assert.deepEqual(splitFestiveBrandName("املاک بزرگ پالیز"), {
+    prefix: "پنل املاک",
+    highlight: "بزرگ پالیز",
+  });
+  assert.deepEqual(splitFestiveBrandName("پالیز"), {
+    prefix: "پنل",
+    highlight: "پالیز",
+  });
 });
