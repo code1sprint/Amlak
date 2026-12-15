@@ -77,18 +77,18 @@ export const SNOWDRIFT_LAYERS: readonly SnowdriftLayerSpec[] = [
 ];
 
 /**
- * Compact two-layer snow ledge perched along the top border of MobileBottomNav (viewBox 900×16).
+ * Compact two-layer asymmetric snow ledge perched along the top border of MobileBottomNav (viewBox 900×16).
  */
 export const MOBILE_NAV_SNOW_LAYERS: readonly SnowdriftLayerSpec[] = [
   {
     depth: "back",
-    path: "M 0 11 C 95 4, 185 12, 290 6 C 400 1, 500 11, 615 5 C 720 1, 810 9, 900 4 L 900 16 L 0 16 Z",
+    path: "M 0 12 C 45 4, 115 3, 175 10 C 245 14, 295 1, 385 5 C 455 8, 505 13, 570 9 C 650 3, 735 12, 815 3 C 855 1, 880 5, 900 8 L 900 16 L 0 16 Z",
   },
   {
     depth: "front",
-    path: "M 0 13 C 100 7, 195 14, 310 9 C 425 5, 520 13, 640 8 C 745 4, 825 12, 900 8 L 900 16 L 0 16 Z",
+    path: "M 0 14 C 60 11, 105 4, 165 8 C 235 13, 315 12, 370 6 C 430 1.5, 515 11, 595 12 C 665 13, 710 3, 785 7 C 835 10, 870 4, 900 10 L 900 16 L 0 16 Z",
     crestPath:
-      "M 0 13 C 100 7, 195 14, 310 9 C 425 5, 520 13, 640 8 C 745 4, 825 12, 900 8",
+      "M 0 14 C 60 11, 105 4, 165 8 C 235 13, 315 12, 370 6 C 430 1.5, 515 11, 595 12 C 665 13, 710 3, 785 7 C 835 10, 870 4, 900 10",
   },
 ];
 

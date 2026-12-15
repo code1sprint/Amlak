@@ -10,10 +10,7 @@ import { PermissionAction, PermissionModule } from "@/constants";
 import { usePermissionStore } from "@/store/permission-store";
 import { useUIStore, resolveEffectiveFestiveMode } from "@/store/ui-store";
 import { useMounted } from "@/hooks/use-mounted";
-import {
-  ChristmasLogoAccent,
-  ChristmasMobileNavSnow,
-} from "@/components/layout/christmas-decor";
+import { ChristmasMobileNavSnow } from "@/components/layout/christmas-decor";
 import { resolveNavIcon } from "@/components/layout/nav-icons";
 import {
   resolveMobileNavSlots,
@@ -119,7 +116,6 @@ export function MobileBottomNav() {
                   "hover:brightness-110 active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 )}
               >
-                {isFestive ? <ChristmasLogoAccent /> : null}
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute -inset-1 -z-10 rounded-[22px] bg-[radial-gradient(circle,color-mix(in_oklab,var(--brand-secondary)_45%,transparent)_0%,transparent_70%)] opacity-80 blur-sm transition-opacity duration-300 group-hover:opacity-100"
