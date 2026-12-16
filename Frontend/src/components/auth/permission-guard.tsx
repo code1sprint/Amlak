@@ -7,7 +7,9 @@ import { PermissionAction } from "@/constants";
 import { resolveRouteAccess } from "@/lib/route-access";
 import { usePermissionStore } from "@/store/permission-store";
 import { useUserStore } from "@/store/user-store";
+import { useLicenseStore } from "@/store/license-store";
 import { LoadingScreen } from "@/components/auth/loading-screen";
+import { FeatureGate } from "@/components/auth/feature-gate";
 
 /**
  * Blocks rendering of unauthorized dashboard routes and redirects to
@@ -21,11 +23,14 @@ export function PermissionGuard({ children }: { children: React.ReactNode }) {
   const hasPermission = usePermissionStore((s) => s.hasPermission);
   const permissions = usePermissionStore((s) => s.permissions);
   const activeRole = usePermissionStore((s) => s.activeRole);
+  const hasLicenseFeature = useLicenseStore((s) => s.hasFeature);
+  const licenseLoaded = useLicenseStore((s) => s.loaded);
+
+  const rule = React.useMemo(() => resolveRouteAccess(pathname), [pathname]);
 
   const allowed = React.useMemo(() => {
     if (!currentUser || !ready) return null;
 
-    const rule = resolveRouteAccess(pathname);
     if (!rule || rule.alwaysAllow) return true;
 
     if (rule.roles?.length && !rule.roles.includes(currentUser.role)) {
@@ -36,7 +41,7 @@ export function PermissionGuard({ children }: { children: React.ReactNode }) {
   }, [
     currentUser,
     ready,
-    pathname,
+    rule,
     hasPermission,
     permissions,
     activeRole,
@@ -55,6 +60,17 @@ export function PermissionGuard({ children }: { children: React.ReactNode }) {
 
   if (allowed === false) {
     return <LoadingScreen label="در حال انتقال به داشبورد…" />;
+  }
+
+  if (licenseLoaded && rule?.featureFlag && !hasLicenseFeature(rule.featureFlag)) {
+    return (
+      <FeatureGate
+        feature={rule.featureFlag}
+        title={`دسترسی به «${rule.label}» نیازمند ارتقای پلن است`}
+      >
+        {children}
+      </FeatureGate>
+    );
   }
 
   return <>{children}</>;

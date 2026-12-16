@@ -155,7 +155,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
-  }, [router, resetPermissions]);
+  }, [router, resetPermissions, resetLicense]);
 
   // Periodic probe so idle tabs notice revocation without waiting for user action.
   React.useEffect(() => {

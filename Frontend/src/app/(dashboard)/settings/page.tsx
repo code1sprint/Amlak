@@ -70,6 +70,9 @@ import { OrgSecurityForm } from "@/modules/settings/org-security-form";
 import { SmsPanelForm } from "@/modules/settings/sms-panel-form";
 import { NotificationPrefsForm } from "@/modules/settings/notification-prefs-form";
 import { LocationSettingsForm } from "@/modules/settings/location-settings-form";
+import { SubscriptionSettingsTab } from "@/modules/settings/subscription-settings-tab";
+import { FeatureGate } from "@/components/auth/feature-gate";
+import { SparklesIcon } from "lucide-react";
 import * as securityPolicyService from "@/services/security-policy-service";
 import type { SecurityPolicy } from "@/types";
 import { UserRole } from "@/types";
@@ -105,6 +108,7 @@ const ALL_TABS = [
   { value: "org-security", label: "امنیت سازمانی", icon: ShieldIcon },
   { value: "notifications", label: "اعلان‌ها", icon: BellIcon },
   { value: "security", label: "امنیت", icon: ShieldCheckIcon },
+  { value: "subscription", label: "اشتراک و لایسنس", icon: SparklesIcon },
 ] as const;
 
 type SettingsTab = (typeof ALL_TABS)[number]["value"];
@@ -122,7 +126,7 @@ export default function SettingsPage() {
   );
 
   const visibleTabs = ALL_TABS.filter((tab) => {
-    if (tab.value === "sms") return isSuperAdmin;
+    if (tab.value === "sms" || tab.value === "subscription") return isSuperAdmin;
     if (
       tab.value === "agency" ||
       tab.value === "landing" ||
@@ -141,12 +145,13 @@ export default function SettingsPage() {
     tabParam === "agency" ||
     tabParam === "landing" ||
     tabParam === "sms" ||
-    tabParam === "notifications"
+    tabParam === "notifications" ||
+    tabParam === "subscription"
       ? tabParam
       : "profile";
 
   const activeTab: SettingsTab =
-    (requestedTab === "sms" && !isSuperAdmin) ||
+    ((requestedTab === "sms" || requestedTab === "subscription") && !isSuperAdmin) ||
     ((requestedTab === "agency" ||
       requestedTab === "landing" ||
       requestedTab === "org-security") &&
@@ -155,7 +160,7 @@ export default function SettingsPage() {
       : requestedTab;
 
   React.useEffect(() => {
-    if (requestedTab === "sms" && !isSuperAdmin) {
+    if ((requestedTab === "sms" || requestedTab === "subscription") && !isSuperAdmin) {
       router.replace("/settings?tab=profile");
       return;
     }
@@ -224,13 +229,17 @@ export default function SettingsPage() {
 
         {canViewSystemSettings ? (
           <TabsContent value="landing" className="pt-4 sm:pt-6">
-            <LandingContentForm />
+            <FeatureGate feature="landing_site" requiredPlan="enterprise" title="سایت اختصاصی آژانس">
+              <LandingContentForm />
+            </FeatureGate>
           </TabsContent>
         ) : null}
 
         {isSuperAdmin ? (
           <TabsContent value="sms" className="pt-4 sm:pt-6">
-            <SmsPanelForm />
+            <FeatureGate feature="sms_automation" requiredPlan="professional" title="پنل پیامکی">
+              <SmsPanelForm />
+            </FeatureGate>
           </TabsContent>
         ) : null}
 
@@ -247,6 +256,12 @@ export default function SettingsPage() {
         <TabsContent value="security" className="pt-4 sm:pt-6">
           <SecurityTab />
         </TabsContent>
+
+        {isSuperAdmin ? (
+          <TabsContent value="subscription" className="pt-4 sm:pt-6">
+            <SubscriptionSettingsTab />
+          </TabsContent>
+        ) : null}
       </Tabs>
     </div>
   );

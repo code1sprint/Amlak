@@ -51,6 +51,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AvatarCropDialog } from "@/modules/settings/avatar-crop-dialog";
+import { useLicenseStore } from "@/store/license-store";
 import { getInitials, formatDate } from "@/utils/format";
 import { resolveMediaUrl } from "@/utils/media";
 import {
@@ -122,24 +123,34 @@ export default function UsersPage() {
     { label: "داشبورد", href: "/dashboard" },
     { label: "کاربران" },
   ];
+  const licenseStatus = useLicenseStore((s) => s.status);
+  const maxUsers = licenseStatus?.configured ? (licenseStatus.limits.maxUsers ?? -1) : -1;
+  const activeUsersCount = licenseStatus?.usage.activeUsers ?? 0;
+  const userCapacityReached = maxUsers >= 0 && activeUsersCount >= maxUsers;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="مدیریت کاربران"
-        description="مدیریت کارکنان، مشاوران و نقش‌های سازمانی"
+        description={
+          maxUsers >= 0
+            ? `مدیریت کارکنان، مشاوران و نقش‌های سازمانی (${activeUsersCount} از ${maxUsers} کاربر فعال)`
+            : "مدیریت کارکنان، مشاوران و نقش‌های سازمانی"
+        }
         breadcrumbs={breadcrumbs}
         actions={
           canCreate ? (
             <Button
               className="w-full sm:w-auto"
+              disabled={userCapacityReached}
+              title={userCapacityReached ? "سقف تعداد کاربران پلن فعلی تکمیل شده است" : undefined}
               onClick={() => {
                 setEditing(null);
                 setFormOpen(true);
               }}
             >
               <PlusIcon className="h-4 w-4" />
-              افزودن کاربر
+              {userCapacityReached ? "تکمیل ظرفیت کاربر" : "افزودن کاربر"}
             </Button>
           ) : null
         }

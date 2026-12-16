@@ -22,6 +22,7 @@ import { useUIStore, resolveEffectiveFestiveMode } from "@/store/ui-store";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
 import { useChatStore } from "@/store/chat-store";
+import { useLicenseStore } from "@/store/license-store";
 import {
   Collapsible,
   CollapsibleContent,
@@ -423,6 +424,7 @@ function NavList({
   const hasPermission = usePermissionStore((s) => s.hasPermission);
   const currentUser = useUserStore((s) => s.currentUser);
   const totalUnread = useChatStore((s) => s.totalUnread);
+  const hasLicenseFeature = useLicenseStore((s) => s.hasFeature);
 
   const items = React.useMemo(
     () =>
@@ -564,9 +566,11 @@ function NavList({
                       active={item.href === activeHref}
                       collapsed={collapsed}
                       badge={
-                        item.href === "/chat" && totalUnread > 0
-                          ? String(totalUnread)
-                          : item.badge
+                        item.featureFlag && !hasLicenseFeature(item.featureFlag)
+                          ? "ارتقا"
+                          : item.href === "/chat" && totalUnread > 0
+                            ? String(totalUnread)
+                            : item.badge
                       }
                       onNavigate={onNavigate}
                     />

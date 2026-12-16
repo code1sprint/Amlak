@@ -62,6 +62,7 @@ import {
   RentPaymentDue,
   SettingCategory,
   SettingType,
+  type AmlakFeatureFlag,
   ShopFloor,
   ShopOccupancy,
   ShopPlacement,
@@ -134,6 +135,7 @@ export {
   RentPaymentDue,
   SettingCategory,
   SettingType,
+  type AmlakFeatureFlag,
   ShopFloor,
   ShopOccupancy,
   ShopPlacement,
@@ -191,6 +193,8 @@ export interface NavItem {
   disabled?: boolean;
   /** Optional nested children items for collapsible submenus. */
   children?: NavItem[];
+  /** Optional KaraPardaz plan feature flag required for this route. */
+  featureFlag?: AmlakFeatureFlag;
 }
 
 /** Primary sidebar navigation entries. */
@@ -198,9 +202,9 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "داشبورد", href: "/dashboard", icon: "LayoutDashboard", module: PermissionModule.CUSTOMERS, group: "daily" },
   { label: "مشتریان", href: "/customers", icon: "Users", module: PermissionModule.CUSTOMERS, group: "daily" },
   { label: "املاک", href: "/properties", icon: "Building2", module: PermissionModule.PROPERTIES, group: "daily" },
-  { label: "قیف و لید", href: "/leads", icon: "Kanban", module: PermissionModule.LEADS, group: "daily" },
-  { label: "پیگیری‌ها", href: "/follow-ups", icon: "BellRing", module: PermissionModule.ACTIVITIES, group: "daily" },
-  { label: "معاملات", href: "/deals", icon: "Handshake", module: PermissionModule.DEALS, group: "daily" },
+  { label: "قیف و لید", href: "/leads", icon: "Kanban", module: PermissionModule.LEADS, group: "daily", featureFlag: "lead_followup" },
+  { label: "پیگیری‌ها", href: "/follow-ups", icon: "BellRing", module: PermissionModule.ACTIVITIES, group: "daily", featureFlag: "lead_followup" },
+  { label: "معاملات", href: "/deals", icon: "Handshake", module: PermissionModule.DEALS, group: "daily", featureFlag: "deals_commission" },
   { label: "چت همکاران", href: "/chat", icon: "MessageSquare", module: PermissionModule.CHAT, group: "daily" },
   {
     label: "صندوق اعلان",
@@ -218,6 +222,7 @@ export const NAV_ITEMS: NavItem[] = [
     module: PermissionModule.SETTINGS,
     group: "daily",
     alwaysAllow: true,
+    featureFlag: "ai_chatbot",
   },
   { label: "نقشه املاک", href: "/map", icon: "MapPin", module: PermissionModule.PROPERTIES, group: "tools" },
   {
@@ -227,11 +232,12 @@ export const NAV_ITEMS: NavItem[] = [
     module: PermissionModule.USERS,
     roles: [UserRole.SUPER_ADMIN],
     group: "tools",
+    featureFlag: "live_location",
   },
   { label: "جستجوی هوشمند", href: "/search", icon: "Search", module: PermissionModule.PROPERTIES, group: "tools" },
   { label: "آرشیو", href: "/archive", icon: "FolderArchive", module: PermissionModule.ACTIVITIES, group: "tools" },
   { label: "گزارش‌ها", href: "/reports", icon: "BarChart3", module: PermissionModule.REPORTS, group: "tools" },
-  { label: "مارکتینگ", href: "/marketing", icon: "Megaphone", module: PermissionModule.MARKETING, group: "tools" },
+  { label: "مارکتینگ", href: "/marketing", icon: "Megaphone", module: PermissionModule.MARKETING, group: "tools", featureFlag: "sms_marketing_basic" },
   { label: "کاربران", href: "/users", icon: "UserCog", module: PermissionModule.USERS, group: "system" },
   {
     label: "مجوزها",
@@ -258,7 +264,7 @@ export const NAV_ITEMS: NavItem[] = [
     group: "system",
   },
   { label: "تنظیمات", href: "/settings", icon: "Settings", module: PermissionModule.SETTINGS, group: "system" },
-  { label: "سطل زباله", href: "/trash", icon: "Trash2", module: PermissionModule.SETTINGS, alwaysAllow: true, group: "system" },
+  { label: "سطل زباله", href: "/trash", icon: "Trash2", module: PermissionModule.SETTINGS, alwaysAllow: true, group: "system", featureFlag: "trash" },
   {
     label: "تاریخچه فایل های حذف شده",
     href: "/admin/deletion-log",
@@ -266,6 +272,7 @@ export const NAV_ITEMS: NavItem[] = [
     module: PermissionModule.USERS,
     roles: [UserRole.SUPER_ADMIN],
     group: "system",
+    featureFlag: "trash",
   },
 
     {
@@ -275,6 +282,7 @@ export const NAV_ITEMS: NavItem[] = [
     module: PermissionModule.REPORTS,
     roles: [UserRole.SUPER_ADMIN],
     group: "system",
+    featureFlag: "activity_log",
   },
 ];
 

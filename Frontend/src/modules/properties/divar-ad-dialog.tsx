@@ -16,6 +16,7 @@ import type { Property } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { buildDivarAdText } from "./divar-ad-text";
+import { FeatureGate } from "@/components/auth/feature-gate";
 
 export interface DivarAdDialogProps {
   property: Property | null;
@@ -64,6 +65,11 @@ export function DivarAdDialog({
         </ResponsiveDialogHeader>
 
         <div className="max-h-[min(64dvh,calc(100dvh-12rem))] space-y-3 overflow-y-auto pe-1">
+          <FeatureGate
+            feature="divar_publish"
+            requiredPlan="enterprise"
+            title="انتشار و آماده‌سازی آگهی دیوار"
+          >
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <label className="text-sm font-medium" htmlFor="divar-ad-title">
@@ -113,6 +119,7 @@ export function DivarAdDialog({
               className="min-h-40 resize-y font-mono text-sm"
             />
           </div>
+          </FeatureGate>
         </div>
 
         <ResponsiveDialogFooter>
