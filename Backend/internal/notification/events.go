@@ -378,3 +378,31 @@ func propertyStatusCopy(status string) (string, string) {
 func persianCount(n int) string {
 	return strconv.Itoa(n)
 }
+
+func LicenseQuotaWarning(recipientIDs []string, metricLabel, dedupeKey string, used, total int64) Event {
+	return Event{
+		Type:       TypeLicenseQuotaWarning,
+		Priority:   PriorityHigh,
+		Title:      "هشدار مصرف سهمیه " + metricLabel,
+		Body:       fmt.Sprintf("مصرف %s به بیش از ۸۰٪ (%d از %d) رسیده است. برای جلوگیری از توقف، بسته شارژ تهیه کنید.", metricLabel, used, total),
+		EntityType: EntitySMS,
+		EntityID:   dedupeKey,
+		Href:       "/settings?tab=subscription",
+		DedupeKey:  dedupeKey,
+		Recipients: recipientIDs,
+	}
+}
+
+func LicenseQuotaExceeded(recipientIDs []string, metricLabel, dedupeKey string, used, total int64) Event {
+	return Event{
+		Type:       TypeLicenseQuotaExceeded,
+		Priority:   PriorityHigh,
+		Title:      "تکمیل سقف سهمیه " + metricLabel,
+		Body:       fmt.Sprintf("سقف سهمیه %s (%d از %d) تکمیل شده و ارسال متوقف گردید. لطفاً بسته شارژ مازاد تهیه کنید.", metricLabel, used, total),
+		EntityType: EntitySMS,
+		EntityID:   dedupeKey,
+		Href:       "/settings?tab=subscription",
+		DedupeKey:  dedupeKey,
+		Recipients: recipientIDs,
+	}
+}

@@ -24,6 +24,8 @@ const (
 	TypeManagerManual         = "manager.manual"
 	TypeManagerKPIBrief       = "manager.kpi_brief"
 	TypeChatMessage           = "chat.message"
+	TypeLicenseQuotaWarning   = "license.quota_warning"
+	TypeLicenseQuotaExceeded  = "license.quota_exceeded"
 )
 
 var AllTypes = []string{
@@ -45,6 +47,8 @@ var AllTypes = []string{
 	TypeManagerManual,
 	TypeManagerKPIBrief,
 	TypeChatMessage,
+	TypeLicenseQuotaWarning,
+	TypeLicenseQuotaExceeded,
 }
 
 const (
