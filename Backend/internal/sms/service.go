@@ -34,6 +34,8 @@ type Service interface {
 	SetActivityLookup(lookup ActivityLookup)
 	CountFailedBetween(ctx context.Context, from, to time.Time) (int64, error)
 	SetActivityRecorder(r ActivityRecorder)
+	SetQuotaConsumer(fn func(ctx context.Context, segments int, hasCustomPanelKey bool) error)
+	HasCustomPanelKey(ctx context.Context) bool
 }
 
 type ActorLookup interface {
@@ -60,8 +62,9 @@ type service struct {
 	users      ActorLookup
 	customers  CustomerLookup
 	activities ActivityLookup
-	notifier   notification.Emitter
-	alog       ActivityRecorder
+	notifier      notification.Emitter
+	alog          ActivityRecorder
+	quotaConsumer func(ctx context.Context, segments int, hasCustomPanelKey bool) error
 }
 
 type staffTarget struct {
@@ -98,6 +101,15 @@ func NewService(repo Repository, client Client, apiKey, baseURL string, defaultT
 
 func (s *service) SetNotifier(n notification.Emitter) {
 	s.notifier = n
+}
+
+func (s *service) SetQuotaConsumer(fn func(ctx context.Context, segments int, hasCustomPanelKey bool) error) {
+	s.quotaConsumer = fn
+}
+
+func (s *service) HasCustomPanelKey(ctx context.Context) bool {
+	st, err := s.getOrDefaultSettings(ctx)
+	return err == nil && st != nil && strings.TrimSpace(st.APIKey) != ""
 }
 
 func (s *service) SetCustomerLookup(lookup CustomerLookup) {
@@ -760,8 +772,23 @@ func (s *service) ScheduleAppointment(ctx context.Context, req ScheduleAppointme
 	if !st.Enabled {
 		return nil, errormap.New(400, "ارسال پیامک غیرفعال است", errormap.ErrValidation)
 	}
+	if s.quotaConsumer != nil {
+		if err := s.quotaConsumer(ctx, 1, strings.TrimSpace(st.APIKey) != ""); err != nil {
+			return nil, err
+		}
+	}
 	if s.resolveAPIKey(st) == "" {
 		return nil, errormap.New(400, "کلید API پیامک تنظیم نشده است", errormap.ErrValidation)
+	}
+	if s.quotaConsumer != nil {
+		// Estimate 1 segment per recipient (customer + optional second party + staff).
+		est := 2
+		if req.SecondPartyMobile != "" || req.SecondPartyCustomerID != "" {
+			est = 3
+		}
+		if err := s.quotaConsumer(ctx, est, strings.TrimSpace(st.APIKey) != ""); err != nil {
+			return nil, err
+		}
 	}
 	mobile := NormalizeIranMobile(req.Mobile)
 	var primaryOwnerConsultantID string
@@ -1193,6 +1220,11 @@ func (s *service) RetryLog(ctx context.Context, logID string) (*LogResponse, err
 	}
 	if !st.Enabled {
 		return nil, errormap.New(400, "ارسال پیامک غیرفعال است", errormap.ErrValidation)
+	}
+	if s.quotaConsumer != nil {
+		if err := s.quotaConsumer(ctx, 1, strings.TrimSpace(st.APIKey) != ""); err != nil {
+			return nil, err
+		}
 	}
 
 	// Preserve original template + params (customer vs staff).

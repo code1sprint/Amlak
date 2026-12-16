@@ -6,6 +6,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/soheil/amlak/backend/internal/chat"
 	"github.com/soheil/amlak/backend/internal/deal"
+	"github.com/soheil/amlak/backend/internal/license"
 	"github.com/soheil/amlak/backend/internal/livelocation"
 	"github.com/soheil/amlak/backend/internal/permission"
 	"github.com/soheil/amlak/backend/pkg/middleware"
@@ -57,6 +58,15 @@ func (a *App) registerRoutes() {
 
 	protected := api.Group("")
 	protected.Use(middleware.JWTAuth(a.JWT, a.AuthService, a.AuthService))
+	if a.LicenseService != nil {
+		protected.Use(license.RequireWritableSubscription(a.LicenseService))
+	}
+
+	if a.LicenseHandler != nil {
+		licGroup := protected.Group("/license")
+		licGroup.GET("/status", a.LicenseHandler.GetStatus)
+		licGroup.POST("/refresh", a.LicenseHandler.Refresh)
+	}
 
 	authProtected := protected.Group("/auth")
 	a.AuthHandler.RegisterProtectedRoutes(authProtected)
@@ -85,9 +95,10 @@ func (a *App) registerRoutes() {
 	customers.PATCH("/:id/status", a.CustomerHandler.UpdateStatus, middleware.RequirePermission(a.PermissionService, permission.ModuleCustomers, permission.ActionUpdate))
 	customers.DELETE("/:id", a.CustomerHandler.Delete, middleware.RequirePermission(a.PermissionService, permission.ModuleCustomers, permission.ActionUpdate))
 
-	leads := protected.Group("/leads")
+	leads := protected.Group("/leads", license.RequireFeature(a.LicenseService, license.FeatureLeadFollowup))
 	leads.GET("", a.LeadHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionView))
 	leads.POST("/:id/match", a.MatchHandler.Suggest,
+		license.RequireFeature(a.LicenseService, license.FeatureSmartMatching),
 		middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionView),
 		middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView),
 	)
@@ -95,7 +106,7 @@ func (a *App) registerRoutes() {
 	leads.POST("", a.LeadHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionCreate))
 	leads.PUT("/:id", a.LeadHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleLeads, permission.ActionUpdate))
 
-	activities := protected.Group("/activities")
+	activities := protected.Group("/activities", license.RequireFeature(a.LicenseService, license.FeatureLeadFollowup))
 	activities.POST("/ai-analyze", a.ActivityHandler.AnalyzeNote, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionUpdate))
 	activities.GET("/ai-prioritize", a.ActivityHandler.PrioritizeWorkbench, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionView))
 	activities.GET("/:id/pre-call-briefing", a.ActivityHandler.GetPreCallBriefing, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionView))
@@ -106,7 +117,7 @@ func (a *App) registerRoutes() {
 	activities.PUT("/:id", a.ActivityHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionUpdate))
 	activities.DELETE("/:id", a.ActivityHandler.Delete, middleware.RequirePermission(a.PermissionService, permission.ModuleActivities, permission.ActionDelete))
 
-	deals := protected.Group("/deals")
+	deals := protected.Group("/deals", license.RequireFeature(a.LicenseService, license.FeatureDealsCommission))
 	deals.GET("/stats/summary", a.DealHandler.Stats, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionView))
 	deals.GET("", a.DealHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionView))
 	deals.POST("", a.DealHandler.Create, middleware.RequirePermission(a.PermissionService, permission.ModuleDeals, permission.ActionCreate))
@@ -119,10 +130,10 @@ func (a *App) registerRoutes() {
 
 	reports := protected.Group("/reports")
 	reports.GET("/kpi", a.KPIHandler.Get, middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionView))
-	reports.GET("/activity-logs/meta", a.ActivityLogHandler.Meta, middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionView))
-	reports.GET("/activity-logs/export", a.ActivityLogHandler.Export, middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionExport))
-	reports.GET("/activity-logs", a.ActivityLogHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionView))
-	reports.GET("/activity-logs/:id", a.ActivityLogHandler.GetByID, middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionView))
+	reports.GET("/activity-logs/meta", a.ActivityLogHandler.Meta, license.RequireFeature(a.LicenseService, license.FeatureActivityLog), middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionView))
+	reports.GET("/activity-logs/export", a.ActivityLogHandler.Export, license.RequireFeature(a.LicenseService, license.FeatureActivityLog), middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionExport))
+	reports.GET("/activity-logs", a.ActivityLogHandler.List, license.RequireFeature(a.LicenseService, license.FeatureActivityLog), middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionView))
+	reports.GET("/activity-logs/:id", a.ActivityLogHandler.GetByID, license.RequireFeature(a.LicenseService, license.FeatureActivityLog), middleware.RequirePermission(a.PermissionService, permission.ModuleReports, permission.ActionView))
 
 	properties := protected.Group("/properties")
 	properties.GET("", a.PropertyHandler.List, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionView))
@@ -138,12 +149,12 @@ func (a *App) registerRoutes() {
 	properties.PATCH("/:id/publish-to-site", a.PropertyHandler.TogglePublishToSite, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionUpdate))
 	properties.DELETE("/:id", a.PropertyHandler.Delete, middleware.RequirePermission(a.PermissionService, permission.ModuleProperties, permission.ActionDelete))
 
-	trashGroup := protected.Group("/trash")
+	trashGroup := protected.Group("/trash", license.RequireFeature(a.LicenseService, license.FeatureTrash))
 	trashGroup.GET("", a.TrashHandler.ListTrash)
 	trashGroup.POST("/:entityType/:id/restore", a.TrashHandler.Restore)
 	trashGroup.DELETE("/:entityType/:id", a.TrashHandler.Purge)
 
-	adminDeletion := protected.Group("/admin/deletion-log")
+	adminDeletion := protected.Group("/admin/deletion-log", license.RequireFeature(a.LicenseService, license.FeatureTrash))
 	adminDeletion.GET("", a.TrashHandler.ListDeletionLog)
 	adminDeletion.POST("/:entityType/:id/recover", a.TrashHandler.AdminRecover)
 	adminDeletion.DELETE("/:entityType/:id", a.TrashHandler.AdminHardDelete)
@@ -181,7 +192,7 @@ func (a *App) registerRoutes() {
 	// Favicon upload is SUPER_ADMIN-only (enforced inside agency service).
 	agency.POST("/favicon", a.AgencyHandler.UploadFavicon)
 
-	landingGroup := protected.Group("/landing")
+	landingGroup := protected.Group("/landing", license.RequireFeature(a.LicenseService, license.FeatureLandingSite))
 	landingGroup.PUT("", a.LandingHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleSettings, permission.ActionUpdate))
 	landingGroup.POST("/media", a.LandingHandler.UploadMedia, middleware.RequirePermission(a.PermissionService, permission.ModuleSettings, permission.ActionUpdate))
 
@@ -192,7 +203,7 @@ func (a *App) registerRoutes() {
 	securityGroup.PUT("", a.SecurityHandler.Update, middleware.RequirePermission(a.PermissionService, permission.ModuleSettings, permission.ActionUpdate))
 
 	// SMS panel (sms.ir): settings/credit are SUPER_ADMIN-only inside the service.
-	smsGroup := protected.Group("/sms")
+	smsGroup := protected.Group("/sms", license.RequireFeature(a.LicenseService, license.FeatureSMSAutomation))
 	smsGroup.GET("/settings", a.SMSHandler.GetSettings)
 	smsGroup.PUT("/settings", a.SMSHandler.UpdateSettings)
 	smsGroup.GET("/credit", a.SMSHandler.GetCredit)
@@ -211,7 +222,7 @@ func (a *App) registerRoutes() {
 		notes.GET("/preferences", a.NotificationHandler.GetPreferences)
 		notes.PUT("/preferences", a.NotificationHandler.UpdatePreferences)
 		notes.GET("/vapid-public-key", a.NotificationHandler.VAPIDPublic)
-		notes.POST("/push-subscribe", a.NotificationHandler.SubscribePush)
+		notes.POST("/push-subscribe", a.NotificationHandler.SubscribePush, license.RequireFeature(a.LicenseService, license.FeaturePushNotifications))
 		notes.DELETE("/push-subscribe", a.NotificationHandler.UnsubscribePush)
 		notes.GET("/manual-quota", a.NotificationHandler.ManualQuota)
 		notes.POST("/manual", a.NotificationHandler.SendManual)
@@ -221,7 +232,7 @@ func (a *App) registerRoutes() {
 
 	// Staff CRM assistant — JWT scoped; tools enforce ownership via CRM services.
 	if a.AssistantHandler != nil {
-		asst := protected.Group("/assistant")
+		asst := protected.Group("/assistant", license.RequireFeature(a.LicenseService, license.FeatureAIChatbot))
 		asst.POST("/threads", a.AssistantHandler.CreateThread)
 		asst.GET("/threads", a.AssistantHandler.ListThreads)
 		asst.GET("/threads/:id/messages", a.AssistantHandler.ListMessages)
@@ -230,11 +241,11 @@ func (a *App) registerRoutes() {
 
 	// Staff live location: self enable/status for all roles; manager dashboard APIs are SUPER_ADMIN-gated in service.
 	if a.LiveLocationHandler != nil {
-		liveLoc := protected.Group("/live-location")
+		liveLoc := protected.Group("/live-location", license.RequireFeature(a.LicenseService, license.FeatureLiveLocation))
 		a.LiveLocationHandler.RegisterRoutes(liveLoc)
 
 		// WS must not use JWT middleware (browser cannot send Authorization header on upgrade).
-		liveLocWS := api.Group("/live-location")
+		liveLocWS := api.Group("/live-location", license.RequireFeature(a.LicenseService, license.FeatureLiveLocation))
 		liveLocWS.Use(livelocation.AttachWSAuth(&livelocation.WSAuth{
 			JWT:            a.JWT,
 			Sessions:       a.AuthService,
@@ -264,7 +275,7 @@ func (a *App) registerRoutes() {
 	}
 
 	// Marketing module (SMS Campaigns, Templates, Reports)
-	marketingGroup := protected.Group("/marketing")
+	marketingGroup := protected.Group("/marketing", license.RequireFeature(a.LicenseService, license.FeatureSMSMarketingBasic))
 	marketingGroup.GET("/stats", a.MarketingHandler.GetStats, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionView))
 	marketingGroup.GET("/credit", a.MarketingHandler.GetCredit, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionView))
 	marketingGroup.GET("/lines", a.MarketingHandler.GetLines, middleware.RequirePermission(a.PermissionService, permission.ModuleMarketing, permission.ActionView))

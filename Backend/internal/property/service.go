@@ -54,6 +54,7 @@ type Service interface {
 	SetLandingSynchronizer(sync LandingSynchronizer)
 	SetActivityRecorder(r ActivityRecorder)
 	SetEmbedder(e Embedder)
+	SetVIPFeatureChecker(fn func() bool)
 	BackfillEmbeddings(ctx context.Context, req BackfillEmbeddingsRequest) (*BackfillEmbeddingsResponse, error)
 	Repo() Repository
 }
@@ -71,6 +72,7 @@ type service struct {
 	landingSync LandingSynchronizer
 	alog        ActivityRecorder
 	embedder    Embedder
+	vipChecker  func() bool
 }
 
 func NewService(repo Repository, customers CustomerChecker, store storage.Store) Service {
@@ -670,6 +672,10 @@ func (s *service) validateCreateRequired(req CreatePropertyRequest) error {
 	return nil
 }
 
+func (s *service) SetVIPFeatureChecker(fn func() bool) {
+	s.vipChecker = fn
+}
+
 func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*PropertyResponse, error) {
 	ownerID, err := s.resolveOwnerID(ctx, req)
 	if err != nil {
@@ -732,6 +738,10 @@ func (s *service) Create(ctx context.Context, req CreatePropertyRequest) (*Prope
 	code, err = s.allocateUniqueCode(ctx, code)
 	if err != nil {
 		return nil, err
+	}
+
+	if (strings.EqualFold(strings.TrimSpace(req.FileOwnership), FileOwnershipConsultant) || req.IsConfidential) && s.vipChecker != nil && !s.vipChecker() {
+		return nil, errormap.New(403, "قابلیت فایل‌های شخصی و VIP در پلن فعلی شما فعال نیست", errormap.ErrForbidden)
 	}
 
 	fileOwnership, isConfidential, followerIDs := NormalizeOwnershipRules(
@@ -1471,6 +1481,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdatePropertyReque
 		}
 		if req.IsConfidential != nil {
 			nextConfidential = *req.IsConfidential
+		}
+		if (strings.EqualFold(strings.TrimSpace(nextOwnership), FileOwnershipConsultant) || nextConfidential) && s.vipChecker != nil && !s.vipChecker() {
+			return nil, errormap.New(403, "قابلیت فایل‌های شخصی و VIP در پلن فعلی شما فعال نیست", errormap.ErrForbidden)
 		}
 		if req.FollowerIDs != nil {
 			nextFollowers = req.FollowerIDs

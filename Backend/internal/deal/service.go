@@ -65,19 +65,21 @@ type Service interface {
 	SetNotifier(n notification.Emitter)
 	CountCancelledBetween(ctx context.Context, from, to time.Time) (int64, error)
 	SetActivityRecorder(r ActivityRecorder)
+	SetContractFeatureChecker(fn func() bool)
 	Repo() Repository
 }
 
 type service struct {
-	repo       Repository
-	customers  CustomerFacade
-	properties PropertyFacade
-	leads      LeadFacade
-	store      storage.Store
-	perms      PermissionChecker
-	users      UserLookup
-	notifier   notification.Emitter
-	alog       ActivityRecorder
+	repo            Repository
+	customers       CustomerFacade
+	properties      PropertyFacade
+	leads           LeadFacade
+	store           storage.Store
+	perms           PermissionChecker
+	users           UserLookup
+	notifier        notification.Emitter
+	alog            ActivityRecorder
+	contractChecker func() bool
 }
 
 func NewService(repo Repository, customers CustomerFacade, properties PropertyFacade, leads LeadFacade, store storage.Store, perms PermissionChecker) Service {
@@ -222,6 +224,10 @@ func (s *service) leadCtx(ctx context.Context) context.Context {
 	return requestctx.WithBypassOwnership(ctx)
 }
 
+func (s *service) SetContractFeatureChecker(fn func() bool) {
+	s.contractChecker = fn
+}
+
 func (s *service) Create(ctx context.Context, req CreateDealRequest) (*DealResponse, error) {
 	now := time.Now().UTC()
 	dealType := strings.TrimSpace(req.Type)
@@ -273,6 +279,9 @@ func (s *service) Create(ctx context.Context, req CreateDealRequest) (*DealRespo
 	}
 	if err := applyCommissionInput(&d.Commission, req.Commission); err != nil {
 		return nil, err
+	}
+	if req.Contract != nil && s.contractChecker != nil && !s.contractChecker() {
+		return nil, errormap.New(403, "مدیریت قراردادها در پلن فعلی شما فعال نیست", errormap.ErrForbidden)
 	}
 	if err := applyContractInput(&d.Contract, req.Contract); err != nil {
 		return nil, err
@@ -442,6 +451,9 @@ func (s *service) Update(ctx context.Context, id string, req UpdateDealRequest) 
 		}
 	}
 	if req.Contract != nil {
+		if s.contractChecker != nil && !s.contractChecker() {
+			return nil, errormap.New(403, "مدیریت قراردادها در پلن فعلی شما فعال نیست", errormap.ErrForbidden)
+		}
 		if err := applyContractInput(&d.Contract, req.Contract); err != nil {
 			return nil, err
 		}

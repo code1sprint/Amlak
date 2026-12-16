@@ -36,16 +36,22 @@ type Service interface {
 	ListMessages(ctx context.Context, threadID string) (*MessageListResponse, error)
 	SendMessage(ctx context.Context, threadID string, req SendMessageRequest) (*SendMessageResponse, error)
 	EnsureIndexes(ctx context.Context) error
+	SetQuotaConsumer(fn func(ctx context.Context, messages int) error)
 }
 
 type service struct {
-	repo    Repository
-	ai      TurnClient
-	catalog Catalog
+	repo          Repository
+	ai            TurnClient
+	catalog       Catalog
+	quotaConsumer func(ctx context.Context, messages int) error
 }
 
 func NewService(repo Repository, ai TurnClient, catalog Catalog) Service {
 	return &service{repo: repo, ai: ai, catalog: catalog}
+}
+
+func (s *service) SetQuotaConsumer(fn func(ctx context.Context, messages int) error) {
+	s.quotaConsumer = fn
 }
 
 func (s *service) EnsureIndexes(ctx context.Context) error {
@@ -128,6 +134,12 @@ func (s *service) SendMessage(ctx context.Context, threadID string, req SendMess
 	thread, err := s.repo.GetThread(ctx, userID, threadID)
 	if err != nil {
 		return nil, err
+	}
+
+	if s.quotaConsumer != nil {
+		if err := s.quotaConsumer(ctx, 1); err != nil {
+			return nil, err
+		}
 	}
 
 	userMsg := &Message{

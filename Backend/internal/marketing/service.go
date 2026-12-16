@@ -41,6 +41,8 @@ type Service interface {
 	SeedDefaultTemplates(ctx context.Context) error
 	SetGlobalSMSProvider(provider GlobalSMSProviderFunc)
 	SetExcludedTemplateIDsProvider(provider ExcludedTemplateIDsProviderFunc)
+	SetLicenseHooks(quotaFn func(ctx context.Context, segments int, hasCustomPanelKey bool) error, advancedFn func() bool)
+	HasCustomPanelKey(ctx context.Context) bool
 
 	// Overall Stats & Settings
 	GetStats(ctx context.Context) (*StatsResponse, error)
@@ -83,6 +85,8 @@ type service struct {
 	userLookup                  user.Service
 	globalSMSProvider           GlobalSMSProviderFunc
 	excludedTemplateIDsProvider ExcludedTemplateIDsProviderFunc
+	quotaConsumer               func(ctx context.Context, segments int, hasCustomPanelKey bool) error
+	advancedFeatureChecker      func() bool
 	activeLocks                 sync.Map // campaignID -> bool (guards against concurrent send/retry)
 	userLastSend                sync.Map // userID -> time.Time
 	idempotencyKeys             sync.Map // userID:key -> time.Time
@@ -99,6 +103,20 @@ func (s *service) SetGlobalSMSProvider(provider GlobalSMSProviderFunc) {
 
 func (s *service) SetExcludedTemplateIDsProvider(provider ExcludedTemplateIDsProviderFunc) {
 	s.excludedTemplateIDsProvider = provider
+}
+
+func (s *service) SetLicenseHooks(quotaFn func(ctx context.Context, segments int, hasCustomPanelKey bool) error, advancedFn func() bool) {
+	s.quotaConsumer = quotaFn
+	s.advancedFeatureChecker = advancedFn
+}
+
+func (s *service) HasCustomPanelKey(ctx context.Context) bool {
+	if dbSettings, err := s.repo.GetSettings(ctx); err == nil && dbSettings != nil {
+		if strings.TrimSpace(dbSettings.APIKey) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func NewService(repo Repository, smsClient SMSClient, cfg config.MarketingConfig, userLookup user.Service) Service {
@@ -556,10 +574,18 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 	if err := validateScheduledTime(req.SendDateTime); err != nil {
 		return nil, err
 	}
+	if req.SendDateTime != nil && s.advancedFeatureChecker != nil && !s.advancedFeatureChecker() {
+		return nil, errormap.New(403, "زمان‌بندی کمپین پیامکی در پلن سازمانی (Enterprise) فعال است", errormap.ErrForbidden)
+	}
 
 	apiKey, _, _ := s.resolveCredentials(ctx)
 	if apiKey == "" {
 		return nil, errormap.New(400, "کلید API سامانه پیامک تنظیم نشده است", errormap.ErrValidation)
+	}
+	if s.quotaConsumer != nil {
+		if err := s.quotaConsumer(ctx, len(req.Recipients), s.HasCustomPanelKey(ctx)); err != nil {
+			return nil, err
+		}
 	}
 
 	excluded := s.getExcludedTemplateIDs(ctx)
@@ -902,6 +928,9 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 }
 
 func (s *service) SendLikeToLike(ctx context.Context, req SendLikeToLikeRequest) (*CampaignDetailResponse, error) {
+	if s.advancedFeatureChecker != nil && !s.advancedFeatureChecker() {
+		return nil, errormap.New(403, "ارسال پیامک پیشرفته در پلن سازمانی (Enterprise) فعال است", errormap.ErrForbidden)
+	}
 	return nil, errormap.New(400, "ارسال پیامک با متن دلخواه غیرفعال شده است. لطفاً از ارسال کمپین با قالب‌های تاییدشده sms.ir استفاده کنید", errormap.ErrValidation)
 }
 

@@ -41,12 +41,14 @@ type Service interface {
 	// ScrubPasswordPlain removes recoverable plaintext from SUPER_ADMIN accounts only.
 	ScrubPasswordPlain(ctx context.Context) (int, error)
 	SetPolicy(policy security.Service)
+	SetCapacityChecker(fn func(context.Context) error)
 }
 
 type service struct {
-	repo   Repository
-	store  storage.Store
-	policy security.Service
+	repo            Repository
+	store           storage.Store
+	policy          security.Service
+	capacityChecker func(context.Context) error
 }
 
 func NewService(repo Repository, store storage.Store) Service {
@@ -55,6 +57,10 @@ func NewService(repo Repository, store storage.Store) Service {
 
 func (s *service) SetPolicy(policy security.Service) {
 	s.policy = policy
+}
+
+func (s *service) SetCapacityChecker(fn func(context.Context) error) {
+	s.capacityChecker = fn
 }
 
 func (s *service) toResp(ctx context.Context, u *User) *UserResponse {
@@ -173,6 +179,12 @@ func (s *service) Create(ctx context.Context, req CreateUserRequest) (*UserRespo
 	callerRole := requestctx.UserRole(ctx)
 	if req.Role == RoleSuperAdmin && callerRole != RoleSuperAdmin {
 		return nil, errormap.New(403, "only SUPER_ADMIN can create SUPER_ADMIN users", errormap.ErrForbidden)
+	}
+
+	if s.capacityChecker != nil {
+		if err := s.capacityChecker(ctx); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := s.validatePassword(ctx, req.Password); err != nil {
@@ -350,6 +362,11 @@ func (s *service) UpdateStatus(ctx context.Context, id string, isActive bool) (*
 	}
 	if err := s.validateStatusChange(ctx, requestctx.UserID(ctx), u, isActive); err != nil {
 		return nil, err
+	}
+	if isActive && s.capacityChecker != nil {
+		if err := s.capacityChecker(ctx); err != nil {
+			return nil, err
+		}
 	}
 	u.IsActive = isActive
 	if err := s.repo.Update(ctx, u); err != nil {

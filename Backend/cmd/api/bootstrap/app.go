@@ -22,6 +22,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/kpi"
 	"github.com/soheil/amlak/backend/internal/landing"
 	"github.com/soheil/amlak/backend/internal/lead"
+	"github.com/soheil/amlak/backend/internal/license"
 	"github.com/soheil/amlak/backend/internal/livelocation"
 	"github.com/soheil/amlak/backend/internal/location"
 	"github.com/soheil/amlak/backend/internal/marketing"
@@ -95,6 +96,8 @@ type App struct {
 	ChatHub             *chat.Hub
 	MarketingHandler    *marketing.Handler
 	MarketingService    marketing.Service
+	LicenseHandler      *license.Handler
+	LicenseService      license.Service
 
 	purgeCancel               context.CancelFunc
 	smsWorkerCancel           context.CancelFunc
@@ -104,6 +107,7 @@ type App struct {
 	notifyDigestCancel        context.CancelFunc
 	notifyKPIBriefCancel      context.CancelFunc
 	liveLocationCleanupCancel context.CancelFunc
+	licenseCancel             context.CancelFunc
 
 	kpiBriefPoll time.Duration
 }
@@ -527,6 +531,44 @@ func NewApp(ctx context.Context) (*App, error) {
 	e.HidePort = true
 	e.Validator = validator.New()
 
+	var licenseRepo license.Repository
+	if mongoDB != nil {
+		licenseRepo = license.NewMongoRepository(mongoDB.Database)
+	} else {
+		licenseRepo = license.NewMemoryRepository()
+	}
+	var licenseClient license.ControlClient
+	if cfg.License.IsConfigured() {
+		licenseClient = license.NewControlClient(cfg.License.ControlPlaneURL, cfg.License.InstanceID, cfg.License.InstanceKey)
+	}
+	licenseService := license.NewService(cfg.License, licenseRepo, licenseClient, log)
+	if mongoDB != nil {
+		licenseService.SetStatsProvider(license.NewMongoStatsProvider(mongoDB.Database))
+	}
+	if notifyService != nil {
+		licenseService.SetNotifier(notifyService)
+	}
+	licenseService.SetCustomSMSChecker(func(c context.Context) bool {
+		return smsService.HasCustomPanelKey(c) || marketingService.HasCustomPanelKey(c)
+	})
+	_ = licenseService.LoadCached(ctx)
+	licenseHandler := license.NewHandler(licenseService)
+
+	userService.SetCapacityChecker(licenseService.CheckUserCapacity)
+	dealService.SetContractFeatureChecker(func() bool {
+		return licenseService.HasFeature(license.FeatureContracts)
+	})
+	propertyService.SetVIPFeatureChecker(func() bool {
+		return licenseService.HasFeature(license.FeatureVIPFiles)
+	})
+	smsService.SetQuotaConsumer(licenseService.ConsumeSMSQuota)
+	marketingService.SetLicenseHooks(licenseService.ConsumeSMSQuota, func() bool {
+		return licenseService.HasFeature(license.FeatureSMSMarketingAdvanced)
+	})
+	if assistantService != nil {
+		assistantService.SetQuotaConsumer(licenseService.ConsumeChatbotQuota)
+	}
+
 	app := &App{
 		Config:              cfg,
 		Log:                 log,
@@ -577,6 +619,8 @@ func NewApp(ctx context.Context) (*App, error) {
 		ChatHub:             chatHub,
 		MarketingHandler:    marketingHandler,
 		MarketingService:    marketingService,
+		LicenseHandler:      licenseHandler,
+		LicenseService:      licenseService,
 		kpiBriefPoll:        cfg.AI.KPIBriefPoll,
 	}
 
@@ -587,6 +631,9 @@ func NewApp(ctx context.Context) (*App, error) {
 	app.startMarketingScheduler()
 	app.startNotificationWorkers()
 	app.startLiveLocationCleanupJob()
+	if app.LicenseService != nil {
+		app.licenseCancel = app.LicenseService.StartWorkers(context.Background())
+	}
 
 	return app, nil
 }
@@ -686,6 +733,9 @@ func (a *App) Close(ctx context.Context) error {
 	}
 	if a.liveLocationCleanupCancel != nil {
 		a.liveLocationCleanupCancel()
+	}
+	if a.licenseCancel != nil {
+		a.licenseCancel()
 	}
 
 	var firstErr error
