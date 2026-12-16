@@ -25,6 +25,24 @@ type Config struct {
 	AI        AIConfig
 	Marketing MarketingConfig
 	IndexNow  IndexNowConfig
+	License   LicenseConfig
+}
+
+// LicenseConfig configures the KaraPardaz Control Plane license & heartbeat client.
+// When ControlPlaneURL or InstanceID is empty, enforcement runs in disabled/dev mode.
+type LicenseConfig struct {
+	ControlPlaneURL   string
+	InstanceID        string
+	InstanceKey       string
+	PublicKeyPEM      string
+	RefreshInterval   time.Duration
+	HeartbeatInterval time.Duration
+	CRMVersion        string
+	FailClosed        bool
+}
+
+func (l LicenseConfig) IsConfigured() bool {
+	return strings.TrimSpace(l.ControlPlaneURL) != "" && strings.TrimSpace(l.InstanceID) != ""
 }
 
 // IndexNowConfig notifies Bing/Yandex/etc when public listing URLs change.
@@ -338,6 +356,7 @@ func Load(envFiles ...string) (*Config, error) {
 			Key:    strings.TrimSpace(os.Getenv("INDEXNOW_KEY")),
 			Origin: getEnv("PUBLIC_SITE_ORIGIN", "https://amlakepaliz.ir"),
 		},
+		License: loadLicenseConfig(),
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -415,4 +434,27 @@ func getEnvAny(keys []string, fallback string) string {
 		}
 	}
 	return fallback
+}
+
+func loadLicenseConfig() LicenseConfig {
+	refreshInterval, err := time.ParseDuration(getEnv("LICENSE_REFRESH_INTERVAL", "15m"))
+	if err != nil || refreshInterval <= 0 {
+		refreshInterval = 15 * time.Minute
+	}
+	heartbeatInterval, err := time.ParseDuration(getEnv("HEARTBEAT_INTERVAL", "15m"))
+	if err != nil || heartbeatInterval <= 0 {
+		heartbeatInterval = 15 * time.Minute
+	}
+	pubPEM := strings.TrimSpace(os.Getenv("LICENSE_ED25519_PUBLIC_KEY"))
+	pubPEM = strings.ReplaceAll(pubPEM, `\n`, "\n")
+	return LicenseConfig{
+		ControlPlaneURL:   strings.TrimRight(strings.TrimSpace(os.Getenv("CONTROL_PLANE_URL")), "/"),
+		InstanceID:        strings.TrimSpace(os.Getenv("INSTANCE_ID")),
+		InstanceKey:       strings.TrimSpace(os.Getenv("INSTANCE_KEY")),
+		PublicKeyPEM:      pubPEM,
+		RefreshInterval:   refreshInterval,
+		HeartbeatInterval: heartbeatInterval,
+		CRMVersion:        getEnv("CRM_VERSION", "1.0.0"),
+		FailClosed:        strings.EqualFold(getEnv("LICENSE_FAIL_CLOSED", "false"), "true"),
+	}
 }
