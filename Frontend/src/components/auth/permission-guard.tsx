@@ -8,6 +8,7 @@ import { resolveRouteAccess } from "@/lib/route-access";
 import { usePermissionStore } from "@/store/permission-store";
 import { useUserStore } from "@/store/user-store";
 import { useLicenseStore } from "@/store/license-store";
+import { hasLicenseFeature } from "@/lib/license-helpers";
 import { LoadingScreen } from "@/components/auth/loading-screen";
 import { FeatureGate } from "@/components/auth/feature-gate";
 
@@ -23,7 +24,7 @@ export function PermissionGuard({ children }: { children: React.ReactNode }) {
   const hasPermission = usePermissionStore((s) => s.hasPermission);
   const permissions = usePermissionStore((s) => s.permissions);
   const activeRole = usePermissionStore((s) => s.activeRole);
-  const hasLicenseFeature = useLicenseStore((s) => s.hasFeature);
+  const licenseStatus = useLicenseStore((s) => s.status);
   const licenseLoaded = useLicenseStore((s) => s.loaded);
 
   const rule = React.useMemo(() => resolveRouteAccess(pathname), [pathname]);
@@ -62,7 +63,11 @@ export function PermissionGuard({ children }: { children: React.ReactNode }) {
     return <LoadingScreen label="در حال انتقال به داشبورد…" />;
   }
 
-  if (licenseLoaded && rule?.featureFlag && !hasLicenseFeature(rule.featureFlag)) {
+  if (
+    licenseLoaded &&
+    rule?.featureFlag &&
+    !hasLicenseFeature(licenseStatus, rule.featureFlag)
+  ) {
     return (
       <FeatureGate
         feature={rule.featureFlag}

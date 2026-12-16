@@ -72,6 +72,8 @@ import { NotificationPrefsForm } from "@/modules/settings/notification-prefs-for
 import { LocationSettingsForm } from "@/modules/settings/location-settings-form";
 import { SubscriptionSettingsTab } from "@/modules/settings/subscription-settings-tab";
 import { FeatureGate } from "@/components/auth/feature-gate";
+import { useLicenseStore } from "@/store/license-store";
+import { hasLicenseFeature } from "@/lib/license-helpers";
 import { SparklesIcon } from "lucide-react";
 import * as securityPolicyService from "@/services/security-policy-service";
 import type { SecurityPolicy } from "@/types";
@@ -124,12 +126,18 @@ export default function SettingsPage() {
     PermissionModule.SETTINGS,
     PermissionAction.VIEW,
   );
+  const licenseStatus = useLicenseStore((s) => s.status);
 
   const visibleTabs = ALL_TABS.filter((tab) => {
-    if (tab.value === "sms" || tab.value === "subscription") return isSuperAdmin;
+    if (tab.value === "subscription") return isSuperAdmin;
+    if (tab.value === "sms") {
+      return isSuperAdmin && hasLicenseFeature(licenseStatus, "sms_automation");
+    }
+    if (tab.value === "landing") {
+      return canViewSystemSettings && hasLicenseFeature(licenseStatus, "landing_site");
+    }
     if (
       tab.value === "agency" ||
-      tab.value === "landing" ||
       tab.value === "org-security"
     ) {
       return canViewSystemSettings;

@@ -23,6 +23,7 @@ import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
 import { useChatStore } from "@/store/chat-store";
 import { useLicenseStore } from "@/store/license-store";
+import { hasLicenseFeature } from "@/lib/license-helpers";
 import {
   Collapsible,
   CollapsibleContent,
@@ -424,12 +425,19 @@ function NavList({
   const hasPermission = usePermissionStore((s) => s.hasPermission);
   const currentUser = useUserStore((s) => s.currentUser);
   const totalUnread = useChatStore((s) => s.totalUnread);
-  const hasLicenseFeature = useLicenseStore((s) => s.hasFeature);
+  const licenseStatus = useLicenseStore((s) => s.status);
 
   const items = React.useMemo(
     () =>
       NAV_ITEMS.filter((item) => {
         if (item.hideFromSidebar) return false;
+        if (
+          licenseStatus?.configured &&
+          item.featureFlag &&
+          !hasLicenseFeature(licenseStatus, item.featureFlag)
+        ) {
+          return false;
+        }
         if (
           item.alwaysAllow ||
           item.href === "/dashboard" ||
@@ -447,7 +455,7 @@ function NavList({
         }
         return true;
       }),
-    [activeRole, permissions, hasPermission, currentUser],
+    [activeRole, permissions, hasPermission, currentUser, licenseStatus],
   );
 
   const groups = React.useMemo(
@@ -566,11 +574,9 @@ function NavList({
                       active={item.href === activeHref}
                       collapsed={collapsed}
                       badge={
-                        item.featureFlag && !hasLicenseFeature(item.featureFlag)
-                          ? "ارتقا"
-                          : item.href === "/chat" && totalUnread > 0
-                            ? String(totalUnread)
-                            : item.badge
+                        item.href === "/chat" && totalUnread > 0
+                          ? String(totalUnread)
+                          : item.badge
                       }
                       onNavigate={onNavigate}
                     />
