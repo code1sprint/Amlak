@@ -160,7 +160,7 @@ func (a *App) registerRoutes() {
 	adminDeletion.DELETE("/:entityType/:id", a.TrashHandler.AdminHardDelete)
 
 	if a.AIUsageHandler != nil {
-		adminAIUsage := protected.Group("/admin/ai-usage")
+		adminAIUsage := protected.Group("/admin/ai-usage", license.RequireFeature(a.LicenseService, license.FeatureAIChatbot))
 		adminAIUsage.GET("/credit", a.AIUsageHandler.GetCredit)
 		adminAIUsage.GET("/summary", a.AIUsageHandler.GetSummary)
 		adminAIUsage.GET("/transactions", a.AIUsageHandler.GetTransactions)

@@ -254,6 +254,7 @@ export const NAV_ITEMS: NavItem[] = [
     module: PermissionModule.REPORTS,
     roles: [UserRole.SUPER_ADMIN],
     group: "system",
+    featureFlag: "ai_chatbot",
   },
   {
     label: "پشتیبانی",
