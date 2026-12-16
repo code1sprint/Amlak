@@ -21,17 +21,23 @@ type Repository interface {
 	TouchThread(ctx context.Context, userID, threadID, title string) error
 	InsertMessage(ctx context.Context, m *Message) error
 	ListMessages(ctx context.Context, userID, threadID string, limit int) ([]*Message, error)
+	InsertAction(ctx context.Context, a *ActionProposal) error
+	GetAction(ctx context.Context, userID, actionID string) (*ActionProposal, error)
+	ListActionsByThread(ctx context.Context, userID, threadID string) ([]*ActionProposal, error)
+	UpdateActionStatus(ctx context.Context, userID, actionID, fromStatus, toStatus, errMsg string, cite *Citation) (*ActionProposal, error)
 }
 
 type mongoRepository struct {
 	threads  *mongo.Collection
 	messages *mongo.Collection
+	actions  *mongo.Collection
 }
 
 func NewRepository(db *database.Mongo) Repository {
 	return &mongoRepository{
 		threads:  db.Collection(threadsCollection),
 		messages: db.Collection(messagesCollection),
+		actions:  db.Collection(actionsCollection),
 	}
 }
 
@@ -67,6 +73,12 @@ func (r *mongoRepository) EnsureIndexes(ctx context.Context) error {
 	_, err = r.messages.Indexes().CreateMany(ctx, []mongo.IndexModel{
 		{Keys: bson.D{{Key: "threadId", Value: 1}, {Key: "createdAt", Value: 1}}},
 		{Keys: bson.D{{Key: "userId", Value: 1}, {Key: "threadId", Value: 1}}},
+	})
+	if err != nil {
+		return err
+	}
+	_, err = r.actions.Indexes().CreateMany(ctx, []mongo.IndexModel{
+		{Keys: bson.D{{Key: "userId", Value: 1}, {Key: "threadId", Value: 1}, {Key: "createdAt", Value: 1}}},
 	})
 	return err
 }
@@ -198,4 +210,142 @@ func (r *mongoRepository) ListMessages(ctx context.Context, userID, threadID str
 		})
 	}
 	return out, cur.Err()
+}
+
+type actionDoc struct {
+	ID         primitive.ObjectID `bson:"_id,omitempty"`
+	ThreadID   string             `bson:"threadId"`
+	MessageID  string             `bson:"messageId"`
+	UserID     string             `bson:"userId"`
+	ToolName   string             `bson:"toolName"`
+	Operation  string             `bson:"operation"`
+	EntityType string             `bson:"entityType"`
+	EntityID   string             `bson:"entityId,omitempty"`
+	Title      string             `bson:"title"`
+	Summary    string             `bson:"summary"`
+	Fields     []ActionField      `bson:"fields,omitempty"`
+	Payload    map[string]any     `bson:"payload,omitempty"`
+	Status     string             `bson:"status"`
+	Error      string             `bson:"error,omitempty"`
+	Citation   *Citation          `bson:"citation,omitempty"`
+	CreatedAt  time.Time          `bson:"createdAt"`
+	UpdatedAt  time.Time          `bson:"updatedAt"`
+}
+
+func actionFromDoc(d actionDoc) *ActionProposal {
+	return &ActionProposal{
+		ID:         d.ID.Hex(),
+		ThreadID:   d.ThreadID,
+		MessageID:  d.MessageID,
+		UserID:     d.UserID,
+		ToolName:   d.ToolName,
+		Operation:  d.Operation,
+		EntityType: d.EntityType,
+		EntityID:   d.EntityID,
+		Title:      d.Title,
+		Summary:    d.Summary,
+		Fields:     d.Fields,
+		Payload:    d.Payload,
+		Status:     d.Status,
+		Error:      d.Error,
+		Citation:   d.Citation,
+		CreatedAt:  d.CreatedAt,
+		UpdatedAt:  d.UpdatedAt,
+	}
+}
+
+func (r *mongoRepository) InsertAction(ctx context.Context, a *ActionProposal) error {
+	now := time.Now().UTC()
+	if a.CreatedAt.IsZero() {
+		a.CreatedAt = now
+	}
+	if a.UpdatedAt.IsZero() {
+		a.UpdatedAt = now
+	}
+	res, err := r.actions.InsertOne(ctx, actionDoc{
+		ThreadID: a.ThreadID, MessageID: a.MessageID, UserID: a.UserID,
+		ToolName: a.ToolName, Operation: a.Operation, EntityType: a.EntityType, EntityID: a.EntityID,
+		Title: a.Title, Summary: a.Summary, Fields: a.Fields, Payload: a.Payload,
+		Status: a.Status, Error: a.Error, Citation: a.Citation,
+		CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt,
+	})
+	if err != nil {
+		return err
+	}
+	oid, ok := res.InsertedID.(primitive.ObjectID)
+	if !ok {
+		return errormap.New(500, "assistant action id", errormap.ErrInternal)
+	}
+	a.ID = oid.Hex()
+	return nil
+}
+
+func (r *mongoRepository) GetAction(ctx context.Context, userID, actionID string) (*ActionProposal, error) {
+	oid, err := primitive.ObjectIDFromHex(strings.TrimSpace(actionID))
+	if err != nil {
+		return nil, errormap.New(404, "action not found", errormap.ErrNotFound)
+	}
+	var d actionDoc
+	err = r.actions.FindOne(ctx, bson.M{"_id": oid, "userId": userID}).Decode(&d)
+	if err != nil {
+		if err == mongo.ErrNoDocuments {
+			return nil, errormap.New(404, "action not found", errormap.ErrNotFound)
+		}
+		return nil, err
+	}
+	return actionFromDoc(d), nil
+}
+
+func (r *mongoRepository) ListActionsByThread(ctx context.Context, userID, threadID string) ([]*ActionProposal, error) {
+	cur, err := r.actions.Find(ctx, bson.M{"userId": userID, "threadId": threadID}, options.Find().
+		SetSort(bson.D{{Key: "createdAt", Value: 1}}))
+	if err != nil {
+		return nil, err
+	}
+	defer cur.Close(ctx)
+	var out []*ActionProposal
+	for cur.Next(ctx) {
+		var d actionDoc
+		if err := cur.Decode(&d); err != nil {
+			return nil, err
+		}
+		out = append(out, actionFromDoc(d))
+	}
+	return out, cur.Err()
+}
+
+func (r *mongoRepository) UpdateActionStatus(ctx context.Context, userID, actionID, fromStatus, toStatus, errMsg string, cite *Citation) (*ActionProposal, error) {
+	oid, err := primitive.ObjectIDFromHex(strings.TrimSpace(actionID))
+	if err != nil {
+		return nil, errormap.New(404, "action not found", errormap.ErrNotFound)
+	}
+	set := bson.M{
+		"status":    toStatus,
+		"error":     errMsg,
+		"updatedAt": time.Now().UTC(),
+	}
+	if cite != nil {
+		set["citation"] = cite
+		if cite.EntityID != "" {
+			set["entityId"] = cite.EntityID
+		}
+	}
+	var d actionDoc
+	err = r.actions.FindOneAndUpdate(
+		ctx,
+		bson.M{"_id": oid, "userId": userID, "status": fromStatus},
+		bson.M{"$set": set},
+		options.FindOneAndUpdate().SetReturnDocument(options.After),
+	).Decode(&d)
+	if err != nil {
+		if err == mongo.ErrNoDocuments {
+			existing, getErr := r.GetAction(ctx, userID, actionID)
+			if getErr != nil {
+				return nil, getErr
+			}
+			return nil, errormap.New(409, "action already "+existing.Status, errormap.ErrConflict)
+		}
+		return nil, err
+	}
+	return actionFromDoc(d), nil
 }

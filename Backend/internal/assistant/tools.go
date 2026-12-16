@@ -32,7 +32,7 @@ func toolSchemas() []ToolDefinition {
 	}
 	str := map[string]any{"type": "string"}
 	num := map[string]any{"type": "number"}
-	return []ToolDefinition{
+	readTools := []ToolDefinition{
 		{
 			Type: "function",
 			Function: ToolFunctionDef{
@@ -63,7 +63,7 @@ func toolSchemas() []ToolDefinition {
 					"district":     map[string]any{"type": "string", "description": "نام محله یا شهرک (مانند کارشناسان، عالی‌قاپو، شهرک آزادی، الهیه)"},
 					"city":         str,
 					"dealType":     map[string]any{"type": "string", "description": "SALE|RENT|PRE_SALE|PARTICIPATION"},
-					"propertyType": map[string]any{"type": "string", "description": "APARTMENT|VILLA|HOUSE|LAND|OFFICE|COMMERCIAL"},
+					"propertyType": map[string]any{"type": "string", "description": "APARTMENT|VILLA|HOUSE|LAND|OFFICE|SHOP|OLD_BUILDING|INDUSTRIAL"},
 					"status":       str,
 					"rooms":        map[string]any{"type": "integer", "description": "تعداد اتاق خواب (مثلاً 2)"},
 					"roomsMin":     map[string]any{"type": "boolean", "description": "اگر true باشد تعداد خواب را حداقل می‌گیرد (>= rooms)"},
@@ -167,7 +167,51 @@ func toolSchemas() []ToolDefinition {
 				}),
 			},
 		},
+		{
+			Type: "function",
+			Function: ToolFunctionDef{
+				Name: "get_crm_summary",
+				Description: "آمار و جمع‌بندی کلی CRM شامل تعداد لیدها به تفکیک مرحله، تعداد املاک به تفکیک نوع معامله، آمار معاملات باز/بسته/لغوشده و حجم ریالی، تعداد پیگیری‌های در انتظار و تعداد مشتریان (با رعایت سطح دسترسی کاربر).",
+				Parameters:  obj(map[string]any{}),
+			},
+		},
+		{
+			Type: "function",
+			Function: ToolFunctionDef{
+				Name: "list_overdue_followups",
+				Description: "فهرست پیگیری‌های عقب‌افتاده (گذشته از زمان برنامه‌ریزی)، پیگیری‌های ۲۴ ساعت آینده و لیدهای جدید بدون تماس اولیه.",
+				Parameters: obj(map[string]any{
+					"limit": map[string]any{"type": "integer", "description": "حداکثر تعداد ردیف در هر بخش (پیش‌فرض ۱۰)"},
+				}),
+			},
+		},
+		{
+			Type: "function",
+			Function: ToolFunctionDef{
+				Name: "match_lead_properties",
+				Description: "پیدا کردن بهترین فایل‌های ملک متناسب با یک لید مشخص با استفاده از موتور تطبیق هوشمند (امتیاز + دلایل تطبیق).",
+				Parameters:  obj(map[string]any{"leadId": map[string]any{"type": "string", "description": "شناسه لید"}}, "leadId"),
+			},
+		},
+		{
+			Type: "function",
+			Function: ToolFunctionDef{
+				Name: "semantic_search_properties",
+				Description: "جستجوی معنایی/توصیفی املاک با متن طبیعی (مثلاً «آپارتمان دلباز و نورگیر مناسب زوج جوان» یا «سوله صنعتی با برق سه‌فاز»)، همراه با فیلترهای اختیاری.",
+				Parameters: obj(map[string]any{
+					"query":        map[string]any{"type": "string", "description": "توضیح یا نیاز متقاضی به زبان طبیعی"},
+					"district":     str,
+					"city":         str,
+					"dealType":     map[string]any{"type": "string", "description": "SALE|RENT|PRE_SALE|PARTICIPATION"},
+					"propertyType": map[string]any{"type": "string", "description": "APARTMENT|VILLA|HOUSE|LAND|OFFICE|SHOP|OLD_BUILDING|INDUSTRIAL"},
+					"maxPrice":     num,
+					"maxMortgage":  num,
+					"maxRent":      num,
+				}, "query"),
+			},
+		},
 	}
+	return append(readTools, proposeToolSchemas()...)
 }
 
 type toolResult struct {
@@ -252,6 +296,28 @@ func (s *service) runTool(ctx context.Context, name, arguments string) toolResul
 		return s.catalog.SearchStaff(ctx, SearchStaffArgs{
 			Search: strArg(args, "search"),
 			Limit:  MaxToolResultRows,
+		})
+	case "get_crm_summary":
+		return s.catalog.GetCRMSummary(ctx)
+	case "list_overdue_followups":
+		lim := MaxToolResultRows
+		if p := intPtrArg(args, "limit"); p != nil && *p > 0 {
+			lim = *p
+		}
+		return s.catalog.ListOverdueFollowups(ctx, lim)
+	case "match_lead_properties":
+		return s.catalog.MatchLeadProperties(ctx, strArg(args, "leadId"))
+	case "semantic_search_properties":
+		return s.catalog.SemanticSearchProperties(ctx, SemanticSearchPropertiesArgs{
+			Query:        strArg(args, "query"),
+			District:     strArg(args, "district"),
+			City:         strArg(args, "city"),
+			DealType:     strArg(args, "dealType"),
+			PropertyType: strArg(args, "propertyType"),
+			MaxPrice:     floatPtrArg(args, "maxPrice"),
+			MaxMortgage:  floatPtrArg(args, "maxMortgage"),
+			MaxRent:      floatPtrArg(args, "maxRent"),
+			Limit:        MaxToolResultRows,
 		})
 	default:
 		return toolResult{Content: mustJSON(map[string]any{"error": fmt.Sprintf("unknown tool %s", name)})}

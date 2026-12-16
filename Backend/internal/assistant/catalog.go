@@ -3,6 +3,7 @@ package assistant
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/soheil/amlak/backend/internal/deal"
 	"github.com/soheil/amlak/backend/internal/kpi"
 	"github.com/soheil/amlak/backend/internal/lead"
+	"github.com/soheil/amlak/backend/internal/match"
 	"github.com/soheil/amlak/backend/internal/property"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/bizhours"
@@ -30,6 +32,11 @@ type Catalog interface {
 	GetCustomer(ctx context.Context, id string) toolResult
 	GetStaffPerformance(ctx context.Context, q StaffPerformanceArgs) toolResult
 	SearchStaff(ctx context.Context, q SearchStaffArgs) toolResult
+	GetCRMSummary(ctx context.Context) toolResult
+	ListOverdueFollowups(ctx context.Context, limit int) toolResult
+	MatchLeadProperties(ctx context.Context, leadID string) toolResult
+	SemanticSearchProperties(ctx context.Context, q SemanticSearchPropertiesArgs) toolResult
+	ExecuteAction(ctx context.Context, act *ActionProposal) (*Citation, error)
 }
 
 type SearchLeadsArgs struct {
@@ -93,6 +100,18 @@ type SearchStaffArgs struct {
 	Limit  int
 }
 
+type SemanticSearchPropertiesArgs struct {
+	Query        string
+	District     string
+	City         string
+	DealType     string
+	PropertyType string
+	MaxPrice     *float64
+	MaxMortgage  *float64
+	MaxRent      *float64
+	Limit        int
+}
+
 type CRMCatalog struct {
 	Leads      lead.Service
 	Properties property.Service
@@ -101,6 +120,8 @@ type CRMCatalog struct {
 	Customers  customer.Service
 	KPI        kpi.Service
 	Users      user.Service
+	Matches    match.Service
+	Embedder   property.Embedder
 }
 
 func (c *CRMCatalog) SearchLeads(ctx context.Context, q SearchLeadsArgs) toolResult {
@@ -633,6 +654,380 @@ func slimPerformanceForAssistant(res *kpi.Response, names map[string]string) map
 			"closedFromNegotiation": res.Funnel.ClosedFromNegotiation,
 		},
 		"note": "اعداد از GET /reports/kpi؛ تفکیک مشاور فقط در scope=org برای مدیر. واحد حجم معامله ریال است.",
+	}
+}
+
+func (c *CRMCatalog) GetCRMSummary(ctx context.Context) toolResult {
+	leadStages := []string{
+		lead.StageNew, lead.StageContacted, lead.StageInterested,
+		lead.StageNegotiation, lead.StageClosed, lead.StageLost,
+	}
+	leadsByStage := map[string]int64{}
+	var leadsTotal int64
+	if c.Leads != nil {
+		if all, err := c.Leads.List(ctx, lead.ListLeadsQuery{Page: 1, Limit: 1}); err == nil {
+			leadsTotal = all.Pagination.Total
+		}
+		for _, st := range leadStages {
+			if r, err := c.Leads.List(ctx, lead.ListLeadsQuery{Page: 1, Limit: 1, Stage: st}); err == nil && r.Pagination.Total > 0 {
+				leadsByStage[st] = r.Pagination.Total
+			}
+		}
+	}
+
+	propDealTypes := []string{
+		property.DealSale, property.DealRent, property.DealPreSale, property.DealParticipation,
+	}
+	propsByDealType := map[string]int64{}
+	var propsTotal int64
+	if c.Properties != nil {
+		if all, err := c.Properties.List(ctx, property.ListPropertiesQuery{Page: 1, Limit: 1}); err == nil {
+			propsTotal = all.Pagination.Total
+		}
+		for _, dt := range propDealTypes {
+			if r, err := c.Properties.List(ctx, property.ListPropertiesQuery{Page: 1, Limit: 1, DealType: dt}); err == nil && r.Pagination.Total > 0 {
+				propsByDealType[dt] = r.Pagination.Total
+			}
+		}
+	}
+
+	var dealSummary map[string]any
+	if c.Deals != nil {
+		if stats, err := c.Deals.Stats(ctx, "", "", ""); err == nil && stats != nil {
+			dealSummary = map[string]any{
+				"open":                  stats.OpenCount,
+				"closed":                stats.ClosedCount,
+				"cancelled":             stats.CancelledCount,
+				"closedVolume":          stats.ClosedVolume,
+				"commissionTotalClosed": stats.CommissionTotalClosed,
+				"commissionUnsettled":   stats.CommissionUnsettled,
+			}
+		}
+	}
+
+	var pendingActivities int64
+	if c.Activities != nil {
+		if r, err := c.Activities.List(ctx, activity.ListActivitiesQuery{Page: 1, Limit: 1, Status: "PENDING"}); err == nil {
+			pendingActivities = r.Pagination.Total
+		}
+	}
+
+	var customersTotal int64
+	if c.Customers != nil {
+		if r, err := c.Customers.List(ctx, customer.ListCustomersQuery{Page: 1, Limit: 1}); err == nil {
+			customersTotal = r.Pagination.Total
+		}
+	}
+
+	return toolResult{
+		Content: mustJSON(map[string]any{
+			"leads": map[string]any{
+				"total":   leadsTotal,
+				"byStage": leadsByStage,
+			},
+			"properties": map[string]any{
+				"total":      propsTotal,
+				"byDealType": propsByDealType,
+			},
+			"deals":             dealSummary,
+			"pendingActivities": pendingActivities,
+			"customersTotal":    customersTotal,
+		}),
+	}
+}
+
+func (c *CRMCatalog) ListOverdueFollowups(ctx context.Context, limit int) toolResult {
+	lim := clampLimit(limit)
+	now := time.Now()
+	overdue := make([]map[string]any, 0)
+	upcoming := make([]map[string]any, 0)
+	cites := make([]Citation, 0)
+	custNames := map[string]string{}
+	resolveCustomerName := func(cid, fallback string) string {
+		if s := strings.TrimSpace(fallback); s != "" {
+			return s
+		}
+		cid = strings.TrimSpace(cid)
+		if cid == "" {
+			return ""
+		}
+		if cached, ok := custNames[cid]; ok {
+			return cached
+		}
+		var name string
+		if c.Customers != nil {
+			if cust, err := c.Customers.GetByID(ctx, cid); err == nil && cust != nil {
+				name = cust.Name
+			}
+		}
+		custNames[cid] = name
+		return name
+	}
+
+	if c.Activities != nil {
+		if res, err := c.Activities.List(ctx, activity.ListActivitiesQuery{Page: 1, Limit: 50, Status: "PENDING"}); err == nil {
+			for _, item := range res.Data {
+				if item == nil {
+					continue
+				}
+				t, err := time.Parse(time.RFC3339, item.ScheduledAt)
+				if err != nil {
+					continue
+				}
+				row := map[string]any{
+					"id":           item.ID,
+					"type":         item.Type,
+					"title":        item.Title,
+					"scheduledAt":  item.ScheduledAt,
+					"customerId":   item.CustomerID,
+					"customerName": resolveCustomerName(item.CustomerID, ""),
+					"leadId":       item.LeadID,
+					"propertyId":   item.PropertyID,
+				}
+				if t.Before(now) {
+					if len(overdue) < lim {
+						overdue = append(overdue, row)
+						cites = append(cites, Citation{
+							EntityType: "activity", EntityID: item.ID,
+							Label: activityLabel(item), Href: "/follow-ups",
+						})
+					}
+				} else if t.Before(now.Add(24 * time.Hour)) {
+					if len(upcoming) < lim {
+						upcoming = append(upcoming, row)
+					}
+				}
+			}
+		}
+	}
+
+	uncontactedLeads := make([]map[string]any, 0)
+	if c.Leads != nil {
+		if res, err := c.Leads.List(ctx, lead.ListLeadsQuery{Page: 1, Limit: lim, Stage: lead.StageNew}); err == nil {
+			for _, l := range res.Data {
+				if l == nil {
+					continue
+				}
+				uncontactedLeads = append(uncontactedLeads, map[string]any{
+					"id":             l.ID,
+					"customerId":     l.CustomerID,
+					"customerName":   resolveCustomerName(l.CustomerID, ""),
+					"intent":         l.Intent,
+					"preferredAreas": l.PreferredAreas,
+					"budgetMax":      l.BudgetMax,
+					"createdAt":      l.CreatedAt,
+				})
+				cites = append(cites, Citation{
+					EntityType: "lead", EntityID: l.ID,
+					Label: leadLabel(l), Href: "/leads/" + l.ID,
+				})
+			}
+		}
+	}
+
+	return toolResult{
+		Content: mustJSON(map[string]any{
+			"overdueActivities":  overdue,
+			"upcomingNext24h":    upcoming,
+			"newUncontactedLeads": uncontactedLeads,
+		}),
+		Citations: cites,
+	}
+}
+
+func (c *CRMCatalog) MatchLeadProperties(ctx context.Context, leadID string) toolResult {
+	leadID = strings.TrimSpace(leadID)
+	if leadID == "" {
+		return toolResult{Content: `{"error":"leadId required"}`}
+	}
+	if c.Matches == nil {
+		return toolResult{Content: `{"error":"match service not configured"}`}
+	}
+	limit := MaxToolResultRows
+	res, err := c.Matches.Suggest(ctx, leadID, match.SuggestRequest{Limit: &limit})
+	if err != nil {
+		return errResult(err)
+	}
+	rows := make([]map[string]any, 0, len(res.Candidates))
+	cites := make([]Citation, 0, len(res.Candidates))
+	for _, cand := range res.Candidates {
+		rows = append(rows, map[string]any{
+			"propertyId":   cand.PropertyID,
+			"code":         cand.Code,
+			"title":        cand.Title,
+			"district":     cand.District,
+			"dealType":     cand.DealType,
+			"propertyType": cand.PropertyType,
+			"price":        cand.Price,
+			"mortgage":     cand.Mortgage,
+			"rent":         cand.Rent,
+			"area":         cand.Area,
+			"rooms":        cand.Rooms,
+			"score":        cand.Score,
+			"reasons":      cand.Reasons,
+		})
+		label := cand.Title
+		if strings.TrimSpace(cand.Code) != "" {
+			label = cand.Code + " — " + cand.Title
+		}
+		cites = append(cites, Citation{
+			EntityType: "property", EntityID: cand.PropertyID,
+			Label: label, Href: "/properties/" + cand.PropertyID,
+		})
+	}
+	return toolResult{
+		Content: mustJSON(map[string]any{
+			"leadId":     res.LeadID,
+			"returned":   len(rows),
+			"candidates": rows,
+			"nearMisses": res.Meta.NearMisses,
+		}),
+		Citations: cites,
+	}
+}
+
+func (c *CRMCatalog) SemanticSearchProperties(ctx context.Context, q SemanticSearchPropertiesArgs) toolResult {
+	query := strings.TrimSpace(q.Query)
+	if query == "" {
+		return toolResult{Content: `{"error":"query required"}`}
+	}
+	lim := clampLimit(q.Limit)
+
+	listRes, err := c.Properties.List(ctx, property.ListPropertiesQuery{
+		Page:         1,
+		Limit:        100,
+		District:     q.District,
+		City:         q.City,
+		DealType:     normalizeDealType(q.DealType),
+		PropertyType: normalizePropertyType(q.PropertyType),
+		MaxPrice:     q.MaxPrice,
+		MaxMortgage:  q.MaxMortgage,
+		MaxRent:      q.MaxRent,
+	})
+	if err != nil {
+		return errResult(err)
+	}
+	if len(listRes.Data) == 0 {
+		return toolResult{Content: `{"total":0,"items":[]}`}
+	}
+
+	if c.Embedder == nil || c.Properties.Repo() == nil {
+		return c.SearchProperties(ctx, SearchPropertiesArgs{
+			Search:       query,
+			District:     q.District,
+			City:         q.City,
+			DealType:     q.DealType,
+			PropertyType: q.PropertyType,
+			MaxPrice:     q.MaxPrice,
+			MaxMortgage:  q.MaxMortgage,
+			MaxRent:      q.MaxRent,
+			Limit:        lim,
+		})
+	}
+
+	vecs, _, err := c.Embedder.Embed(ctx, []string{query})
+	if err != nil || len(vecs) == 0 || len(vecs[0]) == 0 {
+		return c.SearchProperties(ctx, SearchPropertiesArgs{
+			Search:       query,
+			District:     q.District,
+			City:         q.City,
+			DealType:     q.DealType,
+			PropertyType: q.PropertyType,
+			MaxPrice:     q.MaxPrice,
+			MaxMortgage:  q.MaxMortgage,
+			MaxRent:      q.MaxRent,
+			Limit:        lim,
+		})
+	}
+	queryVec := vecs[0]
+
+	ids := make([]string, 0, len(listRes.Data))
+	byID := make(map[string]*property.PropertyResponse, len(listRes.Data))
+	for _, item := range listRes.Data {
+		if item == nil {
+			continue
+		}
+		ids = append(ids, item.ID)
+		byID[item.ID] = item
+	}
+
+	rawProps, err := c.Properties.Repo().FindByIDs(ctx, ids)
+	if err != nil {
+		return errResult(err)
+	}
+
+	type scored struct {
+		item  *property.PropertyResponse
+		score float64
+	}
+	scoredList := make([]scored, 0, len(rawProps))
+	for _, rp := range rawProps {
+		if rp == nil || len(rp.Embedding) == 0 {
+			continue
+		}
+		resp := byID[rp.ID]
+		if resp == nil {
+			continue
+		}
+		sim := match.CosineSimilarity(queryVec, rp.Embedding)
+		scoredList = append(scoredList, scored{item: resp, score: sim})
+	}
+
+	if len(scoredList) == 0 {
+		return c.SearchProperties(ctx, SearchPropertiesArgs{
+			Search:       query,
+			District:     q.District,
+			City:         q.City,
+			DealType:     q.DealType,
+			PropertyType: q.PropertyType,
+			MaxPrice:     q.MaxPrice,
+			MaxMortgage:  q.MaxMortgage,
+			MaxRent:      q.MaxRent,
+			Limit:        lim,
+		})
+	}
+
+	sort.Slice(scoredList, func(i, j int) bool {
+		return scoredList[i].score > scoredList[j].score
+	})
+	if len(scoredList) > lim {
+		scoredList = scoredList[:lim]
+	}
+
+	rows := make([]map[string]any, 0, len(scoredList))
+	cites := make([]Citation, 0, len(scoredList))
+	for _, s := range scoredList {
+		item := s.item
+		rows = append(rows, map[string]any{
+			"id":           item.ID,
+			"code":         item.Code,
+			"title":        item.Title,
+			"district":     item.District,
+			"city":         item.City,
+			"dealType":     item.DealType,
+			"propertyType": item.PropertyType,
+			"status":       item.Status,
+			"price":        item.Price,
+			"mortgage":     item.Mortgage,
+			"rent":         item.Rent,
+			"area":         item.Area,
+			"rooms":        item.Rooms,
+			"publicNotes":  truncateRunes(item.PublicNotes, 200),
+			"similarity":   fmt.Sprintf("%.3f", s.score),
+		})
+		cites = append(cites, Citation{
+			EntityType: "property", EntityID: item.ID,
+			Label: propertyLabel(item), Href: "/properties/" + item.ID,
+		})
+	}
+
+	return toolResult{
+		Content: mustJSON(map[string]any{
+			"mode":  "semantic",
+			"total": len(rows),
+			"items": rows,
+		}),
+		Citations: cites,
 	}
 }
 
