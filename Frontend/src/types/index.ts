@@ -5,6 +5,8 @@
  * No `any` types are used; all domain shapes are explicitly defined.
  */
 
+export * from "./license";
+
 /* ============================================================================
  * Enums (string-based for readability & JSON serialization safety)
  * ========================================================================== */

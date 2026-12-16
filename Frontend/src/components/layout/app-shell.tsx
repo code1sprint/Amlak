@@ -32,6 +32,8 @@ import { PermissionGuard } from "@/components/auth/permission-guard";
 import { PermissionAction, PermissionModule } from "@/constants";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
+import { useLicenseStore } from "@/store/license-store";
+import { SubscriptionBanner } from "@/components/layout/subscription-banner";
 import { useUIStore, resolveEffectiveFestiveMode } from "@/store/ui-store";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useMounted } from "@/hooks/use-mounted";
@@ -88,6 +90,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const setRole = usePermissionStore((s) => s.setRole);
   const fetchMyPermissions = usePermissionStore((s) => s.fetchMyPermissions);
   const resetPermissions = usePermissionStore((s) => s.reset);
+  const fetchLicenseStatus = useLicenseStore((s) => s.fetchStatus);
+  const resetLicense = useLicenseStore((s) => s.reset);
   const assistantOpen = useUIStore((s) => s.assistantOpen);
   const assistantDrawerWidth = useUIStore((s) => s.assistantDrawerWidth);
   const assistantResizing = useUIStore((s) => s.assistantResizing);
@@ -117,13 +121,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [pathname]);
 
-  // Keep the permission store's active role in sync with the current user.
+  // Keep the permission store's active role and license status in sync with the current user.
   React.useEffect(() => {
     if (currentUser) {
       setRole(currentUser.role);
       void fetchMyPermissions();
+      void fetchLicenseStatus();
     }
-  }, [currentUser, setRole, fetchMyPermissions]);
+  }, [currentUser, setRole, fetchMyPermissions, fetchLicenseStatus]);
 
   // When another device revokes this session, kick the user to login.
   React.useEffect(() => {
@@ -134,6 +139,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       handling = true;
       try {
         resetPermissions();
+        resetLicense();
         useUserStore.setState({
           currentUser: null,
           isAuthenticated: false,
@@ -234,7 +240,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     ),
               )}
             >
-              <PermissionGuard>{children}</PermissionGuard>
+              <PermissionGuard>
+                {!isFullBleedPage ? <SubscriptionBanner /> : null}
+                {children}
+              </PermissionGuard>
             </div>
           </main>
           {isFestive ? (
