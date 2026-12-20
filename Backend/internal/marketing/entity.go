@@ -172,6 +172,54 @@ type MessageTemplate struct {
 	UpdatedAt   time.Time `bson:"updatedAt"`
 }
 
+// Local template category constants
+const (
+	LocalTemplateCategoryPromo    = "promo"
+	LocalTemplateCategorySeasonal = "seasonal"
+)
+
+// Daily send log status constants
+const (
+	DailySendStatusPending = "pending"
+	DailySendStatusSent    = "sent"
+	DailySendStatusFailed  = "failed"
+)
+
+// LocalTemplate represents a promotional SMS template stored in the local database (Mode B).
+type LocalTemplate struct {
+	ID            string     `bson:"publicId"`
+	SeedKey       string     `bson:"seedKey,omitempty"`
+	Title         string     `bson:"title"`
+	Body          string     `bson:"body"`
+	Category      string     `bson:"category"` // promo | seasonal
+	IsActive      bool       `bson:"isActive"`
+	CreatedBy     string     `bson:"createdBy"`
+	CreatedByName string     `bson:"createdByName"`
+	UpdatedBy     string     `bson:"updatedBy"`
+	UpdatedByName string     `bson:"updatedByName"`
+	CreatedAt     time.Time  `bson:"createdAt"`
+	UpdatedAt     time.Time  `bson:"updatedAt"`
+	DeletedAt     *time.Time `bson:"deletedAt,omitempty"`
+}
+
+// DailySendLog tracks per-recipient daily marketing SMS reservations/sends in Asia/Tehran timezone.
+type DailySendLog struct {
+	ID            string    `bson:"publicId"`
+	Mobile        string    `bson:"mobile"`   // Normalized 09xxxxxxxxx
+	SendDate      string    `bson:"sendDate"` // YYYY-MM-DD in Asia/Tehran
+	Mode          string    `bson:"mode"`     // sms_ir | local
+	TemplateRef   string    `bson:"templateRef"`
+	CampaignID    string    `bson:"campaignId"`
+	CampaignTitle string    `bson:"campaignTitle"`
+	MessageText   string    `bson:"messageText,omitempty"`
+	Status        string    `bson:"status"` // pending | sent | failed
+	MessageID     int64     `bson:"messageId,omitempty"`
+	ErrorCode     int       `bson:"errorCode,omitempty"`
+	ErrorMessage  string    `bson:"errorMessage,omitempty"`
+	CreatedAt     time.Time `bson:"createdAt"`
+	UpdatedAt     time.Time `bson:"updatedAt"`
+}
+
 // MarketingSettings stores SMS.ir configuration overrides in the database.
 type MarketingSettings struct {
 	APIKey      string    `bson:"apiKey"`

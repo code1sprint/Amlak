@@ -39,8 +39,10 @@ type ExcludedTemplateIDsProviderFunc func(ctx context.Context) ([]int, error)
 type Service interface {
 	EnsureIndexes(ctx context.Context) error
 	SeedDefaultTemplates(ctx context.Context) error
+	SeedLocalTemplates(ctx context.Context) error
 	SetGlobalSMSProvider(provider GlobalSMSProviderFunc)
 	SetExcludedTemplateIDsProvider(provider ExcludedTemplateIDsProviderFunc)
+	SetActivityRecorder(r ActivityRecorder)
 
 	// Overall Stats & Settings
 	GetStats(ctx context.Context) (*StatsResponse, error)
@@ -51,6 +53,16 @@ type Service interface {
 
 	// Approved sms.ir Templates
 	ListApprovedTemplates(ctx context.Context, refresh bool) ([]ApprovedTemplateDTO, error)
+
+	// Local Promotional Templates (Mode B)
+	ListLocalTemplates(ctx context.Context, search, category string) ([]*LocalTemplateResponse, error)
+	CreateLocalTemplate(ctx context.Context, req CreateLocalTemplateRequest) (*LocalTemplateResponse, error)
+	UpdateLocalTemplate(ctx context.Context, id string, req UpdateLocalTemplateRequest) (*LocalTemplateResponse, error)
+	ToggleLocalTemplate(ctx context.Context, id string, isActive bool) (*LocalTemplateResponse, error)
+	DeleteLocalTemplate(ctx context.Context, id string) error
+
+	// Daily Duplicate Protection
+	GetDailyRecipientStatus(ctx context.Context, mobiles []string) (*DailyStatusResponse, error)
 
 	// Sending
 	StartScheduler(ctx context.Context)
@@ -83,6 +95,7 @@ type service struct {
 	userLookup                  user.Service
 	globalSMSProvider           GlobalSMSProviderFunc
 	excludedTemplateIDsProvider ExcludedTemplateIDsProviderFunc
+	alog                        ActivityRecorder
 	activeLocks                 sync.Map // campaignID -> bool (guards against concurrent send/retry)
 	userLastSend                sync.Map // userID -> time.Time
 	idempotencyKeys             sync.Map // userID:key -> time.Time
@@ -91,6 +104,11 @@ type service struct {
 	tplCacheAPIKey  string
 	tplCacheItems   []ApprovedTemplateDTO
 	tplCacheExpires time.Time
+
+	lineCacheMu      sync.Mutex
+	lineCacheAPIKey  string
+	lineCacheItems   []string
+	lineCacheExpires time.Time
 }
 
 func (s *service) SetGlobalSMSProvider(provider GlobalSMSProviderFunc) {
@@ -119,10 +137,6 @@ func (s *service) EnsureIndexes(ctx context.Context) error {
 
 // resolveCredentials returns the active API key, base URL, and default line (checking DB settings first, falling back to global SMS panel settings, then config).
 func (s *service) resolveCredentials(ctx context.Context) (apiKey, baseURL, defaultLine string) {
-	apiKey = s.cfg.APIKey
-	baseURL = s.cfg.BaseURL
-	defaultLine = s.cfg.DefaultLine
-
 	// 1. Check marketing settings in DB
 	if dbSettings, err := s.repo.GetSettings(ctx); err == nil && dbSettings != nil {
 		if strings.TrimSpace(dbSettings.APIKey) != "" {
@@ -136,7 +150,7 @@ func (s *service) resolveCredentials(ctx context.Context) (apiKey, baseURL, defa
 		}
 	}
 
-	// 2. If API key or default line is still empty, fall back to global SMS panel settings
+	// 2. If API key or default line is still empty, fall back to global SMS panel settings (/settings?tab=sms)
 	if s.globalSMSProvider != nil && (apiKey == "" || defaultLine == "") {
 		if gKey, gLine, err := s.globalSMSProvider(ctx); err == nil {
 			if apiKey == "" && strings.TrimSpace(gKey) != "" {
@@ -148,6 +162,16 @@ func (s *service) resolveCredentials(ctx context.Context) (apiKey, baseURL, defa
 		}
 	}
 
+	// 3. Fall back to env/config defaults
+	if apiKey == "" {
+		apiKey = s.cfg.APIKey
+	}
+	if baseURL == "" {
+		baseURL = s.cfg.BaseURL
+	}
+	if defaultLine == "" {
+		defaultLine = s.cfg.DefaultLine
+	}
 	if baseURL == "" {
 		baseURL = DefaultBaseURL
 	}
@@ -265,17 +289,17 @@ func (s *service) GetStats(ctx context.Context) (*StatsResponse, error) {
 	}, nil
 }
 
-// validateScheduledTime validates that scheduled time is between 1 hour and 365 days in future.
+// validateScheduledTime validates that scheduled time is between 5 minutes and 365 days in future.
 func validateScheduledTime(scheduledUnix *int64) error {
 	if scheduledUnix == nil {
 		return nil
 	}
 	now := time.Now().UTC()
-	minTime := now.Add(1 * time.Hour).Unix()
+	minTime := now.Add(5 * time.Minute).Unix()
 	maxTime := now.Add(365 * 24 * time.Hour).Unix()
 
 	if *scheduledUnix < minTime {
-		return errormap.New(400, "زمان ارسال زمان‌بندی‌شده باید حداقل ۱ ساعت در آینده باشد", errormap.ErrValidation)
+		return errormap.New(400, "زمان ارسال زمان‌بندی‌شده باید حداقل ۵ دقیقه در آینده باشد", errormap.ErrValidation)
 	}
 	if *scheduledUnix > maxTime {
 		return errormap.New(400, "زمان ارسال زمان‌بندی‌شده نمی‌تواند بیش از ۳۶۵ روز در آینده باشد", errormap.ErrValidation)
@@ -642,12 +666,21 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 	previewText := renderTemplatePreview(selectedTpl.Text, cleanParams, cleanAutoFill)
 
 	type pendingTarget struct {
-		rec       *CampaignRecipient
-		apiMobile string
+		rec        *CampaignRecipient
+		apiMobile  string
+		dailyLogID string
 	}
 	var validTargets []pendingTarget
 	var failedRecipients []*CampaignRecipient
 	seenMobiles := make(map[string]bool)
+	summary := &CampaignSendSummary{}
+
+	isImmediate := req.SendDateTime == nil
+	var todayTehran string
+	if isImmediate {
+		_ = s.repo.CleanupStaleDailyPending(ctx, time.Now().UTC().Add(-staleDailyPendingTimeout))
+		todayTehran = tehranDateString(time.Now())
+	}
 
 	for _, r := range req.Recipients {
 		apiMobile, ok := phone.ExtractLocalMobile(r.Mobile)
@@ -658,6 +691,7 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		}
 
 		if !ok || normMobile == "" {
+			summary.Invalid++
 			failedRecipients = append(failedRecipients, &CampaignRecipient{
 				ID:           uuid.NewString(),
 				CampaignID:   campaignID,
@@ -673,6 +707,7 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		}
 
 		if seenMobiles[normMobile] {
+			summary.SkippedDuplicate++
 			failedRecipients = append(failedRecipients, &CampaignRecipient{
 				ID:           uuid.NewString(),
 				CampaignID:   campaignID,
@@ -688,6 +723,24 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		}
 		seenMobiles[normMobile] = true
 
+		logID := ""
+		if isImmediate {
+			logID = uuid.NewString()
+			_, resErr := s.repo.ReserveDailySend(ctx, &DailySendLog{
+				ID:            logID,
+				Mobile:        normMobile,
+				SendDate:      todayTehran,
+				Mode:          "sms_ir",
+				TemplateRef:   strconv.Itoa(selectedTpl.ID),
+				CampaignID:    campaignID,
+				CampaignTitle: title,
+				MessageText:   previewText,
+			})
+			if resErr != nil {
+				return nil, resErr
+			}
+		}
+
 		validTargets = append(validTargets, pendingTarget{
 			rec: &CampaignRecipient{
 				ID:           uuid.NewString(),
@@ -698,7 +751,8 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 				MessageText:  previewText,
 				Status:       RecipientStatusPending,
 			},
-			apiMobile: apiMobile,
+			apiMobile:  apiMobile,
+			dailyLogID: logID,
 		})
 	}
 
@@ -732,7 +786,12 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		}
 		_ = s.repo.CreateCampaign(ctx, c)
 		_ = s.repo.CreateRecipientsBulk(ctx, allRecipients)
-		return s.GetCampaign(ctx, campaignID)
+		detail, err := s.GetCampaign(ctx, campaignID)
+		if err != nil {
+			return nil, err
+		}
+		detail.Summary = summary
+		return detail, nil
 	}
 
 	var scheduledTime *time.Time
@@ -768,9 +827,19 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 	}
 
 	if err := s.repo.CreateCampaign(ctx, campaign); err != nil {
+		for _, t := range validTargets {
+			if t.dailyLogID != "" {
+				_ = s.repo.MarkDailySendFailed(ctx, t.dailyLogID, 0, "خطا در ثبت کمپین")
+			}
+		}
 		return nil, err
 	}
 	if err := s.repo.CreateRecipientsBulk(ctx, allRecipients); err != nil {
+		for _, t := range validTargets {
+			if t.dailyLogID != "" {
+				_ = s.repo.MarkDailySendFailed(ctx, t.dailyLogID, 0, "خطا در ثبت مخاطبان کمپین")
+			}
+		}
 		return nil, err
 	}
 
@@ -800,6 +869,10 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 					validTargets[j].rec.Status = RecipientStatusFailed
 					validTargets[j].rec.LastError = "ارسال لغو شد"
 					_ = s.repo.UpdateRecipient(ctx, validTargets[j].rec)
+					if validTargets[j].dailyLogID != "" {
+						_ = s.repo.MarkDailySendFailed(ctx, validTargets[j].dailyLogID, 0, "ارسال لغو شد")
+					}
+					summary.Failed++
 				}
 				break
 			}
@@ -815,10 +888,14 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		attemptAt := time.Now().UTC()
 		if sendErr != nil {
 			var provErr *SMSProviderError
+			errCode := 0
+			if errors.As(sendErr, &provErr) {
+				errCode = provErr.StatusCode
+			}
 			isTemp := strings.Contains(sendErr.Error(), "زمان انتظار") ||
 				strings.Contains(sendErr.Error(), "HTTP 500") ||
 				strings.Contains(sendErr.Error(), "HTTP 502") ||
-				(errors.As(sendErr, &provErr) && provErr.IsRateLimit())
+				(provErr != nil && provErr.IsRateLimit())
 
 			if isTemp {
 				target.rec.Status = RecipientStatusTemporaryError
@@ -829,6 +906,10 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 			target.rec.Attempts++
 			target.rec.LastAttemptAt = &attemptAt
 			_ = s.repo.UpdateRecipient(ctx, target.rec)
+			if target.dailyLogID != "" {
+				_ = s.repo.MarkDailySendFailed(ctx, target.dailyLogID, errCode, sendErr.Error())
+			}
+			summary.Failed++
 
 			if isFatalAccountOrTemplateError(sendErr) {
 				fatalError = sendErr
@@ -837,6 +918,10 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 					validTargets[j].rec.LastError = sendErr.Error()
 					validTargets[j].rec.LastAttemptAt = &attemptAt
 					_ = s.repo.UpdateRecipient(ctx, validTargets[j].rec)
+					if validTargets[j].dailyLogID != "" {
+						_ = s.repo.MarkDailySendFailed(ctx, validTargets[j].dailyLogID, errCode, sendErr.Error())
+					}
+					summary.Failed++
 				}
 				break
 			}
@@ -850,9 +935,13 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		target.rec.Attempts++
 		target.rec.LastAttemptAt = &attemptAt
 		_ = s.repo.UpdateRecipient(ctx, target.rec)
+		if target.dailyLogID != "" {
+			_ = s.repo.MarkDailySendSent(ctx, target.dailyLogID, res.MessageID)
+		}
 
 		acceptedCount++
 		totalCost += res.Cost
+		summary.Sent++
 	}
 
 	batchStatus := "FAILED"
@@ -898,11 +987,12 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 		return nil, errormap.New(400, fatalError.Error(), fatalError)
 	}
 
-	return s.GetCampaign(ctx, campaignID)
-}
-
-func (s *service) SendLikeToLike(ctx context.Context, req SendLikeToLikeRequest) (*CampaignDetailResponse, error) {
-	return nil, errormap.New(400, "ارسال پیامک با متن دلخواه غیرفعال شده است. لطفاً از ارسال کمپین با قالب‌های تاییدشده sms.ir استفاده کنید", errormap.ErrValidation)
+	detail, err := s.GetCampaign(ctx, campaignID)
+	if err != nil {
+		return nil, err
+	}
+	detail.Summary = summary
+	return detail, nil
 }
 
 func (s *service) RetryCampaign(ctx context.Context, campaignID string, req RetryCampaignRequest) (*CampaignDetailResponse, error) {

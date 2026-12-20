@@ -63,6 +63,7 @@ import { cn } from "@/lib/utils";
 import { navigateToLogin } from "@/lib/crm-url";
 import { resolveMediaUrl } from "@/utils/media";
 import { getPropertyById } from "@/services/property-service";
+import { getCampaignById } from "@/services/marketing-service";
 import { NotificationsMenu } from "@/components/layout/notifications-menu";
 import { WhatsNewModal } from "@/components/changelog";
 import { useChangelog } from "@/hooks/use-changelog";
@@ -90,6 +91,8 @@ const PATH_SEGMENT_LABELS: Record<string, string> = {
   dashboard: "داشبورد",
   trash: "سطل زباله",
   notifications: "اعلان‌ها",
+  marketing: "مارکتینگ",
+  campaigns: "کمپین‌ها",
 };
 
 const ARTICLE_BREADCRUMB_LABELS: Record<string, string> = {
@@ -105,6 +108,7 @@ const ARTICLE_BREADCRUMB_LABELS: Record<string, string> = {
 function useBreadcrumbs() {
   const pathname = usePathname();
   const [propertyCode, setPropertyCode] = React.useState<string | null>(null);
+  const [campaignTitle, setCampaignTitle] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     const match = pathname.match(/^\/properties\/([^/]+)(?:\/edit)?\/?$/);
@@ -117,6 +121,26 @@ function useBreadcrumbs() {
     void getPropertyById(id).then((p) => {
       if (!cancelled) setPropertyCode(p?.code?.trim() || null);
     });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  React.useEffect(() => {
+    const match = pathname.match(/^\/marketing\/campaigns\/([^/]+)\/?$/);
+    const id = match?.[1];
+    if (!id) {
+      queueMicrotask(() => setCampaignTitle(null));
+      return;
+    }
+    let cancelled = false;
+    void getCampaignById(id)
+      .then((res) => {
+        if (!cancelled) setCampaignTitle(res?.campaign?.title?.trim() || null);
+      })
+      .catch(() => {
+        if (!cancelled) setCampaignTitle(null);
+      });
     return () => {
       cancelled = true;
     };
@@ -146,18 +170,28 @@ function useBreadcrumbs() {
         label = propertyCode;
       }
 
+      // /marketing/campaigns/:id → show campaign title instead of raw UUID
+      if (segments[i - 2] === "marketing" && segments[i - 1] === "campaigns") {
+        label = campaignTitle || "جزئیات کمپین";
+      }
+
       // /support/articles/:slug → show Persian article label
       if (segments[i - 1] === "articles") {
         label = ARTICLE_BREADCRUMB_LABELS[segment] ?? segment;
       }
 
-      // /support/articles has no dedicated index page, redirect breadcrumb click to /support
-      const href = acc === "/support/articles" ? "/support" : acc;
+      // /support/articles and /marketing/campaigns have no dedicated index page
+      const href =
+        acc === "/support/articles"
+          ? "/support"
+          : acc === "/marketing/campaigns"
+            ? "/marketing"
+            : acc;
 
       trail.push({ label, href });
     }
     return trail;
-  }, [pathname, propertyCode]);
+  }, [pathname, propertyCode, campaignTitle]);
 }
 
 /** Avatar dropdown with profile popup + settings/logout links. */

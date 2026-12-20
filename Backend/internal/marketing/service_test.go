@@ -165,20 +165,24 @@ func (m *mockSMSClient) GetTemplateByID(ctx context.Context, apiKey string, temp
 
 // memoryRepo implements in-memory Repository for test speed and determinism
 type memoryRepo struct {
-	mu         sync.Mutex
-	campaigns  map[string]*Campaign
-	recipients map[string]*CampaignRecipient
-	batches    map[string]*SendBatch
-	templates  map[string]*MessageTemplate
-	settings   *MarketingSettings
+	mu             sync.Mutex
+	campaigns      map[string]*Campaign
+	recipients     map[string]*CampaignRecipient
+	batches        map[string]*SendBatch
+	templates      map[string]*MessageTemplate
+	localTemplates map[string]*LocalTemplate
+	dailyLogs      map[string]*DailySendLog
+	settings       *MarketingSettings
 }
 
 func newMemoryRepo() *memoryRepo {
 	return &memoryRepo{
-		campaigns:  make(map[string]*Campaign),
-		recipients: make(map[string]*CampaignRecipient),
-		batches:    make(map[string]*SendBatch),
-		templates:  make(map[string]*MessageTemplate),
+		campaigns:      make(map[string]*Campaign),
+		recipients:     make(map[string]*CampaignRecipient),
+		batches:        make(map[string]*SendBatch),
+		templates:      make(map[string]*MessageTemplate),
+		localTemplates: make(map[string]*LocalTemplate),
+		dailyLogs:      make(map[string]*DailySendLog),
 	}
 }
 
@@ -404,6 +408,164 @@ func (m *memoryRepo) GetAggregatedStats(ctx context.Context) (sent int64, delive
 		}
 	}
 	return sent, delivered, failed, nil
+}
+
+func (m *memoryRepo) CreateLocalTemplate(ctx context.Context, t *LocalTemplate) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if t.ID == "" {
+		t.ID = fmt.Sprintf("ltpl-%d", len(m.localTemplates)+1)
+	}
+	now := time.Now().UTC()
+	if t.CreatedAt.IsZero() {
+		t.CreatedAt = now
+	}
+	t.UpdatedAt = now
+	cp := *t
+	m.localTemplates[t.ID] = &cp
+	return nil
+}
+
+func (m *memoryRepo) UpdateLocalTemplate(ctx context.Context, t *LocalTemplate) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	existing, ok := m.localTemplates[t.ID]
+	if !ok || existing.DeletedAt != nil {
+		return errormap.ErrNotFound
+	}
+	t.UpdatedAt = time.Now().UTC()
+	cp := *t
+	m.localTemplates[t.ID] = &cp
+	return nil
+}
+
+func (m *memoryRepo) SoftDeleteLocalTemplate(ctx context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	existing, ok := m.localTemplates[id]
+	if !ok || existing.DeletedAt != nil {
+		return errormap.ErrNotFound
+	}
+	now := time.Now().UTC()
+	existing.DeletedAt = &now
+	existing.IsActive = false
+	existing.UpdatedAt = now
+	return nil
+}
+
+func (m *memoryRepo) FindLocalTemplateByID(ctx context.Context, id string) (*LocalTemplate, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	existing, ok := m.localTemplates[id]
+	if !ok || existing.DeletedAt != nil {
+		return nil, errormap.ErrNotFound
+	}
+	cp := *existing
+	return &cp, nil
+}
+
+func (m *memoryRepo) FindLocalTemplateBySeedKey(ctx context.Context, seedKey string) (*LocalTemplate, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, t := range m.localTemplates {
+		if t.SeedKey == seedKey {
+			cp := *t
+			return &cp, nil
+		}
+	}
+	return nil, errormap.ErrNotFound
+}
+
+func (m *memoryRepo) ListLocalTemplates(ctx context.Context, search, category string, includeInactive bool) ([]*LocalTemplate, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]*LocalTemplate, 0)
+	for _, t := range m.localTemplates {
+		if t.DeletedAt != nil {
+			continue
+		}
+		if !includeInactive && !t.IsActive {
+			continue
+		}
+		if category != "" && t.Category != category {
+			continue
+		}
+		if search != "" && !strings.Contains(strings.ToLower(t.Title), strings.ToLower(search)) && !strings.Contains(strings.ToLower(t.Body), strings.ToLower(search)) {
+			continue
+		}
+		cp := *t
+		out = append(out, &cp)
+	}
+	return out, nil
+}
+
+func (m *memoryRepo) ReserveDailySend(ctx context.Context, entry *DailySendLog) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if entry.ID == "" {
+		entry.ID = fmt.Sprintf("dlog-%d", len(m.dailyLogs)+1)
+	}
+	now := time.Now().UTC()
+	entry.Status = DailySendStatusPending
+	entry.CreatedAt = now
+	entry.UpdatedAt = now
+	cp := *entry
+	m.dailyLogs[entry.ID] = &cp
+	return true, nil
+}
+
+func (m *memoryRepo) MarkDailySendSent(ctx context.Context, id string, messageID int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if e, ok := m.dailyLogs[id]; ok {
+		e.Status = DailySendStatusSent
+		e.MessageID = messageID
+		e.UpdatedAt = time.Now().UTC()
+	}
+	return nil
+}
+
+func (m *memoryRepo) MarkDailySendFailed(ctx context.Context, id string, errorCode int, errorMsg string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if e, ok := m.dailyLogs[id]; ok {
+		e.Status = DailySendStatusFailed
+		e.ErrorCode = errorCode
+		e.ErrorMessage = errorMsg
+		e.UpdatedAt = time.Now().UTC()
+	}
+	return nil
+}
+
+func (m *memoryRepo) CleanupStaleDailyPending(ctx context.Context, before time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, e := range m.dailyLogs {
+		if e.Status == DailySendStatusPending && e.CreatedAt.Before(before) {
+			e.Status = DailySendStatusFailed
+			e.ErrorMessage = "زمان انتظار ارسال منقضی شد"
+			e.UpdatedAt = time.Now().UTC()
+		}
+	}
+	return nil
+}
+
+func (m *memoryRepo) FindDailySendStatusByMobiles(ctx context.Context, sendDate string, mobiles []string) (map[string]*DailySendLog, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	set := make(map[string]bool, len(mobiles))
+	for _, mob := range mobiles {
+		set[mob] = true
+	}
+	out := make(map[string]*DailySendLog)
+	for _, e := range m.dailyLogs {
+		if e.SendDate == sendDate && set[e.Mobile] &&
+			(e.Status == DailySendStatusPending || e.Status == DailySendStatusSent) {
+			cp := *e
+			out[e.Mobile] = &cp
+		}
+	}
+	return out, nil
 }
 
 func generateRecipients(count int) []RecipientInput {
@@ -676,8 +838,8 @@ func TestScheduledSend_ServerSideAndCancellation(t *testing.T) {
 	svc, repo := setupTestService(mock)
 	ctx := context.Background()
 
-	// Too soon (< 1 hour) must be rejected
-	tooSoon := time.Now().UTC().Add(10 * time.Minute).Unix()
+	// Too soon (< 5 minutes) must be rejected
+	tooSoon := time.Now().UTC().Add(2 * time.Minute).Unix()
 	_, err := svc.SendBulk(ctx, SendBulkRequest{
 		Title:        "زمان‌بندی نامعتبر",
 		TemplateID:   5001,
@@ -686,7 +848,7 @@ func TestScheduledSend_ServerSideAndCancellation(t *testing.T) {
 		SendDateTime: &tooSoon,
 	})
 	if err == nil {
-		t.Fatalf("expected error for schedule < 1 hour in future")
+		t.Fatalf("expected error for schedule < 5 minutes in future")
 	}
 
 	// Valid schedule: 2 hours in future -> stored as SCHEDULED, not sent yet
