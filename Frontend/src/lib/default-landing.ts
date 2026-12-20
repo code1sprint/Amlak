@@ -505,7 +505,7 @@ export const DEFAULT_LANDING: LandingContent = {
         "category": "سرمایه‌گذاری",
         "date": "۸ تیر ۱۴۰۴",
         "readTime": "۶ دقیقه",
-        "img": "https://picsum.photos/seed/amlak-blog-invest/800/520",
+        "img": "/Images/blog/blog-invest.webp",
         "accent": "var(--chart-emerald)"
       },
       {
