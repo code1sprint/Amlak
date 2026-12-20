@@ -24,8 +24,12 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
+import { ActionProposalCard } from "@/components/assistant/action-proposal-card";
 import { MarkdownMessage } from "@/components/assistant/markdown-message";
-import { LiveExecutionPipeline } from "@/components/assistant/live-execution-pipeline";
+import {
+  formatStreamEventLabel,
+  LiveExecutionPipeline,
+} from "@/components/assistant/live-execution-pipeline";
 import {
   getEffectiveToolCalls,
   ToolCallsTrace,
@@ -58,7 +62,11 @@ import {
 } from "@/components/ui/trace";
 import { cn } from "@/lib/utils";
 import * as assistant from "@/services/assistant-service";
-import type { AssistantMessage, AssistantThread } from "@/services/assistant-service";
+import type {
+  AssistantMessage,
+  AssistantStreamEvent,
+  AssistantThread,
+} from "@/services/assistant-service";
 import { formatRelativeTime } from "@/utils/format";
 
 export type AssistantPanelVariant = "drawer" | "page";
@@ -161,14 +169,14 @@ export function AssistantPanel({
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const [messages, setMessages] = React.useState<AssistantMessage[]>([]);
   const [input, setInput] = React.useState("");
-  const [pendingPrompt, setPendingPrompt] = React.useState("");
+  const [streamEvents, setStreamEvents] = React.useState<AssistantStreamEvent[]>([]);
   const [loadingList, setLoadingList] = React.useState(true);
   const [loadingMsgs, setLoadingMsgs] = React.useState(false);
   const [sending, setSending] = React.useState(false);
   const [mobileHistoryOpen, setMobileHistoryOpen] = React.useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
-  const inputRef = React.useRef<HTMLInputElement>(null);
+  const inputRef = React.useRef<HTMLTextAreaElement>(null);
   const bottomRef = React.useRef<HTMLDivElement>(null);
   const isPage = variant === "page";
 
@@ -256,6 +264,13 @@ export function AssistantPanel({
     }
   }
 
+  React.useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+  }, [input]);
+
   function handleSelectThread(threadId: string) {
     setActiveId(threadId);
     setMobileHistoryOpen(false);
@@ -280,7 +295,7 @@ export function AssistantPanel({
     }
 
     setInput("");
-    setPendingPrompt(text);
+    setStreamEvents([{ type: "status", message: "در حال تحلیل درخواست…" }]);
     setSending(true);
     const optimistic: AssistantMessage = {
       id: `tmp-${Date.now()}`,
@@ -292,7 +307,11 @@ export function AssistantPanel({
     setMessages((prev) => [...prev, optimistic]);
 
     try {
-      const res = await assistant.sendMessage(threadId, text);
+      const res = await assistant.sendMessageStream(threadId, text, (ev) => {
+        if (ev.type === "status" || ev.type === "tool") {
+          setStreamEvents((prev) => [...prev, ev]);
+        }
+      });
       setMessages((prev) => {
         const withoutTmp = prev.filter((m) => m.id !== optimistic.id);
         return [...withoutTmp, res.userMessage, res.assistantMessage];
@@ -324,7 +343,7 @@ export function AssistantPanel({
       }
     } finally {
       setSending(false);
-      setPendingPrompt("");
+      setStreamEvents([]);
     }
   }
 
@@ -643,6 +662,30 @@ export function AssistantPanel({
                           ))}
                         </ul>
                       ) : null}
+                      {m.actions && m.actions.length > 0 ? (
+                        <div className="mt-2.5 space-y-2 border-t border-border/40 pt-2.5">
+                          {m.actions.map((act) => (
+                            <ActionProposalCard
+                              key={act.id}
+                              action={act}
+                              onUpdated={(updated) => {
+                                setMessages((prev) =>
+                                  prev.map((msg) =>
+                                    msg.id !== m.id
+                                      ? msg
+                                      : {
+                                          ...msg,
+                                          actions: (msg.actions ?? []).map((a) =>
+                                            a.id === updated.id ? updated : a,
+                                          ),
+                                        },
+                                  ),
+                                );
+                              }}
+                            />
+                          ))}
+                        </div>
+                      ) : null}
                     </BubbleContent>
 
                     <div className="mt-2.5 pt-1.5 border-t border-border/30 flex items-center justify-between text-muted-foreground w-full min-w-0">
@@ -672,9 +715,11 @@ export function AssistantPanel({
                 className="p-3.5 text-xs sm:text-sm leading-relaxed max-w-full w-full bg-card text-card-foreground border border-border/80 shadow-xs overflow-hidden"
               >
                 <span className="text-[11px] font-bold text-primary block truncate mb-2 pb-1 border-b border-border/40 w-full min-w-0">
-                  در حال پردازش و استخراج اطلاعات…
+                  {streamEvents.length > 0
+                    ? formatStreamEventLabel(streamEvents[streamEvents.length - 1])
+                    : "در حال تحلیل درخواست…"}
                 </span>
-                <LiveExecutionPipeline prompt={pendingPrompt} />
+                <LiveExecutionPipeline events={streamEvents} />
               </Bubble>
             </div>
           </ChatBubble>
@@ -687,14 +732,21 @@ export function AssistantPanel({
         onSubmit={handleSend}
         className="p-2.5 sm:p-3 border-t border-border/60 bg-card shrink-0 space-y-2 z-10 w-full min-w-0 max-w-full pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
       >
-        <div className="relative flex items-center gap-2 p-1.5 rounded-2xl border border-border/80 bg-background/90 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10 transition-all shadow-xs w-full min-w-0">
-          <input
+        <div className="relative flex items-end gap-2 p-1.5 rounded-2xl border border-border/80 bg-background/90 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10 transition-all shadow-xs w-full min-w-0">
+          <textarea
             ref={inputRef}
+            rows={1}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="سوالی درباره لیدها، املاک یا قراردادها بپرسید…"
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void handleSend();
+              }
+            }}
+            placeholder="سوالی درباره لیدها، املاک یا قراردادها بپرسید… (Shift+Enter برای خط جدید)"
             disabled={sending}
-            className="h-11 md:h-9 min-w-0 flex-1 bg-transparent px-2.5 text-xs sm:text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            className="min-h-10 md:min-h-9 max-h-36 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-2.5 py-2 text-xs sm:text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
           />
           <Button
             type="submit"

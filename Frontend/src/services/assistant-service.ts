@@ -2,7 +2,8 @@
  * AMLAK CRM — staff assistant (tool-calling chatbot).
  */
 
-import { apiRequest } from "@/services/http-client";
+import { apiRequest, resolveApiBase } from "@/services/http-client";
+import { getAccessToken } from "@/services/auth-token";
 
 export interface AssistantCitation {
   entityType: string;
@@ -15,6 +16,29 @@ export interface AssistantToolCall {
   id: string;
   name: string;
   arguments: string;
+}
+
+export interface AssistantActionField {
+  label: string;
+  value: string;
+}
+
+export interface AssistantActionProposal {
+  id: string;
+  threadId: string;
+  messageId: string;
+  toolName: string;
+  operation: "create" | "update" | "delete" | "transition" | string;
+  entityType: string;
+  entityId?: string;
+  title: string;
+  summary: string;
+  fields?: AssistantActionField[];
+  status: "PENDING" | "EXECUTED" | "CANCELLED" | "FAILED" | string;
+  error?: string;
+  citation?: AssistantCitation;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AssistantThread {
@@ -31,6 +55,7 @@ export interface AssistantMessage {
   content: string;
   citations?: AssistantCitation[];
   toolCalls?: AssistantToolCall[];
+  actions?: AssistantActionProposal[];
   model?: string;
   createdAt: string;
 }
@@ -69,5 +94,90 @@ export async function sendMessage(
       method: "POST",
       body: { content },
     },
+  );
+}
+
+export interface AssistantStreamEvent {
+  type: "status" | "tool" | "done" | "error";
+  message?: string;
+  tool?: string;
+  result?: SendMessageResult;
+  error?: string;
+}
+
+export async function sendMessageStream(
+  threadId: string,
+  content: string,
+  onEvent?: (ev: AssistantStreamEvent) => void,
+): Promise<SendMessageResult> {
+  const token = getAccessToken();
+  const res = await fetch(
+    `${resolveApiBase()}/api/v1/assistant/threads/${encodeURIComponent(threadId)}/messages/stream`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Requested-With": "XMLHttpRequest",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ content }),
+    },
+  );
+
+  if (!res.ok || !res.body) {
+    return sendMessage(threadId, content);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalResult: SendMessageResult | null = null;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const chunks = buffer.split("\n\n");
+    buffer = chunks.pop() ?? "";
+    for (const chunk of chunks) {
+      const line = chunk
+        .split("\n")
+        .find((l) => l.startsWith("data: "));
+      if (!line) continue;
+      try {
+        const ev = JSON.parse(line.slice(6)) as AssistantStreamEvent;
+        onEvent?.(ev);
+        if (ev.type === "error") {
+          throw new Error(ev.error || "خطا در پردازش درخواست");
+        }
+        if (ev.type === "done" && ev.result) {
+          finalResult = ev.result;
+        }
+      } catch (e) {
+        if (e instanceof Error && e.message && !e.message.includes("JSON")) {
+          throw e;
+        }
+      }
+    }
+  }
+
+  if (!finalResult) {
+    throw new Error("پاسخی از سرور دریافت نشد");
+  }
+  return finalResult;
+}
+
+export async function confirmAction(actionId: string): Promise<AssistantActionProposal> {
+  return apiRequest<AssistantActionProposal>(
+    `/api/v1/assistant/actions/${encodeURIComponent(actionId)}/confirm`,
+    { method: "POST" },
+  );
+}
+
+export async function cancelAction(actionId: string): Promise<AssistantActionProposal> {
+  return apiRequest<AssistantActionProposal>(
+    `/api/v1/assistant/actions/${encodeURIComponent(actionId)}/cancel`,
+    { method: "POST" },
   );
 }

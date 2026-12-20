@@ -191,7 +191,7 @@ func DefaultPalizLanding() *Landing {
 			CtaLabel: "مشاهده همه مقالات", CtaHref: "#blog",
 			Posts: []BlogPost{
 				{ID: "b-1", Title: "راهنمای کامل خرید اولین خانه در تهران", Excerpt: "از تعیین بودجه تا انتخاب محله و بررسی سند؛ هرآنچه پیش از خرید باید بدانید.", Category: "راهنمای خرید", Date: "۱۲ تیر ۱۴۰۴", ReadTime: "۸ دقیقه", Img: "https://picsum.photos/seed/amlak-blog-buy/800/520", Accent: "var(--chart-blue)"},
-				{ID: "b-2", Title: "بهترین مناطق سرمایه‌گذاری املاک در سال ۱۴۰۴", Excerpt: "تحلیل مناطق دارای پتانسیل رشد و نکات کلیدی برای سرمایه‌گذاری هوشمند.", Category: "سرمایه‌گذاری", Date: "۸ تیر ۱۴۰۴", ReadTime: "۶ دقیقه", Img: "https://picsum.photos/seed/amlak-blog-invest/800/520", Accent: "var(--chart-emerald)"},
+				{ID: "b-2", Title: "بهترین مناطق سرمایه‌گذاری املاک در سال ۱۴۰۴", Excerpt: "تحلیل مناطق دارای پتانسیل رشد و نکات کلیدی برای سرمایه‌گذاری هوشمند.", Category: "سرمایه‌گذاری", Date: "۸ تیر ۱۴۰۴", ReadTime: "۶ دقیقه", Img: "/Images/blog/blog-invest.webp", Accent: "var(--chart-emerald)"},
 				{ID: "b-3", Title: "نکات حقوقی که پیش از امضای قرارداد باید بدانید", Excerpt: "مواد مهم قرارداد، نکات امنیتی و هزینه‌های انتقال سند را ساده توضیح داده‌ایم.", Category: "مشاوره حقوقی", Date: "۳ تیر ۱۴۰۴", ReadTime: "۵ دقیقه", Img: "https://picsum.photos/seed/amlak-blog-legal/800/520", Accent: "var(--chart-amber)"},
 			},
 		},

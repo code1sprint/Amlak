@@ -260,6 +260,8 @@ func NewApp(ctx context.Context) (*App, error) {
 			Customers:  customerService,
 			KPI:        kpiService,
 			Users:      userService,
+			Matches:    matchService,
+			Embedder:   aiClient,
 		}
 		assistantService = assistant.NewService(asstRepo, asstAI, asstCatalog)
 		assistantHandler = assistant.NewHandler(assistantService)

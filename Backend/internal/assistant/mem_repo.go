@@ -15,12 +15,14 @@ type memRepo struct {
 	seq      int
 	threads  map[string]*Thread
 	messages map[string]*Message
+	actions  map[string]*ActionProposal
 }
 
 func newMemRepo() *memRepo {
 	return &memRepo{
 		threads:  map[string]*Thread{},
 		messages: map[string]*Message{},
+		actions:  map[string]*ActionProposal{},
 	}
 }
 
@@ -135,4 +137,68 @@ func (r *memRepo) ListMessages(_ context.Context, userID, threadID string, limit
 		out = out[:limit]
 	}
 	return out, nil
+}
+
+func (r *memRepo) InsertAction(_ context.Context, a *ActionProposal) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := time.Now().UTC()
+	if a.CreatedAt.IsZero() {
+		a.CreatedAt = now
+	}
+	if a.UpdatedAt.IsZero() {
+		a.UpdatedAt = now
+	}
+	a.ID = r.nextID("a")
+	cp := *a
+	r.actions[a.ID] = &cp
+	return nil
+}
+
+func (r *memRepo) GetAction(_ context.Context, userID, actionID string) (*ActionProposal, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	a, ok := r.actions[actionID]
+	if !ok || a.UserID != userID {
+		return nil, errormap.New(404, "action not found", errormap.ErrNotFound)
+	}
+	cp := *a
+	return &cp, nil
+}
+
+func (r *memRepo) ListActionsByThread(_ context.Context, userID, threadID string) ([]*ActionProposal, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []*ActionProposal
+	for _, a := range r.actions {
+		if a.UserID == userID && a.ThreadID == threadID {
+			cp := *a
+			out = append(out, &cp)
+		}
+	}
+	return out, nil
+}
+
+func (r *memRepo) UpdateActionStatus(_ context.Context, userID, actionID, fromStatus, toStatus, errMsg string, cite *Citation) (*ActionProposal, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	a, ok := r.actions[actionID]
+	if !ok || a.UserID != userID {
+		return nil, errormap.New(404, "action not found", errormap.ErrNotFound)
+	}
+	if a.Status != fromStatus {
+		return nil, errormap.New(409, "action already "+a.Status, errormap.ErrConflict)
+	}
+	a.Status = toStatus
+	a.Error = errMsg
+	a.UpdatedAt = time.Now().UTC()
+	if cite != nil {
+		cpCite := *cite
+		a.Citation = &cpCite
+		if cite.EntityID != "" {
+			a.EntityID = cite.EntityID
+		}
+	}
+	cp := *a
+	return &cp, nil
 }

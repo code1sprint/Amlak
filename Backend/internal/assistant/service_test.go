@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/soheil/amlak/backend/pkg/requestctx"
 )
@@ -145,6 +146,59 @@ func (f *fakeCatalog) SearchStaff(_ context.Context, q SearchStaffArgs) toolResu
 		"total": 1,
 		"items": []map[string]any{{"id": "soheil-id", "name": "سهیل فیضی", "role": "CONSULTANT"}},
 	})}
+}
+
+func (f *fakeCatalog) GetCRMSummary(_ context.Context) toolResult {
+	f.searchCalls++
+	return toolResult{Content: mustJSON(map[string]any{
+		"leads":      map[string]any{"total": len(f.leads), "byStage": map[string]int{"NEW": 1, "NEGOTIATION": 1}},
+		"properties": map[string]any{"total": len(f.properties), "byDealType": map[string]int{"SALE": len(f.properties)}},
+		"deals":      map[string]any{"open": 2, "closed": 1},
+	})}
+}
+
+func (f *fakeCatalog) ListOverdueFollowups(_ context.Context, _ int) toolResult {
+	f.searchCalls++
+	return toolResult{
+		Content: mustJSON(map[string]any{
+			"overdueActivities":   []map[string]any{{"id": "A1", "title": "تماس پیگیری"}},
+			"upcomingNext24h":     []map[string]any{},
+			"newUncontactedLeads": []map[string]any{},
+		}),
+		Citations: []Citation{{EntityType: "activity", EntityID: "A1", Label: "تماس پیگیری", Href: "/follow-ups"}},
+	}
+}
+
+func (f *fakeCatalog) MatchLeadProperties(_ context.Context, leadID string) toolResult {
+	f.searchCalls++
+	return toolResult{
+		Content: mustJSON(map[string]any{
+			"leadId": leadID, "returned": 1,
+			"candidates": []map[string]any{{"propertyId": "P1", "code": "P-0001", "score": 92}},
+		}),
+		Citations: []Citation{{EntityType: "property", EntityID: "P1", Label: "P-0001", Href: "/properties/P1"}},
+	}
+}
+
+func (f *fakeCatalog) SemanticSearchProperties(_ context.Context, q SemanticSearchPropertiesArgs) toolResult {
+	f.searchCalls++
+	return toolResult{
+		Content: mustJSON(map[string]any{
+			"mode": "semantic", "total": 1,
+			"items": []map[string]any{{"id": "P9", "code": "P-0009", "title": "آپارتمان نورگیر", "similarity": "0.890"}},
+		}),
+		Citations: []Citation{{EntityType: "property", EntityID: "P9", Label: "P-0009", Href: "/properties/P9"}},
+	}
+}
+
+func (f *fakeCatalog) ExecuteAction(_ context.Context, act *ActionProposal) (*Citation, error) {
+	f.getCalls++
+	return &Citation{
+		EntityType: act.EntityType,
+		EntityID:   "E-99",
+		Label:      act.Title,
+		Href:       "/" + act.EntityType + "s/E-99",
+	}, nil
 }
 
 func userCtx(userID, role string) context.Context {
@@ -465,6 +519,193 @@ func TestSendMessage_CreditExhaustedReturnsFriendlyError(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "اعتبار مالی حساب هوش مصنوعی به پایان رسیده است") {
 		t.Fatalf("unexpected error message: %v", err)
+	}
+}
+
+func TestScenario_CRMSummaryAndOverdueTools(t *testing.T) {
+	cat := &fakeCatalog{
+		leads:      []map[string]any{{"id": "L1", "stage": "NEW"}},
+		properties: []map[string]any{{"id": "P1", "code": "P-0001"}},
+	}
+	ai := &scriptedAI{turns: []TurnResponse{
+		{
+			Model: "test-model",
+			ToolCalls: []StoredToolCall{
+				{ID: "t1", Name: "get_crm_summary", Arguments: `{}`},
+				{ID: "t2", Name: "list_overdue_followups", Arguments: `{"limit":5}`},
+			},
+		},
+		{Model: "test-model", Content: "جمع‌بندی: ۱ لید و ۱ پیگیری عقب‌افتاده دارید."},
+	}}
+	svc := NewService(newMemRepo(), ai, cat)
+	ctx := userCtx("u1", "CONSULTANT")
+	th, _ := svc.CreateThread(ctx, CreateThreadRequest{})
+
+	res, err := svc.SendMessage(ctx, th.ID, SendMessageRequest{Content: "وضعیت کلی CRM و پیگیری‌های عقب‌افتاده چطوره؟"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cat.searchCalls != 2 {
+		t.Fatalf("expected 2 tool calls, got %d", cat.searchCalls)
+	}
+	if len(res.AssistantMessage.Citations) != 1 || res.AssistantMessage.Citations[0].EntityID != "A1" {
+		t.Fatalf("expected activity citation A1, got %+v", res.AssistantMessage.Citations)
+	}
+}
+
+func TestScenario_SemanticAndMatchTools(t *testing.T) {
+	cat := &fakeCatalog{}
+	ai := &scriptedAI{turns: []TurnResponse{
+		{
+			Model: "test-model",
+			ToolCalls: []StoredToolCall{
+				{ID: "t1", Name: "semantic_search_properties", Arguments: `{"query":"آپارتمان دلباز و نورگیر"}`},
+				{ID: "t2", Name: "match_lead_properties", Arguments: `{"leadId":"L-42"}`},
+			},
+		},
+		{Model: "test-model", Content: "فایل‌های P-0009 و P-0001 پیشنهاد می‌شوند."},
+	}}
+	svc := NewService(newMemRepo(), ai, cat)
+	ctx := userCtx("u1", "CONSULTANT")
+	th, _ := svc.CreateThread(ctx, CreateThreadRequest{})
+
+	res, err := svc.SendMessage(ctx, th.ID, SendMessageRequest{Content: "آپارتمان دلباز میخوام و برای لید L-42 چی مناسبه؟"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.AssistantMessage.Citations) != 2 {
+		t.Fatalf("expected 2 citations, got %+v", res.AssistantMessage.Citations)
+	}
+}
+
+func TestBuildSystemPrompt_IncludesJalaliDate(t *testing.T) {
+	p := buildSystemPrompt(time.Date(2026, 9, 23, 10, 30, 0, 0, time.UTC))
+	if !strings.Contains(p, "1405/07/01") {
+		t.Fatalf("expected Jalali date 1405/07/01 in system prompt, got:\n%s", p)
+	}
+	if !strings.Contains(p, "get_crm_summary") || !strings.Contains(p, "INDUSTRIAL") {
+		t.Fatalf("expected analytical tools and INDUSTRIAL in system prompt")
+	}
+}
+
+func TestScenario_ActionProposalConfirmCancelAndIsolation(t *testing.T) {
+	cat := &fakeCatalog{}
+	ai := &scriptedAI{turns: []TurnResponse{
+		{
+			Model: "test-model",
+			ToolCalls: []StoredToolCall{
+				{ID: "p1", Name: "propose_update_lead", Arguments: `{"id":"L-10","stage":"NEGOTIATION","notes":"تایید تلفنی"}`},
+			},
+		},
+		{Model: "test-model", Content: "کارت تایید ویرایش لید آماده شد. لطفاً تایید کنید."},
+	}}
+	svc := NewService(newMemRepo(), ai, cat)
+	ctx := userCtx("u1", "CONSULTANT")
+	otherCtx := userCtx("u2", "CONSULTANT")
+	th, _ := svc.CreateThread(ctx, CreateThreadRequest{})
+
+	res, err := svc.SendMessage(ctx, th.ID, SendMessageRequest{Content: "مرحله لید L-10 رو بذار روی مذاکره"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.AssistantMessage.Actions) != 1 {
+		t.Fatalf("expected 1 action proposal, got %+v", res.AssistantMessage.Actions)
+	}
+	act := res.AssistantMessage.Actions[0]
+	if act.Status != ActionStatusPending || act.Operation != "update" || act.EntityType != "lead" {
+		t.Fatalf("unexpected action proposal: %+v", act)
+	}
+	if cat.getCalls != 0 {
+		t.Fatalf("expected 0 executions before confirm, got %d", cat.getCalls)
+	}
+
+	// Cross-user confirm must fail.
+	if _, err := svc.ConfirmAction(otherCtx, act.ID); err == nil {
+		t.Fatal("expected error for cross-user confirm")
+	}
+
+	// Confirm by owner executes once.
+	confirmed, err := svc.ConfirmAction(ctx, act.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if confirmed.Status != ActionStatusExecuted || confirmed.Citation == nil || confirmed.Citation.EntityID != "E-99" {
+		t.Fatalf("unexpected confirmed action: %+v", confirmed)
+	}
+	if cat.getCalls != 1 {
+		t.Fatalf("expected 1 execution, got %d", cat.getCalls)
+	}
+
+	// Second confirm must be rejected (idempotency).
+	if _, err := svc.ConfirmAction(ctx, act.ID); err == nil {
+		t.Fatal("expected conflict on double confirm")
+	}
+
+	// ListMessages hydrates the updated EXECUTED status.
+	msgs, err := svc.ListMessages(ctx, th.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, m := range msgs.Data {
+		if len(m.Actions) > 0 && m.Actions[0].Status == ActionStatusExecuted {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("expected hydrated EXECUTED action in ListMessages")
+	}
+
+	// Cancel flow on a new proposal.
+	ai2 := &scriptedAI{turns: []TurnResponse{
+		{
+			Model: "test-model",
+			ToolCalls: []StoredToolCall{
+				{ID: "p2", Name: "propose_delete_property", Arguments: `{"id":"P-5"}`},
+			},
+		},
+		{Model: "test-model", Content: "کارت تایید حذف ملک آماده شد."},
+	}}
+	svc2 := NewService(newMemRepo(), ai2, cat)
+	th2, _ := svc2.CreateThread(ctx, CreateThreadRequest{})
+	res2, err := svc2.SendMessage(ctx, th2.ID, SendMessageRequest{Content: "ملک P-5 رو حذف کن"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancelled, err := svc2.CancelAction(ctx, res2.AssistantMessage.Actions[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cancelled.Status != ActionStatusCancelled {
+		t.Fatalf("expected CANCELLED, got %s", cancelled.Status)
+	}
+}
+
+func TestBuildActionProposal_PersianLabels(t *testing.T) {
+	act, err := buildActionProposal("u1", "t1", "propose_create_property", `{
+		"title": "آپارتمان ۲۱۰ متری شریعتی",
+		"dealType": "SALE",
+		"propertyType": "APARTMENT",
+		"city": "اردبیل",
+		"district": "شریعتی",
+		"area": 210,
+		"price": 25200000000,
+		"ownerName": "علی رضایی",
+		"ownerMobile": "09123456789"
+	}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(act.Summary, "SALE") || strings.Contains(act.Summary, "APARTMENT") {
+		t.Fatalf("expected Persian labels in summary, got: %s", act.Summary)
+	}
+	if !strings.Contains(act.Summary, "فروش") || !strings.Contains(act.Summary, "آپارتمان") {
+		t.Fatalf("expected فروش and آپارتمان in summary, got: %s", act.Summary)
+	}
+	for _, f := range act.Fields {
+		if f.Value == "SALE" || f.Value == "APARTMENT" {
+			t.Fatalf("expected Persian field value for %s, got %s", f.Label, f.Value)
+		}
 	}
 }
 
