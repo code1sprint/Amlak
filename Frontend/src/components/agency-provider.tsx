@@ -10,6 +10,7 @@ import * as React from "react";
 import type { AgencyProfile, UpdateAgencyInput } from "@/types";
 import { DEFAULT_AGENCY } from "@/lib/default-agency";
 import { applyAgencyBrandTokens } from "@/lib/brand-color";
+import { CHRISTMAS_NAVY_PRIMARY, useUIStore } from "@/store/ui-store";
 import {
   MEDIA_DARK,
   MEDIA_LIGHT,
@@ -34,6 +35,11 @@ type AgencyContextValue = {
 const AgencyContext = React.createContext<AgencyContextValue | null>(null);
 
 function applyPrimaryColor(hex: string | undefined) {
+  const { panelShellMounted, christmasTheme } = useUIStore.getState();
+  if (panelShellMounted && christmasTheme) {
+    applyAgencyBrandTokens(CHRISTMAS_NAVY_PRIMARY, DEFAULT_AGENCY.primaryColor);
+    return;
+  }
   applyAgencyBrandTokens(hex, DEFAULT_AGENCY.primaryColor);
 }
 

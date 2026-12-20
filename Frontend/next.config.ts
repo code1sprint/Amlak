@@ -68,6 +68,15 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: "/audio/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
     ];
   },
   // Required for the production Docker image (copies `.next/standalone`).

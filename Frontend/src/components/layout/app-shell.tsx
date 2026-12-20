@@ -32,11 +32,19 @@ import { PermissionGuard } from "@/components/auth/permission-guard";
 import { PermissionAction, PermissionModule } from "@/constants";
 import { useUserStore } from "@/store/user-store";
 import { usePermissionStore } from "@/store/permission-store";
-import { useUIStore, resolveEffectiveFestiveMode } from "@/store/ui-store";
+import {
+  CHRISTMAS_NAVY_PRIMARY,
+  useUIStore,
+  resolveEffectiveFestiveMode,
+} from "@/store/ui-store";
+import { useAgency } from "@/components/agency-provider";
+import { applyAgencyBrandTokens } from "@/lib/brand-color";
+import { DEFAULT_AGENCY } from "@/lib/default-agency";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useMounted } from "@/hooks/use-mounted";
 import { ChristmasSnow } from "@/components/layout/christmas-snow";
 import { ChristmasBottomSnow } from "@/components/layout/christmas-decor";
+import { getOrPreloadChristmasAudio } from "@/components/layout/christmas-music-toggle";
 import { useLiveLocationTracker } from "@/hooks/use-live-location-tracker";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import {
@@ -92,6 +100,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const assistantDrawerWidth = useUIStore((s) => s.assistantDrawerWidth);
   const assistantResizing = useUIStore((s) => s.assistantResizing);
   const christmasTheme = useUIStore((s) => s.christmasTheme);
+  const christmasMusic = useUIStore((s) => s.christmasMusic);
+  const setPanelShellMounted = useUIStore((s) => s.setPanelShellMounted);
+  const { agency } = useAgency();
   const mounted = useMounted();
   const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
   const isChatDrawerOpen = useChatStore((s) => s.isChatDrawerOpen);
@@ -108,6 +119,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   // Enable global keyboard shortcuts across the CRM shell
   useKeyboardShortcuts();
+
+  // Track panel shell mount so Christmas mode forces dark + navy only inside the panel.
+  React.useEffect(() => {
+    setPanelShellMounted(true);
+    return () => {
+      setPanelShellMounted(false);
+    };
+  }, [setPanelShellMounted]);
+
+  // Preload Christmas audio as soon as AppShell mounts so playback starts without delay.
+  React.useEffect(() => {
+    if (mounted && isFestive && christmasMusic) {
+      getOrPreloadChristmasAudio();
+    }
+  }, [mounted, isFestive, christmasMusic]);
+
+  // Enforce Classic Navy palette while Christmas mode is active in the panel,
+  // and restore the agency's configured palette when disabled or leaving the panel.
+  React.useEffect(() => {
+    if (!mounted) return;
+    if (isFestive) {
+      applyAgencyBrandTokens(CHRISTMAS_NAVY_PRIMARY, DEFAULT_AGENCY.primaryColor);
+    } else {
+      applyAgencyBrandTokens(agency.primaryColor, DEFAULT_AGENCY.primaryColor);
+    }
+  }, [mounted, isFestive, agency.primaryColor]);
+
+  React.useEffect(() => {
+    return () => {
+      applyAgencyBrandTokens(agency.primaryColor, DEFAULT_AGENCY.primaryColor);
+    };
+  }, [agency.primaryColor]);
 
   // Reset scroll to top on every route change (both window and main scroll container)
   React.useEffect(() => {

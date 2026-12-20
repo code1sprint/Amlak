@@ -12,17 +12,28 @@ import { useMounted } from "@/hooks/use-mounted";
  * Uses resolved theme so "system" still maps to the correct next flip.
  */
 export function ThemeSwitcher() {
-  const { resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme, forcedTheme } = useTheme();
   const mounted = useMounted();
-  const isDark = mounted && resolvedTheme === "dark";
+  const isForced = mounted && Boolean(forcedTheme);
+  const isDark = mounted && (forcedTheme === "dark" || resolvedTheme === "dark");
 
   return (
     <Button
       type="button"
       variant="ghost"
       size="icon-sm"
-      aria-label={isDark ? "حالت روشن" : "حالت تیره"}
-      onClick={() => setTheme(isDark ? "light" : "dark")}
+      disabled={isForced}
+      title={isForced ? "در حالت کریسمس تم دارک سرمه‌ای فعال است" : undefined}
+      aria-label={
+        isForced
+          ? "در حالت کریسمس تم دارک سرمه‌ای فعال است"
+          : isDark
+            ? "حالت روشن"
+            : "حالت تیره"
+      }
+      onClick={() => {
+        if (!isForced) setTheme(isDark ? "light" : "dark");
+      }}
     >
       {isDark ? <SunIcon className="size-4" /> : <MoonIcon className="size-4" />}
     </Button>

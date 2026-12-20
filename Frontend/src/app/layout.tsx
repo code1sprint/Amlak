@@ -26,16 +26,17 @@ const dana = localFont({
 });
 
 /**
- * Doran — architectural display typeface for headings and hero titles.
- * Preload only Medium/Bold/ExtraBold WOFF2 (~48–49KB each).
+ * Pinar — luxury Persian display typeface for headings and hero titles.
+ * Includes Medium, SemiBold, Bold, and ExtraBold weights.
  */
-const doran = localFont({
+const pinar = localFont({
   src: [
-    { path: "../../public/Fonts/Doran-Medium.woff2", weight: "500", style: "normal" },
-    { path: "../../public/Fonts/Doran-Bold.woff2", weight: "700", style: "normal" },
-    { path: "../../public/Fonts/Doran-ExtraBold.woff2", weight: "800", style: "normal" },
+    { path: "../../public/Fonts/Pinar-Medium.ttf", weight: "500", style: "normal" },
+    { path: "../../public/Fonts/Pinar-SemiBold.ttf", weight: "600", style: "normal" },
+    { path: "../../public/Fonts/Pinar-Bold.ttf", weight: "700", style: "normal" },
+    { path: "../../public/Fonts/Pinar-ExtraBold.ttf", weight: "800", style: "normal" },
   ],
-  variable: "--font-doran",
+  variable: "--font-pinar",
   display: "swap",
   preload: true,
 });
@@ -78,7 +79,7 @@ export default function RootLayout({
       lang="fa"
       dir="rtl"
       suppressHydrationWarning
-      className={`${dana.variable} ${doran.variable} h-full antialiased`}
+      className={`${dana.variable} ${pinar.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider

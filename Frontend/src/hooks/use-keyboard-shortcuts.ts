@@ -43,7 +43,7 @@ export function useIsMac(): boolean {
 export function useKeyboardShortcuts() {
   const router = useRouter();
   const pathname = usePathname();
-  const { resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme, forcedTheme } = useTheme();
 
   const toggleCollapsed = useUIStore((s) => s.toggleCollapsed);
   const toggleAssistantOpen = useUIStore((s) => s.toggleAssistantOpen);
@@ -204,7 +204,9 @@ export function useKeyboardShortcuts() {
           // Theme Toggle: Alt+T
           case "KeyT":
             e.preventDefault();
-            setTheme(resolvedTheme === "dark" ? "light" : "dark");
+            if (!forcedTheme) {
+              setTheme(resolvedTheme === "dark" ? "light" : "dark");
+            }
             break;
 
           default:
@@ -220,6 +222,7 @@ export function useKeyboardShortcuts() {
     pathname,
     resolvedTheme,
     setTheme,
+    forcedTheme,
     toggleCollapsed,
     toggleAssistantOpen,
     toggleShortcutsModalOpen,

@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveEffectiveFestiveMode, useUIStore } from "./ui-store.ts";
+import {
+  resolveEffectiveFestiveDarkNavy,
+  resolveEffectiveFestiveMode,
+  useUIStore,
+} from "./ui-store.ts";
 
 test("useUIStore defaults christmasTheme to true and toggles cleanly", () => {
   useUIStore.setState({ christmasTheme: true });
@@ -28,4 +32,11 @@ test("resolveEffectiveFestiveMode returns false before mount to prevent hydratio
   assert.equal(resolveEffectiveFestiveMode(false, false), false);
   assert.equal(resolveEffectiveFestiveMode(true, false), false);
   assert.equal(resolveEffectiveFestiveMode(true, true), true);
+});
+
+test("resolveEffectiveFestiveDarkNavy forces dark navy only when mounted inside panel with christmasTheme", () => {
+  assert.equal(resolveEffectiveFestiveDarkNavy(false, true, true), false);
+  assert.equal(resolveEffectiveFestiveDarkNavy(true, false, true), false);
+  assert.equal(resolveEffectiveFestiveDarkNavy(true, true, false), false);
+  assert.equal(resolveEffectiveFestiveDarkNavy(true, true, true), true);
 });

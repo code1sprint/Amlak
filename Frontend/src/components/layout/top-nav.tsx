@@ -201,9 +201,10 @@ function UserMenu() {
   const loggingOut = useUserStore((s) => s.loggingOut);
   const setAssistantOpen = useUIStore((s) => s.setAssistantOpen);
   const setChatDrawerOpen = useChatStore((s) => s.setChatDrawerOpen);
-  const { resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme, forcedTheme } = useTheme();
   const mounted = useMounted();
-  const isDark = mounted && resolvedTheme === "dark";
+  const isForced = mounted && Boolean(forcedTheme);
+  const isDark = mounted && (forcedTheme === "dark" || resolvedTheme === "dark");
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const { isStandalone, install } = usePwaInstall({ trackBanner: false });
@@ -336,14 +337,21 @@ function UserMenu() {
             </DropdownMenuItem>
             <DropdownMenuItem
               className="sm:hidden cursor-pointer"
-              onClick={() => setTheme(isDark ? "light" : "dark")}
+              disabled={isForced}
+              onClick={() => {
+                if (!isForced) setTheme(isDark ? "light" : "dark");
+              }}
             >
               {isDark ? (
                 <SunIcon className="size-4" />
               ) : (
                 <MoonIcon className="size-4" />
               )}
-              {isDark ? "حالت روشن" : "حالت تیره"}
+              {isForced
+                ? "تم دارک سرمه‌ای (حالت کریسمس)"
+                : isDark
+                  ? "حالت روشن"
+                  : "حالت تیره"}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
 

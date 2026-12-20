@@ -45,7 +45,7 @@ const CATEGORY_ICONS: Record<
 export function ShortcutsModal() {
   const router = useRouter();
   const pathname = usePathname();
-  const { resolvedTheme, setTheme } = useTheme();
+  const { resolvedTheme, setTheme, forcedTheme } = useTheme();
 
   const open = useUIStore((s) => s.shortcutsModalOpen);
   const setOpen = useUIStore((s) => s.setShortcutsModalOpen);
@@ -124,7 +124,9 @@ export function ShortcutsModal() {
         toggleAssistantOpen();
         break;
       case "toggle-theme":
-        setTheme(resolvedTheme === "dark" ? "light" : "dark");
+        if (!forcedTheme) {
+          setTheme(resolvedTheme === "dark" ? "light" : "dark");
+        }
         break;
       case "save-form":
         window.dispatchEvent(new CustomEvent("crm:save-form"));

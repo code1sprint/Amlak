@@ -17,13 +17,13 @@ const dana = localFont({
   preload: true,
 });
 
-/** Doran — display typeface for headings on error views. */
-const doran = localFont({
+/** Pinar — display typeface for headings on error views. */
+const pinar = localFont({
   src: [
-    { path: "../../public/Fonts/Doran-Bold.woff2", weight: "700", style: "normal" },
-    { path: "../../public/Fonts/Doran-ExtraBold.woff2", weight: "800", style: "normal" },
+    { path: "../../public/Fonts/Pinar-Bold.ttf", weight: "700", style: "normal" },
+    { path: "../../public/Fonts/Pinar-ExtraBold.ttf", weight: "800", style: "normal" },
   ],
-  variable: "--font-doran",
+  variable: "--font-pinar",
   display: "swap",
   preload: true,
 });
@@ -47,7 +47,7 @@ export default function GlobalError({ error, reset, unstable_retry }: ErrorPageP
     <html
       lang="fa"
       dir="rtl"
-      className={`${dana.variable} ${doran.variable} h-full antialiased`}
+      className={`${dana.variable} ${pinar.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <body className="min-h-full">

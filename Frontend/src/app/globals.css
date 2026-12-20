@@ -10,7 +10,7 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-dana), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-dana), ui-monospace, monospace;
-  --font-heading: var(--font-doran), var(--font-dana), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-pinar), var(--font-dana), ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -427,9 +427,9 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  /* Headings — Doran for architectural luxury hierarchy, falling back to Dana. */
+  /* Headings — Pinar for luxury hierarchy, falling back to Dana. */
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-doran), var(--font-dana), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-pinar), var(--font-dana), ui-sans-serif, system-ui, sans-serif;
     font-weight: 700;
     line-height: 1.35;
   }
@@ -462,8 +462,8 @@
 }
 
 /* ============================================================================
- * Typography utilities — semantic weight scale (Dana Pro + Doran headings)
- *   • font-heading → Doran display/titles
+ * Typography utilities — semantic weight scale (Dana Pro + Pinar headings)
+ *   • font-heading → Pinar display/titles
  *   • text-label   → buttons, badges, table headers, links (Medium)
  *   • text-body    → paragraphs & descriptions (Regular)
  *   • text-display → large hero numbers (Bold)

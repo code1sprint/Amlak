@@ -24,11 +24,21 @@ export function clampAssistantDrawerWidth(width: number): number {
   return Math.round(Math.min(max, Math.max(ASSISTANT_DRAWER_WIDTH_MIN, width)));
 }
 
+export const CHRISTMAS_NAVY_PRIMARY = "#183354";
+
 export function resolveEffectiveFestiveMode(
   mounted: boolean,
   christmasTheme: boolean,
 ): boolean {
   return mounted && christmasTheme;
+}
+
+export function resolveEffectiveFestiveDarkNavy(
+  mounted: boolean,
+  panelShellMounted: boolean,
+  christmasTheme: boolean,
+): boolean {
+  return mounted && panelShellMounted && christmasTheme;
 }
 
 interface UIState {
@@ -48,6 +58,8 @@ interface UIState {
   christmasTheme: boolean;
   /** Toggleable seasonal Christmas background music preference. */
   christmasMusic: boolean;
+  /** Ephemeral flag indicating the CRM panel shell is currently mounted. */
+  panelShellMounted: boolean;
 
   toggleCollapsed: () => void;
   setCollapsed: (collapsed: boolean) => void;
@@ -62,6 +74,7 @@ interface UIState {
   toggleChristmasTheme: () => void;
   setChristmasMusic: (christmasMusic: boolean) => void;
   toggleChristmasMusic: () => void;
+  setPanelShellMounted: (mounted: boolean) => void;
 }
 
 export const useUIStore = create<UIState>()(
@@ -75,6 +88,7 @@ export const useUIStore = create<UIState>()(
       assistantResizing: false,
       christmasTheme: true,
       christmasMusic: true,
+      panelShellMounted: false,
       toggleCollapsed: () => set((s) => ({ collapsed: !s.collapsed })),
       setCollapsed: (collapsed) => set({ collapsed }),
       setMobileOpen: (mobileOpen) => set({ mobileOpen }),
@@ -92,6 +106,7 @@ export const useUIStore = create<UIState>()(
       setChristmasMusic: (christmasMusic) => set({ christmasMusic }),
       toggleChristmasMusic: () =>
         set((s) => ({ christmasMusic: !s.christmasMusic })),
+      setPanelShellMounted: (panelShellMounted) => set({ panelShellMounted }),
     }),
     {
       name: "amlak-ui",

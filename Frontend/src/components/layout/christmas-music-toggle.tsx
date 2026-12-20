@@ -13,6 +13,26 @@ import {
   getChristmasMusicA11y,
 } from "./christmas-music-utils";
 
+let sharedAudio: HTMLAudioElement | null = null;
+
+/**
+ * Eagerly creates and preloads the shared Christmas audio element so playback
+ * starts immediately without waiting for TopNav/toggle mount or full download.
+ */
+export function getOrPreloadChristmasAudio(): HTMLAudioElement | null {
+  if (typeof window === "undefined") return null;
+  if (!sharedAudio) {
+    const audio = new Audio(CHRISTMAS_AUDIO_SRC);
+    audio.loop = true;
+    audio.preload = "auto";
+    audio.volume = CHRISTMAS_AUDIO_VOLUME;
+    audio.load();
+    sharedAudio = audio;
+  }
+  sharedAudio.volume = CHRISTMAS_AUDIO_VOLUME;
+  return sharedAudio;
+}
+
 /**
  * Christmas background music toggle shown in TopNav while the Christmas theme
  * is active. Enabled by default (`christmasMusic: true`), attempts autoplay on
@@ -27,26 +47,17 @@ export function ChristmasMusicToggle() {
   const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
 
   const buttonRef = React.useRef<HTMLButtonElement | null>(null);
-  const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = React.useState(false);
   const effectivePlaying = isFestive && christmasMusic && isPlaying;
 
   const ensureAudio = React.useCallback(() => {
-    if (!audioRef.current) {
-      const audio = new Audio(CHRISTMAS_AUDIO_SRC);
-      audio.loop = true;
-      audio.preload = "auto";
-      audio.volume = CHRISTMAS_AUDIO_VOLUME;
-      audioRef.current = audio;
-    }
-    audioRef.current.volume = CHRISTMAS_AUDIO_VOLUME;
-    return audioRef.current;
+    return getOrPreloadChristmasAudio()!;
   }, []);
 
   React.useEffect(() => {
     if (!isFestive || !christmasMusic) {
-      if (audioRef.current && !audioRef.current.paused) {
-        audioRef.current.pause();
+      if (sharedAudio && !sharedAudio.paused) {
+        sharedAudio.pause();
       }
       return;
     }
@@ -56,6 +67,7 @@ export function ChristmasMusicToggle() {
 
     const removeGestureListeners = () => {
       window.removeEventListener("pointerdown", onFirstGesture, true);
+      window.removeEventListener("touchstart", onFirstGesture, true);
       window.removeEventListener("keydown", onFirstGesture, true);
     };
 
@@ -91,6 +103,10 @@ export function ChristmasMusicToggle() {
       capture: true,
       passive: true,
     });
+    window.addEventListener("touchstart", onFirstGesture, {
+      capture: true,
+      passive: true,
+    });
     window.addEventListener("keydown", onFirstGesture, {
       capture: true,
       passive: true,
@@ -106,10 +122,8 @@ export function ChristmasMusicToggle() {
 
   React.useEffect(() => {
     return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.src = "";
-        audioRef.current = null;
+      if (sharedAudio) {
+        sharedAudio.pause();
       }
     };
   }, []);
@@ -118,7 +132,7 @@ export function ChristmasMusicToggle() {
 
   const handleToggle = () => {
     if (effectivePlaying) {
-      audioRef.current?.pause();
+      sharedAudio?.pause();
       setIsPlaying(false);
       setChristmasMusic(false);
       return;
