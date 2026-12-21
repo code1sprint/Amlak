@@ -238,7 +238,7 @@ func (s *service) GetPreCallBriefing(ctx context.Context, activityID string) (*A
 		}
 	}
 
-	agencyName := "املاک پالیز"
+	agencyName := "آژانس املاک"
 	if s.agencies != nil {
 		if ag, err := s.agencies.Get(ctx); err == nil && ag != nil && strings.TrimSpace(ag.Name) != "" {
 			agencyName = strings.TrimSpace(ag.Name)
@@ -552,7 +552,7 @@ func (s *service) defaultLocalBriefing(req AIPreCallBriefingRequest) *AIPreCallB
 
 	agency := req.AgencyName
 	if agency == "" {
-		agency = "املاک پالیز"
+		agency = "آژانس املاک"
 	}
 	consultant := req.ConsultantName
 	if consultant == "" {

@@ -273,7 +273,7 @@ class PreCallBriefingRequest(BaseModel):
     activityDescription: str = ""
     scheduledAt: str | None = None
     consultantName: str = ""
-    agencyName: str = "املاک پالیز"
+    agencyName: str = ""
     customer: BriefingCustomerInfo | None = None
     lead: BriefingLeadInfo | None = None
     recentHistory: list[BriefingHistoryItem] = Field(default_factory=list)
