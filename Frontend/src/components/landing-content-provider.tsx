@@ -8,6 +8,8 @@ import * as React from "react";
 
 import type { LandingContent, UpdateLandingInput } from "@/types";
 import { DEFAULT_LANDING } from "@/lib/default-landing";
+import { resolveAgencyPlaceholders } from "@/lib/agency-placeholders";
+import { useAgency } from "@/components/agency-provider";
 import * as landingService from "@/services/landing-service";
 
 type LandingContextValue = {
@@ -92,9 +94,22 @@ export function LandingContentProvider({
     [],
   );
 
+  const { agency } = useAgency();
+  const resolvedContent = React.useMemo(
+    () => resolveAgencyPlaceholders(content, agency),
+    [content, agency],
+  );
+
   const value = React.useMemo(
-    () => ({ content, loading, error, refresh, update, uploadMedia }),
-    [content, loading, error, refresh, update, uploadMedia],
+    () => ({
+      content: resolvedContent,
+      loading,
+      error,
+      refresh,
+      update,
+      uploadMedia,
+    }),
+    [resolvedContent, loading, error, refresh, update, uploadMedia],
   );
 
   return (

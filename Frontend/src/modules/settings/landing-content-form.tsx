@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/tabs";
 import { ApiError } from "@/services/http-client";
 import { DEFAULT_LANDING } from "@/lib/default-landing";
+import * as landingService from "@/services/landing-service";
 import { trimOverlay } from "@/lib/landing-public-overlay";
 import { resolveMediaUrl } from "@/utils/media";
 
@@ -237,9 +238,18 @@ export function LandingContentForm() {
   const [saving, setSaving] = React.useState(false);
   const [cropHeroOpen, setCropHeroOpen] = React.useState(false);
 
+  const loadRawDraft = React.useCallback(async () => {
+    try {
+      const raw = await landingService.getLanding({ raw: true });
+      setDraft(landingService.mergeLandingWithDefaults(raw));
+    } catch {
+      // Fallback to context content if raw fetch fails.
+    }
+  }, []);
+
   React.useEffect(() => {
-    setDraft(structuredClone(content));
-  }, [content]);
+    void loadRawDraft();
+  }, [loadRawDraft]);
 
   function patch<K extends keyof LandingContent>(
     key: K,
@@ -298,6 +308,7 @@ export function LandingContentForm() {
         footer: draft.footer,
       };
       await update(payload);
+      await loadRawDraft();
       void usePropertyStore.getState().fetchProperties();
       toast.success("محتوای سایت ذخیره شد و وضعیت انتشار فایل‌ها همگام‌سازی شد");
     } catch (err) {
@@ -335,7 +346,15 @@ export function LandingContentForm() {
                 محتوای لندینگ
               </h3>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                ویرایش متن‌ها، املاک ویژه و نمایش بخش‌ها. هویت برند از تب «هویت آژانس».
+                ویرایش متن‌ها، املاک ویژه و نمایش بخش‌ها. هویت برند از تب «هویت آژانس» — از متغیرهای{" "}
+                <code dir="ltr" className="rounded bg-muted px-1 py-0.5 text-[11px]">
+                  {"{{agencyName}}"}
+                </code>{" "}
+                و{" "}
+                <code dir="ltr" className="rounded bg-muted px-1 py-0.5 text-[11px]">
+                  {"{{agencyShortName}}"}
+                </code>{" "}
+                برای نام خودکار آژانس استفاده کنید.
               </p>
             </div>
           </div>
@@ -345,7 +364,10 @@ export function LandingContentForm() {
               variant="outline"
               size="sm"
               className="w-full sm:w-auto text-xs"
-              onClick={() => void refresh()}
+              onClick={() => {
+                void refresh();
+                void loadRawDraft();
+              }}
               disabled={saving}
             >
               بازنشانی
