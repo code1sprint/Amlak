@@ -8,9 +8,9 @@ func DefaultPalizLanding() *Landing {
 	return &Landing{
 		Key: SingletonKey,
 		SEO: SEO{
-			Title:       "املاک پالیز | خرید، فروش و اجاره املاک",
-			Description: "جستجو و معرفی فایل‌های تأییدشده، مشاوران متخصص و مسیر شفاف معامله در املاک پالیز؛ خرید خانه، اجاره آپارتمان، رهن و ویلا با کارت عمومی قابل مشاهده.",
-			Keywords:    []string{"املاک پالیز", "خرید خانه", "اجاره آپارتمان", "رهن", "ویلا", "مشاور املاک", "پالیز"},
+			Title:       "{{agencyName}} | خرید، فروش و اجاره املاک",
+			Description: "جستجو و معرفی فایل‌های تأییدشده، مشاوران متخصص و مسیر شفاف معامله در {{agencyName}}؛ خرید خانه، اجاره آپارتمان، رهن و ویلا با کارت عمومی قابل مشاهده.",
+			Keywords:    []string{"{{agencyName}}", "خرید خانه", "اجاره آپارتمان", "رهن", "ویلا", "مشاور املاک", "{{agencyShortName}}"},
 			OgImage:     "/Images/939-1600x900.webp",
 		},
 		NavLinks: []NavLink{
@@ -29,12 +29,12 @@ func DefaultPalizLanding() *Landing {
 			Eyebrow:            "پلتفرم هوشمند خرید، فروش و اجاره املاک",
 			TitleLine1:         "خانهٔ رویایی‌تان،",
 			TitleHighlight:     "اینجا پیدا می‌شود",
-			Subtitle:           "فایل‌های تأییدشده، نقشهٔ تعاملی و مشاوران حرفه‌ای؛ املاک پالیز تجربه‌ای شفاف و امن از اولین جستجو تا تحویل کلید را برایتان رقم می‌زند.",
+			Subtitle:           "فایل‌های تأییدشده، نقشهٔ تعاملی و مشاوران حرفه‌ای؛ {{agencyName}} تجربه‌ای شفاف و امن از اولین جستجو تا تحویل کلید را برایتان رقم می‌زند.",
 			TrustLabel:         "همراه شما در مسیر معاملهٔ شفاف",
 			BackgroundImage:    "/Images/939-1600x900.webp",
 			LiveBadge:          "به‌روزرسانی لحظه‌ای املاک",
 			BannerTitle:        "ملک دلخواهتان را پیدا نکردید؟",
-			BannerSubtitle:     "مشاوران املاک پالیز رایگان شما را همراهی می‌کنند.",
+			BannerSubtitle:     "مشاوران {{agencyName}} رایگان شما را همراهی می‌کنند.",
 			BannerCtaLabel:     "مشاوره رایگان",
 			BannerCtaHref:      "#cta",
 			PopularLabel:       "پرجستجو:",
@@ -78,7 +78,7 @@ func DefaultPalizLanding() *Landing {
 		Featured: FeaturedContent{
 			SectionHeading: SectionHeading{
 				Eyebrow: "املاک ویژه", Title: "انتخاب‌های برگزیده برای شما", TitleHighlight: "برگزیده",
-				Description: "هر ملک توسط کارشناسان املاک پالیز تأیید شده است؛ از املاک لوکس تا فرصت‌های سرمایه‌گذاری.",
+				Description: "هر ملک توسط کارشناسان {{agencyName}} تأیید شده است؛ از املاک لوکس تا فرصت‌های سرمایه‌گذاری.",
 			},
 			Filters: []FeaturedFilter{
 				{ID: "all", Label: "همه"},
@@ -110,16 +110,16 @@ func DefaultPalizLanding() *Landing {
 		},
 		Why: WhyContent{
 			SectionHeading: SectionHeading{
-				Eyebrow: "چرا املاک پالیز؟", Title: "خرید و اجاره با اطمینان کامل", TitleHighlight: "اطمینان کامل",
+				Eyebrow: "چرا {{agencyName}}؟", Title: "خرید و اجاره با اطمینان کامل", TitleHighlight: "اطمینان کامل",
 				Description: "از تأیید اسناد تا پشتیبانی حقوقی و معاملهٔ امن؛ هر آنچه برای یک تجربهٔ بی‌دردسر املاک نیاز دارید، کنار شماست.",
 			},
 			Items: []WhyItem{
 				{Title: "املاک تأییدشده", Desc: "هر ملک پس از بررسی سندی، حقوقی و فنی توسط کارشناسان، تأیید می‌شود تا با خیال راحت انتخاب کنید.", Icon: "ShieldCheck", Accent: "var(--chart-blue)"},
 				{Title: "مشاوران حرفه‌ای", Desc: "تیمی از باتجربه‌ترین مشاوران املاک همراه شماست؛ از اولین بازدید تا تحویل کلید.", Icon: "UserCheck", Accent: "var(--chart-violet)"},
 				{Title: "معاملات سریع", Desc: "با ابزار هوشمند تطبیق و فرایند روان، ملک دلخواه را در کمترین زمان پیدا و معامله کنید.", Icon: "Zap", Accent: "var(--chart-emerald)"},
-				{Title: "پشتیبانی حقوقی", Desc: "کارشناسان حقوقی املاک پالیز در تنظیم قرارداد و انتقال سند کنار شما هستند؛ امنیت کامل معامله.", Icon: "Scale", Accent: "var(--chart-amber)"},
+				{Title: "پشتیبانی حقوقی", Desc: "کارشناسان حقوقی {{agencyName}} در تنظیم قرارداد و انتقال سند کنار شما هستند؛ امنیت کامل معامله.", Icon: "Scale", Accent: "var(--chart-amber)"},
 				{Title: "سرمایه‌گذاری امن", Desc: "تحلیل بازار و مناطق پررشد، تصمیم سرمایه‌گذاری شما را داده‌محور و مطمئن می‌کند.", Icon: "PieChart", Accent: "var(--chart-rose)"},
-				{Title: "پشتیبانی ۲۴/۷", Desc: "تیم پشتیبانی املاک پالیز از طریق چت و تماس پاسخگوی شماست.", Icon: "Headphones", Accent: "var(--chart-cyan)"},
+				{Title: "پشتیبانی ۲۴/۷", Desc: "تیم پشتیبانی {{agencyName}} از طریق چت و تماس پاسخگوی شماست.", Icon: "Headphones", Accent: "var(--chart-cyan)"},
 			},
 			Secondary: []WhySecondaryItem{
 				{Icon: "FileCheck2", Title: "اسناد شفاف", Desc: "بررسی کامل مدارک"},
@@ -131,19 +131,19 @@ func DefaultPalizLanding() *Landing {
 		Workflow: WorkflowContent{
 			SectionHeading: SectionHeading{
 				Eyebrow: "فرایند خرید", Title: "از جستجو تا مالکیت در ۵ گام", TitleHighlight: "مالکیت",
-				Description: "مسیر شفاف و حرفه‌ای خرید ملک با همراهی مشاوران املاک پالیز.",
+				Description: "مسیر شفاف و حرفه‌ای خرید ملک با همراهی مشاوران {{agencyName}}.",
 			},
 			Steps: []WorkflowStep{
 				{Step: "۰۱", Title: "جستجو", Desc: "با فیلترهای هوشمند و نقشه، ملک منطبق با نیاز خود را پیدا کنید.", Icon: "Search", Accent: "var(--chart-blue)"},
 				{Step: "۰۲", Title: "بازدید", Desc: "بازدید حضوری ملک را با هماهنگی مشاور، آنلاین و سریع رزرو کنید.", Icon: "Eye", Accent: "var(--chart-violet)"},
-				{Step: "۰۳", Title: "مذاکره", Desc: "مشاور املاک پالیز برای بهترین قیمت و شرایط، طرف شما وارد مذاکره می‌شود.", Icon: "Handshake", Accent: "var(--chart-emerald)"},
-				{Step: "۰۴", Title: "قرارداد", Desc: "تدوین قرارداد شفاف و امن با نظارت کارشناسان حقوقی املاک پالیز.", Icon: "FileSignature", Accent: "var(--chart-amber)"},
+				{Step: "۰۳", Title: "مذاکره", Desc: "مشاور {{agencyName}} برای بهترین قیمت و شرایط، طرف شما وارد مذاکره می‌شود.", Icon: "Handshake", Accent: "var(--chart-emerald)"},
+				{Step: "۰۴", Title: "قرارداد", Desc: "تدوین قرارداد شفاف و امن با نظارت کارشناسان حقوقی {{agencyName}}.", Icon: "FileSignature", Accent: "var(--chart-amber)"},
 				{Step: "۰۵", Title: "مالکیت", Desc: "انتقال سند و تحویل کلید؛ شما رسماً مالک ملک جدیدتان می‌شوید.", Icon: "HandCoins", Accent: "var(--chart-rose)"},
 			},
 		},
 		Analytics: AnalyticsContent{
 			SectionHeading: SectionHeading{
-				Eyebrow: "اعداد پالیز", Title: "اعتماد، در اعداد دیده می‌شود", TitleHighlight: "اعداد",
+				Eyebrow: "اعداد {{agencyShortName}}", Title: "اعتماد، در اعداد دیده می‌شود", TitleHighlight: "اعداد",
 				Description: "آمار عمومی پس از تأیید کسب‌وکار در این بخش نمایش داده می‌شود.",
 			},
 			Stats:      []StatItem{},
@@ -153,20 +153,20 @@ func DefaultPalizLanding() *Landing {
 		Testimonials: TestimonialsContent{
 			SectionHeading: SectionHeading{
 				Eyebrow: "نظر مشتریان", Title: "تجربهٔ واقعی مشتریان ما", TitleHighlight: "مشتریان ما",
-				Description: "صدای کسانی که خانهٔ رویایی‌شان را با املاک پالیز پیدا کردند.",
+				Description: "صدای کسانی که خانهٔ رویایی‌شان را با {{agencyName}} پیدا کردند.",
 			},
 			Items: []TestimonialItem{
-				{Quote: "تجربه خرید آپارتمان از املاک پالیز فوق‌العاده بود. از بازدید آنلاین تا تحویل سند، همه‌چیز شفاف و سریع پیش رفت.", Name: "سارا محمدی", Role: "خریدار آپارتمان", Rating: 5, City: "سعادت‌آباد"},
-				{Quote: "مشاور اختصاصی املاک پالیز دقیقاً ملکی که می‌خواستم را پیدا کرد. صبور، حرفه‌ای و در تمام مراحل همراه من بود.", Name: "امیر حسینی", Role: "سرمایه‌گذار املاک", Rating: 5, City: "نیاوران"},
+				{Quote: "تجربه خرید آپارتمان از {{agencyName}} فوق‌العاده بود. از بازدید آنلاین تا تحویل سند، همه‌چیز شفاف و سریع پیش رفت.", Name: "سارا محمدی", Role: "خریدار آپارتمان", Rating: 5, City: "سعادت‌آباد"},
+				{Quote: "مشاور اختصاصی {{agencyName}} دقیقاً ملکی که می‌خواستم را پیدا کرد. صبور، حرفه‌ای و در تمام مراحل همراه من بود.", Name: "امیر حسینی", Role: "سرمایه‌گذار املاک", Rating: 5, City: "نیاوران"},
 				{Quote: "نقشه هوشمند و فیلترهای پیشرفته وقت زیادی را برای من صرفه‌جویی کرد. خانه رویایی‌ام را در یک هفته پیدا کردم.", Name: "مریم رضایی", Role: "خریدار ویلایی", Rating: 5, City: "فرمانیه"},
-				{Quote: "پشتیبانی حقوقی املاک پالیز خیالم را راحت کرد. قرارداد کاملاً شفاف بود و نگران هیچ چیزی نبودم.", Name: "رضا کریمی", Role: "مستأجر دفتر کار", Rating: 5, City: "میرداماد"},
-				{Quote: "به‌عنوان فروشنده، فرایند فروش ملکم در املاک پالیز بسیار حرفه‌ای مدیریت شد و خیلی زودتر از انتظار به نتیجه رسید.", Name: "الهام احمدی", Role: "فروشنده ملک", Rating: 5, City: "الهیه"},
+				{Quote: "پشتیبانی حقوقی {{agencyName}} خیالم را راحت کرد. قرارداد کاملاً شفاف بود و نگران هیچ چیزی نبودم.", Name: "رضا کریمی", Role: "مستأجر دفتر کار", Rating: 5, City: "میرداماد"},
+				{Quote: "به‌عنوان فروشنده، فرایند فروش ملکم در {{agencyName}} بسیار حرفه‌ای مدیریت شد و خیلی زودتر از انتظار به نتیجه رسید.", Name: "الهام احمدی", Role: "فروشنده ملک", Rating: 5, City: "الهیه"},
 			},
 		},
 		Agents: AgentsContent{
 			SectionHeading: SectionHeading{
 				Eyebrow: "مشاوران حرفه‌ای", Title: "تیمی که کنار شماست", TitleHighlight: "کنار شماست",
-				Description: "مشاوران باتجربهٔ املاک پالیز در مناطق مختلف تهران آمادهٔ همراهی شما هستند.",
+				Description: "مشاوران باتجربهٔ {{agencyName}} در مناطق مختلف تهران آمادهٔ همراهی شما هستند.",
 			},
 			CtaLabel: "مشاوره رایگان", CtaHref: "#cta",
 			// Staff cards are resolved from UserIDs (CRM sales experts) on read.
@@ -176,7 +176,7 @@ func DefaultPalizLanding() *Landing {
 		Mobile: MobileContent{
 			SectionHeading: SectionHeading{
 				Eyebrow: "اپلیکیشن موبایل", Title: "خانهٔ رویایی‌تان، در جیب شما", TitleHighlight: "در جیب شما",
-				Description: "جستجو، بازدید و پیگیری املاک را هر زمان و هر کجا انجام دهید. اپلیکیشن املاک پالیز برای اندروید و iOS آمادهٔ دانلود است.",
+				Description: "جستجو، بازدید و پیگیری املاک را هر زمان و هر کجا انجام دهید. اپلیکیشن {{agencyName}} برای اندروید و iOS آمادهٔ دانلود است.",
 			},
 			Features:      []string{"جستجوی سریع", "بازدید مجازی", "اعلان لحظه‌ای", "ذخیرهٔ علاقه‌مندی‌ها"},
 			AppStoreLabel: "App Store", AppStoreHref: "#",
@@ -198,27 +198,27 @@ func DefaultPalizLanding() *Landing {
 		FAQ: FAQContent{
 			SectionHeading: SectionHeading{
 				Eyebrow: "سؤالات متداول", Title: "پاسخ پرسش‌های شما", TitleHighlight: "شما",
-				Description: "اگر پاسخ خود را پیدا نکردید، با پشتیبانی املاک پالیز در تماس باشید.",
+				Description: "اگر پاسخ خود را پیدا نکردید، با پشتیبانی {{agencyName}} در تماس باشید.",
 			},
 			Items: []FAQItem{
-				{Q: "چگونه می‌توانم ملک موردنظرم را در املاک پالیز پیدا کنم؟", A: "کافی است از نوار جستجوی هوشمند یا نقشه تعاملی استفاده کنید. با اعمال فیلترهای شهر، محله، نوع ملک، قیمت و متراژ، دقیق‌ترین نتایج را در چند ثانیه دریافت می‌کنید."},
+				{Q: "چگونه می‌توانم ملک موردنظرم را در {{agencyName}} پیدا کنم؟", A: "کافی است از نوار جستجوی هوشمند یا نقشه تعاملی استفاده کنید. با اعمال فیلترهای شهر، محله، نوع ملک، قیمت و متراژ، دقیق‌ترین نتایج را در چند ثانیه دریافت می‌کنید."},
 				{Q: "آیا بازدید آنلاین و حضوری ملک امکان‌پذیر است؟", A: "بله. برای هر ملک می‌توانید بازدید مجازی و گالری تصاویر را ببینید و سپس بازدید حضوری را به‌صورت آنلاین با هماهنگی مشاور رزرو کنید."},
-				{Q: "هزینه خدمات املاک پالیز برای خریدار و فروشنده چقدر است؟", A: "مشاوره اولیه و جستجوی املاک کاملاً رایگان است. کارمزد معامله مطابق تعرفه رسمی سازمان نظام املاک محاسبه و پیش از عقد قرارداد شفاف اعلام می‌شود."},
-				{Q: "آیا املاک پالیز از نظر سندی و حقوقی تأییدشده هستند؟", A: "بله. تمام املاک پیش از انتشار، از نظر سندی و حقوقی توسط کارشناسان املاک پالیز بررسی می‌شوند و در تنظیم قرارداد نیز تیم حقوقی همراه شماست."},
-				{Q: "چگونه ملک خودم را برای فروش یا اجاره ثبت کنم؟", A: "با هماهنگی مشاوران املاک پالیز، ملک خود را همراه با تصاویر و مشخصات ثبت کنید. پس از تأیید، کارت عمومی ملک در سایت قابل مشاهده خواهد بود."},
+				{Q: "هزینه خدمات {{agencyName}} برای خریدار و فروشنده چقدر است؟", A: "مشاوره اولیه و جستجوی املاک کاملاً رایگان است. کارمزد معامله مطابق تعرفه رسمی سازمان نظام املاک محاسبه و پیش از عقد قرارداد شفاف اعلام می‌شود."},
+				{Q: "آیا {{agencyName}} از نظر سندی و حقوقی تأییدشده هستند؟", A: "بله. تمام املاک پیش از انتشار، از نظر سندی و حقوقی توسط کارشناسان {{agencyName}} بررسی می‌شوند و در تنظیم قرارداد نیز تیم حقوقی همراه شماست."},
+				{Q: "چگونه ملک خودم را برای فروش یا اجاره ثبت کنم؟", A: "با هماهنگی مشاوران {{agencyName}}، ملک خود را همراه با تصاویر و مشخصات ثبت کنید. پس از تأیید، کارت عمومی ملک در سایت قابل مشاهده خواهد بود."},
 			},
 		},
 		CTA: CTAContent{
 			SectionHeading: SectionHeading{
 				Title: "آماده‌اید ملک رویایی‌تان را پیدا کنید؟", TitleHighlight: "رویایی‌تان",
-				Description: "همین حالا جستجو را آغاز کنید یا ملک خود را برای فروش و اجاره ثبت نمایید. مشاوران املاک پالیز رایگان همراه شما هستند.",
+				Description: "همین حالا جستجو را آغاز کنید یا ملک خود را برای فروش و اجاره ثبت نمایید. مشاوران {{agencyName}} رایگان همراه شما هستند.",
 			},
 			PrimaryLabel: "جستجوی املاک", PrimaryHref: "/listings",
 			SecondaryLabel: "درباره ما", SecondaryHref: "/about",
 			Footnote: "بدون هزینهٔ پنهان · مشاورهٔ رایگان · پشتیبانی ۲۴/۷",
 			Cards: []CTACard{
 				{Title: "جستجوی ملک", Desc: "فایل‌های ویژهٔ تأییدشده", Href: "/listings", Icon: "Search", Accent: "var(--chart-blue)"},
-				{Title: "درباره پالیز", Desc: "ماموریت، تیم و تماس", Href: "/about", Icon: "Headphones", Accent: "var(--chart-violet)"},
+				{Title: "درباره {{agencyShortName}}", Desc: "ماموریت، تیم و تماس", Href: "/about", Icon: "Headphones", Accent: "var(--chart-violet)"},
 				{Title: "ثبت ملک شما", Desc: "ملک خود را منتشر کنید", Href: "#cta", Icon: "Building2", Accent: "var(--chart-emerald)"},
 				{Title: "رزرو بازدید", Desc: "هماهنگی بازدید حضوری", Href: "#cta", Icon: "CalendarCheck", Accent: "var(--chart-amber)"},
 			},
@@ -227,7 +227,7 @@ func DefaultPalizLanding() *Landing {
 			ExtraBlurb:            "املاک تأییدشده، مشاوران حرفه‌ای و معامله‌ای شفاف و امن از جستجو تا تحویل کلید.",
 			NewsletterPlaceholder: "ایمیل خود را وارد کنید",
 			NewsletterButton:      "عضویت",
-			Copyright:             "© ۱۴۰۵ املاک پالیز. تمامی حقوق محفوظ است.",
+			Copyright:             "© ۱۴۰۵ {{agencyName}}. تمامی حقوق محفوظ است.",
 			Columns: []FooterColumn{
 				{Title: "املاک", Links: []FooterLink{
 					{Label: "املاک ویژه", Href: "/listings"},
@@ -235,7 +235,7 @@ func DefaultPalizLanding() *Landing {
 					{Label: "ثبت ملک", Href: "#cta"},
 				}},
 				{Title: "شرکت", Links: []FooterLink{
-					{Label: "درباره املاک پالیز", Href: "/about"},
+					{Label: "درباره {{agencyName}}", Href: "/about"},
 					{Label: "مشاوران ما", Href: "#agents"},
 					{Label: "تماس با ما", Href: "/about#contact"},
 				}},

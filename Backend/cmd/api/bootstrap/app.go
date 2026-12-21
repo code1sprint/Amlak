@@ -308,6 +308,7 @@ func NewApp(ctx context.Context) (*App, error) {
 
 	landingRepo := landing.NewRepository(mongoDB)
 	landingService := landing.NewService(landingRepo, fileStore, propertyRepo, userRepo)
+	landingService.SetAgencyFinder(agencyService)
 	landingHandler := landing.NewHandler(landingService)
 	propertyService.SetLandingSynchronizer(landingService)
 	landingService.SetPublicSiteOrigin(cfg.IndexNow.Origin)

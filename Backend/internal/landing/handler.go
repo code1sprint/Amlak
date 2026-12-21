@@ -18,7 +18,15 @@ func NewHandler(service Service) *Handler {
 }
 
 func (h *Handler) Get(c echo.Context) error {
-	res, err := h.service.Get(c.Request().Context())
+	var (
+		res *LandingResponse
+		err error
+	)
+	if c.QueryParam("raw") == "1" {
+		res, err = h.service.GetRaw(c.Request().Context())
+	} else {
+		res, err = h.service.Get(c.Request().Context())
+	}
 	if err != nil {
 		return errormap.Map(err)
 	}
