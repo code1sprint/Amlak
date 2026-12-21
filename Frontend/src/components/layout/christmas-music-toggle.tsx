@@ -34,6 +34,22 @@ export function getOrPreloadChristmasAudio(): HTMLAudioElement | null {
 }
 
 /**
+ * Updates `christmasMusic` in `useUIStore` and immediately plays or pauses the
+ * shared audio element inside the caller's user-gesture turn.
+ */
+export function setChristmasMusicPlayback(enabled: boolean): void {
+  useUIStore.getState().setChristmasMusic(enabled);
+  if (!enabled) {
+    sharedAudio?.pause();
+    return;
+  }
+  const audio = getOrPreloadChristmasAudio();
+  void audio?.play().catch(() => {
+    // Autoplay/gesture fallback in ChristmasMusicToggle handles retries.
+  });
+}
+
+/**
  * Christmas background music toggle shown in TopNav while the Christmas theme
  * is active. Enabled by default (`christmasMusic: true`), attempts autoplay on
  * mount with a first-gesture fallback if the browser blocks unmuted autoplay,
