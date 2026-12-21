@@ -43,7 +43,7 @@ export function truncateTitle(title: string, max = 60): string {
 /** Pad a short description toward 140 chars without inventing business claims. */
 export function padDescription(
   description: string,
-  pad = " — فایل ویژهٔ املاک پالیز",
+  pad = " — فایل ویژه",
   min = 140,
 ): string {
   let d = description.trim();

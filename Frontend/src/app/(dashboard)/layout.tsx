@@ -5,14 +5,21 @@ import { AppShell } from "@/components/layout/app-shell";
 import { AuthGuard } from "@/components/auth/auth-guard";
 import { InstallPrompt } from "@/components/pwa/install-prompt";
 
-export const metadata: Metadata = {
-  title: {
-    default: "املاک پالیز CRM",
-    template: "%s · املاک پالیز",
-  },
-  description: "سیستم مدیریت املاک پالیز — مشتریان، املاک و فعالیت‌ها.",
-  robots: { index: false, follow: false },
-};
+import { fetchAgencyForMetadata } from "@/lib/agency-icons";
+import { DEFAULT_AGENCY } from "@/lib/default-agency";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const agency = await fetchAgencyForMetadata();
+  const name = agency.name || DEFAULT_AGENCY.name;
+  return {
+    title: {
+      default: `${name} CRM`,
+      template: `%s · ${name}`,
+    },
+    description: `سیستم مدیریت ${name} — مشتریان، املاک و فعالیت‌ها.`,
+    robots: { index: false, follow: false },
+  };
+}
 
 /**
  * Dashboard route-group layout.

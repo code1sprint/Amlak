@@ -14,20 +14,22 @@ import {
 } from "@/lib/seo/jsonld";
 import { buildPageMetadata, padDescription } from "@/lib/seo/metadata";
 
-const LISTINGS_KEYWORDS = [
-  "املاک ویژه",
-  "املاک پالیز",
-  "خرید خانه",
-  "اجاره آپارتمان",
-  "رهن",
-  "فروش ملک",
-  "فایل ملکی",
-];
+function listingsKeywords(agencyName: string): string[] {
+  return [
+    "املاک ویژه",
+    agencyName,
+    "خرید خانه",
+    "اجاره آپارتمان",
+    "رهن",
+    "فروش ملک",
+    "فایل ملکی",
+  ];
+}
 
 function listingsDescription(agencyName: string): string {
   return padDescription(
     `فهرست فایل‌های ویژهٔ ${agencyName} برای خرید، فروش، رهن و اجاره؛ مشخصات عمومی هر ملک با امکان فیلتر شهر، محله، نوع و بودجه.`,
-    " — مشاهده و مقایسه در املاک پالیز",
+    ` — مشاهده و مقایسه در ${agencyName}`,
   );
 }
 
@@ -39,7 +41,7 @@ export async function generateMetadata(): Promise<Metadata> {
     description: listingsDescription(name),
     path: "/listings",
     siteName: name,
-    keywords: LISTINGS_KEYWORDS,
+    keywords: listingsKeywords(name),
   });
 }
 

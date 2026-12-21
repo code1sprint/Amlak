@@ -53,3 +53,23 @@ test("avoids cross-origin /dashboard start_url on public marketing host when CRM
   assert.equal(m.orientation, "any");
   assert.ok(Array.isArray(m.shortcuts) && m.shortcuts.some((s) => s.url === "/listings"));
 });
+
+test("buildPwaManifest uses custom agency name and shortName", () => {
+  const pub = buildPwaManifest({
+    hostname: "amlakepaliz.ir",
+    hasSeparateCrmOrigin: true,
+    agency: { name: "املاک البرز", shortName: "البرز" },
+  });
+  assert.equal(pub.short_name, "املاک البرز");
+  assert.ok(pub.name?.includes("املاک البرز"));
+  assert.ok(pub.shortcuts?.some((s) => s.name === "درباره البرز"));
+
+  const crm = buildPwaManifest({
+    hostname: "crm.alborz.ir",
+    hasSeparateCrmOrigin: true,
+    agency: { name: "املاک البرز", shortName: "البرز" },
+  });
+  assert.equal(crm.short_name, "البرز");
+  assert.ok(crm.name?.includes("املاک البرز"));
+  assert.ok(crm.description?.includes("البرز"));
+});

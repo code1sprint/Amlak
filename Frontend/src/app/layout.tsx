@@ -54,17 +54,18 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const agency = await fetchAgencyForMetadata();
+  const agencyName = agency.name || "املاک پالیز";
   return {
     ...publicLayoutMetadataBase(),
-    title: "املاک پالیز | خرید، فروش و اجاره املاک",
+    title: `${agencyName} | خرید، فروش و اجاره املاک`,
     description:
-      "جستجو و معرفی فایل‌های تأییدشده، مشاوران متخصص و مسیر شفاف معامله در املاک پالیز؛ خرید خانه، اجاره آپارتمان، رهن و ویلا با کارت عمومی قابل مشاهده.",
+      `جستجو و معرفی فایل‌های تأییدشده، مشاوران متخصص و مسیر شفاف معامله در ${agencyName}؛ خرید خانه، اجاره آپارتمان، رهن و ویلا با کارت عمومی قابل مشاهده.`,
     icons: agencyIconMetadata(agency),
     manifest: "/manifest.webmanifest",
     appleWebApp: {
       capable: true,
       statusBarStyle: "black-translucent",
-      title: "املاک پالیز",
+      title: agencyName,
     },
   };
 }
