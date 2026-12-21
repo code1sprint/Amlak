@@ -949,6 +949,8 @@ func (s *service) SeedLocalTemplates(ctx context.Context) error {
 		},
 	}
 
+	const localTemplateSignature = "\nاملاک پالیز\nوبسایت : https://amlakepaliz.ir/"
+
 	for _, sItem := range seeds {
 		existing, err := s.repo.FindLocalTemplateBySeedKey(ctx, sItem.SeedKey)
 		if err == nil && existing != nil {
@@ -959,6 +961,7 @@ func (s *service) SeedLocalTemplates(ctx context.Context) error {
 		}
 		item := sItem
 		item.ID = uuid.NewString()
+		item.Body = strings.TrimSpace(sItem.Body) + localTemplateSignature
 		if err := s.repo.CreateLocalTemplate(ctx, &item); err != nil {
 			// Ignore duplicate key error in case of concurrent startup
 			continue
