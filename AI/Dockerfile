@@ -12,7 +12,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
-ARG PIP_INDEX_URL=
+ARG PIP_INDEX_URL=https://package-mirror.liara.ir/repository/pypi/simple
 ENV PIP_INDEX_URL=${PIP_INDEX_URL}
 
 RUN python -m venv /opt/venv

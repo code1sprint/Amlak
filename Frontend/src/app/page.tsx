@@ -4,6 +4,7 @@ import { LandingContentProvider } from "@/components/landing-content-provider";
 import { LandingPageView } from "@/components/landing/landing-page-view";
 import { JsonLd } from "@/components/seo/json-ld";
 import { fetchAgencyForMetadata } from "@/lib/agency-icons";
+import { resolveAgencyPlaceholders } from "@/lib/agency-placeholders";
 import { DEFAULT_AGENCY } from "@/lib/default-agency";
 import { DEFAULT_LANDING } from "@/lib/default-landing";
 import { fetchLandingContent, fetchLandingSeo } from "@/lib/seo/landing-fetch";
@@ -18,19 +19,22 @@ import { buildPageMetadata } from "@/lib/seo/metadata";
 import { mergeLandingWithDefaults } from "@/services/landing-service";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const seo = await fetchLandingSeo();
-  const title = seo.title || DEFAULT_LANDING.seo.title;
-  const description = seo.description || DEFAULT_LANDING.seo.description;
-  const ogImage = seo.ogImage || DEFAULT_LANDING.seo.ogImage;
+  const [rawSeo, agency] = await Promise.all([
+    fetchLandingSeo(),
+    fetchAgencyForMetadata(),
+  ]);
+  const seo = resolveAgencyPlaceholders(rawSeo, agency);
+  const defaultSeo = resolveAgencyPlaceholders(DEFAULT_LANDING.seo, agency);
+  const title = seo.title || defaultSeo.title;
+  const description = seo.description || defaultSeo.description;
+  const ogImage = seo.ogImage || defaultSeo.ogImage;
 
   return buildPageMetadata({
     title,
     description,
     path: "/",
-    siteName: DEFAULT_AGENCY.name,
-    keywords: seo.keywords?.length
-      ? seo.keywords
-      : DEFAULT_LANDING.seo.keywords,
+    siteName: agency.name || DEFAULT_AGENCY.name,
+    keywords: seo.keywords?.length ? seo.keywords : defaultSeo.keywords,
     images: ogImage ? [ogImage] : undefined,
   });
 }
@@ -43,10 +47,12 @@ export default async function Home() {
     fetchLandingContent(),
     fetchAgencyForMetadata(),
   ]);
-  const landing = landingRaw
+  const merged = landingRaw
     ? mergeLandingWithDefaults(landingRaw)
     : DEFAULT_LANDING;
-  const seo = landing.seo ?? DEFAULT_LANDING.seo;
+  const landing = resolveAgencyPlaceholders(merged, agency);
+  const defaultSeo = resolveAgencyPlaceholders(DEFAULT_LANDING.seo, agency);
+  const seo = landing.seo ?? defaultSeo;
 
   const faqNode =
     landing.visibility?.faq !== false
@@ -58,8 +64,8 @@ export default async function Home() {
     buildWebSiteNode(agency),
     buildWebPageNode({
       url: "/",
-      name: seo.title || DEFAULT_LANDING.seo.title,
-      description: seo.description || DEFAULT_LANDING.seo.description,
+      name: seo.title || defaultSeo.title,
+      description: seo.description || defaultSeo.description,
     }),
     faqNode,
   );

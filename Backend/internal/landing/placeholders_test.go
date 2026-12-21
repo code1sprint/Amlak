@@ -136,3 +136,21 @@ func TestMigrateLegacyBranding_Idempotent(t *testing.T) {
 		t.Fatalf("expected second migration to be idempotent (changed=false)")
 	}
 }
+
+func TestMigrateLegacyBranding_PreservesCompoundPersianWords(t *testing.T) {
+	l := &Landing{
+		SEO: SEO{
+			Title:       "برج پالیز و مهندس پالیزی در املاک پالیز",
+			Description: "آقای پالیزبان مشاور است.",
+		},
+	}
+
+	migrateLegacyBranding(l)
+
+	if l.SEO.Title != "برج {{agencyShortName}} و مهندس پالیزی در {{agencyName}}" {
+		t.Fatalf("compound word corrupted in Title: %q", l.SEO.Title)
+	}
+	if l.SEO.Description != "آقای پالیزبان مشاور است." {
+		t.Fatalf("compound word corrupted in Description: %q", l.SEO.Description)
+	}
+}

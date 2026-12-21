@@ -3,6 +3,8 @@ package landing
 import (
 	"reflect"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
@@ -46,8 +48,8 @@ func migrateLegacyBranding(l *Landing) bool {
 		if !strings.Contains(s, "پالیز") {
 			return s, false
 		}
-		out := strings.ReplaceAll(s, "املاک پالیز", placeholderAgencyName)
-		out = strings.ReplaceAll(out, "پالیز", placeholderAgencyShortName)
+		out := replaceWholePersianWord(s, "املاک پالیز", placeholderAgencyName)
+		out = replaceWholePersianWord(out, "پالیز", placeholderAgencyShortName)
 		if out != s {
 			changed = true
 			return out, true
@@ -55,6 +57,42 @@ func migrateLegacyBranding(l *Landing) bool {
 		return s, false
 	})
 	return changed
+}
+
+func isPersianLetter(r rune) bool {
+	return unicode.Is(unicode.Arabic, r) || r == '\u200c'
+}
+
+func replaceWholePersianWord(s, word, replacement string) string {
+	var b strings.Builder
+	i := 0
+	for i < len(s) {
+		idx := strings.Index(s[i:], word)
+		if idx < 0 {
+			b.WriteString(s[i:])
+			break
+		}
+		start := i + idx
+		end := start + len(word)
+		prevOK := true
+		if start > 0 {
+			r, _ := utf8.DecodeLastRuneInString(s[:start])
+			prevOK = !isPersianLetter(r)
+		}
+		nextOK := true
+		if end < len(s) {
+			r, _ := utf8.DecodeRuneInString(s[end:])
+			nextOK = !isPersianLetter(r)
+		}
+		b.WriteString(s[i:start])
+		if prevOK && nextOK {
+			b.WriteString(replacement)
+		} else {
+			b.WriteString(word)
+		}
+		i = end
+	}
+	return b.String()
 }
 
 func walkStrings(v reflect.Value, fn func(string) (string, bool)) {

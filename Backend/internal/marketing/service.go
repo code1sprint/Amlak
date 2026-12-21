@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -1671,6 +1672,42 @@ func resolveAgencyPlaceholders(text, name, shortName string) string {
 	return out
 }
 
+func isPersianWordRune(r rune) bool {
+	return unicode.Is(unicode.Arabic, r) || r == '\u200c'
+}
+
+func replaceWholePersianWord(s, word, replacement string) string {
+	var b strings.Builder
+	i := 0
+	for i < len(s) {
+		idx := strings.Index(s[i:], word)
+		if idx < 0 {
+			b.WriteString(s[i:])
+			break
+		}
+		start := i + idx
+		end := start + len(word)
+		prevOK := true
+		if start > 0 {
+			r, _ := utf8.DecodeLastRuneInString(s[:start])
+			prevOK = !isPersianWordRune(r)
+		}
+		nextOK := true
+		if end < len(s) {
+			r, _ := utf8.DecodeRuneInString(s[end:])
+			nextOK = !isPersianWordRune(r)
+		}
+		b.WriteString(s[i:start])
+		if prevOK && nextOK {
+			b.WriteString(replacement)
+		} else {
+			b.WriteString(word)
+		}
+		i = end
+	}
+	return b.String()
+}
+
 func (s *service) SeedDefaultTemplates(ctx context.Context) error {
 	count, err := s.repo.CountTemplates(ctx)
 	if err != nil {
@@ -1683,9 +1720,9 @@ func (s *service) SeedDefaultTemplates(ctx context.Context) error {
 				if !t.IsDefault {
 					continue
 				}
-				nextTitle := strings.ReplaceAll(strings.ReplaceAll(t.Title, "املاک پالیز", "{{agencyName}}"), "پالیز", "{{agencyShortName}}")
-				nextText := strings.ReplaceAll(strings.ReplaceAll(t.Text, "املاک پالیز", "{{agencyName}}"), "پالیز", "{{agencyShortName}}")
-				nextDesc := strings.ReplaceAll(strings.ReplaceAll(t.Description, "املاک پالیز", "{{agencyName}}"), "پالیز", "{{agencyShortName}}")
+				nextTitle := replaceWholePersianWord(replaceWholePersianWord(t.Title, "املاک پالیز", "{{agencyName}}"), "پالیز", "{{agencyShortName}}")
+				nextText := replaceWholePersianWord(replaceWholePersianWord(t.Text, "املاک پالیز", "{{agencyName}}"), "پالیز", "{{agencyShortName}}")
+				nextDesc := replaceWholePersianWord(replaceWholePersianWord(t.Description, "املاک پالیز", "{{agencyName}}"), "پالیز", "{{agencyShortName}}")
 				if nextTitle != t.Title || nextText != t.Text || nextDesc != t.Description {
 					t.Title = nextTitle
 					t.Text = nextText

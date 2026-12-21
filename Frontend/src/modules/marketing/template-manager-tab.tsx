@@ -17,6 +17,7 @@ import type { MessageTemplate } from "@/types";
 import {
   createMessageTemplate,
   deleteMessageTemplate,
+  getMessageTemplateById,
   getMessageTemplates,
   updateMessageTemplate,
 } from "@/services/marketing-service";
@@ -92,6 +93,12 @@ export function TemplateManagerTab() {
     setFormDescription(t.description || "");
     setFormUsageType(t.usageType || "GENERAL");
     setIsModalOpen(true);
+    void getMessageTemplateById(t.id).then((raw) => {
+      setFormTitle(raw.title);
+      setFormText(raw.text);
+      setFormDescription(raw.description || "");
+      setFormUsageType(raw.usageType || "GENERAL");
+    }).catch(() => undefined);
   }
 
   function handleInsertVariable(placeholder: string) {
