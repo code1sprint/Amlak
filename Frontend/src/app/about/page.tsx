@@ -13,15 +13,17 @@ import {
 } from "@/lib/seo/jsonld";
 import { buildPageMetadata, padDescription } from "@/lib/seo/metadata";
 
-const ABOUT_KEYWORDS = [
-  "املاک پالیز",
-  "درباره املاک پالیز",
-  "مشاور املاک",
-  "خرید خانه",
-  "فروش ملک",
-  "رهن و اجاره",
-  "سعادت آباد",
-];
+function aboutKeywords(agencyName: string): string[] {
+  return [
+    agencyName,
+    `درباره ${agencyName}`,
+    "مشاور املاک",
+    "خرید خانه",
+    "فروش ملک",
+    "رهن و اجاره",
+    "سعادت آباد",
+  ];
+}
 
 function aboutDescription(agency: {
   name: string;
@@ -32,20 +34,22 @@ function aboutDescription(agency: {
   const tagline =
     (agency.tagline || "").trim() ||
     "خرید، فروش و اجارهٔ املاک با استانداردی لوکس و حرفه‌ای";
+  const name = agency.name || DEFAULT_AGENCY.name;
   const base = place
-    ? `آشنایی با ${agency.name}؛ ${tagline}. دفتر: ${place}. ماموریت، ارزش‌ها و مسیر شفاف معامله از جستجو تا کلید.`
-    : `آشنایی با ${agency.name}؛ ${tagline}. ماموریت، ارزش‌ها، تیم مشاوران و مسیر شفاف معامله از جستجو تا کلید.`;
-  return padDescription(base, " — املاک پالیز");
+    ? `آشنایی با ${name}؛ ${tagline}. دفتر: ${place}. ماموریت، ارزش‌ها و مسیر شفاف معامله از جستجو تا کلید.`
+    : `آشنایی با ${name}؛ ${tagline}. ماموریت، ارزش‌ها، تیم مشاوران و مسیر شفاف معامله از جستجو تا کلید.`;
+  return padDescription(base, ` — ${name}`);
 }
 
 export async function generateMetadata(): Promise<Metadata> {
   const agency = await fetchAgencyForMetadata();
+  const name = agency.name || DEFAULT_AGENCY.name;
   return buildPageMetadata({
-    title: `درباره ما | ${agency.name || DEFAULT_AGENCY.name}`,
+    title: `درباره ما | ${name}`,
     description: aboutDescription(agency),
     path: "/about",
-    siteName: agency.name || DEFAULT_AGENCY.name,
-    keywords: ABOUT_KEYWORDS,
+    siteName: name,
+    keywords: aboutKeywords(name),
   });
 }
 

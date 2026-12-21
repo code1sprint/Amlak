@@ -67,6 +67,20 @@ func TestBuildBodyPreview(t *testing.T) {
 	}
 }
 
+func TestBuildBodyPreview_UsesProvidedSender(t *testing.T) {
+	p := BuildBodyPreview("علی رضایی", "1403/08/10", "15:00", "املاک البرز", "جلسه")
+	if !contains(p, "املاک البرز") {
+		t.Errorf("expected custom sender in preview, got: %s", p)
+	}
+}
+
+func TestBuildBodyPreview_EmptySenderUsesDefaultFallback(t *testing.T) {
+	p := BuildBodyPreview("علی رضایی", "1403/08/10", "15:00", "", "جلسه")
+	if !contains(p, "آژانس املاک") {
+		t.Errorf("expected neutral fallback sender in preview, got: %s", p)
+	}
+}
+
 func TestBuildStaffBodyPreview(t *testing.T) {
 	// Dynamic activity type in staff preview
 	pCall := BuildStaffBodyPreview("مهندس احمدی", "1403/08/10", "15:00", "علی رضایی", "املاک پالیز", "تماس")

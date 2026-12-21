@@ -305,9 +305,11 @@ func NewApp(ctx context.Context) (*App, error) {
 	agencyHandler := agency.NewHandler(agencyService)
 	activityService.SetAgencyLookup(agencyService)
 	activityService.SetUserLookup(userService)
+	smsService.SetAgencyFinder(agencyRepo)
 
 	landingRepo := landing.NewRepository(mongoDB)
 	landingService := landing.NewService(landingRepo, fileStore, propertyRepo, userRepo)
+	landingService.SetAgencyFinder(agencyRepo)
 	landingHandler := landing.NewHandler(landingService)
 	propertyService.SetLandingSynchronizer(landingService)
 	landingService.SetPublicSiteOrigin(cfg.IndexNow.Origin)
@@ -374,6 +376,7 @@ func NewApp(ctx context.Context) (*App, error) {
 	marketingRepo := marketing.NewRepository(mongoDB)
 	marketingClient := marketing.NewSMSClient(cfg.Marketing.BaseURL)
 	marketingService := marketing.NewService(marketingRepo, marketingClient, cfg.Marketing, userService)
+	marketingService.SetAgencyFinder(agencyRepo)
 	marketingService.SetActivityRecorder(activityLogService)
 	if smsRepo != nil {
 		marketingService.SetGlobalSMSProvider(func(ctx context.Context) (string, string, error) {

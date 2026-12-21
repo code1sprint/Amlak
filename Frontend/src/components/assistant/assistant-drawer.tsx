@@ -13,6 +13,7 @@ import Link from "next/link";
 import { Maximize2Icon, XIcon } from "lucide-react";
 
 import { AssistantPanel } from "@/components/assistant/assistant-panel";
+import { useAgency } from "@/components/agency-provider";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -127,6 +128,8 @@ function AssistantResizeHandle() {
 }
 
 export function AssistantDrawer() {
+  const { agency } = useAgency();
+  const assistantTitle = `دستیار هوشمند ${agency.shortName || agency.name}`;
   const open = useUIStore((s) => s.assistantOpen);
   const setOpen = useUIStore((s) => s.setAssistantOpen);
   const widthPx = useUIStore((s) => s.assistantDrawerWidth);
@@ -174,7 +177,7 @@ export function AssistantDrawer() {
         <DrawerHeader className="flex flex-row items-center justify-between gap-3 pb-3 text-right w-full min-w-0 shrink-0">
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-center gap-2">
-              <DrawerTitle>دستیار هوشمند املاک بزرگ پالیز</DrawerTitle>
+              <DrawerTitle>{assistantTitle}</DrawerTitle>
               <span className="flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                 <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 آنلاین

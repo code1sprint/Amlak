@@ -43,7 +43,7 @@ export const SHORTCUTS: ShortcutItem[] = [
   },
   {
     id: "assistant",
-    title: "دستیار هوشمند پالیز",
+    title: "دستیار هوشمند",
     description: "باز و بسته کردن پنجره چت هوش مصنوعی",
     keys: ["Alt", "A"],
     macKeys: ["⌥", "A"],

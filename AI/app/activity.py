@@ -666,7 +666,7 @@ def default_pre_call_briefing(req: PreCallBriefingRequest) -> PreCallBriefingRes
         "پیشنهاد زمان قطعی برای بازدید حضوری یا جلسه بررسی مدارک در دفتر",
     ]
 
-    agency = req.agencyName or "املاک پالیز"
+    agency = req.agencyName or "آژانس املاک"
     consultant = req.consultantName or "مشاور شما"
     cust_display = req.customer.name if req.customer and req.customer.name else "مشتری گرامی"
 
@@ -787,7 +787,7 @@ async def generate_pre_call_briefing(
 نوع: {req.activityType}
 توضیحات: {req.activityDescription or 'ندارد'}
 مشاور: {req.consultantName or 'مشاور'}
-آژانس: {req.agencyName or 'املاک پالیز'}
+آژانس: {req.agencyName or 'آژانس املاک'}
 
 اطلاعات مشتری:
 نام: {req.customer.name if req.customer else 'نامشخص'}

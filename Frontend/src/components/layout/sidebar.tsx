@@ -104,7 +104,7 @@ function Brand({ collapsed }: { collapsed: boolean }) {
       >
         <Image
           src={headerSrc}
-          alt="پنل املاک پالیز"
+          alt={`پنل ${agency.name}`}
           width={isDark ? 1001 : 1024}
           height={isDark ? 252 : 256}
           priority

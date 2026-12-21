@@ -29,8 +29,11 @@ function ensureAboutNavLink(links: LandingNavLink[]): LandingNavLink[] {
 }
 
 /** Fetch landing CMS payload (public — no auth required). */
-export async function getLanding(): Promise<LandingContent> {
-  return apiRequest<LandingContent>("/api/v1/landing", { auth: false });
+export async function getLanding(opts?: {
+  raw?: boolean;
+}): Promise<LandingContent> {
+  const path = opts?.raw ? "/api/v1/landing?raw=1" : "/api/v1/landing";
+  return apiRequest<LandingContent>(path, { auth: false });
 }
 
 /** Update landing CMS (requires SETTINGS.UPDATE). */

@@ -13,6 +13,7 @@ import Link from "next/link";
 import { Maximize2Icon, XIcon } from "lucide-react";
 
 import { ChatShell } from "@/components/chat/chat-shell";
+import { useAgency } from "@/components/agency-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -93,6 +94,7 @@ function ChatResizeHandle() {
 }
 
 export function ChatDrawer() {
+  const { agency } = useAgency();
   const hasPermission = usePermissionStore((s) => s.hasPermission);
   const canAccessChat = hasPermission(PermissionModule.CHAT, PermissionAction.VIEW);
   const open = useChatStore((s) => s.isChatDrawerOpen);
@@ -148,7 +150,7 @@ export function ChatDrawer() {
         <DrawerHeader className="flex flex-row items-center justify-between gap-3 pb-3 text-right">
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-center gap-2">
-              <DrawerTitle>چت همکاران املاک بزرگ پالیز</DrawerTitle>
+              <DrawerTitle>چت همکاران {agency.name}</DrawerTitle>
               {totalUnread > 0 && (
                 <Badge variant="destructive" className="text-[10px] h-4.5 px-1.5 font-mono">
                   {totalUnread} پیام جدید

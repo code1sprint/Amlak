@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/soheil/amlak/backend/internal/activitylog"
+	"github.com/soheil/amlak/backend/internal/agency"
 	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/imageproc"
 	"github.com/soheil/amlak/backend/pkg/storage"
@@ -19,14 +20,20 @@ type SearchNotifier interface {
 	SubmitAsync(urls []string)
 }
 
+type AgencyFinder interface {
+	Get(ctx context.Context) (*agency.Agency, error)
+}
+
 type Service interface {
 	Get(ctx context.Context) (*LandingResponse, error)
+	GetRaw(ctx context.Context) (*LandingResponse, error)
 	Update(ctx context.Context, req UpdateLandingRequest) (*LandingResponse, error)
 	UploadMedia(ctx context.Context, kind, mediaID string, contentType string, r io.Reader) (*MediaUploadResponse, error)
 	EnsureIndexes(ctx context.Context) error
 	EnsureDefault(ctx context.Context) error
 	SetActivityRecorder(r ActivityRecorder)
 	SetSearchNotifier(n SearchNotifier)
+	SetAgencyFinder(f AgencyFinder)
 	SetPublicSiteOrigin(origin string)
 	SyncPropertyPublish(ctx context.Context, propertyID string, published bool) error
 }
@@ -36,6 +43,7 @@ type service struct {
 	store      storage.Store
 	properties PropertyFinder
 	users      UserFinder
+	agencies   AgencyFinder
 	alog       ActivityRecorder
 	search     SearchNotifier
 	siteOrigin string
@@ -47,6 +55,10 @@ func NewService(repo Repository, store storage.Store, properties PropertyFinder,
 
 func (s *service) SetSearchNotifier(n SearchNotifier) {
 	s.search = n
+}
+
+func (s *service) SetAgencyFinder(f AgencyFinder) {
+	s.agencies = f
 }
 
 // SetPublicSiteOrigin sets the marketing host used when building IndexNow URLs.
@@ -61,6 +73,9 @@ func (s *service) EnsureIndexes(ctx context.Context) error {
 func (s *service) EnsureDefault(ctx context.Context) error {
 	l, err := s.repo.Get(ctx)
 	if err == nil {
+		if migrateLegacyBranding(l) {
+			_ = s.repo.Upsert(ctx, l)
+		}
 		if s.properties != nil && len(l.Featured.Listings) > 0 {
 			f := &l.Featured
 			f.Listings = normalizeFeaturedListings(f.Listings, f.PropertyIDs)
@@ -80,9 +95,31 @@ func (s *service) Get(ctx context.Context) (*LandingResponse, error) {
 	if err != nil {
 		return nil, err
 	}
+	name, shortName := s.resolveAgencyNames(ctx)
+	resolveLandingPlaceholders(l, name, shortName)
 	s.resolveFeaturedItems(ctx, &l.Featured)
 	s.resolveAgentItems(ctx, &l.Agents)
 	return ToResponse(l), nil
+}
+
+func (s *service) GetRaw(ctx context.Context) (*LandingResponse, error) {
+	l, err := s.getOrDefault(ctx)
+	if err != nil {
+		return nil, err
+	}
+	s.resolveFeaturedItems(ctx, &l.Featured)
+	s.resolveAgentItems(ctx, &l.Agents)
+	return ToResponse(l), nil
+}
+
+func (s *service) resolveAgencyNames(ctx context.Context) (string, string) {
+	if s.agencies != nil {
+		if ag, err := s.agencies.Get(ctx); err == nil && ag != nil {
+			return ag.Name, ag.ShortName
+		}
+	}
+	def := agency.DefaultPaliz()
+	return def.Name, def.ShortName
 }
 
 func (s *service) getOrDefault(ctx context.Context) (*Landing, error) {

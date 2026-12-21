@@ -5,8 +5,10 @@ import Link from "next/link";
 import { RefreshCwIcon, WifiOffIcon, HomeIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useAgency } from "@/components/agency-provider";
 
 export default function OfflinePage() {
+  const { agency } = useAgency();
   const [retrying, setRetrying] = React.useState(false);
 
   const handleRetry = () => {
@@ -68,7 +70,7 @@ export default function OfflinePage() {
 
         {/* Status pill */}
         <div className="mt-6 border-t border-border/40 pt-4 text-xs text-muted-foreground">
-          سامانه هوشمند املاک پالیز · حالت آفلاین
+          سامانه هوشمند {agency.name} · حالت آفلاین
         </div>
       </div>
     </div>

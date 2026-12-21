@@ -52,9 +52,12 @@ export function resolveRequestHostname(
 export function buildPwaManifest(options: {
   hostname: string;
   hasSeparateCrmOrigin: boolean;
+  agency?: { name?: string; shortName?: string };
 }): MetadataRoute.Manifest {
   const isPublicMarketingHost =
     options.hasSeparateCrmOrigin && PUBLIC_HOSTS.has(options.hostname);
+  const agencyName = options.agency?.name?.trim() || "املاک پالیز";
+  const agencyShortName = options.agency?.shortName?.trim() || agencyName || "پالیز";
 
   const base = {
     scope: "/",
@@ -71,9 +74,9 @@ export function buildPwaManifest(options: {
     return {
       ...base,
       id: "/",
-      name: "املاک پالیز | خرید، فروش و اجاره املاک",
-      short_name: "املاک پالیز",
-      description: "جستجو و معرفی فایل‌های تأییدشده املاک پالیز",
+      name: `${agencyName} | خرید، فروش و اجاره املاک`,
+      short_name: agencyName,
+      description: `جستجو و معرفی فایل‌های تأییدشده ${agencyName}`,
       start_url: "/",
       shortcuts: [
         {
@@ -83,7 +86,7 @@ export function buildPwaManifest(options: {
           icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
         },
         {
-          name: "درباره پالیز",
+          name: `درباره ${agencyShortName}`,
           short_name: "درباره ما",
           url: "/about",
           icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
@@ -95,9 +98,9 @@ export function buildPwaManifest(options: {
   return {
     ...base,
     id: "/dashboard",
-    name: "املاک پالیز | پنل مدیریت و مشاورین",
-    short_name: "پالیز",
-    description: "سامانه هوشمند مدیریت املاک و معاملات پالیز",
+    name: `${agencyName} | پنل مدیریت و مشاورین`,
+    short_name: agencyShortName,
+    description: `سامانه هوشمند مدیریت املاک و معاملات ${agencyShortName}`,
     start_url: "/dashboard",
     shortcuts: [
       {

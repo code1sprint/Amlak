@@ -259,3 +259,28 @@ async def test_generate_pre_call_briefing_fastapi_endpoint():
     assert len(data["threeLineSummary"]) == 3
     assert len(data["keyTalkingPoints"]) >= 1
     assert "visitReminder" in data["communicationDrafts"]
+
+
+def test_pre_call_briefing_uses_custom_agency_name():
+    req = PreCallBriefingRequest(
+        activityId="act-custom",
+        activityType="CALL",
+        activityTitle="تماس",
+        agencyName="املاک البرز",
+        customer=BriefingCustomerInfo(id="c1", name="سارا"),
+    )
+    res = default_pre_call_briefing(req)
+    assert "املاک البرز" in res.communicationDrafts.visitReminder
+
+
+def test_pre_call_briefing_empty_agency_uses_neutral_fallback():
+    req = PreCallBriefingRequest(
+        activityId="act-empty",
+        activityType="CALL",
+        activityTitle="تماس",
+        agencyName="",
+        customer=BriefingCustomerInfo(id="c2", name="سارا"),
+    )
+    res = default_pre_call_briefing(req)
+    assert "پالیز" not in res.communicationDrafts.visitReminder
+    assert "آژانس املاک" in res.communicationDrafts.visitReminder

@@ -13,6 +13,7 @@ import {
   LaptopIcon,
 } from "lucide-react";
 
+import { useAgency } from "@/components/agency-provider";
 import { useMounted } from "@/hooks/use-mounted";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
 import { needsMobileBottomNavPadding } from "@/lib/mobile-nav-state";
@@ -20,6 +21,9 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
 export function InstallPrompt() {
+  const { agency } = useAgency();
+  const agencyName = agency.name || "املاک پالیز";
+  const agencyShortName = agency.shortName || agencyName;
   const mounted = useMounted();
   const pathname = usePathname() ?? "";
   const hasBottomNav = needsMobileBottomNavPadding(pathname);
@@ -63,7 +67,7 @@ export function InstallPrompt() {
             <div className="relative flex size-12 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-[var(--brand-primary)]/10 p-2 text-[var(--brand-primary)] shadow-sm dark:bg-[var(--brand-secondary)]/20 dark:text-[var(--brand-secondary)]">
               <Image
                 src="/icons/icon-192.png"
-                alt="لوگوی پالیز"
+                alt={`لوگوی ${agencyShortName}`}
                 width={40}
                 height={40}
                 className="size-8 rounded-lg object-contain"
@@ -73,7 +77,7 @@ export function InstallPrompt() {
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <h4 className="text-sm font-bold text-foreground">
-                  نصب وب‌اپلیکیشن پالیز
+                  نصب وب‌اپلیکیشن {agencyShortName}
                 </h4>
                 <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--brand-primary)]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--brand-primary)] dark:bg-[var(--brand-secondary)]/20 dark:text-[var(--brand-secondary)]">
                   <SparklesIcon className="size-2.5" />
@@ -190,8 +194,8 @@ export function InstallPrompt() {
                 <div>
                   <p className="font-semibold text-foreground">مرحله ۳:</p>
                   <p className="mt-0.5 text-muted-foreground">
-                    در بالای صفحه سمت راست روی دکمه «افزودن» (Add) بزنید تا آیکون
-                    پالیز به گوشی شما اضافه شود.
+                    در بالای صفحه سمت راست روی دکمه «افزودن» (Add) بزنید تا آیکون{" "}
+                    {agencyShortName} به گوشی شما اضافه شود.
                   </p>
                 </div>
               </div>
@@ -243,7 +247,7 @@ export function InstallPrompt() {
                 <div>
                   <p className="font-semibold text-foreground">در کامپیوتر (Chrome / Edge):</p>
                   <p className="mt-0.5 text-muted-foreground">
-                    در نوار آدرس مرورگر روی آیکون نصب (Install یا علامت مثبت ⊕) کلیک کنید یا از منوی سه‌نقطه گزینه «نصب املاک پالیز» را انتخاب نمایید.
+                    در نوار آدرس مرورگر روی آیکون نصب (Install یا علامت مثبت ⊕) کلیک کنید یا از منوی سه‌نقطه گزینه «نصب {agencyName}» را انتخاب نمایید.
                   </p>
                 </div>
               </div>

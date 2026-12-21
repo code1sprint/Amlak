@@ -16,6 +16,7 @@ import {
   Palette,
 } from "lucide-react";
 import { useTheme } from "next-themes";
+import { useAgency } from "@/components/agency-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -53,6 +54,7 @@ interface MessageAreaProps {
 }
 
 export function MessageArea({ onBack }: MessageAreaProps) {
+  const { agency } = useAgency();
   const currentUser = useUserStore((s) => s.currentUser);
   const activeConversationId = useChatStore((s) => s.activeConversationId);
   const conversations = useChatStore((s) => s.conversations);
@@ -316,7 +318,7 @@ export function MessageArea({ onBack }: MessageAreaProps) {
           <Send className="h-6 w-6 rotate-180" />
         </div>
         <h3 className="text-sm font-semibold text-foreground">
-          پیام‌رسان داخلی همکاران املاک بزرگ پالیز
+          پیام‌رسان داخلی همکاران {agency.name}
         </h3>
         <p className="text-xs text-muted-foreground max-w-xs mt-1">
           یک گفتگو یا کانال موضوعی را از سایدبار انتخاب کنید تا تبادل پیام و فایل آغاز شود.

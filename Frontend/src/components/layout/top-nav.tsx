@@ -15,11 +15,14 @@ import {
   MenuIcon,
   MessageSquareIcon,
   MoonIcon,
+  Music2Icon,
   PhoneIcon,
   ShieldCheckIcon,
+  SnowflakeIcon,
   SparklesIcon,
   SunIcon,
   UserIcon,
+  VolumeXIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 
@@ -56,7 +59,12 @@ import {
   ChristmasHeaderGarland,
   ChristmasThemeToggle,
 } from "@/components/layout/christmas-decor";
-import { ChristmasMusicToggle } from "@/components/layout/christmas-music-toggle";
+import { getChristmasToggleA11y } from "@/components/layout/christmas-decor-utils";
+import {
+  ChristmasMusicToggle,
+  setChristmasMusicPlayback,
+} from "@/components/layout/christmas-music-toggle";
+import { getChristmasMusicA11y } from "@/components/layout/christmas-music-utils";
 import { LiveLocationMenuItem } from "@/components/layout/live-location-toggle";
 import { ConfirmDialog } from "@/components/shared";
 import { cn } from "@/lib/utils";
@@ -201,10 +209,18 @@ function UserMenu() {
   const loggingOut = useUserStore((s) => s.loggingOut);
   const setAssistantOpen = useUIStore((s) => s.setAssistantOpen);
   const setChatDrawerOpen = useChatStore((s) => s.setChatDrawerOpen);
+  const christmasTheme = useUIStore((s) => s.christmasTheme);
+  const toggleChristmasTheme = useUIStore((s) => s.toggleChristmasTheme);
+  const christmasMusic = useUIStore((s) => s.christmasMusic);
   const { resolvedTheme, setTheme, forcedTheme } = useTheme();
   const mounted = useMounted();
+  const isFestive = resolveEffectiveFestiveMode(mounted, christmasTheme);
   const isForced = mounted && Boolean(forcedTheme);
   const isDark = mounted && (forcedTheme === "dark" || resolvedTheme === "dark");
+  const { label: christmasThemeLabel } = getChristmasToggleA11y(isFestive);
+  const { label: christmasMusicLabel } = getChristmasMusicA11y(
+    isFestive && christmasMusic,
+  );
   const router = useRouter();
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const { isStandalone, install } = usePwaInstall({ trackBanner: false });
@@ -353,6 +369,31 @@ function UserMenu() {
                   ? "حالت روشن"
                   : "حالت تیره"}
             </DropdownMenuItem>
+            <DropdownMenuItem
+              className="sm:hidden cursor-pointer"
+              onClick={toggleChristmasTheme}
+            >
+              <SnowflakeIcon
+                className={cn(
+                  "size-4",
+                  isFestive && "text-[var(--festive-pine)]",
+                )}
+              />
+              {christmasThemeLabel}
+            </DropdownMenuItem>
+            {isFestive ? (
+              <DropdownMenuItem
+                className="sm:hidden cursor-pointer"
+                onClick={() => setChristmasMusicPlayback(!christmasMusic)}
+              >
+                {christmasMusic ? (
+                  <VolumeXIcon className="size-4 text-[var(--festive-gold)]" />
+                ) : (
+                  <Music2Icon className="size-4" />
+                )}
+                {christmasMusicLabel}
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuSeparator />
 
             {!isStandalone ? (

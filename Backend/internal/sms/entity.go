@@ -43,6 +43,8 @@ type Settings struct {
 	UpdatedAt time.Time
 }
 
+const DefaultSenderName = "املاک پالیز"
+
 func DefaultSettings() *Settings {
 	now := time.Now().UTC()
 	return &Settings{
@@ -51,7 +53,7 @@ func DefaultSettings() *Settings {
 		TemplateID:        DefaultTemplateID,
 		StaffTemplateID:   DefaultStaffTemplateID,
 		LineNumber:        0,
-		SenderName:        "املاک پالیز",
+		SenderName:        DefaultSenderName,
 		ReminderOffsetMin: 60,
 		AllowedIP:         "192.168.1.1",
 		CreatedAt:         now,

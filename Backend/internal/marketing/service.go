@@ -11,9 +11,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"github.com/soheil/amlak/backend/internal/agency"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/config"
 	"github.com/soheil/amlak/backend/pkg/errormap"
@@ -36,6 +38,10 @@ var templateParamRegex = regexp.MustCompile(`#([A-Za-z0-9_]+)#`)
 
 type ExcludedTemplateIDsProviderFunc func(ctx context.Context) ([]int, error)
 
+type AgencyFinder interface {
+	Get(ctx context.Context) (*agency.Agency, error)
+}
+
 type Service interface {
 	EnsureIndexes(ctx context.Context) error
 	SeedDefaultTemplates(ctx context.Context) error
@@ -43,6 +49,7 @@ type Service interface {
 	SetGlobalSMSProvider(provider GlobalSMSProviderFunc)
 	SetExcludedTemplateIDsProvider(provider ExcludedTemplateIDsProviderFunc)
 	SetActivityRecorder(r ActivityRecorder)
+	SetAgencyFinder(f AgencyFinder)
 
 	// Overall Stats & Settings
 	GetStats(ctx context.Context) (*StatsResponse, error)
@@ -96,6 +103,7 @@ type service struct {
 	globalSMSProvider           GlobalSMSProviderFunc
 	excludedTemplateIDsProvider ExcludedTemplateIDsProviderFunc
 	alog                        ActivityRecorder
+	agencies                    AgencyFinder
 	activeLocks                 sync.Map // campaignID -> bool (guards against concurrent send/retry)
 	userLastSend                sync.Map // userID -> time.Time
 	idempotencyKeys             sync.Map // userID:key -> time.Time
@@ -663,7 +671,8 @@ func (s *service) SendBulk(ctx context.Context, req SendBulkRequest) (*CampaignD
 	}
 
 	campaignID := uuid.NewString()
-	previewText := renderTemplatePreview(selectedTpl.Text, cleanParams, cleanAutoFill)
+	agName, agShort := s.resolveAgencyNames(ctx)
+	previewText := resolveAgencyPlaceholders(renderTemplatePreview(selectedTpl.Text, cleanParams, cleanAutoFill), agName, agShort)
 
 	type pendingTarget struct {
 		rec        *CampaignRecipient
@@ -1632,26 +1641,110 @@ func (s *service) ExportRecipientsCSV(ctx context.Context, campaignID string) ([
 
 // Template management
 
+func (s *service) SetAgencyFinder(f AgencyFinder) {
+	s.agencies = f
+}
+
+func (s *service) resolveAgencyNames(ctx context.Context) (string, string) {
+	if s.agencies != nil {
+		if ag, err := s.agencies.Get(ctx); err == nil && ag != nil {
+			return ag.Name, ag.ShortName
+		}
+	}
+	def := agency.DefaultPaliz()
+	return def.Name, def.ShortName
+}
+
+func resolveAgencyPlaceholders(text, name, shortName string) string {
+	if !strings.Contains(text, "{{agency") {
+		return text
+	}
+	resolvedName := strings.TrimSpace(name)
+	if resolvedName == "" {
+		resolvedName = "آژانس املاک"
+	}
+	resolvedShort := strings.TrimSpace(shortName)
+	if resolvedShort == "" {
+		resolvedShort = resolvedName
+	}
+	out := strings.ReplaceAll(text, "{{agencyName}}", resolvedName)
+	out = strings.ReplaceAll(out, "{{agencyShortName}}", resolvedShort)
+	return out
+}
+
+func isPersianWordRune(r rune) bool {
+	return unicode.Is(unicode.Arabic, r) || r == '\u200c'
+}
+
+func replaceWholePersianWord(s, word, replacement string) string {
+	var b strings.Builder
+	i := 0
+	for i < len(s) {
+		idx := strings.Index(s[i:], word)
+		if idx < 0 {
+			b.WriteString(s[i:])
+			break
+		}
+		start := i + idx
+		end := start + len(word)
+		prevOK := true
+		if start > 0 {
+			r, _ := utf8.DecodeLastRuneInString(s[:start])
+			prevOK = !isPersianWordRune(r)
+		}
+		nextOK := true
+		if end < len(s) {
+			r, _ := utf8.DecodeRuneInString(s[end:])
+			nextOK = !isPersianWordRune(r)
+		}
+		b.WriteString(s[i:start])
+		if prevOK && nextOK {
+			b.WriteString(replacement)
+		} else {
+			b.WriteString(word)
+		}
+		i = end
+	}
+	return b.String()
+}
+
 func (s *service) SeedDefaultTemplates(ctx context.Context) error {
 	count, err := s.repo.CountTemplates(ctx)
 	if err != nil {
 		return err
 	}
 	if count > 0 {
+		existing, listErr := s.repo.ListTemplates(ctx, "", "")
+		if listErr == nil {
+			for _, t := range existing {
+				if !t.IsDefault {
+					continue
+				}
+				nextTitle := replaceWholePersianWord(replaceWholePersianWord(t.Title, "املاک پالیز", "{{agencyName}}"), "پالیز", "{{agencyShortName}}")
+				nextText := replaceWholePersianWord(replaceWholePersianWord(t.Text, "املاک پالیز", "{{agencyName}}"), "پالیز", "{{agencyShortName}}")
+				nextDesc := replaceWholePersianWord(replaceWholePersianWord(t.Description, "املاک پالیز", "{{agencyName}}"), "پالیز", "{{agencyShortName}}")
+				if nextTitle != t.Title || nextText != t.Text || nextDesc != t.Description {
+					t.Title = nextTitle
+					t.Text = nextText
+					t.Description = nextDesc
+					_ = s.repo.UpdateTemplate(ctx, t)
+				}
+			}
+		}
 		return nil
 	}
 
 	defaults := []MessageTemplate{
 		{
 			Title:       "پیگیری درخواست خرید ملک",
-			Text:        "{{customerName}} عزیز، پیرو درخواست شما برای خرید ملک، جهت بررسی گزینه‌های مناسب و دریافت اطلاعات بیشتر می‌توانید با مشاور ما در ارتباط باشید. املاک پالیز",
+			Text:        "{{customerName}} عزیز، پیرو درخواست شما برای خرید ملک، جهت بررسی گزینه‌های مناسب و دریافت اطلاعات بیشتر می‌توانید با مشاور ما در ارتباط باشید. {{agencyName}}",
 			Description: "پیگیری متقاضیان خرید ملک پس از ثبت اولیه درخواست",
 			UsageType:   "FOLLOW_UP",
 			IsDefault:   true,
 		},
 		{
 			Title:       "معرفی ملک جدید",
-			Text:        "{{customerName}} عزیز، فایل جدیدی متناسب با درخواست شما در املاک پالیز ثبت شده است. برای دریافت مشخصات و هماهنگی بازدید با ما تماس بگیرید.",
+			Text:        "{{customerName}} عزیز، فایل جدیدی متناسب با درخواست شما در {{agencyName}} ثبت شده است. برای دریافت مشخصات و هماهنگی بازدید با ما تماس بگیرید.",
 			Description: "اطلاع‌رسانی فایل جدید و متناسب با بودجه و نیاز مشتری",
 			UsageType:   "NEW_PROPERTY",
 			IsDefault:   true,
@@ -1665,22 +1758,22 @@ func (s *service) SeedDefaultTemplates(ctx context.Context) error {
 		},
 		{
 			Title:       "یادآوری زمان بازدید",
-			Text:        "{{customerName}} عزیز، بازدید شما از ملک {{propertyTitle}} در تاریخ {{meetingDate}} ساعت {{meetingTime}} برنامه‌ریزی شده است. املاک پالیز",
+			Text:        "{{customerName}} عزیز، بازدید شما از ملک {{propertyTitle}} در تاریخ {{meetingDate}} ساعت {{meetingTime}} برنامه‌ریزی شده است. {{agencyName}}",
 			Description: "یادآوری قرار بازدید ملک با مشتری",
 			UsageType:   "VISIT_REMINDER",
 			IsDefault:   true,
 		},
 		{
 			Title:       "پیگیری پس از بازدید",
-			Text:        "{{customerName}} عزیز، امیدواریم بازدید شما از ملک موردنظر رضایت‌بخش بوده باشد. برای دریافت اطلاعات تکمیلی و ادامه مراحل، با مشاور املاک پالیز در ارتباط باشید.",
+			Text:        "{{customerName}} عزیز، امیدواریم بازدید شما از ملک موردنظر رضایت‌بخش بوده باشد. برای دریافت اطلاعات تکمیلی و ادامه مراحل، با مشاور {{agencyName}} در ارتباط باشید.",
 			Description: "پیگیری بازخورد مشتری بعد از انجام جلسه بازدید",
 			UsageType:   "POST_VISIT",
 			IsDefault:   true,
 		},
 		{
-			Title:       "معرفی خدمات املاک پالیز",
-			Text:        "مشتری گرامی، مجموعه املاک پالیز آماده ارائه خدمات مشاوره خرید، فروش و اجاره ملک به شماست. برای دریافت مشاوره با کارشناسان ما تماس بگیرید.",
-			Description: "معرفی کلیه خدمات دپارتمان املاک پالیز",
+			Title:       "معرفی خدمات {{agencyName}}",
+			Text:        "مشتری گرامی، مجموعه {{agencyName}} آماده ارائه خدمات مشاوره خرید، فروش و اجاره ملک به شماست. برای دریافت مشاوره با کارشناسان ما تماس بگیرید.",
+			Description: "معرفی کلیه خدمات دپارتمان {{agencyName}}",
 			UsageType:   "GENERAL",
 			IsDefault:   true,
 		},
@@ -1698,9 +1791,14 @@ func (s *service) ListTemplates(ctx context.Context, search, usageType string) (
 	if err != nil {
 		return nil, err
 	}
+	agName, agShort := s.resolveAgencyNames(ctx)
 	res := make([]*TemplateResponse, len(items))
 	for i, t := range items {
-		res[i] = toTemplateResponse(t)
+		r := toTemplateResponse(t)
+		r.Title = resolveAgencyPlaceholders(r.Title, agName, agShort)
+		r.Text = resolveAgencyPlaceholders(r.Text, agName, agShort)
+		r.Description = resolveAgencyPlaceholders(r.Description, agName, agShort)
+		res[i] = r
 	}
 	return res, nil
 }

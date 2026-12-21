@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { useAgency } from "@/components/agency-provider";
+import { DEFAULT_AGENCY } from "@/lib/default-agency";
 import { toFa } from "@/components/landing/data/content";
 import { formatTvClock } from "@/lib/tv-room";
 import { resolveMediaUrl } from "@/utils/media";
@@ -63,7 +64,7 @@ export function TvRoomHeader({
     return () => window.clearInterval(id);
   }, []);
 
-  const agencyName = agency.name || "املاک پالیز";
+  const agencyName = agency.name || DEFAULT_AGENCY.name;
   const cleanCity = city?.trim() ?? "";
 
   return (
