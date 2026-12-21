@@ -23,7 +23,7 @@ func FormatActivityType(raw string) string {
 
 func BuildBodyPreview(name, date, timeStr, sender string, activityType ...string) string {
 	if strings.TrimSpace(sender) == "" {
-		sender = "املاک پالیز"
+		sender = "آژانس املاک"
 	}
 	act := "جلسه"
 	if len(activityType) > 0 && strings.TrimSpace(activityType[0]) != "" {
@@ -42,7 +42,7 @@ func BuildBodyPreview(name, date, timeStr, sender string, activityType ...string
 // BuildStaffBodyPreview mirrors staff template 233799 (NAME, DATE, TIME, CUSTOMER_NAME, ACTIVITY_TYPE).
 func BuildStaffBodyPreview(name, date, timeStr, customerName, sender string, activityType ...string) string {
 	if strings.TrimSpace(sender) == "" {
-		sender = "املاک پالیز"
+		sender = "آژانس املاک"
 	}
 	if strings.TrimSpace(customerName) == "" {
 		customerName = "مشتری"

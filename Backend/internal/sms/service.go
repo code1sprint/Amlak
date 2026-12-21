@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/soheil/amlak/backend/internal/activitylog"
+	"github.com/soheil/amlak/backend/internal/agency"
 	"github.com/soheil/amlak/backend/internal/notification"
 	"github.com/soheil/amlak/backend/internal/user"
 	"github.com/soheil/amlak/backend/pkg/errormap"
@@ -34,6 +35,11 @@ type Service interface {
 	SetActivityLookup(lookup ActivityLookup)
 	CountFailedBetween(ctx context.Context, from, to time.Time) (int64, error)
 	SetActivityRecorder(r ActivityRecorder)
+	SetAgencyFinder(f AgencyFinder)
+}
+
+type AgencyFinder interface {
+	Get(ctx context.Context) (*agency.Agency, error)
 }
 
 type ActorLookup interface {
@@ -62,6 +68,7 @@ type service struct {
 	activities ActivityLookup
 	notifier   notification.Emitter
 	alog       ActivityRecorder
+	agencies   AgencyFinder
 }
 
 type staffTarget struct {
@@ -98,6 +105,26 @@ func NewService(repo Repository, client Client, apiKey, baseURL string, defaultT
 
 func (s *service) SetNotifier(n notification.Emitter) {
 	s.notifier = n
+}
+
+func (s *service) SetAgencyFinder(f AgencyFinder) {
+	s.agencies = f
+}
+
+func (s *service) effectiveSenderName(ctx context.Context, configured string) string {
+	trimmed := strings.TrimSpace(configured)
+	if trimmed != "" && trimmed != DefaultSenderName {
+		return trimmed
+	}
+	if s.agencies != nil {
+		if ag, err := s.agencies.Get(ctx); err == nil && ag != nil && strings.TrimSpace(ag.Name) != "" {
+			return strings.TrimSpace(ag.Name)
+		}
+	}
+	if trimmed != "" {
+		return trimmed
+	}
+	return "آژانس املاک"
 }
 
 func (s *service) SetCustomerLookup(lookup CustomerLookup) {
@@ -406,6 +433,7 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 	consultantMobile := NormalizeIranMobile(req.ConsultantMobile)
 	consultantName := TruncateParam(req.ConsultantName, 25)
 
+	senderName := s.effectiveSenderName(ctx, st.SenderName)
 	for _, t := range staff {
 		staffPreviews = append(staffPreviews, StaffRecipientPreview{
 			Name:     t.Name,
@@ -421,7 +449,7 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 			willSuperAdmins = true
 		}
 		if staffPreview == "" {
-			staffPreview = BuildStaffBodyPreview(t.Name, date, tm, name, st.SenderName, actType)
+			staffPreview = BuildStaffBodyPreview(t.Name, date, tm, name, senderName, actType)
 		}
 	}
 	for _, sk := range staffSkips {
@@ -441,7 +469,7 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 		if n == "" {
 			n = "همکار"
 		}
-		staffPreview = BuildStaffBodyPreview(n, date, tm, name, st.SenderName, actType)
+		staffPreview = BuildStaffBodyPreview(n, date, tm, name, senderName, actType)
 	}
 
 	secondPartyName := TruncateParam(req.SecondPartyName, 25)
@@ -455,7 +483,7 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 			secondPartySkipped = "شماره موبایل طرف اول و طرف دوم یکسان است"
 		} else {
 			willSecondParty = true
-			secondPartyBodyPreview = BuildBodyPreview(secondPartyName, date, tm, st.SenderName, actType)
+			secondPartyBodyPreview = BuildBodyPreview(secondPartyName, date, tm, senderName, actType)
 		}
 	}
 
@@ -534,7 +562,7 @@ func (s *service) PreviewAppointment(ctx context.Context, req PreviewAppointment
 		TemplateID:               st.TemplateID,
 		StaffTemplateID:          st.StaffTemplateID,
 		Params:                   params,
-		BodyPreview:              BuildBodyPreview(name, date, tm, st.SenderName, actType),
+		BodyPreview:              BuildBodyPreview(name, date, tm, senderName, actType),
 		ConsultantBodyPreview:    staffPreview,
 		StaffBodyPreview:         staffPreview,
 		AppointmentAt:            appt.UTC().Format(time.RFC3339),
@@ -819,7 +847,8 @@ func (s *service) ScheduleAppointment(ctx context.Context, req ScheduleAppointme
 	if actType != "" {
 		params["ACTIVITY_TYPE"] = actType
 	}
-	preview := BuildBodyPreview(name, date, tm, st.SenderName, actType)
+	senderName := s.effectiveSenderName(ctx, st.SenderName)
+	preview := BuildBodyPreview(name, date, tm, senderName, actType)
 	now := time.Now().UTC()
 
 	confirm := &Log{
@@ -928,7 +957,7 @@ func (s *service) ScheduleAppointment(ctx context.Context, req ScheduleAppointme
 			if actType != "" {
 				secParams["ACTIVITY_TYPE"] = actType
 			}
-			secPreview := BuildBodyPreview(secName, date, tm, st.SenderName, actType)
+			secPreview := BuildBodyPreview(secName, date, tm, senderName, actType)
 			secConfirm := &Log{
 				Kind:             KindConfirmation,
 				Status:           StatusPending,
@@ -1033,7 +1062,7 @@ func (s *service) ScheduleAppointment(ctx context.Context, req ScheduleAppointme
 		if actType != "" {
 			cParams["ACTIVITY_TYPE"] = actType
 		}
-		cPreview := BuildStaffBodyPreview(t.Name, date, tm, name, st.SenderName, actType)
+		cPreview := BuildStaffBodyPreview(t.Name, date, tm, name, senderName, actType)
 		cConfirm := &Log{
 			Kind:             KindConfirmation,
 			Status:           StatusPending,
