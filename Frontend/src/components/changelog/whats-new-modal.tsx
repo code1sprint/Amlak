@@ -19,6 +19,7 @@ import {
   ResponsiveDialogDescription,
 } from "@/components/shared";
 import { Button } from "@/components/ui/button";
+import { useAgency } from "@/components/agency-provider";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type {
@@ -65,6 +66,7 @@ export function WhatsNewModal({
   releases,
   onAcknowledge,
 }: WhatsNewModalProps) {
+  const { agency } = useAgency();
   const [selectedVersion, setSelectedVersion] = React.useState<string | null>(null);
   const [showHistory, setShowHistory] = React.useState(false);
 
@@ -216,7 +218,7 @@ export function WhatsNewModal({
         {/* Footer: cleanly padded without negative margin clipping */}
         <div className="shrink-0 flex items-center justify-between gap-3 border-t border-border bg-muted/40 px-6 py-4">
           <div className="text-xs text-muted-foreground hidden sm:block">
-            املاک پالیز · نسخه {activeRelease.version}
+            {agency.name} · نسخه {activeRelease.version}
           </div>
           <Button
             type="button"

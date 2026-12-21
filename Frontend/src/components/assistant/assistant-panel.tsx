@@ -23,6 +23,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { useAgency } from "@/components/agency-provider";
 
 import { ActionProposalCard } from "@/components/assistant/action-proposal-card";
 import { MarkdownMessage } from "@/components/assistant/markdown-message";
@@ -165,6 +166,8 @@ export function AssistantPanel({
 }: {
   variant?: AssistantPanelVariant;
 }) {
+  const { agency } = useAgency();
+  const assistantTitle = `دستیار هوشمند ${agency.shortName || agency.name}`;
   const [threads, setThreads] = React.useState<AssistantThread[]>([]);
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const [messages, setMessages] = React.useState<AssistantMessage[]>([]);
@@ -518,7 +521,7 @@ export function AssistantPanel({
               </div>
               <div className="min-w-0">
                 <span className="block truncate text-xs sm:text-sm font-semibold text-foreground">
-                  {activeThread?.title || "دستیار هوشمند پالیز"}
+                  {activeThread?.title || assistantTitle}
                 </span>
               </div>
             </div>
@@ -555,7 +558,7 @@ export function AssistantPanel({
           <div className="flex flex-col items-center justify-center py-6 sm:py-10 text-center">
             <EmptyState
               icon={BotIcon}
-              title="دستیار هوشمند پالیز"
+              title={assistantTitle}
               description="می‌توانید درباره لیدها، املاک، قراردادها، گزارش‌ها و عملکرد مشاوران از من سؤال بپرسید."
             />
             <div className="mt-4 flex flex-wrap justify-center gap-1.5 sm:gap-2 max-w-lg px-2">
@@ -630,7 +633,7 @@ export function AssistantPanel({
                   >
                     <div className="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-border/40 w-full min-w-0">
                       <span className="text-[11px] font-bold text-primary truncate">
-                        دستیار هوشمند پالیز
+                        {assistantTitle}
                       </span>
                       {m.model ? (
                         <span className="text-[10px] font-mono text-muted-foreground/70 truncate">

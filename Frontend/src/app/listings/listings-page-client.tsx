@@ -19,6 +19,7 @@ import { PropertyCard } from "@/components/landing/mockup/property-card";
 import { Reveal } from "@/components/landing/motion/primitives";
 import { LandingSearchForm } from "@/components/landing/landing-search-form";
 import { useLandingContent } from "@/components/landing-content-provider";
+import { useAgency } from "@/components/agency-provider";
 import {
   Sheet,
   SheetContent,
@@ -46,6 +47,7 @@ function ListingsResults({
   const router = useRouter();
   const searchParams = useSearchParams();
   const { content, loading } = useLandingContent();
+  const { agency } = useAgency();
   const isMobile = useIsMobile();
   const [showFilters, setShowFilters] = React.useState(false);
 
@@ -133,7 +135,7 @@ function ListingsResults({
             <div>
               <p className="mb-2 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground">
                 <Search className="size-3.5 text-[var(--chart-blue)]" />
-                فایل‌های ویژهٔ املاک پالیز
+                فایل‌های ویژهٔ {agency.name}
               </p>
               {/* Stable H1 for search/AI crawlers — count stays secondary. */}
               <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">

@@ -91,6 +91,8 @@ import { CompleteActivityDialog } from "@/modules/followups/complete-activity-di
 import { SmsConfirmDialog } from "@/modules/followups/sms-confirm-dialog";
 import { SaConflictDialog } from "@/modules/followups/sa-conflict-dialog";
 import { PreCallBriefingDialog } from "@/modules/followups/pre-call-briefing-dialog";
+import { useAgency } from "@/components/agency-provider";
+import { resolveAgencyPlaceholders } from "@/lib/agency-placeholders";
 import { CalendarView } from "@/modules/followups/calendar-view";
 import { DayDetailPanel } from "@/modules/followups/day-detail-panel";
 import { isSameDay } from "@/modules/followups/date-utils";
@@ -335,18 +337,18 @@ const MOCK_SMS_PREVIEW: SmsPreviewResponse = {
 حضور شما برای ما ارزشمند است. مشتاق دیداریم!
 
 با تشکر
-املاک پالیز`,
+{{agencyName}}`,
   secondPartyBodyPreview: `مهندس فریبرز افشار عزیز،
 یادآوری می‌کنیم که بازدید واحد شما در تاریخ ۱۴۰۴/۰۶/۲۹ ساعت ۱۷:۳۰ با متقاضی محترم تنظیم گردید.
 
 با تشکر
-املاک پالیز`,
+{{agencyName}}`,
   staffBodyPreview: `مهندس حسینی عزیز،
 یادآوری می‌کنیم که بازدید شما با دکتر علیرضا رادمنش در تاریخ ۱۴۰۴/۰۶/۲۹ ساعت ۱۷:۳۰ برگزار خواهد شد.
 طرف جلسه: دکتر علیرضا رادمنش
 
 با تشکر
-املاک پالیز`,
+{{agencyName}}`,
   appointmentAt: new Date(Date.now() + 86400000).toISOString(),
   reminderAt: new Date(Date.now() + 82800000).toISOString(),
   willSendConfirm: true,
@@ -456,7 +458,7 @@ const MOCK_PRE_CALL_BRIEFING: AIPreCallBriefingResponse = {
     },
   ],
   communicationDrafts: {
-    visitReminder: "جناب آقای دکتر رادمنش گرامی، پیرو هماهنگی انجام‌شده، بازدید واحد ۱۸۵ متری نیاوران امروز ساعت ۱۷:۳۰ با هماهنگی لابی‌من برگزار خواهد شد. مشتاق دیدار شما هستیم. املاک پالیز.",
+    visitReminder: "جناب آقای دکتر رادمنش گرامی، پیرو هماهنگی انجام‌شده، بازدید واحد ۱۸۵ متری نیاوران امروز ساعت ۱۷:۳۰ با هماهنگی لابی‌من برگزار خواهد شد. مشتاق دیدار شما هستیم. {{agencyName}}.",
     postMeetingFollowup: "دکتر رادمنش عزیز، از حضور شما در نشست صمیمانه امروز سپاسگزاریم. موارد توافق‌شده سر قیمت متری ۱۹۰ در حال مکتوب‌سازی است. فردا پیش‌نویس را تقدیم حضورتان خواهم کرد.",
     newOptionsPitch: "دکتر رادمنش عزیز، یک فایل استثنایی ۱۸۵ متری در فرعی دنج گلستان شمالی نوساز با نور عالی جنوب ثبت شد که دقیقاً منطبق با معیارهای اعلامی شماست. پیشنهاد می‌کنم عصر امروز تایمی برای بازدید اختصاص دهید.",
   },
@@ -2892,7 +2894,12 @@ function ActivityCompleteMockup() {
 /* 26. Activity SMS Flow Mockup                                                */
 /* -------------------------------------------------------------------------- */
 function ActivitySmsFlowMockup() {
+  const { agency } = useAgency();
   const [open, setOpen] = React.useState(false);
+  const preview = React.useMemo(
+    () => resolveAgencyPlaceholders(MOCK_SMS_PREVIEW, agency),
+    [agency],
+  );
 
   return (
     <div className="rounded-2xl border border-border bg-card p-5 text-right shadow-sm space-y-4">
@@ -3007,7 +3014,7 @@ function ActivitySmsFlowMockup() {
       <SmsConfirmDialog
         open={open}
         onOpenChange={setOpen}
-        preview={MOCK_SMS_PREVIEW}
+        preview={preview}
         onConfirm={() => {
           toast.success("پیامک‌های هماهنگی به صورت آزمایشی ارسال شدند");
           setOpen(false);
@@ -3331,7 +3338,12 @@ function ActivityLeadDealMockup() {
 /* 29. Activity AI Briefing Mockup                                             */
 /* -------------------------------------------------------------------------- */
 function ActivityAiBriefingMockup() {
+  const { agency } = useAgency();
   const [open, setOpen] = React.useState(false);
+  const briefing = React.useMemo(
+    () => resolveAgencyPlaceholders(MOCK_PRE_CALL_BRIEFING, agency),
+    [agency],
+  );
 
   return (
     <div className="max-w-2xl mx-auto rounded-2xl border border-border bg-card p-5 text-right shadow-sm space-y-4">
@@ -3371,7 +3383,7 @@ function ActivityAiBriefingMockup() {
           propertyLabel="گلستان شمالی · ۱۸۵ متر ۳ خواب"
           leadLabel="خرید آپارتمان ۳ خوابه نیاوران"
           aiPriority={MOCK_AI_PRIORITY_2}
-          preloadedBriefingData={MOCK_PRE_CALL_BRIEFING}
+          preloadedBriefingData={briefing}
           canComplete
           canEdit
         />
@@ -3389,7 +3401,7 @@ function ActivityAiBriefingMockup() {
           </Badge>
         </div>
         <ul className="space-y-1.5 text-xs text-foreground leading-relaxed pr-1">
-          {MOCK_PRE_CALL_BRIEFING.threeLineSummary.map((line, idx) => (
+          {briefing.threeLineSummary.map((line, idx) => (
             <li key={idx} className="flex items-start gap-2">
               <span className="size-1.5 rounded-full bg-primary mt-1.5 shrink-0" />
               <span>{line}</span>
@@ -3409,7 +3421,7 @@ function ActivityAiBriefingMockup() {
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {MOCK_PRE_CALL_BRIEFING.matchedProperties.map((prop) => (
+          {briefing.matchedProperties.map((prop) => (
             <div
               key={prop.propertyId}
               className="rounded-xl border border-border/80 bg-muted/20 p-2.5 space-y-1.5 hover:border-primary/40 transition-colors"
@@ -3436,7 +3448,7 @@ function ActivityAiBriefingMockup() {
         onOpenChange={setOpen}
         activity={MOCK_TODAY_ACT_1}
         customer={MOCK_CUSTOMERS[0]}
-        preloadedData={MOCK_PRE_CALL_BRIEFING}
+        preloadedData={briefing}
       />
     </div>
   );
