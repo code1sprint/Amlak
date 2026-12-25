@@ -15,8 +15,8 @@ export function ChatDoodleWallpaper({
   opacity = 6,
   className,
 }: ChatDoodleWallpaperProps) {
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
+  const { resolvedTheme, forcedTheme } = useTheme();
+  const isDark = (forcedTheme ?? resolvedTheme) === "dark";
   const strokeColor = isDark ? theme.doodleColorDark : theme.doodleColorLight;
 
   if (opacity <= 0) return null;

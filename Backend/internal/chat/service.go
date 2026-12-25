@@ -20,6 +20,7 @@ type Service interface {
 	GetConversation(ctx context.Context, conversationID, userID, userRole string) (*ConversationResponse, error)
 	CreateChannel(ctx context.Context, userID, userRole string, req *CreateChannelRequest) (*ConversationResponse, error)
 	UpdateChannel(ctx context.Context, channelID, userID, userRole string, req *UpdateChannelRequest) (*ConversationResponse, error)
+	DeleteChannel(ctx context.Context, channelID, userID, userRole string) error
 	StartDirectChat(ctx context.Context, userID, targetUserID string) (*ConversationResponse, error)
 
 	ListMessages(ctx context.Context, conversationID, userID, userRole, beforeID string, limit int) (*MessageListResponse, error)
@@ -157,6 +158,37 @@ func (s *service) UpdateChannel(ctx context.Context, channelID, userID, userRole
 	return res, nil
 }
 
+func (s *service) DeleteChannel(ctx context.Context, channelID, userID, userRole string) error {
+	c, err := s.repo.GetConversationByID(ctx, channelID)
+	if err != nil {
+		return err
+	}
+
+	if c.Type != ConvTypeChannel {
+		return errors.New("cannot delete direct conversation as channel")
+	}
+
+	if c.CreatedBy != userID && userRole != user.RoleSuperAdmin && userRole != user.RoleManager {
+		return errormap.ErrForbidden
+	}
+
+	if err := s.repo.DeleteConversation(ctx, channelID); err != nil {
+		return err
+	}
+
+	if s.hub != nil {
+		s.hub.Broadcast(&WSEvent{
+			Type:           EventConversationDeleted,
+			ConversationID: channelID,
+			Payload: map[string]interface{}{
+				"conversationId": channelID,
+			},
+		})
+	}
+
+	return nil
+}
+
 func (s *service) StartDirectChat(ctx context.Context, userID, targetUserID string) (*ConversationResponse, error) {
 	if userID == targetUserID {
 		return nil, errors.New("cannot start chat with yourself")
@@ -255,6 +287,15 @@ func (s *service) SendMessage(ctx context.Context, conversationID, userID, userR
 		return nil, errors.New("this channel is read-only for members")
 	}
 
+	deliveredBy := []string{userID}
+	if s.hub != nil {
+		for _, pID := range c.Participants {
+			if pID != userID && s.hub.IsUserOnline(pID) {
+				deliveredBy = append(deliveredBy, pID)
+			}
+		}
+	}
+
 	msg := &Message{
 		ConversationID: conversationID,
 		SenderID:       userID,
@@ -265,6 +306,7 @@ func (s *service) SendMessage(ctx context.Context, conversationID, userID, userR
 		Content:        strings.TrimSpace(req.Content),
 		Metadata:       req.Metadata,
 		ReadBy:         []string{userID},
+		DeliveredBy:    deliveredBy,
 	}
 
 	if strings.TrimSpace(req.ReplyToMessageID) != "" {
@@ -599,6 +641,7 @@ func (s *service) toMessageResponse(m *Message) *MessageResponse {
 		Content:        m.Content,
 		Metadata:       m.Metadata,
 		ReadBy:         m.ReadBy,
+		DeliveredBy:    m.DeliveredBy,
 		ReplyTo:        m.ReplyTo,
 		Reactions:      m.Reactions,
 		IsDeleted:      m.IsDeleted,

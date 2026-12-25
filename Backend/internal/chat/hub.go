@@ -32,6 +32,7 @@ const (
 	EventMessageDeleted      EventType = "message_deleted"
 	EventMessageReaction     EventType = "message_reaction"
 	EventConversationUpdated EventType = "conversation_updated"
+	EventConversationDeleted EventType = "conversation_deleted"
 )
 
 type WSEvent struct {

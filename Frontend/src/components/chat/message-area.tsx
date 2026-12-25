@@ -73,8 +73,8 @@ export function MessageArea({ onBack }: MessageAreaProps) {
     activeConversationId ? Boolean(s.hasMoreMessages[activeConversationId]) : false,
   );
 
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
+  const { resolvedTheme, forcedTheme } = useTheme();
+  const isDark = (forcedTheme ?? resolvedTheme) === "dark";
   const activeTheme = getChatTheme(chatThemeId);
 
   const isSeniorAdmin =
@@ -110,8 +110,8 @@ export function MessageArea({ onBack }: MessageAreaProps) {
       (isSeniorAdmin || activeConversation.createdBy === currentUser?.id),
   );
 
-  const channelStats = React.useMemo(() => {
-    if (!isChannel || !activeConversation) return { total: 0, online: 0 };
+  const channelMembers = React.useMemo(() => {
+    if (!isChannel || !activeConversation) return [];
 
     const allowed = activeConversation.allowedRoles;
     const eligibleStaff =
@@ -132,18 +132,32 @@ export function MessageArea({ onBack }: MessageAreaProps) {
 
     const isCurrentInList =
       currentUser && eligibleStaff.some((u) => u.id === currentUser.id);
-    const total =
-      eligibleStaff.length +
-      (currentUser && !isCurrentInList && isCurrentEligible ? 1 : 0);
 
-    const onlineStaffCount = eligibleStaff.filter((u) => u.isOnline).length;
-    const online = onlineStaffCount + (currentUser ? 1 : 0);
+    if (currentUser && !isCurrentInList && isCurrentEligible) {
+      return [
+        {
+          id: currentUser.id,
+          fullName: currentUser.name,
+          role: currentUser.role,
+          avatar: currentUser.avatar || "",
+          isOnline: true,
+        },
+        ...eligibleStaff,
+      ];
+    }
 
-    return {
-      total: Math.max(total, activeConversation.participants?.length || 1),
-      online: Math.max(online, 1),
-    };
+    return eligibleStaff;
   }, [isChannel, activeConversation, colleagues, currentUser]);
+
+  const channelStats = React.useMemo(() => {
+    if (!isChannel || !activeConversation) return { total: 0, online: 0 };
+
+    const onlineCount = channelMembers.filter((u) => u.isOnline).length;
+    return {
+      total: Math.max(channelMembers.length, activeConversation.participants?.length || 1),
+      online: Math.max(onlineCount, 1),
+    };
+  }, [isChannel, activeConversation, channelMembers]);
 
   // Auto-scroll to bottom on messages update
   React.useEffect(() => {
@@ -427,10 +441,9 @@ export function MessageArea({ onBack }: MessageAreaProps) {
         </div>
       </div>
 
-      {/* Messages Scroll Area */}
+      {/* Messages Viewport + Floating Composer Wrapper */}
       <div
-        ref={scrollRef}
-        className="flex-1 overflow-y-auto p-4 flex flex-col gap-3 min-h-0 relative transition-colors duration-300 overscroll-contain"
+        className="flex-1 flex flex-col min-h-0 relative overflow-hidden transition-colors duration-300"
         style={
           {
             backgroundColor: isDark ? activeTheme.bgDark : activeTheme.bgLight,
@@ -440,8 +453,14 @@ export function MessageArea({ onBack }: MessageAreaProps) {
           } as React.CSSProperties
         }
       >
-        {/* Architectural Doodle Pattern Overlay */}
+        {/* Architectural Doodle Pattern Overlay (pinned behind messages & floating input) */}
         <ChatDoodleWallpaper theme={activeTheme} opacity={doodleOpacity} />
+
+        {/* Messages Scroll Area */}
+        <div
+          ref={scrollRef}
+          className="relative z-1 flex-1 overflow-y-auto p-4 pb-0 flex flex-col gap-3 min-h-0 overscroll-contain"
+        >
         {hasMore && (
           <div className="flex justify-center pb-2">
             <Button
@@ -466,6 +485,8 @@ export function MessageArea({ onBack }: MessageAreaProps) {
             message={m}
             isMe={m.senderId === currentUser?.id}
             showSender={isChannel}
+            isChannel={isChannel}
+            channelMembers={channelMembers}
           />
         ))}
 
@@ -475,13 +496,24 @@ export function MessageArea({ onBack }: MessageAreaProps) {
             <span>همکار در حال نوشتن...</span>
           </div>
         )}
+
+        {/* Real spacer so flex-col overflow containers never collapse bottom gap */}
+        <div
+          aria-hidden="true"
+          className={cn(
+            "shrink-0 transition-[height] duration-150",
+            replyingToMessage
+              ? "h-[calc(9.25rem+env(safe-area-inset-bottom))]"
+              : "h-[calc(5.75rem+env(safe-area-inset-bottom))]",
+          )}
+        />
       </div>
 
-      {/* Bottom Bar / Input Area */}
-      <div className="p-3 border-t bg-card shrink-0 space-y-2 z-10 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      {/* Floating Bottom Bar / Input Area */}
+      <div className="absolute inset-x-0 bottom-0 p-3 pt-2 bg-transparent pointer-events-none space-y-2 z-20 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         {/* Reply preview bar */}
         {replyingToMessage && (
-          <div className="flex items-center justify-between gap-3 px-3 py-2 bg-muted/60 border border-primary/20 rounded-xl text-xs animate-in fade-in-50 slide-in-from-bottom-1">
+          <div className="pointer-events-auto flex items-center justify-between gap-3 px-3 py-2 bg-background/85 backdrop-blur-md border border-primary/20 rounded-xl text-xs shadow-md animate-in fade-in-50 slide-in-from-bottom-1">
             <div className="flex items-center gap-2 min-w-0">
               <Reply className="h-4 w-4 text-primary shrink-0" />
               <div className="min-w-0">
@@ -516,7 +548,7 @@ export function MessageArea({ onBack }: MessageAreaProps) {
 
         {/* Live internal link detected indicator */}
         {typingEntities.length > 0 && !replyingToMessage && (
-          <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/5 border border-primary/20 rounded-xl text-xs animate-in fade-in-50 slide-in-from-bottom-1">
+          <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 bg-background/85 backdrop-blur-md border border-primary/20 rounded-xl text-xs shadow-md animate-in fade-in-50 slide-in-from-bottom-1">
             <span className="flex h-2 w-2 rounded-full bg-primary" />
             <span className="text-[11px] text-muted-foreground truncate">
               پیش‌نمایش فعال شد:{" "}
@@ -537,13 +569,15 @@ export function MessageArea({ onBack }: MessageAreaProps) {
         )}
 
         {isRecordingVoice ? (
-          <VoiceRecorder
-            onSend={handleSendVoice}
-            onCancel={() => setIsRecordingVoice(false)}
-            disabled={isUploading}
-          />
+          <div className="pointer-events-auto">
+            <VoiceRecorder
+              onSend={handleSendVoice}
+              onCancel={() => setIsRecordingVoice(false)}
+              disabled={isUploading}
+            />
+          </div>
         ) : (
-          <div className="relative flex items-end gap-1.5 p-1.5 rounded-2xl border bg-background/90 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10 transition-all shadow-xs">
+          <div className="pointer-events-auto relative flex items-end gap-1.5 p-1.5 rounded-2xl border border-border/60 bg-background/80 backdrop-blur-md focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10 transition-all shadow-lg">
             {/* Hidden inputs for attachments */}
             <input
               type="file"
@@ -672,7 +706,7 @@ export function MessageArea({ onBack }: MessageAreaProps) {
                 onKeyDown={handleKeyDown}
                 rows={1}
                 disabled={isUploading}
-                className="w-full bg-transparent border-0 outline-none focus:outline-none focus:ring-0 focus-visible:ring-0 focus-visible:outline-none shadow-none text-xs py-1.5 px-2 resize-none max-h-32 min-h-[32px] placeholder:text-muted-foreground"
+                className="w-full bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-0 outline-none focus:outline-none focus:ring-0 focus-visible:ring-0 focus-visible:outline-none shadow-none text-xs py-1.5 px-2 resize-none max-h-32 min-h-[32px] placeholder:text-muted-foreground"
               />
             </div>
 
@@ -715,6 +749,7 @@ export function MessageArea({ onBack }: MessageAreaProps) {
             </div>
           </div>
         )}
+      </div>
       </div>
 
       {/* Property Picker Modal */}

@@ -73,6 +73,7 @@ type MessageResponse struct {
 	Content        string          `json:"content"`
 	Metadata       MessageMetadata `json:"metadata,omitempty"`
 	ReadBy         []string          `json:"readBy"`
+	DeliveredBy    []string          `json:"deliveredBy,omitempty"`
 	ReplyTo        *ReplyToInfo      `json:"replyTo,omitempty"`
 	Reactions      []MessageReaction `json:"reactions,omitempty"`
 	IsDeleted      bool              `json:"isDeleted"`

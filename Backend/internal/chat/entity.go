@@ -76,6 +76,7 @@ type Message struct {
 	Content        string            `bson:"content" json:"content"`
 	Metadata       MessageMetadata   `bson:"metadata,omitempty" json:"metadata,omitempty"`
 	ReadBy         []string          `bson:"read_by" json:"readBy"`
+	DeliveredBy    []string          `bson:"delivered_by,omitempty" json:"deliveredBy,omitempty"`
 	ReplyTo        *ReplyToInfo      `bson:"reply_to,omitempty" json:"replyTo,omitempty"`
 	Reactions      []MessageReaction `bson:"reactions,omitempty" json:"reactions,omitempty"`
 	IsDeleted      bool              `bson:"is_deleted" json:"isDeleted"`

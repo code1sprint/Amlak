@@ -1,12 +1,14 @@
 package chat
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 
 	"github.com/labstack/echo/v4"
 	"github.com/soheil/amlak/backend/internal/user"
+	"github.com/soheil/amlak/backend/pkg/errormap"
 	"github.com/soheil/amlak/backend/pkg/requestctx"
 	"github.com/soheil/amlak/backend/pkg/storage"
 	"go.uber.org/zap"
@@ -35,6 +37,7 @@ func (h *Handler) RegisterRoutes(g *echo.Group) {
 	g.GET("/conversations/:id", h.GetConversation)
 	g.POST("/channels", h.CreateChannel)
 	g.PUT("/channels/:id", h.UpdateChannel)
+	g.DELETE("/channels/:id", h.DeleteChannel)
 	g.POST("/direct", h.StartDirectChat)
 	g.GET("/conversations/:id/messages", h.ListMessages)
 	g.POST("/conversations/:id/messages", h.SendMessage)
@@ -105,6 +108,24 @@ func (h *Handler) UpdateChannel(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
 	}
 	return c.JSON(http.StatusOK, res)
+}
+
+func (h *Handler) DeleteChannel(c echo.Context) error {
+	ctx := c.Request().Context()
+	userID := requestctx.UserID(ctx)
+	userRole := requestctx.UserRole(ctx)
+	id := c.Param("id")
+
+	if err := h.svc.DeleteChannel(ctx, id, userID, userRole); err != nil {
+		if errors.Is(err, errormap.ErrForbidden) {
+			return echo.NewHTTPError(http.StatusForbidden, "فقط سازنده کانال یا مدیر ارشد مجاز به حذف کانال است")
+		}
+		if errors.Is(err, errormap.ErrNotFound) {
+			return echo.NewHTTPError(http.StatusNotFound, "کانال مورد نظر یافت نشد")
+		}
+		return echo.NewHTTPError(http.StatusBadRequest, err.Error())
+	}
+	return c.NoContent(http.StatusNoContent)
 }
 
 func (h *Handler) StartDirectChat(c echo.Context) error {

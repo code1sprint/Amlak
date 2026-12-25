@@ -24,7 +24,8 @@ interface ChatWSEvent {
     | "user_typing"
     | "messages_read"
     | "user_presence"
-    | "conversation_updated";
+    | "conversation_updated"
+    | "conversation_deleted";
   conversationId?: string;
   targetUserIds?: string[];
   payload: any;
@@ -40,6 +41,7 @@ export function useChatSocket() {
   const onUserPresence = useChatStore((s) => s.onUserPresence);
   const onUserTyping = useChatStore((s) => s.onUserTyping);
   const onConversationUpdated = useChatStore((s) => s.onConversationUpdated);
+  const onConversationDeleted = useChatStore((s) => s.onConversationDeleted);
   const fetchConversations = useChatStore((s) => s.fetchConversations);
   const fetchColleagues = useChatStore((s) => s.fetchColleagues);
   const fetchTotalUnread = useChatStore((s) => s.fetchTotalUnread);
@@ -212,6 +214,11 @@ export function useChatSocket() {
                 onConversationUpdated(data.payload);
               }
               break;
+            case "conversation_deleted":
+              if (data.payload?.conversationId) {
+                onConversationDeleted(data.payload.conversationId);
+              }
+              break;
           }
         } catch {
           // ignore invalid json
@@ -254,6 +261,8 @@ export function useChatSocket() {
     onNewMessage,
     onUserPresence,
     onUserTyping,
+    onConversationUpdated,
+    onConversationDeleted,
   ]);
 
   return { sendTyping };

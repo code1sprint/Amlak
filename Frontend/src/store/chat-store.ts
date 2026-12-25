@@ -96,6 +96,7 @@ interface ChatState {
   onUserPresence: (userId: string, isOnline: boolean) => void;
   onUserTyping: (conversationId: string, userId: string) => void;
   onConversationUpdated: (conversation: ChatConversation) => void;
+  onConversationDeleted: (conversationId: string) => void;
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -378,8 +379,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
       if (!list) return state;
 
       const updated = list.map((m) => {
-        if (!m.readBy.includes(readBy)) {
-          return { ...m, readBy: [...m.readBy, readBy] };
+        const readSet = m.readBy || [];
+        const deliveredSet = m.deliveredBy || [];
+        const nextRead = readSet.includes(readBy) ? readSet : [...readSet, readBy];
+        const nextDelivered = deliveredSet.includes(readBy)
+          ? deliveredSet
+          : [...deliveredSet, readBy];
+
+        if (nextRead !== readSet || nextDelivered !== deliveredSet) {
+          return { ...m, readBy: nextRead, deliveredBy: nextDelivered };
         }
         return m;
       });
@@ -445,6 +453,36 @@ export const useChatStore = create<ChatState>((set, get) => ({
           )
         : [conversation, ...state.conversations];
       return { conversations: newConvs };
+    });
+  },
+
+  onConversationDeleted: (conversationId: string) => {
+    set((state) => {
+      const nextConvs = state.conversations.filter((c) => c.id !== conversationId);
+      const nextMessages = { ...state.messages };
+      delete nextMessages[conversationId];
+      const nextHasMore = { ...state.hasMoreMessages };
+      delete nextHasMore[conversationId];
+      const nextTyping = { ...state.typingUsers };
+      delete nextTyping[conversationId];
+      const totalUnread = nextConvs.reduce(
+        (acc, c) => acc + (c.unreadCount || 0),
+        0,
+      );
+      const isCurrentActive = state.activeConversationId === conversationId;
+      const isEditingDeleted = state.editingChannel?.id === conversationId;
+
+      return {
+        conversations: nextConvs,
+        messages: nextMessages,
+        hasMoreMessages: nextHasMore,
+        typingUsers: nextTyping,
+        totalUnread,
+        activeConversationId: isCurrentActive ? null : state.activeConversationId,
+        replyingToMessage: isCurrentActive ? null : state.replyingToMessage,
+        isChannelDialogOpen: isEditingDeleted ? false : state.isChannelDialogOpen,
+        editingChannel: isEditingDeleted ? null : state.editingChannel,
+      };
     });
   },
 }));

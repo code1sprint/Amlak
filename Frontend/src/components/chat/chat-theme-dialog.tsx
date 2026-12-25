@@ -211,8 +211,8 @@ export function ChatThemeDialog({ open, onOpenChange }: ChatThemeDialogProps) {
   const setChatThemeId = useChatStore((s) => s.setChatThemeId);
   const setDoodleOpacity = useChatStore((s) => s.setDoodleOpacity);
 
-  const { resolvedTheme } = useTheme();
-  const isDark = resolvedTheme === "dark";
+  const { resolvedTheme, forcedTheme } = useTheme();
+  const isDark = (forcedTheme ?? resolvedTheme) === "dark";
 
   // Local selection for preview
   const [selectedThemeId, setSelectedThemeId] = React.useState<ChatThemeId>(

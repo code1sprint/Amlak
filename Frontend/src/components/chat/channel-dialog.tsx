@@ -16,8 +16,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
+import { Trash2 } from "lucide-react";
 import { useChatStore } from "@/store/chat-store";
-import { createChannel, updateChannel } from "@/services/chat-service";
+import { useUserStore } from "@/store/user-store";
+import {
+  createChannel,
+  updateChannel,
+  deleteChannel,
+} from "@/services/chat-service";
 import { UserRole } from "@/types";
 import { USER_ROLE_LABELS } from "@/constants";
 import {
@@ -39,6 +45,16 @@ export function ChannelDialog() {
   const setOpen = useChatStore((s) => s.setChannelDialogOpen);
   const fetchConversations = useChatStore((s) => s.fetchConversations);
   const setActiveConversationId = useChatStore((s) => s.setActiveConversationId);
+  const onConversationDeleted = useChatStore((s) => s.onConversationDeleted);
+  const currentUser = useUserStore((s) => s.currentUser);
+
+  const canDeleteChannel = Boolean(
+    editingChannel &&
+      currentUser &&
+      (editingChannel.createdBy === currentUser.id ||
+        currentUser.role === UserRole.SUPER_ADMIN ||
+        currentUser.role === UserRole.MANAGER),
+  );
 
   const [title, setTitle] = React.useState("");
   const [topic, setTopic] = React.useState("");
@@ -50,6 +66,8 @@ export function ChannelDialog() {
   ]);
   const [isReadOnly, setIsReadOnly] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
+  const [isDeleting, setIsDeleting] = React.useState(false);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
 
   React.useEffect(() => {
     if (editingChannel) {
@@ -73,12 +91,29 @@ export function ChannelDialog() {
       ]);
       setIsReadOnly(false);
     }
+    setConfirmDelete(false);
   }, [editingChannel, isOpen]);
 
   const toggleRole = (role: string) => {
     setAllowedRoles((prev) =>
       prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role],
     );
+  };
+
+  const handleDeleteChannel = async () => {
+    if (!editingChannel || isDeleting) return;
+    setIsDeleting(true);
+    try {
+      await deleteChannel(editingChannel.id);
+      onConversationDeleted(editingChannel.id);
+      toast.success("کانال با موفقیت حذف شد");
+      setOpen(false);
+    } catch (err: any) {
+      toast.error(err?.message || "خطا در حذف کانال");
+    } finally {
+      setIsDeleting(false);
+      setConfirmDelete(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -241,16 +276,70 @@ export function ChannelDialog() {
             />
           </div>
 
+          {canDeleteChannel && (
+            <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+              {!confirmDelete ? (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-semibold text-destructive">
+                      حذف کانال
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      با حذف کانال، تمام پیام‌های داخل آن نیز حذف می‌شوند.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setConfirmDelete(true)}
+                    disabled={loading || isDeleting}
+                    className="gap-1.5 shrink-0"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    حذف کانال
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <p className="text-xs font-medium text-destructive">
+                    آیا از حذف کامل این کانال و تمام پیام‌های آن مطمئن هستید؟
+                  </p>
+                  <div className="flex items-center justify-end gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setConfirmDelete(false)}
+                      disabled={isDeleting}
+                    >
+                      انصراف
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      onClick={handleDeleteChannel}
+                      disabled={isDeleting}
+                    >
+                      {isDeleting ? "در حال حذف..." : "بله، حذف شود"}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <ResponsiveDialogFooter className="gap-2 sm:gap-0 pt-2">
             <Button
               type="button"
               variant="outline"
               onClick={() => setOpen(false)}
-              disabled={loading}
+              disabled={loading || isDeleting}
             >
               انصراف
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" disabled={loading || isDeleting}>
               {loading
                 ? "در حال ذخیره..."
                 : editingChannel

@@ -23,6 +23,7 @@ type Repository interface {
 
 	CreateConversation(ctx context.Context, c *Conversation) error
 	UpdateConversation(ctx context.Context, c *Conversation) error
+	DeleteConversation(ctx context.Context, id string) error
 	GetConversationByID(ctx context.Context, id string) (*Conversation, error)
 	FindDirectConversation(ctx context.Context, user1, user2 string) (*Conversation, error)
 	ListConversationsForUser(ctx context.Context, userID, userRole string) ([]*Conversation, error)
@@ -133,6 +134,24 @@ func (r *mongoRepository) UpdateConversation(ctx context.Context, c *Conversatio
 	return nil
 }
 
+func (r *mongoRepository) DeleteConversation(ctx context.Context, id string) error {
+	oid, err := primitive.ObjectIDFromHex(id)
+	if err != nil {
+		return errormap.ErrBadRequest
+	}
+	if _, err := r.messages.DeleteMany(ctx, bson.M{"conversation_id": id}); err != nil {
+		return err
+	}
+	res, err := r.conversations.DeleteOne(ctx, bson.M{"_id": oid})
+	if err != nil {
+		return err
+	}
+	if res.DeletedCount == 0 {
+		return errormap.ErrNotFound
+	}
+	return nil
+}
+
 func (r *mongoRepository) GetConversationByID(ctx context.Context, id string) (*Conversation, error) {
 	oid, err := primitive.ObjectIDFromHex(id)
 	if err != nil {
@@ -211,6 +230,9 @@ func (r *mongoRepository) CreateMessage(ctx context.Context, m *Message) error {
 	m.UpdatedAt = m.CreatedAt
 	if m.ReadBy == nil {
 		m.ReadBy = []string{m.SenderID}
+	}
+	if m.DeliveredBy == nil {
+		m.DeliveredBy = []string{m.SenderID}
 	}
 	res, err := r.messages.InsertOne(ctx, m)
 	if err != nil {
@@ -340,7 +362,10 @@ func (r *mongoRepository) MarkMessagesAsRead(ctx context.Context, conversationID
 		"read_by":         bson.M{"$ne": userID},
 	}
 	update := bson.M{
-		"$addToSet": bson.M{"read_by": userID},
+		"$addToSet": bson.M{
+			"read_by":      userID,
+			"delivered_by": userID,
+		},
 	}
 	_, err := r.messages.UpdateMany(ctx, filter, update)
 	return err

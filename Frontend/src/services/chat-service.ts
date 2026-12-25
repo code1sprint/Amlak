@@ -55,6 +55,12 @@ export async function updateChannel(
   });
 }
 
+export async function deleteChannel(id: string): Promise<void> {
+  await apiRequest<void>(`/api/v1/chat/channels/${id}`, {
+    method: "DELETE",
+  });
+}
+
 export async function startDirectChat(targetUserId: string): Promise<ChatConversation> {
   return apiRequest<ChatConversation>("/api/v1/chat/direct", {
     method: "POST",

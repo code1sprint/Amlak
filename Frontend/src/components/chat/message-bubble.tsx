@@ -14,9 +14,15 @@ import {
   Loader2,
   Reply,
   Smile,
+  Eye,
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -50,7 +56,7 @@ import {
 } from "@/services/chat-service";
 import { resolveMediaUrl } from "@/utils/media";
 import { UserRole } from "@/types";
-import type { ChatMessage } from "@/types";
+import type { ChatColleague, ChatMessage } from "@/types";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -60,9 +66,17 @@ interface MessageBubbleProps {
   message: ChatMessage;
   isMe: boolean;
   showSender?: boolean;
+  isChannel?: boolean;
+  channelMembers?: ChatColleague[];
 }
 
-export function MessageBubble({ message, isMe, showSender }: MessageBubbleProps) {
+export function MessageBubble({
+  message,
+  isMe,
+  showSender,
+  isChannel,
+  channelMembers = [],
+}: MessageBubbleProps) {
   const currentUser = useUserStore((s) => s.currentUser);
   const colleagues = useChatStore((s) => s.colleagues);
   const onMessageEdited = useChatStore((s) => s.onMessageEdited);
@@ -79,7 +93,68 @@ export function MessageBubble({ message, isMe, showSender }: MessageBubbleProps)
     currentUser?.role === UserRole.SUPER_ADMIN ||
     currentUser?.role === UserRole.MANAGER;
 
-  const isRead = message.readBy && message.readBy.length > 1;
+  const readerIds = React.useMemo(() => {
+    const ids = message.readBy || [];
+    return Array.from(new Set(ids.filter((id) => id !== message.senderId)));
+  }, [message.readBy, message.senderId]);
+
+  const deliveredIds = React.useMemo(() => {
+    const ids = message.deliveredBy || [];
+    return Array.from(new Set(ids.filter((id) => id !== message.senderId)));
+  }, [message.deliveredBy, message.senderId]);
+
+  const isRead = readerIds.length > 0;
+  const isDelivered = isRead || deliveredIds.length > 0;
+
+  const readReceiptDetails = React.useMemo(() => {
+    if (!isChannel) return { seen: [], totalMembers: 0 };
+
+    const memberMap = new Map<string, ChatColleague>();
+    for (const member of channelMembers) {
+      if (member.id !== message.senderId) {
+        memberMap.set(member.id, member);
+      }
+    }
+    for (const col of colleagues) {
+      if (col.id !== message.senderId && !memberMap.has(col.id)) {
+        memberMap.set(col.id, col);
+      }
+    }
+
+    const seen = readerIds.map((uid) => {
+      const isCurrent = Boolean(currentUser && uid === currentUser.id);
+      const member = memberMap.get(uid);
+      return {
+        id: uid,
+        name: isCurrent ? "شما" : member?.fullName || "همکار",
+        avatar: isCurrent ? currentUser?.avatar || "" : member?.avatar || "",
+        isMe: isCurrent,
+        isOnline: isCurrent ? true : Boolean(member?.isOnline),
+      };
+    });
+
+    const totalMembers = channelMembers.filter(
+      (m) => m.id !== message.senderId,
+    ).length;
+
+    return { seen, totalMembers: Math.max(totalMembers, seen.length) };
+  }, [isChannel, channelMembers, colleagues, currentUser, message.senderId, readerIds]);
+
+  const tickTitle = isRead
+    ? isChannel
+      ? `خوانده شده توسط ${readerIds.length} نفر`
+      : "خوانده شده"
+    : isDelivered
+      ? "تحویل گرفته شده"
+      : "ارسال شده";
+
+  const tickIcon = isRead ? (
+    <CheckCheck className="h-3.5 w-3.5 text-blue-300 dark:text-blue-400" />
+  ) : isDelivered ? (
+    <CheckCheck className="h-3.5 w-3.5 opacity-60" />
+  ) : (
+    <Check className="h-3.5 w-3.5 opacity-75" />
+  );
 
   const reactionUsers = React.useMemo(() => {
     if (!message.reactions || message.reactions.length === 0) return [];
@@ -471,7 +546,7 @@ export function MessageBubble({ message, isMe, showSender }: MessageBubbleProps)
                     message.isDeleted
                       ? "text-muted-foreground/60"
                       : isMe
-                        ? "text-primary-foreground/75"
+                        ? "text-white/80"
                         : "text-muted-foreground",
                   )}
                 >
@@ -481,13 +556,80 @@ export function MessageBubble({ message, isMe, showSender }: MessageBubbleProps)
                     </span>
                   )}
                   {isMe && !message.isDeleted && (
-                    <span>
-                      {isRead ? (
-                        <CheckCheck className="h-3.5 w-3.5 text-blue-300 dark:text-blue-400" />
-                      ) : (
-                        <Check className="h-3.5 w-3.5 opacity-80" />
-                      )}
-                    </span>
+                    isChannel ? (
+                      <Popover>
+                        <PopoverTrigger
+                          type="button"
+                          onClick={(e) => e.stopPropagation()}
+                          title={tickTitle}
+                          aria-label={tickTitle}
+                          className="inline-flex items-center cursor-pointer hover:opacity-100 transition-opacity"
+                        >
+                          {tickIcon}
+                        </PopoverTrigger>
+                        <PopoverContent
+                          side="top"
+                          align="end"
+                          className="w-56 p-2.5 text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between text-[11px] font-semibold text-foreground pb-1 border-b mb-1">
+                              <span className="flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
+                                <CheckCheck className="h-3.5 w-3.5" />
+                                دیده شده توسط
+                              </span>
+                              <span className="text-[10px] text-muted-foreground">
+                                {readReceiptDetails.seen.length}
+                                {readReceiptDetails.totalMembers > 0
+                                  ? ` / ${readReceiptDetails.totalMembers}`
+                                  : ""}
+                              </span>
+                            </div>
+                            {readReceiptDetails.seen.length === 0 ? (
+                              <p className="text-[11px] text-muted-foreground px-1 py-1">
+                                هنوز کسی این پیام را ندیده است
+                              </p>
+                            ) : (
+                              <div className="flex flex-col gap-0.5 max-h-40 overflow-y-auto">
+                                {readReceiptDetails.seen.map((u) => (
+                                  <div
+                                    key={u.id}
+                                    className="flex items-center justify-between gap-2 px-1 py-1 rounded-md hover:bg-muted/60"
+                                  >
+                                    <div className="flex items-center gap-1.5 min-w-0">
+                                      <Avatar className="h-5 w-5 shrink-0 border">
+                                        <AvatarImage src={resolveMediaUrl(u.avatar)} />
+                                        <AvatarFallback className="text-[8px]">
+                                          {u.name.slice(0, 2)}
+                                        </AvatarFallback>
+                                      </Avatar>
+                                      <span className="text-[11px] truncate">
+                                        {u.name}
+                                      </span>
+                                    </div>
+                                    {u.isOnline && (
+                                      <span
+                                        className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0"
+                                        title="آنلاین"
+                                      />
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    ) : (
+                      <span
+                        title={tickTitle}
+                        aria-label={tickTitle}
+                        className="inline-flex items-center"
+                      >
+                        {tickIcon}
+                      </span>
+                    )
                   )}
                 </ChatBubbleTimestamp>
               )}
@@ -561,6 +703,49 @@ export function MessageBubble({ message, isMe, showSender }: MessageBubbleProps)
                   </button>
                 ))}
               </div>
+
+              {/* Read Receipts in Channels */}
+              {isChannel && (
+                <div className="px-1.5 py-1 mb-1 border-b">
+                  <div className="flex items-center justify-between text-[10px] font-semibold text-muted-foreground px-1 pb-1">
+                    <span className="flex items-center gap-1">
+                      <Eye className="h-3 w-3" />
+                      دیده شده توسط
+                    </span>
+                    <span>
+                      {readReceiptDetails.seen.length}
+                      {readReceiptDetails.totalMembers > 0
+                        ? ` / ${readReceiptDetails.totalMembers}`
+                        : ""}
+                    </span>
+                  </div>
+                  {readReceiptDetails.seen.length === 0 ? (
+                    <p className="text-[11px] text-muted-foreground px-1.5 py-0.5">
+                      هنوز کسی ندیده است
+                    </p>
+                  ) : (
+                    <div className="flex flex-col gap-0.5 max-h-28 overflow-y-auto pr-0.5">
+                      {readReceiptDetails.seen.map((u) => (
+                        <div
+                          key={`seen-${u.id}`}
+                          className="flex items-center justify-between gap-2 px-1.5 py-0.5 rounded-md text-[11px]"
+                        >
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Avatar className="h-4 w-4 shrink-0 border">
+                              <AvatarImage src={resolveMediaUrl(u.avatar)} />
+                              <AvatarFallback className="text-[7px]">
+                                {u.name.slice(0, 2)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="truncate">{u.name}</span>
+                          </div>
+                          <CheckCheck className="h-3 w-3 text-blue-500 shrink-0" />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Reactions List of Users */}
               {reactionUsers.length > 0 && (

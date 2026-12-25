@@ -2173,6 +2173,7 @@ export interface ChatMessage {
   content: string;
   metadata?: ChatMessageMetadata;
   readBy: string[];
+  deliveredBy?: string[];
   replyTo?: ChatReplyToInfo;
   reactions?: ChatReaction[];
   isDeleted: boolean;
